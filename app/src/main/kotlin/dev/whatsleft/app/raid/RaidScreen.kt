@@ -1,0 +1,219 @@
+package dev.whatsleft.app.raid
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.whatsleft.app.R
+import dev.whatsleft.model.RaidStatus
+import kotlinx.coroutines.delay
+
+/** Status at the top to read, the floor plan in the middle, and every button within reach of a thumb. */
+@Composable
+fun RaidScreen(game: RaidGame, onChoose: (Choice) -> Unit, onNewRaid: () -> Unit) {
+    val view = game.view
+    Column(
+        Modifier.fillMaxSize().background(colorResource(R.color.paper)).safeDrawingPadding().padding(horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Status(view)
+        FloorPlan(view.plan, Modifier.fillMaxWidth().weight(1f).padding(vertical = 4.dp))
+        News(game.news)
+        // Always the same height, so the map never moves or changes size during a raid.
+        Box(Modifier.fillMaxWidth().height(400.dp), contentAlignment = Alignment.BottomStart) {
+            if (view.status == RaidStatus.ACTIVE) {
+                // A new list starts at its top, where the dead are.
+                key(game) { Subjects(view.subjects, onChoose) }
+            } else {
+                RaidOver(view, onNewRaid)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Status(view: RaidView) {
+    val danger = colorResource(R.color.danger)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Words(view.building, size = 18, bold = true)
+        Words("Turn ${view.turn}")
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        val hurt = view.health.value * 2 <= view.health.max
+        Words("Health ${view.health.words()}", color = if (hurt) danger else null, bold = hurt)
+        Words("Stamina ${view.stamina.words()}")
+        Words("Pack ${view.packSlots.words()}")
+    }
+    Box(Modifier.height(34.dp)) { Words(view.pack.joinToString().ifEmpty { "Nothing in the pack yet" }, size = 12, lines = 2) }
+    NoiseMeter(view.noise, view.noiseMarks)
+    // Always takes a line, so the map does not jump when it appears.
+    Words(view.warning.orEmpty(), color = danger, bold = true)
+}
+
+@Composable
+private fun NoiseMeter(noise: Meter, marks: List<Int>) {
+    val ink = colorResource(R.color.ink)
+    val danger = colorResource(R.color.danger)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Words("Noise ${noise.value}", bold = true)
+        Canvas(Modifier.weight(1f).height(16.dp)) {
+            fun across(value: Int) = size.width * value / noise.max
+            val passed = marks.any { noise.value >= it }
+            drawRect(if (passed) danger else ink, size = Size(across(noise.value), size.height))
+            drawRect(ink, style = Stroke(1.dp.toPx()))
+            for (mark in marks) {
+                val x = across(mark)
+                drawLine(ink, Offset(x, -3.dp.toPx()), Offset(x, size.height + 3.dp.toPx()), 2.dp.toPx())
+            }
+        }
+    }
+}
+
+@Composable
+private fun News(news: List<String>) {
+    Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.CenterStart) {
+        Words(news.joinToString(" "), lines = 2)
+    }
+}
+
+/** Short lists sit at the bottom, near the thumb. Long ones scroll. */
+@Composable
+private fun Subjects(subjects: List<Subject>, onChoose: (Choice) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (subject in subjects) if (subject.isWay) WayRow(subject, onChoose) else SubjectRow(subject, onChoose)
+    }
+}
+
+/** One line for each door or window, so that the exits stay in view during a fight. */
+@Composable
+private fun WayRow(way: Subject, onChoose: (Choice) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Badge(way.label.orEmpty(), colorResource(R.color.ink))
+        Column(Modifier.weight(1f)) {
+            Words(way.title, bold = true)
+            Words(way.detail, size = 12)
+        }
+        Row(Modifier.weight(2.4f).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            way.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f)) { onChoose(choice) } }
+        }
+    }
+}
+
+@Composable
+private fun SubjectRow(subject: Subject, onChoose: (Choice) -> Unit) {
+    val danger = colorResource(R.color.danger)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            subject.label?.let { Badge(it, danger) }
+            Words(subject.title, bold = true)
+            Words(subject.detail, color = if (subject.urgent) danger else null, lines = 1)
+        }
+        if (subject.choices.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                subject.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f)) { onChoose(choice) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Badge(label: String, color: Color) {
+    Box(Modifier.size(20.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
+        Words(label, size = 12, color = colorResource(R.color.paper), bold = true)
+    }
+}
+
+@Composable
+private fun ChoiceButton(choice: Choice, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .heightIn(min = 48.dp)
+            .background(colorResource(R.color.paper_lit))
+            .border(1.dp, colorResource(R.color.ink))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Words(choice.name + choice.chance?.let { " $it%" }.orEmpty(), size = 16, bold = true, lines = 1)
+        val stamina = if (choice.stamina > 0) " · −${choice.stamina} stamina" else ""
+        Words("${turns(choice.turns)} · +${choice.noise} noise$stamina", size = 12)
+    }
+}
+
+@Composable
+private fun RaidOver(view: RaidView, onNewRaid: () -> Unit) {
+    // The button appears where the last one was, so a double tap on Leave would skip this.
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(700)
+        ready = true
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val here = view.plan.rooms.first { it.here }.name
+        val out = view.status == RaidStatus.LEFT
+        Words(if (out) "You got out." else "You died in the $here.", size = 22, bold = true)
+        val haul = view.pack.joinToString().ifEmpty { "nothing" }
+        Words("${turns(view.turn)}. ${if (out) "You carried out" else "Still in your pack"}: $haul.", lines = 4)
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).background(colorResource(R.color.ink))
+                .clickable(enabled = ready, role = Role.Button, onClick = onNewRaid),
+            contentAlignment = Alignment.Center,
+        ) { Words("New raid", size = 18, color = colorResource(R.color.paper), bold = true) }
+    }
+}
+
+private fun Meter.words() = "$value/$max"
+
+@Composable
+private fun Words(text: String, size: Int = 14, bold: Boolean = false, color: Color? = null, lines: Int = Int.MAX_VALUE) {
+    BasicText(
+        text = text,
+        style = TextStyle(
+            color = color ?: colorResource(R.color.ink),
+            fontSize = size.sp,
+            fontFamily = FontFamily.Serif,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        ),
+        maxLines = lines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}

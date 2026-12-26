@@ -1,6 +1,5 @@
 package dev.whatsleft.engine.movement
 
-import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.Rules
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.combat.isContested
@@ -51,13 +50,7 @@ fun Passage.isOpen(): Boolean = when (this) {
     is Window -> broken
 }
 
-internal fun Draft.move(action: GameAction.Move, rules: Rules): ActionCost {
-    goThrough(raid.passage(action.through), rules)
-    return when (action.pace) {
-        Pace.SNEAK -> rules.actions.sneak
-        Pace.WALK -> rules.actions.walk
-    }
-}
+internal fun Draft.move(action: GameAction.Move, rules: Rules) = goThrough(raid.passage(action.through), rules)
 
 /** Takes the survivor into the next room, or out of the building. */
 internal fun Draft.goThrough(passage: Passage, rules: Rules) {
@@ -77,26 +70,16 @@ internal fun Draft.goThrough(passage: Passage, rules: Rules) {
     startMovesAfresh(setOf(from, to), rules.enemies)
 }
 
-internal fun Draft.unlockDoor(action: GameAction.UnlockDoor, rules: Rules): ActionCost {
-    changeDoor(action.door, DoorState.UNLOCKED)
-    return rules.actions.unlockDoor
-}
+internal fun Draft.unlockDoor(action: GameAction.UnlockDoor) = changeDoor(action.door, DoorState.UNLOCKED)
 
-internal fun Draft.forceDoor(action: GameAction.ForceDoor, rules: Rules): ActionCost {
+internal fun Draft.forceDoor(action: GameAction.ForceDoor, rules: Rules) {
     changeSurvivor { it.copy(stamina = it.stamina - rules.staminaCosts.forceDoor) }
     breakOpen(action.door)
-    return rules.actions.forceDoor
 }
 
-internal fun Draft.breakWindow(action: GameAction.BreakWindow, rules: Rules): ActionCost {
-    breakOpen(action.window)
-    return rules.actions.breakWindow
-}
+internal fun Draft.breakWindow(action: GameAction.BreakWindow) = breakOpen(action.window)
 
-internal fun Draft.leave(action: GameAction.Leave, rules: Rules): ActionCost {
-    goThrough(raid.passage(action.through), rules)
-    return rules.actions.leave
-}
+internal fun Draft.leave(action: GameAction.Leave, rules: Rules) = goThrough(raid.passage(action.through), rules)
 
 /** Leaves a door or window open for good. */
 internal fun Draft.breakOpen(id: PassageId) = when (raid.passage(id)) {

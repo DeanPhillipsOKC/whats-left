@@ -1,7 +1,8 @@
 package dev.whatsleft.engine
 
-import dev.whatsleft.content.ActionCost
+import dev.whatsleft.content.ActionRules
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.SearchCost
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
@@ -18,11 +19,12 @@ internal fun searchActions(state: GameState): List<GameAction> =
         SearchState.SEARCHED_CAREFULLY -> emptyList()
     }.map(GameAction::Search)
 
-internal fun Draft.search(action: GameAction.Search, content: GameContent, random: RandomStream): ActionCost {
+internal fun Draft.search(action: GameAction.Search, content: GameContent, random: RandomStream) {
     val here = raid.room
-    val (cost, searched) = when (action.care) {
-        SearchCare.CAREFUL -> content.rules.actions.searchCarefully to SearchState.SEARCHED_CAREFULLY
-        SearchCare.FAST -> content.rules.actions.searchFast to SearchState.SEARCHED_FAST
+    val findsPercent = content.rules.actions.of(action.care).findsPercent
+    val searched = when (action.care) {
+        SearchCare.CAREFUL -> SearchState.SEARCHED_CAREFULLY
+        SearchCare.FAST -> SearchState.SEARCHED_FAST
     }
     record(GameEvent.RoomSearched(here, action.care))
     wakeSleepers { it.room == here }
@@ -30,7 +32,7 @@ internal fun Draft.search(action: GameAction.Search, content: GameContent, rando
     var pack = state.survivor.pack
     val remaining = mutableListOf<ItemStack>()
     for (stack in raid.room(here).loot) {
-        val found = (1..stack.count).count { random.nextInt(100) < cost.findsPercent }
+        val found = (1..stack.count).count { random.nextInt(100) < findsPercent }
         val slotsFree = content.rules.pack.slots - pack.sumOf { it.count * content.slotsFor(it) }
         val taken = found.coerceAtMost(slotsFree.coerceAtLeast(0) / content.slotsFor(stack))
         if (taken > 0) {
@@ -43,7 +45,11 @@ internal fun Draft.search(action: GameAction.Search, content: GameContent, rando
     }
     changeSurvivor { it.copy(pack = pack) }
     changeRoom(here) { it.copy(search = searched, loot = remaining) }
-    return ActionCost(cost.turns, cost.noise)
+}
+
+internal fun ActionRules.of(care: SearchCare): SearchCost = when (care) {
+    SearchCare.CAREFUL -> searchCarefully
+    SearchCare.FAST -> searchFast
 }
 
 private fun GameContent.slotsFor(stack: ItemStack): Int =

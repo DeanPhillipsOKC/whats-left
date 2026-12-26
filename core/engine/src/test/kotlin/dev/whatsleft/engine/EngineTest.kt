@@ -28,6 +28,8 @@ class EngineTest : RaidTest() {
         for ((room, action, cost) in expected) {
             val after = start(room, pack = key).after(action).state
             assertEquals(cost, ActionCost(after.turn, after.raid.noise), "$action")
+            assertEquals(cost, engine.cost(action), "$action")
+            assertEquals(10 - after.survivor.stamina, engine.staminaCost(action), "$action")
         }
     }
 

@@ -1,4 +1,7 @@
 <resources>
     <color name="paper">#F3ECDC</color>
     <color name="ink">#23211D</color>
+    <!-- The room you are in, and buttons. -->
+    <color name="paper_lit">#FFFBF0</color>
+    <color name="danger">#9E2A1F</color>
 </resources>

@@ -1,6 +1,5 @@
 package dev.whatsleft.engine.combat
 
-import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
@@ -54,12 +53,11 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
     }
 }
 
-internal fun Draft.strike(action: GameAction.Strike, content: GameContent, random: RandomStream): ActionCost {
+internal fun Draft.strike(action: GameAction.Strike, content: GameContent, random: RandomStream) {
     attack(action, action.enemy, content.strikeRules(state.survivor), content, random)
-    return content.rules.actions.strike
 }
 
-internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random: RandomStream): ActionCost {
+internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random: RandomStream) {
     val ammo = checkNotNull(content.loadedAmmo(state.survivor))
     attack(action, action.enemy, content.rules.combat.shoot, content, random)
     changeSurvivor { survivor ->
@@ -70,7 +68,6 @@ internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random:
         )
     }
     record(GameEvent.ItemUsed(ammo))
-    return content.rules.actions.shoot
 }
 
 private fun Draft.attack(
@@ -93,18 +90,17 @@ private fun Draft.attack(
     wakeSleepers { it.id == target }
 }
 
-internal fun Draft.shove(action: GameAction.Shove, content: GameContent, random: RandomStream): ActionCost {
+internal fun Draft.shove(action: GameAction.Shove, content: GameContent, random: RandomStream) {
     val rules = content.rules
     changeSurvivor { it.copy(stamina = it.stamina - rules.staminaCosts.shove) }
     if (roll(action, content, random)) {
         changeEnemy(action.enemy) { it.copy(staggered = true, waits = rules.combat.shove.staggersTurns) }
         record(GameEvent.EnemyStaggered(action.enemy))
     }
-    return rules.actions.shove
 }
 
 /** Failing leaves the survivor where they are. At a contested exit, it also lets one of the swarm in. */
-internal fun Draft.slipPast(action: GameAction.SlipPast, content: GameContent, random: RandomStream): ActionCost {
+internal fun Draft.slipPast(action: GameAction.SlipPast, content: GameContent, random: RandomStream) {
     val rules = content.rules
     val exit = action.through
     if (roll(action, content, random)) {
@@ -112,7 +108,6 @@ internal fun Draft.slipPast(action: GameAction.SlipPast, content: GameContent, r
     } else if (state.isContested(exit)) {
         comeIn(exit, rules, random)
     }
-    return rules.actions.slipPast
 }
 
 private fun Draft.roll(action: GameAction, content: GameContent, random: RandomStream): Boolean {

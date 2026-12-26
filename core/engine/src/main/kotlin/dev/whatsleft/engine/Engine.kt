@@ -21,6 +21,7 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
 
@@ -42,6 +43,33 @@ class Engine(private val content: GameContent) {
         return chanceOf(action, state, content)
     }
 
+    /** The turns an action takes and the noise it makes, whether or not it works. */
+    fun cost(action: GameAction): ActionCost {
+        val costs = content.rules.actions
+        return when (action) {
+            is GameAction.Move -> when (action.pace) {
+                Pace.SNEAK -> costs.sneak
+                Pace.WALK -> costs.walk
+            }
+            is GameAction.Search -> costs.of(action.care).let { ActionCost(it.turns, it.noise) }
+            is GameAction.UnlockDoor -> costs.unlockDoor
+            is GameAction.ForceDoor -> costs.forceDoor
+            is GameAction.BreakWindow -> costs.breakWindow
+            is GameAction.Leave -> costs.leave
+            is GameAction.Strike -> costs.strike
+            is GameAction.Shove -> costs.shove
+            is GameAction.Shoot -> costs.shoot
+            is GameAction.SlipPast -> costs.slipPast
+        }
+    }
+
+    /** The stamina an action takes, whether or not it works. */
+    fun staminaCost(action: GameAction): Int = when (action) {
+        is GameAction.Shove -> content.rules.staminaCosts.shove
+        is GameAction.ForceDoor -> content.rules.staminaCosts.forceDoor
+        else -> 0
+    }
+
     /**
      * What each enemy does next if the survivor stays in this room. It covers every enemy,
      * so a screen has to leave out the ones the survivor cannot see.
@@ -56,19 +84,19 @@ class Engine(private val content: GameContent) {
     fun reduce(state: GameState, action: GameAction, random: RandomStreams): Step {
         require(action in legalActions(state)) { "$action is not possible now" }
         val draft = Draft(state)
-        val cost = draft.perform(action, random)
-        draft.spend(cost, content.rules, random.combat)
+        draft.perform(action, random)
+        draft.spend(cost(action), content.rules, random.combat)
         return Step(draft.state, draft.events)
     }
 
-    private fun Draft.perform(action: GameAction, random: RandomStreams): ActionCost {
+    private fun Draft.perform(action: GameAction, random: RandomStreams) {
         val rules = content.rules
-        return when (action) {
+        when (action) {
             is GameAction.Move -> move(action, rules)
             is GameAction.Search -> search(action, content, random.loot)
-            is GameAction.UnlockDoor -> unlockDoor(action, rules)
+            is GameAction.UnlockDoor -> unlockDoor(action)
             is GameAction.ForceDoor -> forceDoor(action, rules)
-            is GameAction.BreakWindow -> breakWindow(action, rules)
+            is GameAction.BreakWindow -> breakWindow(action)
             is GameAction.Leave -> leave(action, rules)
             is GameAction.Strike -> strike(action, content, random.combat)
             is GameAction.Shove -> shove(action, content, random.combat)
