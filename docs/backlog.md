@@ -18,6 +18,7 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 | W-10 | Ink style study | 2 | 4 | W-09 | Todo |
 | W-11 | Raid playtest and tuning | 2 | 5 | W-07, W-08, W-09 | Todo |
 | W-12 | Choose what to carry when the pack is full | 2 | 3 | W-05 | Todo |
+| W-13 | Try structured output on the phone | 2 | 3 | W-02 | Todo |
 
 ## Done when
 
@@ -76,3 +77,8 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 ### W-12 Choose what to carry when the pack is full
 - The survivor can drop an item, and take one that an earlier search left behind.
 - An item is never lost or in two places.
+
+### W-13 Try structured output on the phone
+- The probe asks for an `EncounterDraft` 20 times and records speed, errors and how many replies are complete. The build tools and the type are already in the probe.
+- The report includes the replies themselves, so Dean can judge the writing.
+- `Needs Dean`: he runs it and pastes the results into `docs/m0-results.md`.

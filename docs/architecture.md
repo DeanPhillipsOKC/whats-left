@@ -191,6 +191,7 @@ flowchart TD
 | Storage | Room | Local, inspectable, supports upgrades between versions |
 | Data files | kotlinx.serialization JSON | Agents can edit and validate presets as text |
 | AI | `com.google.mlkit:genai-prompt:1.0.0` | Runs on the phone, with no model file to ship |
+| AI build tools | `com.google.mlkit:genai-schema-compiler:1.0.0` and KSP 2.3.16 | Structured output needs them to turn Kotlin types into a reply format |
 | Android version | Minimum API 36 | One target phone; lower it only for a store release |
 | Wiring | Constructors, by hand, in `:app` | Nothing hidden for an agent to trace |
 
