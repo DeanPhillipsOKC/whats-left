@@ -3,7 +3,7 @@ package dev.whatsleft.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Everything that is true right now. Only `reduce` in :core:engine makes a new one. */
+/** Everything that is true right now. Only `reduce` in :core:engine changes it. */
 @Serializable
 data class GameState(
     val turn: Int,

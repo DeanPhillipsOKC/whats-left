@@ -19,7 +19,7 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 | W-11 | Raid playtest and tuning | 2 | 5 | W-07, W-08, W-09 | Todo |
 | W-12 | Choose what to carry when the pack is full | 2 | 3 | W-05 | Todo |
 | W-13 | Try structured output on the phone | 2 | 3 | W-02 | Todo |
-| W-14 | Start a raid in a new building | 2 | 5 | W-06, W-07 | Todo |
+| W-14 | Start a raid in a new building | 2 | 5 | W-06, W-07 | Done |
 
 ## Done when
 

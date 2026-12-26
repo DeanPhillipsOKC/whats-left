@@ -72,6 +72,10 @@ internal fun validateRooms(rooms: List<RoomType>, items: List<ItemType>): List<C
         each(rooms) { room ->
             id(room.id.value, "room", seenRooms)
             name(room.name)
+            at("threatWeights") {
+                range("shambler", room.threatWeights.shambler, 0..100)
+                range("sleeper", room.threatWeights.sleeper, 0..100)
+            }
             span("finds", room.finds, 0..MOST_FINDS)
             if (room.key != null && ItemTag.KEY !in itemsById[room.key]?.tags.orEmpty()) {
                 problem("key", "no key has the id \"${room.key.value}\"")
@@ -98,6 +102,7 @@ private const val MOST_FINDS = 10
 internal fun validateBuildings(buildings: List<BuildingType>, rooms: List<RoomType>): List<ContentProblem> =
     Checker(BUILDINGS_FILE).apply {
         val roomIds = rooms.map { it.id }.toSet()
+        val threatRooms = rooms.filter { it.threatWeights.shambler + it.threatWeights.sleeper > 0 }.map { it.id }.toSet()
         val seen = mutableSetOf<String>()
         fun room(field: String, id: RoomTypeId) {
             if (id !in roomIds) problem(field, "no room has the id \"${id.value}\"")
@@ -109,6 +114,11 @@ internal fun validateBuildings(buildings: List<BuildingType>, rooms: List<RoomTy
             span("width", building.width, FOOTPRINT)
             span("height", building.height, FOOTPRINT)
             span("rooms", building.rooms, 1..MOST_ROOMS)
+            span("threats", building.threats, 0..MOST_THREATS)
+            // Only these rooms are in every building of this type.
+            if (building.threats.max > 0 && building.always.none { it in threatRooms }) {
+                problem("threats.max", "is above 0, but no room in always lets the dead start there")
+            }
 
             val fixed = 1 + building.always.size
             if (building.rooms.min in 1..<fixed) {
@@ -147,6 +157,7 @@ internal fun validateBuildings(buildings: List<BuildingType>, rooms: List<RoomTy
     }.problems
 
 private const val MOST_ROOMS = 20
+private const val MOST_THREATS = 20
 private val FOOTPRINT = 2..30
 
 /** The ranges catch typing slips and impossible values. They leave plenty of room for tuning. */

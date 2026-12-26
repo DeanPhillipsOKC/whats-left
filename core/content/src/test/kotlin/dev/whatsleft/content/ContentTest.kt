@@ -174,6 +174,17 @@ class ContentTest {
     }
 
     @Test
+    fun `the dead need a room to start in`() {
+        val noThreats = files.getValue("rooms.json").replace(Regex(""""threatWeights": \{[^}]*}"""), NO_THREATS)
+        val problems = problemsIn(mapOf("rooms.json" to noThreats))
+        assertEquals(List(3) { "buildings.json" to "[$it].threats.max" }, problems.map { it.file to it.field })
+
+        // An empty building needs nowhere for them.
+        val empty = files.getValue("buildings.json").replace(Regex(""""threats": \{[^}]*}"""), """"threats": { "min": 0, "max": 0 }""")
+        loadContent { (files + mapOf("rooms.json" to noThreats, "buildings.json" to empty)).getValue(it) }
+    }
+
+    @Test
     fun `mistakes in several files are reported together`() {
         val problems = problemsIn(
             mapOf(
@@ -204,5 +215,9 @@ class ContentTest {
             is JsonArray -> JsonArray(mapIndexed { i, v -> if (i == step) v.with(path.drop(1), value) else v })
             is JsonPrimitive -> error("No $step in $this")
         }
+    }
+
+    private companion object {
+        const val NO_THREATS = """"threatWeights": { "shambler": 0, "sleeper": 0 }"""
     }
 }

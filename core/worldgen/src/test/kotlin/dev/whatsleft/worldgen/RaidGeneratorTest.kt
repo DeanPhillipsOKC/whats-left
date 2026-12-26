@@ -1,0 +1,108 @@
+package dev.whatsleft.worldgen
+
+import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.Engine
+import dev.whatsleft.model.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+class RaidGeneratorTest {
+    private val content = loadContent()
+    private val generator = RaidGenerator(content)
+    private val engine = Engine(content)
+
+    /** Every type of building for each of 10,000 seeds. */
+    private fun forEveryRaid(check: (state: GameState, name: String) -> Unit) {
+        for (type in content.buildings.keys) {
+            for (seed in 1L..10_000L) check(generator.start(seed, type).state, "${type.value} from seed $seed")
+        }
+    }
+
+    private fun Raid.entry() = building.passages.first { it.id == building.frontDoor }.from
+
+    @Test
+    fun `every raid starts with a legal action`() = forEveryRaid { state, name ->
+        val actions = engine.legalActions(state)
+        assertTrue(GameAction.Search(SearchCare.CAREFUL) in actions, name)
+        // The way in is also a way straight back out.
+        assertTrue(GameAction.Leave(state.raid.building.frontDoor) in actions, name)
+    }
+
+    @Test
+    fun `the survivor starts fresh behind the front door`() = forEveryRaid { state, name ->
+        val raid = state.raid
+        assertEquals(raid.entry(), raid.room, name)
+        assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id }, name)
+        val rules = content.rules.survivor
+        assertEquals(listOf(rules.health, rules.stamina), listOf(state.survivor.health, state.survivor.stamina), name)
+        assertEquals(listOf(0, 0), listOf(state.turn, raid.noise), name)
+        assertEquals(RaidStatus.ACTIVE, raid.status, name)
+    }
+
+    @Test
+    fun `the dead follow the content and stay out of the entry`() = forEveryRaid { state, name ->
+        val raid = state.raid
+        val threats = content.buildings.getValue(raid.building.type).threats
+        assertTrue(raid.enemies.size in threats.min..threats.max, name)
+        assertEquals(raid.enemies.size, raid.enemies.map { it.id }.toSet().size, name)
+        assertTrue(raid.enemies.all { it.id.value < raid.nextEnemy.value }, name)
+        for (enemy in raid.enemies) {
+            assertNotEquals(raid.entry(), enemy.room, name)
+            val room = raid.building.rooms.first { it.id == enemy.room }
+            val weights = content.rooms.getValue(room.type).threatWeights
+            val rules = content.rules.enemies
+            val (weight, stats) = when (enemy.kind) {
+                EnemyKind.SHAMBLER -> weights.shambler to rules.shambler
+                EnemyKind.SLEEPER -> weights.sleeper to rules.sleeper
+                EnemyKind.RUNNER -> error("A runner in $name")
+            }
+            assertTrue(weight > 0, name)
+            assertEquals(enemy.kind != EnemyKind.SLEEPER, enemy.awake, name)
+            assertEquals(stats.health to stats.turnsPerMove, enemy.health to enemy.waits, name)
+        }
+    }
+
+    @Test
+    fun `every threat count, kind and room turns up`() {
+        for ((id, type) in content.buildings) {
+            val raids = (1L..1_000L).map { generator.start(it, id).state.raid }
+            assertEquals((type.threats.min..type.threats.max).toSet(), raids.map { it.enemies.size }.toSet())
+            val starts = raids.flatMap { raid ->
+                raid.enemies.map { enemy -> raid.building.rooms.first { it.id == enemy.room }.type to enemy.kind }
+            }
+            val rooms = (type.always + type.sometimes.map { it.room }).toSet()
+            val expected = rooms.flatMap { room ->
+                val weights = content.rooms.getValue(room).threatWeights
+                listOf(EnemyKind.SHAMBLER to weights.shambler, EnemyKind.SLEEPER to weights.sleeper)
+                    .filter { it.second > 0 }.map { room to it.first }
+            }
+            assertEquals(expected.toSet(), starts.toSet())
+        }
+    }
+
+    @Test
+    fun `the same seed gives the same raid`() {
+        for (type in content.buildings.keys) {
+            for (seed in 1L..500L) assertEquals(generator.start(seed, type), generator.start(seed, type))
+            assertNotEquals(generator.start(1, type), generator.start(2, type))
+        }
+    }
+
+    @Test
+    fun `placing the dead never changes the building or its loot`() {
+        for (type in content.buildings.keys) {
+            for (seed in 1L..500L) {
+                val random = RandomStreams.fromSeed(seed)
+                val alone = BuildingGenerator(content).generate(BuildingId(1), type, random)
+                val raid = generator.start(seed, type)
+                assertEquals(alone, raid.state.raid.building.copy(rooms = raid.state.raid.building.rooms.map { it.copy(seen = false) }))
+                // The snapshot carries on where setting up stopped.
+                val used = random.positions()
+                assertEquals(used.city to used.loot, raid.random.city to raid.random.loot)
+                assertNotEquals(used.combat, raid.random.combat)
+            }
+        }
+    }
+}

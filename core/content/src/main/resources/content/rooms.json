@@ -2,6 +2,7 @@
   {
     "id": "room.entry_hall",
     "name": "Entry hall",
+    "threatWeights": { "shambler": 1, "sleeper": 1 },
     "finds": { "min": 0, "max": 1 },
     "loot": [
       { "item": "item.baseball_bat", "weight": 2 },
@@ -12,6 +13,7 @@
   {
     "id": "room.living_room",
     "name": "Living room",
+    "threatWeights": { "shambler": 2, "sleeper": 3 },
     "finds": { "min": 0, "max": 2 },
     "loot": [
       { "item": "item.crackers", "weight": 3 },
@@ -23,6 +25,7 @@
   {
     "id": "room.kitchen",
     "name": "Kitchen",
+    "threatWeights": { "shambler": 2, "sleeper": 2 },
     "finds": { "min": 1, "max": 3 },
     "loot": [
       { "item": "item.canned_beans", "weight": 4 },
@@ -36,6 +39,7 @@
   {
     "id": "room.bedroom",
     "name": "Bedroom",
+    "threatWeights": { "shambler": 1, "sleeper": 4 },
     "finds": { "min": 0, "max": 2 },
     "loot": [
       { "item": "item.painkillers", "weight": 2 },
@@ -48,6 +52,7 @@
   {
     "id": "room.bathroom",
     "name": "Bathroom",
+    "threatWeights": { "shambler": 1, "sleeper": 2 },
     "finds": { "min": 0, "max": 2 },
     "loot": [
       { "item": "item.bandage", "weight": 4 },
@@ -60,6 +65,7 @@
     "id": "room.office",
     "name": "Office",
     "key": "item.office_key",
+    "threatWeights": { "shambler": 1, "sleeper": 3 },
     "finds": { "min": 0, "max": 2 },
     "loot": [
       { "item": "item.crackers", "weight": 2 },
@@ -71,6 +77,7 @@
   {
     "id": "room.break_room",
     "name": "Break room",
+    "threatWeights": { "shambler": 1, "sleeper": 3 },
     "finds": { "min": 1, "max": 2 },
     "loot": [
       { "item": "item.crackers", "weight": 3 },
@@ -83,6 +90,7 @@
     "id": "room.storeroom",
     "name": "Storeroom",
     "key": "item.storeroom_key",
+    "threatWeights": { "shambler": 1, "sleeper": 3 },
     "finds": { "min": 1, "max": 3 },
     "loot": [
       { "item": "item.canned_beans", "weight": 3 },
@@ -97,6 +105,7 @@
     "id": "room.stairwell",
     "name": "Stairwell",
     "key": "item.stairwell_key",
+    "threatWeights": { "shambler": 2, "sleeper": 1 },
     "finds": { "min": 0, "max": 1 },
     "loot": [
       { "item": "item.fire_axe", "weight": 2 },
@@ -107,6 +116,7 @@
   {
     "id": "room.shop_floor",
     "name": "Shop floor",
+    "threatWeights": { "shambler": 3, "sleeper": 1 },
     "finds": { "min": 1, "max": 3 },
     "loot": [
       { "item": "item.jerky", "weight": 3 },
@@ -119,6 +129,7 @@
   {
     "id": "room.pharmacy_counter",
     "name": "Pharmacy counter",
+    "threatWeights": { "shambler": 2, "sleeper": 2 },
     "finds": { "min": 1, "max": 3 },
     "loot": [
       { "item": "item.antibiotics", "weight": 2 },
@@ -131,6 +142,7 @@
   {
     "id": "room.workshop",
     "name": "Workshop",
+    "threatWeights": { "shambler": 2, "sleeper": 2 },
     "finds": { "min": 1, "max": 3 },
     "loot": [
       { "item": "item.hammer", "weight": 3 },

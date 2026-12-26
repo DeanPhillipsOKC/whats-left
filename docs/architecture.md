@@ -109,7 +109,7 @@ Each enemy shows its next move, and each choice shows its odds before you commit
 
 ### The horde
 
-Each city block has a horde level from 0 to 10. At dawn, a quarter of each block’s level (rounded down) moves to whichever neighbor was loudest the day before, and one new point enters at the map edge. If every neighbor was silent, the block keeps its level. A building’s threat count is its base plus half the block’s level. The city is lost when the average level reaches 8.
+Each city block has a horde level from 0 to 10. At dawn, a quarter of each block’s level (rounded down) moves to whichever neighbor was loudest the day before, and one new point enters at the map edge. If every neighbor was silent, the block keeps its level. A building’s threat count is its base (1 to 4, by building type) plus half the block’s level. The city is lost when the average level reaches 8.
 
 ### What survives a death
 
@@ -183,7 +183,7 @@ flowchart TD
   sim[":tools:simulator<br/>bots play 10,000 raids"] --> core
   subgraph core["Core: pure Kotlin, no Android imports"]
     engine[":core:engine<br/>every change to the game"]
-    worldgen[":core:worldgen<br/>seed to streets, floor plans, loot"]
+    worldgen[":core:worldgen<br/>seed to streets, floor plans, loot, threats"]
     director[":core:director<br/>facts, requests, checks, templates"]
     content[":core:content<br/>presets"]
     model[":core:model<br/>shared types, ids, interfaces"]

@@ -18,12 +18,18 @@ class GameContent internal constructor(
 data class RoomType(
     val id: RoomTypeId,
     val name: String,
+    /** How likely the dead are to start here. Nothing ever starts in a building's entry. */
+    val threatWeights: ThreatWeights,
     /** How many items a room of this type starts with. */
     val finds: Span,
     val loot: List<LootChance>,
     /** Opens this room when it is locked. A room without one is never locked. */
     val key: ItemTypeId? = null,
 )
+
+/** Compared across every room of a building. A 0 means that kind never starts in this one. */
+@Serializable
+data class ThreatWeights(val shambler: Int, val sleeper: Int)
 
 /** Any whole number from [min] to [max], both included. */
 @Serializable
@@ -37,6 +43,8 @@ data class BuildingType(
     val width: Span,
     val height: Span,
     val rooms: Span,
+    /** How many of the dead are inside before the horde adds any. */
+    val threats: Span,
     /** No room is narrower or shorter than this. */
     val smallestSide: Int,
     /** The room behind the front door. */
