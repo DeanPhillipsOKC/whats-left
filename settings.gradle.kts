@@ -28,5 +28,6 @@ include(
     ":core:worldgen",
     ":platform:nano",
     ":platform:storage",
+    ":tools:probe",
     ":tools:simulator",
 )
