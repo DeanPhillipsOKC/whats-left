@@ -28,6 +28,10 @@ value class EnemyId(val value: Int)
 
 @Serializable
 @JvmInline
+value class BuildingTypeId(val value: String)
+
+@Serializable
+@JvmInline
 value class RoomTypeId(val value: String)
 
 @Serializable

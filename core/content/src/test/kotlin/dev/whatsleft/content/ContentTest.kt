@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 class ContentTest {
-    private val files = listOf("rules.json", "rooms.json", "items.json").associateWith { file ->
+    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json").associateWith { file ->
         checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() }
     }
 
@@ -38,6 +38,7 @@ class ContentTest {
         val content = loadContent()
         assertEquals(12, content.rooms.size)
         assertEquals(30, content.items.size)
+        assertEquals(3, content.buildings.size)
     }
 
     @Test
@@ -62,7 +63,8 @@ class ContentTest {
             "items.json", "[4].id", "duplicate id \"item.water_bottle\"",
         )
         assertOnly(
-            problemsAfter("rooms.json", "\"room.living_room\"", "\"room.entry_hall\""),
+            problemsAfter("rooms.json", "\"room.living_room\"", "\"room.entry_hall\"")
+                .filter { it.file == "rooms.json" },
             "rooms.json", "[1].id", "duplicate id \"room.entry_hall\"",
         )
         assertOnly(
@@ -75,7 +77,7 @@ class ContentTest {
     @Test
     fun `every number has a range`() {
         var checked = 0
-        for (file in listOf("rules.json", "rooms.json")) {
+        for (file in listOf("rules.json", "rooms.json", "buildings.json")) {
             val root = Json.parseToJsonElement(files.getValue(file))
             for (path in numberPaths(root)) {
                 val field = path.joinToString("") { if (it is Int) "[$it]" else ".$it" }.removePrefix(".")
@@ -115,8 +117,44 @@ class ContentTest {
             "rooms.json", "[0].loot[0].item", "never random loot",
         )
         assertOnly(
-            problemsAfter("items.json", "\"item.office_key\"", "\"Office Key\""),
+            problemsAfter("items.json", "\"item.office_key\"", "\"Office Key\"").filter { it.file == "items.json" },
             "items.json", "[27].id", "not a valid id",
+        )
+    }
+
+    @Test
+    fun `every key opens a kind of room`() {
+        val content = loadContent()
+        val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }
+        assertEquals(keys.toSet(), content.rooms.values.mapNotNull { it.key }.toSet())
+    }
+
+    @Test
+    fun `bad buildings are named`() {
+        assertOnly(
+            problemsAfter("rooms.json", "item.office_key", "item.crackers"),
+            "rooms.json", "[5].key", "no key has the id \"item.crackers\"",
+        )
+        assertOnly(
+            problemsAfter("buildings.json", "\"entry\": \"room.entry_hall\"", "\"entry\": \"room.hall\""),
+            "buildings.json", "[0].entry", "no room has the id \"room.hall\"",
+        )
+        assertOnly(
+            problemsAfter("buildings.json", "\"min\": 5, \"max\": 7", "\"min\": 4, \"max\": 7"),
+            "buildings.json", "[0].rooms.min", "need 5",
+        )
+        assertOnly(
+            problemsIn(
+                mapOf(
+                    "buildings.json" to files.getValue("buildings.json")
+                        .replaceFirst(Regex("""\{ "room": "room.bedroom".*\s+.*\s+\{ "room": "room.storeroom".*"""), ""),
+                ),
+            ),
+            "buildings.json", "[0].sometimes", "has 1 rooms, but rooms.max leaves 2 to fill",
+        )
+        assertOnly(
+            problemsAfter("buildings.json", "\"min\": 5, \"max\": 7", "\"min\": 5, \"max\": 8"),
+            "buildings.json", "[0].rooms.max", "56 squares, but this many rooms needs 64",
         )
     }
 

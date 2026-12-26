@@ -30,6 +30,9 @@ class EngineTest {
     private val bracedDoor = PassageId(3)
     private val window = PassageId(5)
 
+    /** The rules do not care where a door sits in its wall. */
+    private val spot = WallSpot(0, 0, Side.TOP)
+
     private fun start(
         room: Int = 0,
         noise: Int = 0,
@@ -44,17 +47,19 @@ class EngineTest {
         raid = Raid(
             building = Building(
                 BuildingId(1),
+                BuildingTypeId("building.house"),
                 rooms = listOf("entry_hall", "living_room", "office", "kitchen", "storeroom").mapIndexed { i, type ->
-                    Room(RoomId(i), RoomTypeId("room.$type"), seen = i == room, SearchState.UNTOUCHED, loot)
+                    Room(RoomId(i), RoomTypeId("room.$type"), seen = i == room, SearchState.UNTOUCHED, loot, Area(i, 0, 1, 1))
                 },
                 passages = listOf(
-                    Door(frontDoor, RoomId(0), null, DoorState.UNLOCKED, key = null),
-                    Door(hallDoor, RoomId(0), RoomId(1), DoorState.UNLOCKED, key = null),
-                    Door(lockedDoor, RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey),
-                    Door(bracedDoor, RoomId(2), RoomId(4), DoorState.BRACED, key = null),
-                    Door(PassageId(4), RoomId(1), RoomId(3), DoorState.UNLOCKED, key = null),
-                    Window(window, RoomId(4), null, broken = false),
+                    Door(frontDoor, RoomId(0), null, DoorState.UNLOCKED, key = null, spot),
+                    Door(hallDoor, RoomId(0), RoomId(1), DoorState.UNLOCKED, key = null, spot),
+                    Door(lockedDoor, RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey, spot),
+                    Door(bracedDoor, RoomId(2), RoomId(4), DoorState.BRACED, key = null, spot),
+                    Door(PassageId(4), RoomId(1), RoomId(3), DoorState.UNLOCKED, key = null, spot),
+                    Window(window, RoomId(4), null, broken = false, spot),
                 ),
+                frontDoor = frontDoor,
             ),
             room = RoomId(room),
             noise = noise,

@@ -1,5 +1,7 @@
 package dev.whatsleft.content
 
+import dev.whatsleft.model.RoomTypeId
+
 /** Collects the problems in one file. [at] moves into a field for the length of its block. */
 private class Checker(private val file: String) {
     val problems = mutableListOf<ContentProblem>()
@@ -23,6 +25,12 @@ private class Checker(private val file: String) {
         if (value !in allowed) {
             problem(field, "$value is out of range, expected ${allowed.first} to ${allowed.last}")
         }
+    }
+
+    /** Checks both ends. The upper end has to be at least the lower one. */
+    fun span(field: String, span: Span, allowed: IntRange) = at(field) {
+        range("min", span.min, allowed)
+        range("max", span.max, span.min.coerceIn(allowed)..allowed.last)
     }
 
     /** Checks an id's form, and that no earlier entry in the file has it. */
@@ -56,9 +64,9 @@ internal fun validateRooms(rooms: List<RoomType>, items: List<ItemType>): List<C
         each(rooms) { room ->
             id(room.id.value, "room", seenRooms)
             name(room.name)
-            at("finds") {
-                range("min", room.finds.min, 0..MOST_FINDS)
-                range("max", room.finds.max, room.finds.min.coerceIn(0, MOST_FINDS)..MOST_FINDS)
+            span("finds", room.finds, 0..MOST_FINDS)
+            if (room.key != null && ItemTag.KEY !in itemsById[room.key]?.tags.orEmpty()) {
+                problem("key", "no key has the id \"${room.key.value}\"")
             }
             if (room.finds.max > 0 && room.loot.isEmpty()) problem("loot", "is empty, but finds.max is above 0")
             val seenLoot = mutableSetOf<String>()
@@ -78,6 +86,60 @@ internal fun validateRooms(rooms: List<RoomType>, items: List<ItemType>): List<C
     }.problems
 
 private const val MOST_FINDS = 10
+
+internal fun validateBuildings(buildings: List<BuildingType>, rooms: List<RoomType>): List<ContentProblem> =
+    Checker(BUILDINGS_FILE).apply {
+        val roomIds = rooms.map { it.id }.toSet()
+        val seen = mutableSetOf<String>()
+        fun room(field: String, id: RoomTypeId) {
+            if (id !in roomIds) problem(field, "no room has the id \"${id.value}\"")
+        }
+        each(buildings) { building ->
+            id(building.id.value, "building", seen)
+            name(building.name)
+            range("smallestSide", building.smallestSide, 1..5)
+            span("width", building.width, FOOTPRINT)
+            span("height", building.height, FOOTPRINT)
+            span("rooms", building.rooms, 1..MOST_ROOMS)
+
+            val fixed = 1 + building.always.size
+            if (building.rooms.min in 1..<fixed) {
+                problem("rooms.min", "${building.rooms.min} rooms cannot hold the entry and always, which need $fixed")
+            }
+            val toFill = building.rooms.max - fixed
+            if (building.rooms.max <= MOST_ROOMS && building.sometimes.size < toFill) {
+                problem("sometimes", "has ${building.sometimes.size} rooms, but rooms.max leaves $toFill to fill")
+            }
+            // A room can be split while one side fits two of the smallest. When none can, each covers at most
+            // this square, so a footprint larger than all of them together always has a room left to split.
+            val unsplittable = 2 * building.smallestSide.coerceIn(1, 5) - 1
+            val smallest = building.width.min.coerceIn(FOOTPRINT) * building.height.min.coerceIn(FOOTPRINT)
+            val needed = unsplittable * unsplittable * (building.rooms.max.coerceIn(1, MOST_ROOMS) - 1) + 1
+            if (smallest < needed) {
+                problem("rooms.max", "the smallest footprint has $smallest squares, but this many rooms needs $needed")
+            }
+
+            room("entry", building.entry)
+            at("always") { building.always.forEachIndexed { index, id -> room("[$index]", id) } }
+            at("sometimes") {
+                each(building.sometimes) {
+                    room("room", it.room)
+                    range("weight", it.weight, 1..100)
+                }
+            }
+            at("chances") {
+                val chances = building.chances
+                range("extraDoorPercent", chances.extraDoorPercent, 0..100)
+                range("bracedPercent", chances.bracedPercent, 0..100)
+                range("lockedPercent", chances.lockedPercent, 0..100)
+                range("windowPercent", chances.windowPercent, 0..100)
+                range("backDoorPercent", chances.backDoorPercent, 0..100)
+            }
+        }
+    }.problems
+
+private const val MOST_ROOMS = 20
+private val FOOTPRINT = 2..30
 
 /** The ranges catch typing slips and impossible values. They leave plenty of room for tuning. */
 internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_FILE).apply {

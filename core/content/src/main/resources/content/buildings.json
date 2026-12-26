@@ -1,0 +1,70 @@
+[
+  {
+    "id": "building.house",
+    "name": "House",
+    "width": { "min": 7, "max": 8 },
+    "height": { "min": 8, "max": 9 },
+    "rooms": { "min": 5, "max": 7 },
+    "smallestSide": 2,
+    "entry": "room.entry_hall",
+    "always": ["room.living_room", "room.kitchen", "room.bedroom", "room.bathroom"],
+    "sometimes": [
+      { "room": "room.bedroom", "weight": 3 },
+      { "room": "room.office", "weight": 2 },
+      { "room": "room.storeroom", "weight": 2 },
+      { "room": "room.bathroom", "weight": 1 }
+    ],
+    "chances": {
+      "extraDoorPercent": 25,
+      "bracedPercent": 30,
+      "lockedPercent": 60,
+      "windowPercent": 40,
+      "backDoorPercent": 60
+    }
+  },
+  {
+    "id": "building.pharmacy",
+    "name": "Pharmacy",
+    "width": { "min": 7, "max": 8 },
+    "height": { "min": 8, "max": 10 },
+    "rooms": { "min": 5, "max": 7 },
+    "smallestSide": 2,
+    "entry": "room.shop_floor",
+    "always": ["room.pharmacy_counter", "room.storeroom", "room.stairwell"],
+    "sometimes": [
+      { "room": "room.office", "weight": 3 },
+      { "room": "room.break_room", "weight": 3 },
+      { "room": "room.bathroom", "weight": 2 }
+    ],
+    "chances": {
+      "extraDoorPercent": 25,
+      "bracedPercent": 40,
+      "lockedPercent": 60,
+      "windowPercent": 25,
+      "backDoorPercent": 70
+    }
+  },
+  {
+    "id": "building.hardware_store",
+    "name": "Hardware store",
+    "width": { "min": 7, "max": 8 },
+    "height": { "min": 8, "max": 10 },
+    "rooms": { "min": 5, "max": 7 },
+    "smallestSide": 2,
+    "entry": "room.shop_floor",
+    "always": ["room.workshop", "room.storeroom"],
+    "sometimes": [
+      { "room": "room.office", "weight": 3 },
+      { "room": "room.break_room", "weight": 3 },
+      { "room": "room.bathroom", "weight": 2 },
+      { "room": "room.stairwell", "weight": 1 }
+    ],
+    "chances": {
+      "extraDoorPercent": 25,
+      "bracedPercent": 40,
+      "lockedPercent": 60,
+      "windowPercent": 25,
+      "backDoorPercent": 70
+    }
+  }
+]

@@ -12,12 +12,15 @@ class SavedGameTest {
     private val bandage = ItemTypeId("item.bandage")
     private val officeKey = ItemTypeId("item.office_key")
 
+    private val spots = List(5) { WallSpot(x = it, y = 0, Side.entries[it % 4]) }
+
     private val state = GameState(
         turn = 12,
         survivor = Survivor(SurvivorId(1), "Mara", health = 8, stamina = 6, pack = listOf(ItemStack(bandage, 2))),
         raid = Raid(
             building = Building(
                 id = BuildingId(4),
+                type = BuildingTypeId("building.house"),
                 rooms = SearchState.entries.mapIndexed { index, search ->
                     Room(
                         id = RoomId(index),
@@ -25,15 +28,17 @@ class SavedGameTest {
                         seen = index != 2,
                         search = search,
                         loot = if (index == 1) listOf(ItemStack(officeKey, 1)) else emptyList(),
+                        area = Area(x = index * 2, y = 0, width = 2, height = 3),
                     )
                 },
                 passages = listOf(
-                    Door(PassageId(0), RoomId(0), null, DoorState.UNLOCKED, key = null),
-                    Door(PassageId(1), RoomId(0), RoomId(1), DoorState.BROKEN, key = null),
-                    Door(PassageId(2), RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey),
-                    Door(PassageId(3), RoomId(2), RoomId(0), DoorState.BRACED, key = null),
-                    Window(PassageId(4), RoomId(2), null, broken = false),
+                    Door(PassageId(0), RoomId(0), null, DoorState.UNLOCKED, key = null, spots[0]),
+                    Door(PassageId(1), RoomId(0), RoomId(1), DoorState.BROKEN, key = null, spots[1]),
+                    Door(PassageId(2), RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey, spots[2]),
+                    Door(PassageId(3), RoomId(2), RoomId(0), DoorState.BRACED, key = null, spots[3]),
+                    Window(PassageId(4), RoomId(2), null, broken = false, spots[4]),
                 ),
+                frontDoor = PassageId(0),
             ),
             room = RoomId(1),
             noise = 31,

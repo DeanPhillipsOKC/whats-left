@@ -14,6 +14,7 @@ class ContentException(val problems: List<ContentProblem>) :
 internal const val RULES_FILE = "rules.json"
 internal const val ROOMS_FILE = "rooms.json"
 internal const val ITEMS_FILE = "items.json"
+internal const val BUILDINGS_FILE = "buildings.json"
 
 /** Loads the content shipped with the game. Throws [ContentException] listing every mistake found. */
 fun loadContent(): GameContent = loadContent(::readShipped)
@@ -24,14 +25,23 @@ fun loadContent(read: (file: String) -> String): GameContent {
     val rules = parse<Rules>(RULES_FILE, read, problems)
     val rooms = parse<List<RoomType>>(ROOMS_FILE, read, problems)
     val items = parse<List<ItemType>>(ITEMS_FILE, read, problems)
+    val buildings = parse<List<BuildingType>>(BUILDINGS_FILE, read, problems)
 
     if (rules != null) problems += validateRules(rules)
     if (items != null) problems += validateItems(items)
     // Without the item list, every reference to an item would look broken.
     if (rooms != null && items != null) problems += validateRooms(rooms, items)
+    if (buildings != null && rooms != null) problems += validateBuildings(buildings, rooms)
 
-    if (rules == null || rooms == null || items == null || problems.isNotEmpty()) throw ContentException(problems)
-    return GameContent(rules, rooms.associateBy { it.id }, items.associateBy { it.id })
+    if (rules == null || rooms == null || items == null || buildings == null || problems.isNotEmpty()) {
+        throw ContentException(problems)
+    }
+    return GameContent(
+        rules,
+        rooms.associateBy { it.id },
+        items.associateBy { it.id },
+        buildings.associateBy { it.id },
+    )
 }
 
 private inline fun <reified T> parse(

@@ -1,5 +1,6 @@
 package dev.whatsleft.content
 
+import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RoomTypeId
 import kotlinx.serialization.SerialName
@@ -10,6 +11,7 @@ class GameContent internal constructor(
     val rules: Rules,
     val rooms: Map<RoomTypeId, RoomType>,
     val items: Map<ItemTypeId, ItemType>,
+    val buildings: Map<BuildingTypeId, BuildingType>,
 )
 
 @Serializable
@@ -17,12 +19,50 @@ data class RoomType(
     val id: RoomTypeId,
     val name: String,
     /** How many items a room of this type starts with. */
-    val finds: Finds,
+    val finds: Span,
     val loot: List<LootChance>,
+    /** Opens this room when it is locked. A room without one is never locked. */
+    val key: ItemTypeId? = null,
+)
+
+/** Any whole number from [min] to [max], both included. */
+@Serializable
+data class Span(val min: Int, val max: Int)
+
+/** How to lay out one kind of building. Sizes are in map squares. */
+@Serializable
+data class BuildingType(
+    val id: BuildingTypeId,
+    val name: String,
+    val width: Span,
+    val height: Span,
+    val rooms: Span,
+    /** No room is narrower or shorter than this. */
+    val smallestSide: Int,
+    /** The room behind the front door. */
+    val entry: RoomTypeId,
+    /** One of each, besides the entry. */
+    val always: List<RoomTypeId>,
+    /** Fills whatever rooms are left. Each entry is used at most once. */
+    val sometimes: List<RoomChance>,
+    val chances: BuildingChances,
 )
 
 @Serializable
-data class Finds(val min: Int, val max: Int)
+data class RoomChance(val room: RoomTypeId, val weight: Int)
+
+@Serializable
+data class BuildingChances(
+    /** For each pair of neighboring rooms that does not need a door between them. */
+    val extraDoorPercent: Int,
+    /** For each of those extra doors, so a braced door never cuts off a room. */
+    val bracedPercent: Int,
+    /** For each kind of room that has a key. */
+    val lockedPercent: Int,
+    /** For each outside wall of each room. */
+    val windowPercent: Int,
+    val backDoorPercent: Int,
+)
 
 /** An item with twice the [weight] of another turns up twice as often. */
 @Serializable

@@ -61,9 +61,28 @@ enum class RaidStatus {
 @Serializable
 data class Building(
     val id: BuildingId,
+    val type: BuildingTypeId,
     val rooms: List<Room>,
     val passages: List<Passage>,
+    /** The way in. A raid starts in the room behind it. */
+    val frontDoor: PassageId,
 )
+
+/** A rectangle of map squares. [x] grows to the right and [y] grows downwards. */
+@Serializable
+data class Area(val x: Int, val y: Int, val width: Int, val height: Int)
+
+/** One square's worth of wall: the [side] of the square at [x], [y]. */
+@Serializable
+data class WallSpot(val x: Int, val y: Int, val side: Side)
+
+@Serializable
+enum class Side {
+    @SerialName("top") TOP,
+    @SerialName("right") RIGHT,
+    @SerialName("bottom") BOTTOM,
+    @SerialName("left") LEFT,
+}
 
 @Serializable
 data class Room(
@@ -74,6 +93,7 @@ data class Room(
     val search: SearchState,
     /** What is still here. Finding an item removes it. */
     val loot: List<ItemStack>,
+    val area: Area,
 )
 
 @Serializable
@@ -91,6 +111,9 @@ sealed interface Passage {
 
     /** Null means the street, which makes this an exit. */
     val to: RoomId?
+
+    /** Where it sits in the wall. The square is inside [from]. */
+    val spot: WallSpot
 }
 
 @Serializable
@@ -102,6 +125,7 @@ data class Door(
     val state: DoorState,
     /** The item that unlocks it, or null if it can only be forced. */
     val key: ItemTypeId?,
+    override val spot: WallSpot,
 ) : Passage
 
 @Serializable
@@ -119,6 +143,7 @@ data class Window(
     override val from: RoomId,
     override val to: RoomId?,
     val broken: Boolean,
+    override val spot: WallSpot,
 ) : Passage
 
 @Serializable

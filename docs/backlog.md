@@ -11,7 +11,7 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 | W-03 | Core types and seeded random streams | 2 | 5 | W-01 | Done |
 | W-04 | Preset format, loader and validator | 3 | 4 | W-03 | Done |
 | W-05 | Moving, searching and noise | 3 | 5 | W-03, W-04 | Done |
-| W-06 | Floor plan generator | 4 | 5 | W-04 | Todo |
+| W-06 | Floor plan generator | 4 | 5 | W-04 | Done |
 | W-07 | Enemies and combat | 3 | 4 | W-05 | Todo |
 | W-08 | Simulator | 3 | 4 | W-06, W-07 | Todo |
 | W-09 | Rough raid screen | 4 | 5 | W-05, W-06 | Todo |
