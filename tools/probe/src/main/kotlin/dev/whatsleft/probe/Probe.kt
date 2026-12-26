@@ -8,6 +8,8 @@ class Probe(
     private val model: PhoneModel,
     private val nowMs: () -> Long,
     private val log: (String) -> Unit,
+    /** Returns once the app is on screen. The phone refuses requests from an app that is not. */
+    private val awaitOnScreen: suspend () -> Unit,
 ) {
     suspend fun describe() {
         log("Status: ${orError { model.status() }}")
@@ -86,7 +88,18 @@ class Probe(
         }
     }
 
+    /** Waits and tries again if the app left the screen, since that says nothing about the model. */
     private suspend fun attempt(size: PromptSize): Attempt {
+        repeat(GIVE_UP_AFTER - 1) {
+            val attempt = attemptOnce(size)
+            if ((attempt as? Attempt.Failed)?.error?.kind != ErrorKind.BACKGROUND) return attempt
+            log("Paused: the app was not on screen")
+            awaitOnScreen()
+        }
+        return attemptOnce(size)
+    }
+
+    private suspend fun attemptOnce(size: PromptSize): Attempt {
         // The clock numbers the prompts, so a second run does not repeat the first one's.
         val prompt = storyPrompt(size, number = (nowMs() % Int.MAX_VALUE).toInt())
         val start = nowMs()

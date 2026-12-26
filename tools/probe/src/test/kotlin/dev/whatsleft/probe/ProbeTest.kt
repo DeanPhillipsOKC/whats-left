@@ -14,7 +14,9 @@ class ProbeTest {
     private val lines = mutableListOf<String>()
     private val text get() = lines.joinToString("\n")
 
-    private fun probe(model: PhoneModel) = Probe(model, { now }, lines::add)
+    private var pauses = 0
+
+    private fun probe(model: PhoneModel) = Probe(model, { now }, lines::add, { pauses++ })
 
     /** First words after 1 second, then 100 tokens in 4 seconds. [failure] picks which requests fail. */
     private inner class FakeModel(
@@ -121,6 +123,27 @@ class ProbeTest {
     fun `the quota run says so when no wait is given`() = runBlocking {
         probe(FakeModel { error(ErrorKind.QUOTA) }).quotaRun()
         assertContains(text, "wait given: none")
+    }
+
+    @Test
+    fun `leaving the app pauses both runs and loses no request`() = runBlocking {
+        fun leavesOnce() = FakeModel { if (it == 3) error(ErrorKind.BACKGROUND) else null }
+        probe(leavesOnce()).speedRun()
+        assertEquals(1, pauses)
+        assertContains(text, "Speed summary (finished)")
+        assertContains(text, "large: 20 of 20 worked, failures: none")
+
+        probe(leavesOnce()).quotaRun()
+        assertEquals(2, pauses)
+        assertContains(text, "Requests that worked: 300, other failures: 0")
+    }
+
+    @Test
+    fun `a run ends if the phone keeps saying the app is in the background`() = runBlocking {
+        val model = FakeModel { error(ErrorKind.BACKGROUND) }
+        probe(model).quotaRun()
+        assertEquals(Probe.GIVE_UP_AFTER, model.prompts.size)
+        assertContains(text, "Gave up before any limit: BACKGROUND")
     }
 
     @Test

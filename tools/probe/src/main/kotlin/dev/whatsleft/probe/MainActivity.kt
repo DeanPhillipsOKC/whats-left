@@ -46,6 +46,16 @@ class MainActivity : ComponentActivity() {
         setContent { ProbeScreen(probe, copy = ::copy) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        probe.setOnScreen(true)
+    }
+
+    override fun onPause() {
+        probe.setOnScreen(false)
+        super.onPause()
+    }
+
     /** Android shows its own notice that the text was copied. */
     private fun copy(text: String) {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Phone probe results", text))
@@ -80,7 +90,7 @@ private fun ProbeScreen(probe: ProbeViewModel, copy: (String) -> Unit) {
                 }
             }
         } else {
-            Words("$running is running. Keep this app open. The screen stays on.")
+            Words("$running is running. Keep this app open. If you leave, it pauses until you come back.")
             probe.progress?.let { Words(it) }
             Choice("Stop") { probe.stop() }
             Choice("Copy results so far") { copy(probe.text) }

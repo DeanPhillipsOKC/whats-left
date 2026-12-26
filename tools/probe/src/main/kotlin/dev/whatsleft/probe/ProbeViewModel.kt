@@ -11,6 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.LocalDateTime
@@ -19,7 +22,8 @@ import java.time.temporal.ChronoUnit
 class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val model = NanoModel()
     private val report = Report(File(app.filesDir, "report.txt"))
-    private val probe = Probe(model, SystemClock::elapsedRealtime, ::add)
+    private val probe = Probe(model, SystemClock::elapsedRealtime, ::add, ::awaitOnScreen)
+    private val onScreen = MutableStateFlow(false)
     private var job: Job? = null
 
     var text by mutableStateOf(report.text)
@@ -32,6 +36,10 @@ class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Download progress, which is not worth keeping in the report. */
     var progress by mutableStateOf<String?>(null)
         private set
+
+    fun setOnScreen(value: Boolean) {
+        onScreen.value = value
+    }
 
     fun describe() = run("Model check") { probe.describe() }
 
@@ -73,6 +81,13 @@ class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
                 running = null
             }
         }
+    }
+
+    private suspend fun awaitOnScreen() {
+        // The phone can take a moment to notice that the app is back.
+        delay(2_000)
+        onScreen.first { it }
+        delay(2_000)
     }
 
     private fun add(line: String) {
