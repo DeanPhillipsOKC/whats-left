@@ -233,7 +233,7 @@ The agent working on `:platform:nano` should start from Google’s own [agent sk
 | `survivor` | Every survivor, living or dead | The dead keep their location and pack |
 | `item_stack` | Items by owner: pack, room, home or body | One item is never in two places |
 | `action` | Each player action, in order | Replays since the last snapshot |
-| `snapshot` | Full state at each change of phase | Resume = latest snapshot + later actions |
+| `snapshot` | Full state and random stream positions at each change of phase | Resume = latest snapshot + later actions |
 | `event` | What each action caused | Append only |
 | `fact` | Facts built from events | Place, people, day, resolved or not |
 | `story` | Accepted stories | Links to place and to the facts used |

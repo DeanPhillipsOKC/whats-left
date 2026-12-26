@@ -1,0 +1,61 @@
+package dev.whatsleft.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Something the player chose. The saved list of these replays the game. */
+@Serializable
+sealed interface GameAction {
+    @Serializable
+    @SerialName("move")
+    data class Move(val through: PassageId, val pace: Pace) : GameAction
+
+    @Serializable
+    @SerialName("search")
+    data class Search(val care: SearchCare) : GameAction
+
+    @Serializable
+    @SerialName("unlock_door")
+    data class UnlockDoor(val door: PassageId) : GameAction
+
+    @Serializable
+    @SerialName("force_door")
+    data class ForceDoor(val door: PassageId) : GameAction
+
+    @Serializable
+    @SerialName("break_window")
+    data class BreakWindow(val window: PassageId) : GameAction
+
+    /** Ends the raid through a passage to the street. */
+    @Serializable
+    @SerialName("leave")
+    data class Leave(val through: PassageId) : GameAction
+
+    @Serializable
+    @SerialName("strike")
+    data class Strike(val enemy: EnemyId) : GameAction
+
+    @Serializable
+    @SerialName("shove")
+    data class Shove(val enemy: EnemyId) : GameAction
+
+    @Serializable
+    @SerialName("shoot")
+    data class Shoot(val enemy: EnemyId) : GameAction
+
+    @Serializable
+    @SerialName("slip_past")
+    data class SlipPast(val through: PassageId) : GameAction
+}
+
+@Serializable
+enum class Pace {
+    @SerialName("sneak") SNEAK,
+    @SerialName("walk") WALK,
+}
+
+@Serializable
+enum class SearchCare {
+    @SerialName("careful") CAREFUL,
+    @SerialName("fast") FAST,
+}

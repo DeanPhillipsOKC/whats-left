@@ -1,0 +1,78 @@
+package dev.whatsleft.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Something an action caused. Events are added to the log and never changed. */
+@Serializable
+sealed interface GameEvent {
+    @Serializable
+    @SerialName("survivor_moved")
+    data class SurvivorMoved(val from: RoomId, val to: RoomId) : GameEvent
+
+    @Serializable
+    @SerialName("room_seen")
+    data class RoomSeen(val room: RoomId) : GameEvent
+
+    @Serializable
+    @SerialName("room_searched")
+    data class RoomSearched(val room: RoomId, val care: SearchCare) : GameEvent
+
+    @Serializable
+    @SerialName("item_found")
+    data class ItemFound(val room: RoomId, val found: ItemStack) : GameEvent
+
+    @Serializable
+    @SerialName("door_changed")
+    data class DoorChanged(val door: PassageId, val to: DoorState) : GameEvent
+
+    @Serializable
+    @SerialName("window_broken")
+    data class WindowBroken(val window: PassageId) : GameEvent
+
+    @Serializable
+    @SerialName("noise_changed")
+    data class NoiseChanged(val from: Int, val to: Int) : GameEvent
+
+    /** Noise rose past one of the thresholds in the content files. */
+    @Serializable
+    @SerialName("noise_threshold_crossed")
+    data class NoiseThresholdCrossed(val threshold: Int) : GameEvent
+
+    @Serializable
+    @SerialName("enemy_appeared")
+    data class EnemyAppeared(val enemy: EnemyId, val kind: EnemyKind, val room: RoomId) : GameEvent
+
+    @Serializable
+    @SerialName("enemy_woke")
+    data class EnemyWoke(val enemy: EnemyId) : GameEvent
+
+    @Serializable
+    @SerialName("enemy_moved")
+    data class EnemyMoved(val enemy: EnemyId, val from: RoomId, val to: RoomId) : GameEvent
+
+    /** The survivor tried [action], shown at [chance] percent. */
+    @Serializable
+    @SerialName("odds_rolled")
+    data class OddsRolled(val action: GameAction, val chance: Int, val success: Boolean) : GameEvent
+
+    @Serializable
+    @SerialName("enemy_hurt")
+    data class EnemyHurt(val enemy: EnemyId, val damage: Int) : GameEvent
+
+    @Serializable
+    @SerialName("enemy_died")
+    data class EnemyDied(val enemy: EnemyId) : GameEvent
+
+    @Serializable
+    @SerialName("survivor_hurt")
+    data class SurvivorHurt(val by: EnemyId, val damage: Int) : GameEvent
+
+    @Serializable
+    @SerialName("survivor_died")
+    data class SurvivorDied(val survivor: SurvivorId, val room: RoomId) : GameEvent
+
+    @Serializable
+    @SerialName("survivor_left")
+    data class SurvivorLeft(val through: PassageId) : GameEvent
+}

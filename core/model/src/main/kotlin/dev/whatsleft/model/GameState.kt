@@ -1,0 +1,125 @@
+package dev.whatsleft.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Everything that is true right now. Only `reduce` in :core:engine makes a new one. */
+@Serializable
+data class GameState(
+    val turn: Int,
+    val survivor: Survivor,
+    val raid: Raid,
+)
+
+@Serializable
+data class Survivor(
+    val id: SurvivorId,
+    val name: String,
+    val health: Int,
+    val stamina: Int,
+    val pack: List<ItemStack>,
+)
+
+@Serializable
+data class ItemStack(val item: ItemTypeId, val count: Int) {
+    init {
+        require(count > 0) { "An item stack needs at least one item, got $count of ${item.value}" }
+    }
+}
+
+@Serializable
+data class Raid(
+    val building: Building,
+    /** The room the survivor is in, or was last in once the raid is over. */
+    val room: RoomId,
+    val noise: Int,
+    val enemies: List<Enemy>,
+    val status: RaidStatus,
+)
+
+@Serializable
+enum class RaidStatus {
+    @SerialName("active") ACTIVE,
+    @SerialName("left") LEFT,
+    @SerialName("died") DIED,
+}
+
+@Serializable
+data class Building(
+    val id: BuildingId,
+    val rooms: List<Room>,
+    val passages: List<Passage>,
+)
+
+@Serializable
+data class Room(
+    val id: RoomId,
+    val type: RoomTypeId,
+    /** The survivor has seen inside, so the map may ink it in. */
+    val seen: Boolean,
+    val search: SearchState,
+    /** What is still here. Finding an item removes it. */
+    val loot: List<ItemStack>,
+)
+
+@Serializable
+enum class SearchState {
+    @SerialName("untouched") UNTOUCHED,
+    @SerialName("searched_fast") SEARCHED_FAST,
+    @SerialName("searched_carefully") SEARCHED_CAREFULLY,
+}
+
+/** A way between two rooms, or between a room and the street. */
+@Serializable
+sealed interface Passage {
+    val id: PassageId
+    val from: RoomId
+
+    /** Null means the street, which makes this an exit. */
+    val to: RoomId?
+}
+
+@Serializable
+@SerialName("door")
+data class Door(
+    override val id: PassageId,
+    override val from: RoomId,
+    override val to: RoomId?,
+    val state: DoorState,
+    /** The item that unlocks it, or null if it can only be forced. */
+    val key: ItemTypeId?,
+) : Passage
+
+@Serializable
+enum class DoorState {
+    @SerialName("unlocked") UNLOCKED,
+    @SerialName("locked") LOCKED,
+    @SerialName("braced") BRACED,
+    @SerialName("broken") BROKEN,
+}
+
+@Serializable
+@SerialName("window")
+data class Window(
+    override val id: PassageId,
+    override val from: RoomId,
+    override val to: RoomId?,
+    val broken: Boolean,
+) : Passage
+
+@Serializable
+data class Enemy(
+    val id: EnemyId,
+    val kind: EnemyKind,
+    val room: RoomId,
+    val health: Int,
+    val awake: Boolean,
+)
+
+/** Each kind follows its own rules in the engine. The Former joins in milestone 3. */
+@Serializable
+enum class EnemyKind {
+    @SerialName("shambler") SHAMBLER,
+    @SerialName("sleeper") SLEEPER,
+    @SerialName("runner") RUNNER,
+}

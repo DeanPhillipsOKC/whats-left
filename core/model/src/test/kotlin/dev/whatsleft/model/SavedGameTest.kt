@@ -1,0 +1,127 @@
+package dev.whatsleft.model
+
+import java.io.File
+import java.lang.reflect.Modifier
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlinx.serialization.SerializationException
+
+class SavedGameTest {
+    private val bandage = ItemTypeId("item.bandage")
+    private val officeKey = ItemTypeId("item.office_key")
+
+    private val state = GameState(
+        turn = 12,
+        survivor = Survivor(SurvivorId(1), "Mara", health = 8, stamina = 6, pack = listOf(ItemStack(bandage, 2))),
+        raid = Raid(
+            building = Building(
+                id = BuildingId(4),
+                rooms = SearchState.entries.mapIndexed { index, search ->
+                    Room(
+                        id = RoomId(index),
+                        type = RoomTypeId("room.office"),
+                        seen = index != 2,
+                        search = search,
+                        loot = if (index == 1) listOf(ItemStack(officeKey, 1)) else emptyList(),
+                    )
+                },
+                passages = listOf(
+                    Door(PassageId(0), RoomId(0), null, DoorState.UNLOCKED, key = null),
+                    Door(PassageId(1), RoomId(0), RoomId(1), DoorState.BROKEN, key = null),
+                    Door(PassageId(2), RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey),
+                    Door(PassageId(3), RoomId(2), RoomId(0), DoorState.BRACED, key = null),
+                    Window(PassageId(4), RoomId(2), null, broken = false),
+                ),
+            ),
+            room = RoomId(1),
+            noise = 31,
+            enemies = EnemyKind.entries.mapIndexed { index, kind ->
+                Enemy(EnemyId(index), kind, RoomId(2), health = 3, awake = index > 0)
+            },
+            status = RaidStatus.ACTIVE,
+        ),
+    )
+
+    private val actions = listOf(
+        GameAction.Move(PassageId(1), Pace.SNEAK),
+        GameAction.Search(SearchCare.CAREFUL),
+        GameAction.UnlockDoor(PassageId(2)),
+        GameAction.ForceDoor(PassageId(2)),
+        GameAction.BreakWindow(PassageId(4)),
+        GameAction.Leave(PassageId(0)),
+        GameAction.Strike(EnemyId(0)),
+        GameAction.Shove(EnemyId(0)),
+        GameAction.Shoot(EnemyId(0)),
+        GameAction.SlipPast(PassageId(3)),
+    )
+
+    private val events = listOf(
+        GameEvent.SurvivorMoved(RoomId(0), RoomId(1)),
+        GameEvent.RoomSeen(RoomId(1)),
+        GameEvent.RoomSearched(RoomId(1), SearchCare.FAST),
+        GameEvent.ItemFound(RoomId(1), ItemStack(bandage, 1)),
+        GameEvent.DoorChanged(PassageId(2), DoorState.UNLOCKED),
+        GameEvent.WindowBroken(PassageId(4)),
+        GameEvent.NoiseChanged(29, 31),
+        GameEvent.NoiseThresholdCrossed(30),
+        GameEvent.EnemyAppeared(EnemyId(2), EnemyKind.RUNNER, RoomId(0)),
+        GameEvent.EnemyWoke(EnemyId(1)),
+        GameEvent.EnemyMoved(EnemyId(1), RoomId(2), RoomId(1)),
+        GameEvent.OddsRolled(GameAction.Strike(EnemyId(1)), chance = 70, success = true),
+        GameEvent.EnemyHurt(EnemyId(1), 2),
+        GameEvent.EnemyDied(EnemyId(1)),
+        GameEvent.SurvivorHurt(EnemyId(0), 2),
+        GameEvent.SurvivorDied(SurvivorId(1), RoomId(1)),
+        GameEvent.SurvivorLeft(PassageId(0)),
+    )
+
+    private inline fun <reified T> roundTrip(value: T): T =
+        GameJson.decodeFromString(GameJson.encodeToString(value))
+
+    @Test
+    fun `state and random positions survive JSON`() {
+        val snapshot = Snapshot(state, RandomStreams.fromSeed(-7).positions())
+        assertEquals(snapshot, roundTrip(snapshot))
+    }
+
+    @Test
+    fun `every action and event survives JSON`() {
+        // Java's list of permitted types catches a new action or event missing from the samples.
+        assertEquals(GameAction::class.java.permittedSubclasses.toSet(), actions.map { it.javaClass }.toSet())
+        assertEquals(GameEvent::class.java.permittedSubclasses.toSet(), events.map { it.javaClass }.toSet())
+        assertEquals(actions, roundTrip<List<GameAction>>(actions))
+        assertEquals(events, roundTrip<List<GameEvent>>(events))
+    }
+
+    @Test
+    fun `saved names do not depend on class names`() {
+        assertEquals(
+            """{"type":"move","through":1,"pace":"sneak"}""",
+            GameJson.encodeToString<GameAction>(actions.first()),
+        )
+    }
+
+    @Test
+    fun `a damaged save is refused`() {
+        val json = GameJson.encodeToString(state)
+        assertFailsWith<SerializationException> {
+            GameJson.decodeFromString<GameState>(json.replace("\"noise\":31,", ""))
+        }
+        assertFailsWith<IllegalArgumentException> { ItemStack(bandage, 0) }
+    }
+
+    @Test
+    fun `everything but the random streams is immutable`() {
+        val root = File(GameState::class.java.protectionDomain.codeSource.location.toURI())
+        val classes = root.walk().filter { it.extension == "class" }
+            .map { Class.forName(it.relativeTo(root).path.removeSuffix(".class").replace(File.separatorChar, '.')) }
+            .toList()
+        assertTrue(classes.size > 30, "Found only ${classes.size} classes in $root")
+        val mutable = classes.filter { it != RandomStream::class.java }
+            .flatMap { it.declaredFields.toList() }
+            .filter { !Modifier.isFinal(it.modifiers) && !it.isSynthetic }
+        assertEquals(emptyList(), mutable)
+    }
+}
