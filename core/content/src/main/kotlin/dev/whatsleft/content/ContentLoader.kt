@@ -1,0 +1,62 @@
+package dev.whatsleft.content
+
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+/** One mistake in a content file. [field] is a path such as `[2].loot[0].item`, empty for the whole file. */
+data class ContentProblem(val file: String, val field: String, val message: String) {
+    override fun toString() = if (field.isEmpty()) "$file: $message" else "$file: $field: $message"
+}
+
+class ContentException(val problems: List<ContentProblem>) :
+    Exception(problems.joinToString("\n", prefix = "The game content has mistakes:\n"))
+
+internal const val RULES_FILE = "rules.json"
+internal const val ROOMS_FILE = "rooms.json"
+internal const val ITEMS_FILE = "items.json"
+
+/** Loads the content shipped with the game. Throws [ContentException] listing every mistake found. */
+fun loadContent(): GameContent = loadContent(::readShipped)
+
+/** Loads content from the text that [read] returns for each file name. */
+fun loadContent(read: (file: String) -> String): GameContent {
+    val problems = mutableListOf<ContentProblem>()
+    val rules = parse<Rules>(RULES_FILE, read, problems)
+    val rooms = parse<List<RoomType>>(ROOMS_FILE, read, problems)
+    val items = parse<List<ItemType>>(ITEMS_FILE, read, problems)
+
+    if (rules != null) problems += validateRules(rules)
+    if (items != null) problems += validateItems(items)
+    // Without the item list, every reference to an item would look broken.
+    if (rooms != null && items != null) problems += validateRooms(rooms, items)
+
+    if (rules == null || rooms == null || items == null || problems.isNotEmpty()) throw ContentException(problems)
+    return GameContent(rules, rooms.associateBy { it.id }, items.associateBy { it.id })
+}
+
+private inline fun <reified T> parse(
+    file: String,
+    read: (String) -> String,
+    problems: MutableList<ContentProblem>,
+): T? = try {
+    Json.decodeFromString<T>(read(file))
+} catch (e: SerializationException) {
+    problems += parseProblem(file, e)
+    null
+}
+
+/** The JSON library puts the field's path in its message, as `at path: $.noise.max`. */
+private val pathInMessage = Regex("""path:? \$\.?([^\s,]*)""")
+
+private fun parseProblem(file: String, error: SerializationException): ContentProblem {
+    val message = error.message.orEmpty()
+    val field = pathInMessage.find(message)?.groupValues?.get(1).orEmpty()
+    return ContentProblem(file, field, message.lineSequence().first())
+}
+
+private fun readShipped(file: String): String {
+    val stream = checkNotNull(GameContent::class.java.getResourceAsStream("/content/$file")) {
+        "content/$file is missing from the app"
+    }
+    return stream.use { it.readBytes().decodeToString() }
+}

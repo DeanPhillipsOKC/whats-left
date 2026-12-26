@@ -9,7 +9,7 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 | W-01 | Project skeleton and build checks | 2 | 5 | None | Done |
 | W-02 | Phone probe app | 2 | 5 | W-01 | Todo |
 | W-03 | Core types and seeded random streams | 2 | 5 | W-01 | Done |
-| W-04 | Preset format, loader and validator | 3 | 4 | W-03 | Todo |
+| W-04 | Preset format, loader and validator | 3 | 4 | W-03 | Done |
 | W-05 | Moving, searching and noise | 3 | 5 | W-03, W-04 | Todo |
 | W-06 | Floor plan generator | 4 | 5 | W-04 | Todo |
 | W-07 | Enemies and combat | 3 | 4 | W-05 | Todo |

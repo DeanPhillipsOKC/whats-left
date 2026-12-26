@@ -1,0 +1,39 @@
+{
+  "time": { "minutesPerTurn": 5, "daylightTurns": 168, "crossBlockTurns": 4 },
+  "noise": {
+    "max": 100,
+    "fallsBy": 1,
+    "fallsEveryTurns": 2,
+    "wakeSleepers": { "at": 30, "withinRooms": 2 },
+    "drawGroup": { "at": 60, "arrivesInTurns": 5 },
+    "swarm": { "at": 90, "arrivesInTurns": 5, "lastsDays": 3 }
+  },
+  "actions": {
+    "sneak": { "turns": 2, "noise": 1 },
+    "walk": { "turns": 1, "noise": 3 },
+    "searchCarefully": { "turns": 3, "noise": 2, "findsPercent": 100 },
+    "searchFast": { "turns": 1, "noise": 8, "findsPercent": 50 },
+    "strike": { "turns": 1, "noise": 10 },
+    "forceDoor": { "turns": 1, "noise": 20 },
+    "breakWindow": { "turns": 1, "noise": 25 },
+    "shoot": { "turns": 1, "noise": 45 }
+  },
+  "survivor": { "health": 10, "stamina": 10, "traits": 2 },
+  "staminaCosts": { "shove": 2, "sprint": 2, "forceDoor": 2 },
+  "supplies": { "foodPerDawn": 1, "waterPerDawn": 1, "missingCutsMaxStaminaBy": 2 },
+  "pack": { "slots": 12, "heavyItemSlots": 2 },
+  "bite": { "steps": 6, "stepsPerDawn": 1, "medicineTurnsBack": 2 },
+  "enemies": {
+    "shambler": { "health": 3, "hit": 2, "turnsPerMove": 2 },
+    "sleeper": { "health": 3, "hit": 2, "turnsPerMove": 2 },
+    "runner": { "health": 2, "hit": 2, "turnsPerMove": 1, "appearsAtNoise": 60 },
+    "former": { "health": 5, "hit": 3 }
+  },
+  "horde": {
+    "maxLevel": 10,
+    "movesPercent": 25,
+    "entersPerDawn": 1,
+    "threatsPercentOfLevel": 50,
+    "cityLostAtAverage": 8
+  }
+}

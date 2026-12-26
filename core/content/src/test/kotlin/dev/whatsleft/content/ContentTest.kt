@@ -1,0 +1,155 @@
+package dev.whatsleft.content
+
+import dev.whatsleft.model.ItemTypeId
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+
+class ContentTest {
+    private val files = listOf("rules.json", "rooms.json", "items.json").associateWith { file ->
+        checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() }
+    }
+
+    private fun problemsIn(changed: Map<String, String>): List<ContentProblem> =
+        assertFailsWith<ContentException> { loadContent { (files + changed).getValue(it) } }.problems
+
+    /** Loads the shipped content with one piece of text swapped, and returns the problems. */
+    private fun problemsAfter(file: String, old: String, new: String): List<ContentProblem> {
+        val text = files.getValue(file)
+        assertContains(text, old)
+        return problemsIn(mapOf(file to text.replaceFirst(old, new)))
+    }
+
+    private fun assertOnly(problems: List<ContentProblem>, file: String, field: String, message: String) {
+        assertEquals(listOf(file to field), problems.map { it.file to it.field }, problems.toString())
+        assertContains(problems.single().message, message)
+    }
+
+    @Test
+    fun `the shipped content loads`() {
+        val content = loadContent()
+        assertEquals(12, content.rooms.size)
+        assertEquals(30, content.items.size)
+    }
+
+    @Test
+    fun `every item is random loot or a key`() {
+        val content = loadContent()
+        val loot = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
+        val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }.toSet()
+        assertEquals(content.items.keys, loot + keys)
+    }
+
+    @Test
+    fun `a missing reference is named`() = assertOnly(
+        problemsAfter("rooms.json", "item.baseball_bat", "item.basebal_bat"),
+        "rooms.json", "[0].loot[0].item", "no item has the id \"item.basebal_bat\"",
+    )
+
+    @Test
+    fun `duplicate ids are named`() {
+        assertOnly(
+            problemsAfter("items.json", "\"item.canned_peaches\"", "\"item.water_bottle\"")
+                .filter { it.file == "items.json" },
+            "items.json", "[4].id", "duplicate id \"item.water_bottle\"",
+        )
+        assertOnly(
+            problemsAfter("rooms.json", "\"room.living_room\"", "\"room.entry_hall\""),
+            "rooms.json", "[1].id", "duplicate id \"room.entry_hall\"",
+        )
+        assertOnly(
+            problemsAfter("rooms.json", "item.flashlight", "item.baseball_bat"),
+            "rooms.json", "[0].loot[1].item", "duplicate id \"item.baseball_bat\"",
+        )
+    }
+
+    /** Breaks each number in turn, so a number added without a range check fails here. */
+    @Test
+    fun `every number has a range`() {
+        var checked = 0
+        for (file in listOf("rules.json", "rooms.json")) {
+            val root = Json.parseToJsonElement(files.getValue(file))
+            for (path in numberPaths(root)) {
+                val field = path.joinToString("") { if (it is Int) "[$it]" else ".$it" }.removePrefix(".")
+                for (bad in listOf(-1, 1_000_000)) {
+                    val problems = problemsIn(mapOf(file to root.with(path, bad).toString()))
+                    assertTrue(
+                        problems.any { it.file == file && it.field == field && "$bad is out of range" in it.message },
+                        "$file $field = $bad gave $problems",
+                    )
+                }
+                checked++
+            }
+        }
+        assertTrue(checked > 100, "Only found $checked numbers")
+    }
+
+    @Test
+    fun `thresholds must rise`() = assertOnly(
+        problemsAfter("rules.json", "\"at\": 60", "\"at\": 30"),
+        "rules.json", "noise.drawGroup.at", "30 is out of range, expected 31 to 99",
+    )
+
+    @Test
+    fun `mistakes in the JSON itself are named`() {
+        assertOnly(problemsAfter("rules.json", "\"max\": 100,", ""), "rules.json", "noise", "'max'")
+        assertOnly(problemsAfter("rules.json", "\"max\": 100", "\"max\": \"loud\""), "rules.json", "noise.max", "numeric literal")
+        assertOnly(problemsAfter("rules.json", "\"max\": 100", "\"most\": 100"), "rules.json", "noise", "'most'")
+        assertOnly(problemsAfter("items.json", "\"food\"", "\"fodo\""), "items.json", "[0].tags[0]", "fodo")
+    }
+
+    @Test
+    fun `other bad presets are named`() {
+        assertOnly(problemsAfter("items.json", "\"Crackers\"", "\" \""), "items.json", "[2].name", "blank")
+        assertOnly(problemsAfter("items.json", "[\"food\"]", "[]"), "items.json", "[0].tags", "at least one tag")
+        assertOnly(
+            problemsAfter("rooms.json", "item.baseball_bat", "item.office_key"),
+            "rooms.json", "[0].loot[0].item", "never random loot",
+        )
+        assertOnly(
+            problemsAfter("items.json", "\"item.office_key\"", "\"Office Key\""),
+            "items.json", "[27].id", "not a valid id",
+        )
+    }
+
+    @Test
+    fun `mistakes in several files are reported together`() {
+        val problems = problemsIn(
+            mapOf(
+                "rules.json" to files.getValue("rules.json").replace("\"slots\": 12", "\"slots\": 0"),
+                "items.json" to files.getValue("items.json").replace("item.rope", "item.string"),
+            ),
+        )
+        assertEquals(setOf("rules.json", "rooms.json"), problems.map { it.file }.toSet())
+        assertEquals("rules.json: pack.slots: 0 is out of range, expected 1 to 100", problems.first().toString())
+    }
+
+    @Test
+    fun `presets are found by id`() {
+        val antibiotics = loadContent().items.getValue(ItemTypeId("item.antibiotics"))
+        assertEquals(setOf(ItemTag.MEDICINE), antibiotics.tags)
+    }
+
+    private fun numberPaths(element: JsonElement, path: List<Any> = emptyList()): List<List<Any>> = when (element) {
+        is JsonObject -> element.flatMap { (key, value) -> numberPaths(value, path + key) }
+        is JsonArray -> element.flatMapIndexed { index, value -> numberPaths(value, path + index) }
+        is JsonPrimitive -> if (!element.isString && element.intOrNull != null) listOf(path) else emptyList()
+    }
+
+    private fun JsonElement.with(path: List<Any>, value: Int): JsonElement {
+        val step = path.firstOrNull() ?: return JsonPrimitive(value)
+        return when (this) {
+            is JsonObject -> JsonObject(mapValues { (k, v) -> if (k == step) v.with(path.drop(1), value) else v })
+            is JsonArray -> JsonArray(mapIndexed { i, v -> if (i == step) v.with(path.drop(1), value) else v })
+            is JsonPrimitive -> error("No $step in $this")
+        }
+    }
+}
