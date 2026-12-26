@@ -34,8 +34,22 @@ data class Raid(
     val room: RoomId,
     val noise: Int,
     val enemies: List<Enemy>,
+    /** What noise has drawn to the building, on its way or already here. Never removed during a raid. */
+    val arrivals: List<Arrival>,
     val status: RaidStatus,
 )
+
+/** The dead reaching one exit. They are there from the moment the game's turn is [turn] or later. */
+@Serializable
+data class Arrival(val kind: ArrivalKind, val at: PassageId, val turn: Int)
+
+@Serializable
+enum class ArrivalKind {
+    @SerialName("group") GROUP,
+
+    /** Comes to every exit at once. */
+    @SerialName("swarm") SWARM,
+}
 
 @Serializable
 enum class RaidStatus {

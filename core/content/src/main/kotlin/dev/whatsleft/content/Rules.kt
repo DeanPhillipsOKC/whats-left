@@ -49,14 +49,17 @@ data class ActionRules(
     val searchCarefully: SearchCost,
     val searchFast: SearchCost,
     val strike: ActionCost,
+    val unlockDoor: ActionCost,
     val forceDoor: ActionCost,
     val breakWindow: ActionCost,
     val shoot: ActionCost,
+    val leave: ActionCost,
 )
 
 @Serializable
 data class ActionCost(val turns: Int, val noise: Int)
 
+/** Each item in the room is found with a chance of [findsPercent]. */
 @Serializable
 data class SearchCost(val turns: Int, val noise: Int, val findsPercent: Int)
 

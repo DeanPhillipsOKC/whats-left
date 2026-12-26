@@ -4,5 +4,5 @@ plugins {
 
 dependencies {
     api(projects.core.model)
-    implementation(projects.core.content)
+    api(projects.core.content)
 }

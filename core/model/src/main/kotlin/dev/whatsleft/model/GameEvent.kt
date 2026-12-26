@@ -22,6 +22,11 @@ sealed interface GameEvent {
     @SerialName("item_found")
     data class ItemFound(val room: RoomId, val found: ItemStack) : GameEvent
 
+    /** The survivor saw this but had no room for it, so it stays in the room. */
+    @Serializable
+    @SerialName("item_left_behind")
+    data class ItemLeftBehind(val room: RoomId, val left: ItemStack) : GameEvent
+
     @Serializable
     @SerialName("door_changed")
     data class DoorChanged(val door: PassageId, val to: DoorState) : GameEvent
@@ -38,6 +43,15 @@ sealed interface GameEvent {
     @Serializable
     @SerialName("noise_threshold_crossed")
     data class NoiseThresholdCrossed(val threshold: Int) : GameEvent
+
+    /** Noise has drawn the dead, who will reach an exit later. */
+    @Serializable
+    @SerialName("arrival_expected")
+    data class ArrivalExpected(val arrival: Arrival) : GameEvent
+
+    @Serializable
+    @SerialName("arrival_reached")
+    data class ArrivalReached(val arrival: Arrival) : GameEvent
 
     @Serializable
     @SerialName("enemy_appeared")

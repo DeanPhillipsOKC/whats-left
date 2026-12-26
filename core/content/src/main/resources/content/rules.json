@@ -14,9 +14,11 @@
     "searchCarefully": { "turns": 3, "noise": 2, "findsPercent": 100 },
     "searchFast": { "turns": 1, "noise": 8, "findsPercent": 50 },
     "strike": { "turns": 1, "noise": 10 },
+    "unlockDoor": { "turns": 1, "noise": 1 },
     "forceDoor": { "turns": 1, "noise": 20 },
     "breakWindow": { "turns": 1, "noise": 25 },
-    "shoot": { "turns": 1, "noise": 45 }
+    "shoot": { "turns": 1, "noise": 45 },
+    "leave": { "turns": 1, "noise": 3 }
   },
   "survivor": { "health": 10, "stamina": 10, "traits": 2 },
   "staminaCosts": { "shove": 2, "sprint": 2, "forceDoor": 2 },

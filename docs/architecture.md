@@ -67,6 +67,8 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Walk to the next room | 1 | 3 |
 | Search carefully | 3 | 2 |
 | Search fast (finds half) | 1 | 8 |
+| Unlock a door with its key | 1 | 1 |
+| Leave the building | 1 | 3 |
 | Melee strike | 1 | 10 |
 | Force a door | 1 | 20 |
 | Break a window | 1 | 25 |

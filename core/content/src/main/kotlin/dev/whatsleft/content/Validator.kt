@@ -134,9 +134,11 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         search("searchCarefully", actions.searchCarefully)
         search("searchFast", actions.searchFast)
         cost("strike", actions.strike)
+        cost("unlockDoor", actions.unlockDoor)
         cost("forceDoor", actions.forceDoor)
         cost("breakWindow", actions.breakWindow)
         cost("shoot", actions.shoot)
+        cost("leave", actions.leave)
     }
     at("survivor") {
         range("health", rules.survivor.health, health)

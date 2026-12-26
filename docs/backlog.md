@@ -10,13 +10,14 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 | W-02 | Phone probe app | 2 | 5 | W-01 | Todo |
 | W-03 | Core types and seeded random streams | 2 | 5 | W-01 | Done |
 | W-04 | Preset format, loader and validator | 3 | 4 | W-03 | Done |
-| W-05 | Moving, searching and noise | 3 | 5 | W-03, W-04 | Todo |
+| W-05 | Moving, searching and noise | 3 | 5 | W-03, W-04 | Done |
 | W-06 | Floor plan generator | 4 | 5 | W-04 | Todo |
 | W-07 | Enemies and combat | 3 | 4 | W-05 | Todo |
 | W-08 | Simulator | 3 | 4 | W-06, W-07 | Todo |
 | W-09 | Rough raid screen | 4 | 5 | W-05, W-06 | Todo |
 | W-10 | Ink style study | 2 | 4 | W-09 | Todo |
 | W-11 | Raid playtest and tuning | 2 | 5 | W-07, W-08, W-09 | Todo |
+| W-12 | Choose what to carry when the pack is full | 2 | 3 | W-05 | Todo |
 
 ## Done when
 
@@ -71,3 +72,7 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 ### W-11 Raid playtest and tuning
 - An installable build starts a new random raid in one tap and keeps a log of each raid.
 - `Needs Dean`: he plays five raids. If he does not want a sixth, tune noise, search times and room counts, then repeat.
+
+### W-12 Choose what to carry when the pack is full
+- The survivor can drop an item, and take one that an earlier search left behind.
+- An item is never lost or in two places.
