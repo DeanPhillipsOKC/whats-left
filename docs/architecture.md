@@ -344,7 +344,7 @@ SLOTS  A Give medicine, learn a safe way through
 
 ### Budgets
 
-These are targets to design against. Milestone 0 replaces the AI rows with measured numbers.
+These are targets to design against. The AI speed and limit rows were measured on Dean’s phone with plain text, not structured output. Details are in `docs/m0-results.md`.
 
 | Item | Target |
 | --- | --- |
@@ -353,6 +353,8 @@ These are targets to design against. Milestone 0 replaces the AI rows with measu
 | Generating a building | Under 200 ms |
 | Resuming after the app is killed | Under 2 seconds |
 | AI request | Up to 1,200 tokens in, 500 out |
+| Writing one AI story | About 8 seconds, 10.3 at worst (measured) |
+| AI stories in a row | 12, then about one every 18 seconds (measured) |
 | AI stories per game day | About 7 |
 | Story ready before the player arrives | 90% of the time |
 | Drafts accepted within two tries | 90% |
@@ -372,8 +374,8 @@ The player sees a template and no error message. The error names below come from
 
 | What happens | What the app does |
 | --- | --- |
-| Model not downloaded or not supported | Use templates; show the status in Settings |
-| `BUSY` | Wait the time given, or back off in growing steps |
+| Model not downloaded or not supported | Use templates; show the status in Settings. Decide by trying a request, because Dean’s phone reports "not downloaded" while the model works |
+| `BUSY` | Wait the time given, or back off in growing steps from 10 seconds. Dean’s phone gives no time |
 | `PER_APP_BATTERY_USE_QUOTA_EXCEEDED` | Pause the queue for the time given, or one hour |
 | `BACKGROUND_USE_BLOCKED` | Pause the queue until the app is open again |
 | `STRUCTURED_OUTPUT_RESPONSE_ERROR` | Retry once, then use a template |
