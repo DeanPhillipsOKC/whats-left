@@ -1,0 +1,436 @@
+# What’s Left: game design and architecture
+
+Dec 26, 2026 · Dean
+
+## Decisions for Dean
+
+This is a turn-based prototype of a game Dean would like to see in real time, with an engine and full art. The prototype tests whether the idea is feasible and fun at the lowest cost.
+
+**Settled for the prototype**
+
+- **Turn-based**, playable with one thumb.
+- **Drawn in code** as a survivor’s hand-inked field map. Buildings open as floor plans, and only the rooms you can see are inked in.
+
+**Still open, with the default this doc assumes**
+
+1. **What happens when you die?** Default: that survivor is gone for good, and the city stays exactly as they left it.
+2. **What tone?** Default: grounded and sad, with dry humor in the margins.
+3. **Your phone only, or Google Play later?** Default: only your Pixel 10 Pro XL. A store release would add phones without on-device AI and a review of Google’s rules for AI-generated content.
+
+## The game
+
+You scavenge one ruined city, one survivor at a time. When a survivor dies, the city keeps everything they did: the rooms they emptied, the people they cheated, and their body. The next survivor walks into that.
+
+Here is the moment the whole game is built to produce. On day 9, Mara braces a pharmacy stairwell from the inside and dies there with two antibiotics in her pack. On day 14, your new survivor, Theo, finds the door braced. Inez is sitting against it, still waiting for the water Mara took from her. Behind the door, something is knocking.
+
+Four rules settle design arguments:
+
+- **The city remembers.** Every raid, death and broken promise can come back.
+- **Noise is the real enemy.** Staying longer finds more and wakes more.
+- **Code decides, AI tells.** The AI writes stories and picks from presets. It never sets a number.
+- **Ten minutes is a full day.** A player can stop at any tap and lose nothing.
+
+The goal is to repair three relay sites (power, antenna and codes), then hold out through one broadcast night. Any survivor can finish what an earlier one started. The city is lost if the horde gets thick enough everywhere first.
+
+## Game loop
+
+The raid is the fun, the day gives it stakes, and the city gives it memory. Each loop has to be enjoyable alone before the next one is built on top.
+
+```mermaid
+flowchart TD
+  Plan["Plan: pick a building"] --> Travel["Travel: an encounter may find you"] --> Move
+  subgraph Raid["One raid, 5 to 8 minutes"]
+    Move["Move a room: sneak or walk"] --> Act["Act: search, slip by, fight"] --> Noise["Noise rises, the dead wake"] --> Choice{"Stay or leave?"}
+    Choice -- stay --> Move
+  end
+  Choice -- get out alive --> Night["Night: eat, mend, build, hold the door"]
+  Night --> Dawn["Dawn: horde moves, news arrives"] -- next day --> Plan
+  Raid -- killed or turned --> Death["Survivor dies: body, pack and home stay put"]
+  Death --> New["New survivor, same city"] --> Plan
+```
+
+- **Raid:** the question on every tap is whether one more room is worth the noise.
+- **Day:** the question is what you need most, and which street is still safe enough to reach it.
+- **City:** the question is what you leave behind for whoever comes next.
+
+## Core rules
+
+Every number here is a starting value. They live in content files, and the simulator tunes them.
+
+### Noise and time
+
+A raid turn is five minutes. Daylight is 168 turns, and crossing a city block takes 4. Building noise runs from 0 to 100 and falls by 1 every two turns.
+
+| Action | Turns | Noise |
+| --- | --- | --- |
+| Sneak to the next room | 2 | 1 |
+| Walk to the next room | 1 | 3 |
+| Search carefully | 3 | 2 |
+| Search fast (finds half) | 1 | 8 |
+| Melee strike | 1 | 10 |
+| Force a door | 1 | 20 |
+| Break a window | 1 | 25 |
+| Fire a gun | 1 | 45 |
+
+- **At 30:** sleepers within two rooms wake.
+- **At 60:** a group reaches the nearest entrance in 5 turns.
+- **At 90:** every exit is contested in 5 turns, and the building stays swarmed for 3 days.
+
+### The survivor
+
+- **Body:** 10 health and 10 stamina. Shoving, sprinting and forcing doors cost 2 stamina. A night at home restores stamina.
+- **Supplies:** 1 food and 1 water each dawn. Missing either cuts maximum stamina by 2 until fixed.
+- **Pack:** 12 slots. Heavy items take 2.
+- **Traits:** two per survivor, drawn from a preset list. There is no experience grind; progress lives in the home and the city.
+- **Bites:** a bite starts a six-step clock that advances each dawn. Medicine turns it back 2 steps. At step 6 the survivor turns, so a bitten player gets to choose how to spend the days left.
+
+### Fights
+
+Each enemy shows its next move, and each choice shows its odds before you commit. The options are strike, shove, shoot and slip past.
+
+| Enemy | Health | Hit | Behavior |
+| --- | --- | --- | --- |
+| Shambler | 3 | 2 | Moves one room every 2 turns |
+| Sleeper | 3 | 2 | A shambler that lies still until noise reaches 30 or its room is searched |
+| Runner | 2 | 2 | Moves every turn; appears only at noise 60 or more |
+| Former | 5 | 3 | One of your dead survivors, still carrying their pack |
+
+### The horde
+
+Each city block has a horde level from 0 to 10. At dawn, a quarter of each block’s level (rounded down) moves to whichever neighbor was loudest the day before, and one new point enters at the map edge. If every neighbor was silent, the block keeps its level. A building’s threat count is its base plus half the block’s level. The city is lost when the average level reaches 8.
+
+### What survives a death
+
+| Stays in the city | Lost with the survivor |
+| --- | --- |
+| Emptied rooms, opened and braced doors | Their traits and condition |
+| Their body and pack, where they fell | Map notes made since their last night at home |
+| Home upgrades and the home stash |  |
+| Relay repairs |  |
+| What other people think of your group |  |
+| Horde levels |  |
+
+## What the AI does
+
+The AI writes the story of each place and chooses from presets. Ordinary code builds the city, sets every number and enforces every rule. A small on-device model writes good short scenes, but it will contradict itself if it is trusted with maps, loot or arithmetic.
+
+| Part of the game | Code decides | AI writes or picks |
+| --- | --- | --- |
+| City | Streets, blocks, building types, positions | District names, a short history, 2 to 4 tags from a list |
+| Building | Floor plan, exits, loot amounts, threats | Who was here, what happened, clues for 2 to 4 rooms |
+| Encounter | Which presets are fair right now, all costs and odds | The scene, 2 to 4 choices tied to presets, how each one turns out |
+| History | Which facts are true and relevant | Which of those facts to bring back, and how |
+| Journal and epitaph | The list of events | The words |
+
+### From history to story
+
+The Director is plain Kotlin code that runs this pipeline. The model is one step inside it.
+
+```mermaid
+flowchart LR
+  Ledger["City ledger: saved facts"] --> Pick["Pick up to six facts, scored by code"] --> Request["Build request: facts and presets as slots"] --> Nano["Gemini Nano writes words, picks slots"] --> Checks{"Checks pass?"}
+  Checks -- yes --> Save["Save for good"] --> Player["Player arrives, story is there"]
+  Checks -- first failure --> Nano
+  Checks -- failed twice --> Template["Hand-written template fills the same slots"] --> Save
+```
+
+Facts are scored with simple points, and the top six go into the request:
+
+| The fact | Points |
+| --- | --- |
+| Happened in this building | 5 |
+| Involves someone in this scene | 4 |
+| Is unresolved (a promise, a grudge, a missing body) | 3 |
+| Happened in the last 3 days | 2 |
+| Was used in either of the last two stories | -3 |
+
+Every fact is already tagged with a place, a person and a day, so a vector database would add weight without finding anything better.
+
+### Staying ahead of the player
+
+The player never waits on the model. The Director fills a queue while the app is open, in this order: encounters on the planned route, the three buildings nearest home, then the next dawn’s news. If a story is not ready on arrival, a template takes its place and is saved for good.
+
+### The model
+
+Use Gemini Nano through Google’s ML Kit Prompt API. What that means as of December 2026:
+
+- **Supported:** Google [lists the Pixel 10 Pro XL](https://developers.google.com/ml-kit/genai) under Gemini Nano 4, though the version can vary with system updates.
+- **Stable:** the Prompt API [reached 1.0.0 on December 8, 2026](https://developers.google.com/ml-kit/release-notes). Structured output, which returns typed Kotlin objects, is still marked experimental.
+- **Rationed:** the system limits each app’s use. The app must handle [busy and battery-quota errors](https://developers.google.com/ml-kit/genai).
+- **Open app only:** plan for no background generation, because Google blocks it for its related APIs.
+
+The backup is Gemma 4 E2B through LiteRT-LM. It has no usage ration, but it needs a model file of roughly 2.6 GB. One [early Pixel 10 Pro report](https://github.com/google-ai-edge/LiteRT-LM/issues/2227) measured only 6 to 9 tokens a second, so it stays a backup until milestone 0 tests it.
+
+## Architecture
+
+Build a native Kotlin app with the game rules in plain Kotlin modules that run on any laptop. Agents can then test nearly the whole game without a phone.
+
+```mermaid
+flowchart TD
+  app[":app<br/>Compose screens, ink map, view models, wiring, story queue"] --> core
+  sim[":tools:simulator<br/>bots play 10,000 raids"] --> core
+  subgraph core["Core: pure Kotlin, no Android imports"]
+    engine[":core:engine<br/>every change to the game"]
+    worldgen[":core:worldgen<br/>seed to streets, floor plans, loot"]
+    director[":core:director<br/>facts, requests, checks, templates"]
+    content[":core:content<br/>presets"]
+    model[":core:model<br/>shared types, ids, interfaces"]
+  end
+  storage[":platform:storage<br/>Room database"] -- implements GameStore --> core
+  nano[":platform:nano<br/>Gemini Nano through ML Kit"] -- implements StoryWriter --> core
+```
+
+### Stack
+
+| Choice | Use | Why |
+| --- | --- | --- |
+| Language | Kotlin 2.3 | The Prompt API’s structured output is Kotlin only |
+| Screens | Jetpack Compose with Canvas | The ink map is lines and hatching, which Canvas draws well |
+| Storage | Room | Local, inspectable, supports upgrades between versions |
+| Data files | kotlinx.serialization JSON | Agents can edit and validate presets as text |
+| AI | `com.google.mlkit:genai-prompt:1.0.0` | Runs on the phone, with no model file to ship |
+| Android version | Minimum API 36 | One target phone; lower it only for a store release |
+| Wiring | Constructors, by hand, in `:app` | Nothing hidden for an agent to trace |
+
+The prototype uses no game engine, because a turn-based map does not need physics, particles or animation. Keep movement and combat in their own packages inside `:core:engine`. They are the only rules a real-time version would replace.
+
+### Rules every agent must follow
+
+1. Modules under `:core` never import Android.
+2. Only `:core:engine` changes game state, through one function: `reduce(state, action, random)`.
+3. All randomness comes from a seeded generator passed in. City, loot, combat and stories each get their own stream.
+4. The AI returns text and slot letters only. A number, item or id from the model never reaches game state.
+5. A story is saved once accepted and is never written again.
+6. Every AI request has a template that can answer it. The full game must be playable with AI switched off.
+7. The full game must be playable offline. The internet permission is allowed while this is a personal prototype.
+8. The core never reads the system clock.
+9. A change to `:core:model` needs a short decision record in `docs/adr/`.
+
+### Repository
+
+```
+CLAUDE.md               the nine rules above, plus build and test commands
+docs/architecture.md    this doc, exported
+docs/backlog.md         work items with effort, value, blockers
+docs/adr/               one page per decision
+docs/m0-results.md      what the phone can really do
+docs/before-release.md  shortcuts to revisit before a public release
+core/                   model, engine, worldgen, director, content
+platform/               storage, nano
+tools/simulator/
+app/
+```
+
+The agent working on `:platform:nano` should start from Google’s own [agent skill for the Prompt API](https://developer.android.com/agents/skills/device-ai/ml-kit-genai-prompt-api/skill).
+
+## Data and AI contracts
+
+### What is stored
+
+| Table | Holds | Notes |
+| --- | --- | --- |
+| `city`, `district`, `block`, `building`, `room` | The generated world and its current state | Buildings are generated on first need, then kept |
+| `survivor` | Every survivor, living or dead | The dead keep their location and pack |
+| `item_stack` | Items by owner: pack, room, home or body | One item is never in two places |
+| `action` | Each player action, in order | Replays since the last snapshot |
+| `snapshot` | Full state at each change of phase | Resume = latest snapshot + later actions |
+| `event` | What each action caused | Append only |
+| `fact` | Facts built from events | Place, people, day, resolved or not |
+| `story` | Accepted stories | Links to place and to the facts used |
+| `story_job` | The Director’s queue | Status, attempts, retry time |
+
+An action and its events are written in one transaction, before the screen updates. If Android kills the app, no turn is lost.
+
+### Presets
+
+An effect preset is the only way a story can touch the game. A preset is a list of verbs from this fixed set: `give_item`, `take_item`, `reveal_building`, `open_route`, `block_route`, `add_noise`, `start_fight`, `hurt`, `heal`, `spend_time`, `change_standing`, `open_thread`.
+
+```json
+{
+  "id": "fx.medicine_for_route",
+  "summary": "Give medicine, learn a safe way through",
+  "requires": [{ "itemTag": "medicine", "count": 1 }],
+  "check": null,
+  "success": [
+    { "verb": "take_item", "itemTag": "medicine", "count": 1 },
+    { "verb": "open_route", "scope": "next_block" },
+    { "verb": "change_standing", "who": "speaker", "by": 1 }
+  ]
+}
+```
+
+### The model boundary
+
+These types live in `:core:model`. The engine never sees which writer answered.
+
+```kotlin
+interface StoryWriter {
+    suspend fun write(request: StoryRequest): WriterResult
+}
+
+sealed interface WriterResult {
+    data class Draft(val draft: StoryDraft) : WriterResult
+    data class Unavailable(val reason: Reason, val retryAfterMs: Long?) : WriterResult
+}
+```
+
+The types the model fills in live in `:platform:nano` and are mapped to `StoryDraft`. Kotlin annotation values are fixed when the app is built, so presets and facts travel as slots `A` to `F` and `F1` to `F6`. The request says what each slot means this time.
+
+```kotlin
+@Generable
+data class EncounterDraft(
+    @Guide(description = "What the survivor sees. Two or three sentences, present tense.")
+    val scene: String,
+    @Guide(description = "The choices offered", minItems = 2, maxItems = 4)
+    val choices: List<ChoiceDraft>,
+    @Guide(description = "Facts this scene relies on", enumValues = ["F1", "F2", "F3", "F4", "F5", "F6"])
+    val usedFacts: List<String>,
+)
+
+@Generable
+data class ChoiceDraft(
+    @Guide(description = "Button text, at most six words") val label: String,
+    @Guide(description = "Slot of the effect", enumValues = ["A", "B", "C", "D", "E", "F"])
+    val effect: String,
+    @Guide(description = "One sentence if it works") val success: String,
+    @Guide(description = "One sentence if it fails") val failure: String,
+)
+```
+
+### One request, start to finish
+
+```
+PLACE  Stairwell, Alder Street Pharmacy
+CAST   Theo (you), Inez (alive, wary), Mara (dead)
+FACTS  F1 Mara braced the stairwell door from the inside.
+       F2 Mara died in the stairwell.
+       F3 Mara took water from Inez and promised to come back.
+SLOTS  A Give medicine, learn a safe way through
+       B Talk her down
+       C Force the door, very loud
+       D Leave, lose some time
+```
+
+```json
+{
+  "scene": "Inez sits with her back against the braced door. She says Mara owes her water. Behind her, something knocks, slow and patient.",
+  "choices": [
+    { "label": "Offer her your medicine", "effect": "A",
+      "success": "She pockets it and draws you a way around.",
+      "failure": "" },
+    { "label": "Tell her Mara is dead", "effect": "B",
+      "success": "She listens to the knocking, then moves aside.",
+      "failure": "She calls you a liar and does not move." }
+  ],
+  "usedFacts": ["F1", "F2", "F3"]
+}
+```
+
+### Checks on every draft
+
+| Check | Rule |
+| --- | --- |
+| Slots | Every slot was offered in this request, and no effect is used twice |
+| Memory | At least one fact is used when any were offered |
+| People | Any known name in the text is in the cast list; new names come from code, never the model |
+| Numbers | No digits in the text, so a story cannot promise an amount |
+| Length | Scene up to 320 characters, label up to 40 |
+| Freshness | Shares under 30% of its four-word phrases with the last 20 stories |
+| Content | Passes the blocked-word list |
+
+## Budgets, tests and failures
+
+### Budgets
+
+These are targets to design against. Milestone 0 replaces the AI rows with measured numbers.
+
+| Item | Target |
+| --- | --- |
+| Tap to result on screen | Under 100 ms |
+| Map panning | Steady 60 frames a second or better |
+| Generating a building | Under 200 ms |
+| Resuming after the app is killed | Under 2 seconds |
+| AI request | Up to 1,200 tokens in, 500 out |
+| AI stories per game day | About 7 |
+| Story ready before the player arrives | 90% of the time |
+| Drafts accepted within two tries | 90% |
+
+### Tests
+
+- **World:** for 10,000 seeds, every room can be reached, no key is locked behind its own door, and the same seed gives the same city.
+- **Rules:** replaying a saved action list gives an identical state.
+- **Balance:** simulator bots play careful, greedy and reckless styles. The careful bot’s typical survivor should last 6 to 10 days.
+- **Director:** 50 saved model replies, including broken and contradictory ones, each give the expected accept or reject.
+- **On the phone:** a fixed set of 40 requests reports acceptance rate, speed and repeated phrases after any prompt change.
+- **Screens:** screenshot tests of the map, a floor plan and an encounter, in light and dark.
+
+### When the AI fails
+
+The player sees a template and no error message. The error names below come from Google’s [overview](https://developers.google.com/ml-kit/genai) and [structured output](https://developers.google.com/ml-kit/genai/prompt/android/structured-output) pages.
+
+| What happens | What the app does |
+| --- | --- |
+| Model not downloaded or not supported | Use templates; show the status in Settings |
+| `BUSY` | Wait the time given, or back off in growing steps |
+| `PER_APP_BATTERY_USE_QUOTA_EXCEEDED` | Pause the queue for the time given, or one hour |
+| `BACKGROUND_USE_BLOCKED` | Pause the queue until the app is open again |
+| `STRUCTURED_OUTPUT_RESPONSE_ERROR` | Retry once, then use a template |
+| `STRUCTURED_OUTPUT_MAX_TOKENS_ERROR` | Retry once asking for two choices, then use a template |
+
+## Delivery plan
+
+Prove the raid is fun before building the city around it. The AI arrives at milestone 4, on top of a game that already works without it.
+
+| Milestone | Builds | Done when |
+| --- | --- | --- |
+| 0. Phone probe | A tiny app that tests Gemini Nano on Dean’s phone | Model version, token limit, speed, usage limits and airplane mode results are in `docs/m0-results.md` |
+| 1. One raid | Engine, one building generator, noise, all enemies except the Former, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth |
+| 2. City and days | Five districts, travel, home, the horde, save and resume, 40 template encounters | Dean plays 10 days in airplane mode and survives a forced app kill mid-raid |
+| 3. Death and memory | Ledger, facts, Formers, new survivors, journal | A second survivor finds the first one’s body, pack and consequences |
+| 4. The Director | Nano writer, queue, checks, on-phone test set | 90% of drafts are accepted, and a 10-day run has five true callbacks and no contradictions |
+| 5. Finish | Relays, broadcast night, final ink style, sound, vibration, balance | Dean wins one city and loses another |
+
+**Stop at milestone 1 if the raid is not fun.** Tune noise, search times and room counts until it is. No later milestone will fix a dull raid.
+
+Milestones 0 and 1 can run at the same time. The others run in order, though template and preset writing can start any time after the preset format is fixed.
+
+### Real-time decision after milestone 4
+
+Decide before milestone 5, because final ink art would be wasted if the game moves to an engine. Go ahead with real time if the raid is still fun and the city’s memory lands. The first step would be one building in real time with placeholder art.
+
+| Part | In a real-time version |
+| --- | --- |
+| City and building generation, presets, history, Director, Gemini Nano, storage | Kept |
+| Noise, loot, supplies, bites, horde, inheritance | Kept, with timings retuned |
+| Movement and combat | Rewritten |
+| Raid screen | Rebuilt in the engine |
+| City map, home and encounter screens | Kept or restyled |
+| Characters, animation, environments, sound | New work, and likely the largest cost |
+
+The leading engine candidate is libGDX, because it runs Kotlin directly and the core modules could move over as they are. Unity would mean porting the core to C# or bridging to it.
+
+The prototype cannot show whether real-time movement and combat feel good. It tests the tension of noise, the generated city and the AI’s use of history.
+
+### Backlog
+
+Work items, blockers and acceptance checks are in `docs/backlog.md`.
+
+## Risks and scope
+
+| Risk | Early sign | Response |
+| --- | --- | --- |
+| The raid is not fun | Dean stops before the fifth raid | Stay in milestone 1 and tune |
+| Phone limits AI use too tightly | Milestone 0 hits a limit before 7 stories | Write fewer stories, save the AI for callbacks, or test the Gemma backup |
+| Stories feel the same | Freshness check rejects over 20% | Add presets and vary the scene instructions |
+| Structured output changes, since it is experimental | A library update breaks the build | Pin the version; only `:platform:nano` is affected |
+| The ink style looks cheap | Dean dislikes all three studies in W-10 | Settle the look before milestone 2 screens |
+
+**Out of scope for version 1:** accounts, cloud saves, multiplayer, real-time play, AI-made images, voice, other phones, ads and purchases.
+
+## Sources
+
+- [ML Kit GenAI overview](https://developers.google.com/ml-kit/genai): supported phones, errors and limits
+- [ML Kit release notes](https://developers.google.com/ml-kit/release-notes): Prompt API versions
+- [Structured output guide](https://developers.google.com/ml-kit/genai/prompt/android/structured-output): field types, limits and error codes
+- [Prompt API agent skill](https://developer.android.com/agents/skills/device-ai/ml-kit-genai-prompt-api/skill): setup steps for coding agents
+- [LiteRT-LM issue 2227](https://github.com/google-ai-edge/LiteRT-LM/issues/2227): Gemma 4 speed on a Pixel 10 Pro

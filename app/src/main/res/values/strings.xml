@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">What’s Left</string>
+    <string name="empty_map">The map is blank for now.</string>
+</resources>

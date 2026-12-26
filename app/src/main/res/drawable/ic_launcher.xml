@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder: an inked floor plan with one room left open. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/paper" />
+    <foreground android:drawable="@drawable/ic_floor_plan" />
+    <monochrome android:drawable="@drawable/ic_floor_plan" />
+</adaptive-icon>
