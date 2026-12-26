@@ -1,0 +1,165 @@
+package dev.whatsleft.simulator
+
+import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.NoiseRules
+import dev.whatsleft.engine.movement.isOpen
+import dev.whatsleft.model.Door
+import dev.whatsleft.model.Enemy
+import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.Pace
+import dev.whatsleft.model.Passage
+import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.SearchCare
+import dev.whatsleft.model.SearchState
+import dev.whatsleft.model.Window
+
+/** What a bot does about a sleeper in a room it wants to search. Searching wakes it. */
+enum class Sleepers { LEAVE_ALONE, ATTACK, IGNORE }
+
+/** How a bot plays. These describe players, not the game, so they are here and not in the content. */
+enum class Style(
+    /** Used until it decides to leave. Every bot walks on the way out. */
+    val pace: Pace,
+    val search: SearchCare,
+    val sleepers: Sleepers,
+    val forcesDoors: Boolean,
+    val breaksWindowsToLeave: Boolean,
+    /** Saves shoves and shots for an enemy that is about to hit. Without this it shoots or strikes every turn. */
+    val guards: Boolean,
+    /** Heads out once health is at or below this share of the maximum. */
+    val leavesAtHealthPercent: Int,
+    /** Heads out when this many of the dead are awake in the room. */
+    val leavesAtAwake: Int,
+    /** Heads out once noise reaches this, or never for null. Tied to the thresholds, so it follows any tuning. */
+    val leavesAtNoise: (NoiseRules) -> Int?,
+) {
+    /** Quiet and thorough, and gone at the first sign of trouble. */
+    CAREFUL(
+        Pace.SNEAK, SearchCare.CAREFUL, Sleepers.LEAVE_ALONE,
+        forcesDoors = false, breaksWindowsToLeave = false, guards = true,
+        leavesAtHealthPercent = 60, leavesAtAwake = 2, leavesAtNoise = { it.wakeSleepers.at },
+    ),
+
+    /** Wants everything in the building. Fights sensibly for it, and stays until a swarm is on its way. */
+    GREEDY(
+        Pace.WALK, SearchCare.CAREFUL, Sleepers.ATTACK,
+        forcesDoors = true, breaksWindowsToLeave = false, guards = true,
+        leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.swarm.at },
+    ),
+
+    /** Fast and loud. Only leaves when it is nearly dead, full, or out of rooms. */
+    RECKLESS(
+        Pace.WALK, SearchCare.FAST, Sleepers.IGNORE,
+        forcesDoors = true, breaksWindowsToLeave = true, guards = false,
+        leavesAtHealthPercent = 20, leavesAtAwake = Int.MAX_VALUE, leavesAtNoise = { null },
+    ),
+}
+
+/** Chooses the next action. It must be one of [View.legal], which is never empty when this is called. */
+fun interface Player {
+    fun choose(view: View): GameAction
+}
+
+/** Plays one raid in one style. It never rolls dice, so a raid can be repeated from its seed. */
+class Bot(private val style: Style, private val content: GameContent) : Player {
+    /** Never goes back to false, so noise that settles does not lure the bot back in. */
+    private var leaving = false
+    private val leftAlone = mutableSetOf<RoomId>()
+
+    override fun choose(view: View): GameAction {
+        val awake = view.deadHere.filter { it.awake }
+        if (style.sleepers == Sleepers.LEAVE_ALONE && view.deadHere.any { !it.awake }) leftAlone += view.here
+        leaving = leaving || wantsOut(view, awake.size)
+        if (!leaving) {
+            if (awake.isNotEmpty()) return fight(view, awake)
+            explore(view)?.let { return it }
+            leaving = true
+        }
+        return leave(view)
+    }
+
+    private fun wantsOut(view: View, awake: Int): Boolean {
+        val rules = content.rules
+        val slotsUsed = view.survivor.pack.sumOf {
+            it.count * if (content.items.getValue(it.item).heavy) rules.pack.heavyItemSlots else 1
+        }
+        val tooLoud = style.leavesAtNoise(rules.noise)?.let { view.noise >= it } ?: false
+        return tooLoud ||
+            view.survivor.health * 100 <= style.leavesAtHealthPercent * rules.survivor.health ||
+            awake >= style.leavesAtAwake ||
+            slotsUsed >= rules.pack.slots
+    }
+
+    private fun fight(view: View, awake: List<Enemy>): GameAction {
+        val target = awake.minWith(compareBy({ it.health }, { it.id.value }))
+        if (style.guards) {
+            val threat = view.aboutToHit.firstOrNull() ?: return GameAction.Strike(target.id)
+            GameAction.Shove(threat.id).takeIf { it in view.legal }?.let { return it }
+        }
+        return GameAction.Shoot(target.id).takeIf { it in view.legal } ?: GameAction.Strike(target.id)
+    }
+
+    /** Search here, or else head for the nearest room worth it, or else open a door. Null when nothing is left. */
+    private fun explore(view: View): GameAction? {
+        if (worthSearching(view, view.here)) {
+            val sleeper = view.deadHere.firstOrNull()
+            return if (sleeper != null && style.sleepers == Sleepers.ATTACK) {
+                GameAction.Strike(sleeper.id)
+            } else {
+                GameAction.Search(style.search)
+            }
+        }
+        nearest(view, view.distances.keys.filter { worthSearching(view, it) })?.let {
+            return go(view, view.firstStepTo(it), style.pace)
+        }
+        return openDoor(view, ::unlock) ?: openDoor(view, ::force)
+    }
+
+    private fun worthSearching(view: View, room: RoomId): Boolean = room !in leftAlone && when (view.search(room)) {
+        null, SearchState.UNTOUCHED -> true
+        SearchState.SEARCHED_FAST -> style.search == SearchCare.CAREFUL
+        SearchState.SEARCHED_CAREFULLY -> false
+    }
+
+    /** Goes to the nearest door to an unseen room that [open] can deal with, and opens it. */
+    private fun openDoor(view: View, open: (View, Door) -> GameAction?): GameAction? {
+        val doors = view.passages.filterIsInstance<Door>().filter { !it.isOpen() }.mapNotNull { door ->
+            val to = door.to ?: return@mapNotNull null
+            val side = if (view.isSeen(door.from)) door.from else to
+            val other = if (side == door.from) to else door.from
+            val action = open(view, door)
+            if (view.isSeen(other) || side !in view.distances || action == null) null else side to action
+        }
+        val side = nearest(view, doors.map { it.first }) ?: return null
+        if (side != view.here) return go(view, view.firstStepTo(side), style.pace)
+        return doors.first { it.first == side }.second
+    }
+
+    private fun unlock(view: View, door: Door): GameAction? =
+        GameAction.UnlockDoor(door.id).takeIf { view.survivor.pack.any { it.item == door.key } }
+
+    private fun force(view: View, door: Door): GameAction? = GameAction.ForceDoor(door.id).takeIf {
+        style.forcesDoors && view.survivor.stamina >= content.rules.staminaCosts.forceDoor
+    }
+
+    /** By the nearest open exit. The way in never shuts, so there always is one. */
+    private fun leave(view: View): GameAction {
+        val exits = view.passages.filter { it.to == null }
+        exits.firstOrNull { it.from == view.here && it.isOpen() }?.let { return go(view, it.id, Pace.WALK) }
+        if (style.breaksWindowsToLeave) {
+            exits.filterIsInstance<Window>().map { GameAction.BreakWindow(it.id) }.firstOrNull { it in view.legal }
+                ?.let { return it }
+        }
+        val room = checkNotNull(nearest(view, exits.filter(Passage::isOpen).map { it.from })) { "No way out is known" }
+        return go(view, view.firstStepTo(room), Pace.WALK)
+    }
+
+    private fun nearest(view: View, rooms: List<RoomId>): RoomId? =
+        rooms.filter { it in view.distances }.minWithOrNull(compareBy({ view.distances.getValue(it) }, { it.value }))
+
+    /** Slips past when something is in the way, because then nothing else is allowed. */
+    private fun go(view: View, through: PassageId, pace: Pace): GameAction =
+        listOf(GameAction.Leave(through), GameAction.Move(through, pace)).firstOrNull { it in view.legal }
+            ?: GameAction.SlipPast(through)
+}

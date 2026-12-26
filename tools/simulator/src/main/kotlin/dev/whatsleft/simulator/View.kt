@@ -1,0 +1,65 @@
+package dev.whatsleft.simulator
+
+import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.combat.EnemyMove
+import dev.whatsleft.engine.distancesFrom
+import dev.whatsleft.engine.movement.isOpen
+import dev.whatsleft.model.Enemy
+import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.GameState
+import dev.whatsleft.model.Passage
+import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.SearchState
+import dev.whatsleft.model.Survivor
+
+/**
+ * What a player could know: the rooms seen so far with their doors and windows, and the dead in this room.
+ * A bot is only ever given this, so it cannot win by looking through walls.
+ */
+class View(private val state: GameState, private val engine: Engine) {
+    val survivor: Survivor get() = state.survivor
+    val noise: Int get() = state.raid.noise
+    val here: RoomId get() = state.raid.room
+
+    val legal: List<GameAction> = engine.legalActions(state)
+
+    val deadHere: List<Enemy> = state.raid.enemies.filter { it.room == here }
+
+    /** The dead who will land a hit on the next turn unless something is done about it. */
+    val aboutToHit: List<Enemy> = engine.nextMoves(state).let { moves ->
+        deadHere.filter { enemy -> (moves[enemy.id] as? EnemyMove.Hit)?.inTurns == 1 }
+    }
+
+    private val seenRooms = state.raid.building.rooms.filter { it.seen }.associateBy { it.id }
+
+    /** Every door and window of the rooms seen so far. */
+    val passages: List<Passage> =
+        state.raid.building.passages.filter { it.from in seenRooms || it.to in seenRooms }.sortedBy { it.id.value }
+
+    fun isSeen(room: RoomId): Boolean = room in seenRooms
+
+    /** How well a room has been searched, or null for one not seen yet. */
+    fun search(room: RoomId): SearchState? = seenRooms[room]?.search
+
+    /** Rooms to walk through from here to every room that can be reached through known, open ways. */
+    val distances: Map<RoomId, Int> = distancesTo(here)
+
+    private fun distancesTo(room: RoomId): Map<RoomId, Int> {
+        val known = passages.map { it.id }.toSet()
+        return distancesFrom(room, state.raid.building) { it.id in known && it.isOpen() }
+    }
+
+    /** The first door on the shortest known way to [room], which has to be in [distances] and not here. */
+    fun firstStepTo(room: RoomId): PassageId {
+        val left = distancesTo(room)
+        return passages.first { passage ->
+            val next = when (here) {
+                passage.from -> passage.to
+                passage.to -> passage.from
+                else -> null
+            }
+            passage.isOpen() && next != null && left[next] == distances.getValue(room) - 1
+        }.id
+    }
+}

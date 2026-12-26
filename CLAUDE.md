@@ -46,6 +46,7 @@ Game numbers (noise, health, loot, odds) live in content JSON, never in code.
 | All tests, no lint or release build | `./gradlew test` |
 | Core tests only | `./gradlew coreTest` |
 | Simulator | `./gradlew :tools:simulator:run` |
+| Simulator, other raids per bot and first seed | `./gradlew :tools:simulator:run --args="500 1"` |
 | Install on the phone | `./gradlew :app:installDebug` |
 
 The build needs JDK 21 and an Android SDK with platform 37.1. Set `ANDROID_HOME`, or put `sdk.dir=...` in `local.properties`.

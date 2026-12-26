@@ -5,7 +5,7 @@ import dev.whatsleft.model.Passage
 import dev.whatsleft.model.RoomId
 
 /** Rooms to walk through from [start] to each room, going only through what [canPass] allows. */
-internal fun distancesFrom(start: RoomId, building: Building, canPass: (Passage) -> Boolean): Map<RoomId, Int> {
+fun distancesFrom(start: RoomId, building: Building, canPass: (Passage) -> Boolean): Map<RoomId, Int> {
     val passages = building.passages.filter(canPass)
     val distances = mutableMapOf(start to 0)
     val queue = ArrayDeque(listOf(start))

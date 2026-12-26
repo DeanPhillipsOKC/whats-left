@@ -46,7 +46,7 @@ internal fun movementActions(state: GameState, rules: Rules): List<GameAction> {
 }
 
 /** Anyone can go through, living or dead. */
-internal fun Passage.isOpen(): Boolean = when (this) {
+fun Passage.isOpen(): Boolean = when (this) {
     is Door -> state == DoorState.UNLOCKED || state == DoorState.BROKEN
     is Window -> broken
 }
