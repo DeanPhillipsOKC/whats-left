@@ -1,6 +1,6 @@
 # Milestone 0 results
 
-Measured on Dean's phone with the probe app, `:tools:probe`. **Only airplane mode is still missing.**
+Measured on Dean's phone with the probe app, `:tools:probe`. **Complete for plain text.** Structured output is supported but has not been tried.
 
 ## How to run it
 
@@ -13,6 +13,30 @@ Measured on Dean's phone with the probe app, `:tools:probe`. **Only airplane mod
 Run the speed test before the quota test. Once the quota is used up, the speed test cannot run until the phone allows more.
 
 ## Results
+
+### Airplane mode, 2026-12-26
+
+The model works offline at the same speed: 4 of 4 requests worked, each in 7.9 to 9.1 s. Dean stopped the run on purpose after these.
+
+```
+== Speed test, 2026-12-26T14:12 ==
+Pixel 10 Pro XL, Android 17 (CP4A.261205.008.B3), AICore 26.11.12.4.release.prod_aicore_20261112.00_RC04
+Airplane mode: on, network: none
+small 1/20: 232 in, 318 out, first words 0.5 s, total 9.1 s, 36.7 tokens/s
+medium 1/20: 728 in, 257 out, first words 0.5 s, total 7.9 s, 34.9 tokens/s
+large 1/20: 1471 in, 244 out, first words 0.7 s, total 8.0 s, 33.7 tokens/s
+small 2/20: 257 in, 275 out, first words 0.4 s, total 8.0 s, 36.2 tokens/s
+Speed summary (stopped early)
+small: 2 of 2 worked, failures: none, cut off: 0
+  middle value: 245 in, 297 out, first words 0.4 s, total 8.6 s, 36.5 tokens/s
+  slowest total: 9.1 s
+medium: 1 of 1 worked, failures: none, cut off: 0
+  middle value: 728 in, 257 out, first words 0.5 s, total 7.9 s, 34.9 tokens/s
+  slowest total: 7.9 s
+large: 1 of 1 worked, failures: none, cut off: 0
+  middle value: 1471 in, 244 out, first words 0.7 s, total 8.0 s, 33.7 tokens/s
+  slowest total: 8.0 s
+```
 
 ### Second run, 2026-12-26
 
