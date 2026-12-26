@@ -13,6 +13,7 @@ data class Rules(
     val supplies: SupplyRules,
     val pack: PackRules,
     val bite: BiteRules,
+    val combat: CombatRules,
     val enemies: EnemyRules,
     val horde: HordeRules,
 )
@@ -34,13 +35,22 @@ data class NoiseRules(
 @Serializable
 data class WakeSleepers(val at: Int, val withinRooms: Int)
 
-/** A group reaches the nearest entrance. */
+/** A group of [size] reaches the nearest entrance and comes in. */
 @Serializable
-data class DrawGroup(val at: Int, val arrivesInTurns: Int)
+data class DrawGroup(val at: Int, val arrivesInTurns: Int, val size: Int)
 
-/** Every exit is contested, and the building stays swarmed. */
+/**
+ * [comeInPerExit] enter through every exit. The rest stay outside, and each exit
+ * then counts as [holdEachExit] enemies in the way. The building stays swarmed.
+ */
 @Serializable
-data class Swarm(val at: Int, val arrivesInTurns: Int, val lastsDays: Int)
+data class Swarm(
+    val at: Int,
+    val arrivesInTurns: Int,
+    val comeInPerExit: Int,
+    val holdEachExit: Int,
+    val lastsDays: Int,
+)
 
 @Serializable
 data class ActionRules(
@@ -53,6 +63,8 @@ data class ActionRules(
     val forceDoor: ActionCost,
     val breakWindow: ActionCost,
     val shoot: ActionCost,
+    val shove: ActionCost,
+    val slipPast: ActionCost,
     val leave: ActionCost,
 )
 
@@ -80,6 +92,27 @@ data class PackRules(val slots: Int, val heavyItemSlots: Int)
 @Serializable
 data class BiteRules(val steps: Int, val stepsPerDawn: Int, val medicineTurnsBack: Int)
 
+/** What the survivor can do in a fight. Every chance is a percentage. */
+@Serializable
+data class CombatRules(
+    val strikeUnarmed: AttackRules,
+    val strikeArmed: AttackRules,
+    val shoot: AttackRules,
+    val shove: ShoveRules,
+    val slipPast: SlipPastRules,
+)
+
+@Serializable
+data class AttackRules(val chance: Int, val damage: Int)
+
+/** The enemy recovers after [staggersTurns], which include the turns the shove itself takes. */
+@Serializable
+data class ShoveRules(val chance: Int, val staggersTurns: Int)
+
+/** [chance] is for one enemy in the way. Each further one takes off [lessPerExtraEnemy], down to [lowestChance]. */
+@Serializable
+data class SlipPastRules(val chance: Int, val lessPerExtraEnemy: Int, val lowestChance: Int)
+
 @Serializable
 data class EnemyRules(
     val shambler: WalkerRules,
@@ -89,11 +122,19 @@ data class EnemyRules(
     val former: FormerRules,
 )
 
+/** A move is walking one room or landing one hit. */
 @Serializable
 data class WalkerRules(val health: Int, val hit: Int, val turnsPerMove: Int)
 
+/** While noise is [appearsAtNoise] or more, [percentOfArrivals] of the dead who come in are runners. */
 @Serializable
-data class RunnerRules(val health: Int, val hit: Int, val turnsPerMove: Int, val appearsAtNoise: Int)
+data class RunnerRules(
+    val health: Int,
+    val hit: Int,
+    val turnsPerMove: Int,
+    val appearsAtNoise: Int,
+    val percentOfArrivals: Int,
+)
 
 /** The design does not give the Former a speed yet. It joins in milestone 3. */
 @Serializable

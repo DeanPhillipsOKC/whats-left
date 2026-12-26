@@ -12,13 +12,14 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 | W-04 | Preset format, loader and validator | 3 | 4 | W-03 | Done |
 | W-05 | Moving, searching and noise | 3 | 5 | W-03, W-04 | Done |
 | W-06 | Floor plan generator | 4 | 5 | W-04 | Done |
-| W-07 | Enemies and combat | 3 | 4 | W-05 | Todo |
-| W-08 | Simulator | 3 | 4 | W-06, W-07 | Todo |
-| W-09 | Rough raid screen | 4 | 5 | W-05, W-06 | Todo |
+| W-07 | Enemies and combat | 3 | 4 | W-05 | Done |
+| W-08 | Simulator | 3 | 4 | W-06, W-07, W-14 | Todo |
+| W-09 | Rough raid screen | 4 | 5 | W-05, W-06, W-07, W-14 | Todo |
 | W-10 | Ink style study | 2 | 4 | W-09 | Todo |
 | W-11 | Raid playtest and tuning | 2 | 5 | W-07, W-08, W-09 | Todo |
 | W-12 | Choose what to carry when the pack is full | 2 | 3 | W-05 | Todo |
 | W-13 | Try structured output on the phone | 2 | 3 | W-02 | Todo |
+| W-14 | Start a raid in a new building | 2 | 5 | W-06, W-07 | Todo |
 
 ## Done when
 
@@ -82,3 +83,8 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 - The probe asks for an `EncounterDraft` 20 times and records speed, errors and how many replies are complete. The build tools and the type are already in the probe.
 - The report includes the replies themselves, so Dean can judge the writing.
 - `Needs Dean`: he runs it and pastes the results into `docs/m0-results.md`.
+
+### W-14 Start a raid in a new building
+- One call takes a seed and a building type, and gives a raid ready to play: the survivor behind the front door, and shamblers and sleepers in the rooms.
+- The base threat count and where the dead may start live in content, with validator ranges. No enemy starts in the entry, and there are no runners.
+- The same seed gives the same raid, and across 10,000 seeds every raid starts with a legal action.

@@ -54,6 +54,14 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
         id(item.id.value, "item", seen)
         name(item.name)
         if (item.tags.isEmpty()) problem("tags", "needs at least one tag")
+        val isGun = ItemTag.GUN in item.tags
+        if (item.ammo == null) {
+            if (isGun) problem("ammo", "is missing, and a gun needs it")
+        } else if (!isGun) {
+            problem("ammo", "is only for guns")
+        } else if (items.none { it.id == item.ammo && ItemTag.AMMO in it.tags }) {
+            problem("ammo", "no ammo has the id \"${item.ammo.value}\"")
+        }
     }
 }.problems
 
@@ -173,10 +181,13 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         at("drawGroup") {
             range("at", noise.drawGroup.at, wakeAt + 1..noiseMax - 1)
             range("arrivesInTurns", noise.drawGroup.arrivesInTurns, turns)
+            range("size", noise.drawGroup.size, 1..20)
         }
         at("swarm") {
             range("at", noise.swarm.at, groupAt + 1..noiseMax)
             range("arrivesInTurns", noise.swarm.arrivesInTurns, turns)
+            range("comeInPerExit", noise.swarm.comeInPerExit, 0..10)
+            range("holdEachExit", noise.swarm.holdEachExit, 1..10)
             range("lastsDays", noise.swarm.lastsDays, 0..30)
         }
     }
@@ -200,6 +211,8 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         cost("forceDoor", actions.forceDoor)
         cost("breakWindow", actions.breakWindow)
         cost("shoot", actions.shoot)
+        cost("shove", actions.shove)
+        cost("slipPast", actions.slipPast)
         cost("leave", actions.leave)
     }
     at("survivor") {
@@ -226,6 +239,28 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         range("stepsPerDawn", rules.bite.stepsPerDawn, 1..biteSteps)
         range("medicineTurnsBack", rules.bite.medicineTurnsBack, 0..biteSteps)
     }
+    at("combat") {
+        val combat = rules.combat
+        val chance = 1..100
+        fun attack(field: String, attack: AttackRules) = at(field) {
+            range("chance", attack.chance, chance)
+            range("damage", attack.damage, health)
+        }
+        attack("strikeUnarmed", combat.strikeUnarmed)
+        attack("strikeArmed", combat.strikeArmed)
+        attack("shoot", combat.shoot)
+        at("shove") {
+            range("chance", combat.shove.chance, chance)
+            // An enemy that recovers before the shove is over was never worth shoving.
+            val shoveTurns = rules.actions.shove.turns.coerceIn(turns)
+            range("staggersTurns", combat.shove.staggersTurns, shoveTurns + 1..turns.last + 1)
+        }
+        at("slipPast") {
+            range("chance", combat.slipPast.chance, chance)
+            range("lessPerExtraEnemy", combat.slipPast.lessPerExtraEnemy, percent)
+            range("lowestChance", combat.slipPast.lowestChance, 1..combat.slipPast.chance.coerceIn(chance))
+        }
+    }
     at("enemies") {
         fun walker(field: String, enemy: WalkerRules) = at(field) {
             range("health", enemy.health, health)
@@ -240,6 +275,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
             range("hit", runner.hit, health)
             range("turnsPerMove", runner.turnsPerMove, turns)
             range("appearsAtNoise", runner.appearsAtNoise, 0..noiseMax)
+            range("percentOfArrivals", runner.percentOfArrivals, percent)
         }
         at("former") {
             range("health", rules.enemies.former.health, health)

@@ -74,6 +74,8 @@ data class ItemType(
     val name: String,
     val tags: Set<ItemTag>,
     val heavy: Boolean,
+    /** What a gun fires. Every gun has one, and nothing else does. */
+    val ammo: ItemTypeId? = null,
 )
 
 /** What an item counts as. Rules and effect presets ask for a tag, not for one exact item. */

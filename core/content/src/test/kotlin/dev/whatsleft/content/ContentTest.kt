@@ -123,6 +123,21 @@ class ContentTest {
     }
 
     @Test
+    fun `guns and ammo must match`() {
+        val pistol = "\"tags\": [\"gun\"], \"heavy\": false, \"ammo\": \"item.pistol_rounds\""
+        fun withPistol(new: String) = problemsAfter("items.json", pistol, new)
+        assertOnly(withPistol("\"tags\": [\"gun\"], \"heavy\": false"), "items.json", "[17].ammo", "is missing")
+        assertOnly(withPistol(pistol.replace("gun", "tool")), "items.json", "[17].ammo", "only for guns")
+        assertOnly(withPistol(pistol.replace("pistol_rounds", "rope")), "items.json", "[17].ammo", "no ammo has the id \"item.rope\"")
+    }
+
+    @Test
+    fun `a shove must outlast its own turns`() = assertOnly(
+        problemsAfter("rules.json", "\"staggersTurns\": 2", "\"staggersTurns\": 1"),
+        "rules.json", "combat.shove.staggersTurns", "1 is out of range, expected 2 to 21",
+    )
+
+    @Test
     fun `every key opens a kind of room`() {
         val content = loadContent()
         val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }

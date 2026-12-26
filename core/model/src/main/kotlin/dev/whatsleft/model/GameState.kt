@@ -33,7 +33,10 @@ data class Raid(
     /** The room the survivor is in, or was last in once the raid is over. */
     val room: RoomId,
     val noise: Int,
+    /** The dead who are still up. One that is put down is removed. */
     val enemies: List<Enemy>,
+    /** The id for the next enemy to appear, so no id is ever used twice. */
+    val nextEnemy: EnemyId,
     /** What noise has drawn to the building, on its way or already here. Never removed during a raid. */
     val arrivals: List<Arrival>,
     val status: RaidStatus,
@@ -153,6 +156,10 @@ data class Enemy(
     val room: RoomId,
     val health: Int,
     val awake: Boolean,
+    /** Turns until its next move happens. It does not count down while the enemy lies still. */
+    val waits: Int,
+    /** Shoved off balance. Its next move is to recover, and until then it is in nobody's way. */
+    val staggered: Boolean,
 )
 
 /** Each kind follows its own rules in the engine. The Former joins in milestone 3. */

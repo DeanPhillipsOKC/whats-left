@@ -1,7 +1,6 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
-import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.*
 import kotlin.random.Random
 import kotlin.test.Test
@@ -9,74 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/**
- * The test building. Room 4 is three rooms from the entry.
- *
- *     street =0= [0 entry] =1= [1 hall] =2 locked= [2 office] =3 braced= [4 store] =5 window= street
- *                                  |=4= [3 kitchen]
- */
-class EngineTest {
-    private val content = loadContent()
-    private val rules = content.rules
-    private val engine = Engine(content)
-
-    private val officeKey = ItemTypeId("item.office_key")
-    private val beans = ItemTypeId("item.canned_beans")
-    private val jug = ItemTypeId("item.water_jug")
-
-    private val frontDoor = PassageId(0)
-    private val hallDoor = PassageId(1)
-    private val lockedDoor = PassageId(2)
-    private val bracedDoor = PassageId(3)
-    private val window = PassageId(5)
-
-    /** The rules do not care where a door sits in its wall. */
-    private val spot = WallSpot(0, 0, Side.TOP)
-
-    private fun start(
-        room: Int = 0,
-        noise: Int = 0,
-        turn: Int = 0,
-        stamina: Int = 10,
-        pack: List<ItemStack> = emptyList(),
-        loot: List<ItemStack> = emptyList(),
-        enemies: List<Enemy> = emptyList(),
-    ) = GameState(
-        turn = turn,
-        survivor = Survivor(SurvivorId(1), "Mara", health = 10, stamina = stamina, pack = pack),
-        raid = Raid(
-            building = Building(
-                BuildingId(1),
-                BuildingTypeId("building.house"),
-                rooms = listOf("entry_hall", "living_room", "office", "kitchen", "storeroom").mapIndexed { i, type ->
-                    Room(RoomId(i), RoomTypeId("room.$type"), seen = i == room, SearchState.UNTOUCHED, loot, Area(i, 0, 1, 1))
-                },
-                passages = listOf(
-                    Door(frontDoor, RoomId(0), null, DoorState.UNLOCKED, key = null, spot),
-                    Door(hallDoor, RoomId(0), RoomId(1), DoorState.UNLOCKED, key = null, spot),
-                    Door(lockedDoor, RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey, spot),
-                    Door(bracedDoor, RoomId(2), RoomId(4), DoorState.BRACED, key = null, spot),
-                    Door(PassageId(4), RoomId(1), RoomId(3), DoorState.UNLOCKED, key = null, spot),
-                    Window(window, RoomId(4), null, broken = false, spot),
-                ),
-                frontDoor = frontDoor,
-            ),
-            room = RoomId(room),
-            noise = noise,
-            enemies = enemies,
-            arrivals = emptyList(),
-            status = RaidStatus.ACTIVE,
-        ),
-    )
-
-    private fun GameState.after(action: GameAction, seed: Long = 1) =
-        engine.reduce(this, action, RandomStreams.fromSeed(seed))
-
-    private fun sleeper(id: Int, room: Int) =
-        Enemy(EnemyId(id), EnemyKind.SLEEPER, RoomId(room), health = 3, awake = false)
-
-    private inline fun <reified T : GameEvent> Step.all(): List<T> = events.filterIsInstance<T>()
-
+class EngineTest : RaidTest() {
     private fun Step.thresholds() = all<GameEvent.NoiseThresholdCrossed>().map { it.threshold }
 
     @Test
@@ -215,7 +147,7 @@ class EngineTest {
     @Test
     fun `at 30 sleepers within two rooms wake`() {
         // From the entry: room 3 is two rooms away, room 4 is three. Shut doors do not muffle noise.
-        val shambler = Enemy(EnemyId(9), EnemyKind.SHAMBLER, RoomId(1), health = 3, awake = false)
+        val shambler = Enemy(EnemyId(9), EnemyKind.SHAMBLER, RoomId(1), health = 3, awake = false, waits = 2, staggered = false)
         val state = start(noise = 22, enemies = listOf(sleeper(1, 3), sleeper(2, 2), sleeper(3, 4), shambler))
         val after = state.after(GameAction.Search(SearchCare.FAST))
         assertEquals(30, after.state.raid.noise)
@@ -280,7 +212,11 @@ class EngineTest {
         val loot = listOf(ItemStack(officeKey, 1), ItemStack(beans, 3), ItemStack(jug, 1))
         val kinds = mutableSetOf<Class<out GameAction>>()
         for (seed in 1L..200L) {
-            val opening = Snapshot(start(loot = loot, enemies = listOf(sleeper(1, 2))), RandomStreams.fromSeed(seed).positions())
+            val enemies = listOf(sleeper(1, 2), awake(2, 3), awake(3, 4))
+            val opening = Snapshot(
+                start(room = (seed % 5).toInt(), pack = pistol, loot = loot, enemies = enemies),
+                RandomStreams.fromSeed(seed).positions(),
+            )
             val bot = Random(seed)
             val actions = mutableListOf<GameAction>()
             val played = play(opening) { state ->
@@ -293,19 +229,6 @@ class EngineTest {
             val replayed = play(savedOpening) { if (saved.hasNext()) saved.next() else null }
             assertEquals(played, replayed, "Seed $seed")
         }
-        assertEquals(6, kinds.size, "The bots only used $kinds")
-    }
-
-    /** Plays until [next] gives no action. Returns where it ended, and everything that happened. */
-    private fun play(from: Snapshot, next: (GameState) -> GameAction?): Pair<Snapshot, List<GameEvent>> {
-        val random = RandomStreams(from.random)
-        val events = mutableListOf<GameEvent>()
-        var state = from.state
-        while (true) {
-            val action = next(state) ?: return Snapshot(state, random.positions()) to events
-            val step = engine.reduce(state, action, random)
-            state = step.state
-            events += step.events
-        }
+        assertEquals(GameAction::class.java.permittedSubclasses.toSet(), kinds)
     }
 }

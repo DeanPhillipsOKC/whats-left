@@ -43,8 +43,9 @@ class SavedGameTest {
             room = RoomId(1),
             noise = 31,
             enemies = EnemyKind.entries.mapIndexed { index, kind ->
-                Enemy(EnemyId(index), kind, RoomId(2), health = 3, awake = index > 0)
+                Enemy(EnemyId(index), kind, RoomId(2), health = 3, awake = index > 0, waits = 2, staggered = index == 2)
             },
+            nextEnemy = EnemyId(3),
             arrivals = ArrivalKind.entries.map { Arrival(it, PassageId(0), turn = 17) },
             status = RaidStatus.ACTIVE,
         ),
@@ -79,6 +80,9 @@ class SavedGameTest {
         GameEvent.EnemyWoke(EnemyId(1)),
         GameEvent.EnemyMoved(EnemyId(1), RoomId(2), RoomId(1)),
         GameEvent.OddsRolled(GameAction.Strike(EnemyId(1)), chance = 70, success = true),
+        GameEvent.ItemUsed(bandage),
+        GameEvent.EnemyStaggered(EnemyId(1)),
+        GameEvent.EnemyRecovered(EnemyId(1)),
         GameEvent.EnemyHurt(EnemyId(1), 2),
         GameEvent.EnemyDied(EnemyId(1)),
         GameEvent.SurvivorHurt(EnemyId(0), 2),

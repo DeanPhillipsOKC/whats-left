@@ -73,10 +73,12 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Force a door | 1 | 20 |
 | Break a window | 1 | 25 |
 | Fire a gun | 1 | 45 |
+| Shove | 1 | 5 |
+| Slip past | 1 | 3 |
 
 - **At 30:** sleepers within two rooms wake.
-- **At 60:** a group reaches the nearest entrance in 5 turns.
-- **At 90:** every exit is contested in 5 turns, and the building stays swarmed for 3 days.
+- **At 60:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
+- **At 90:** every exit is contested in 5 turns: one enemy comes in at each, and leaving means slipping past the rest. The building stays swarmed for 3 days.
 
 ### The survivor
 
@@ -88,7 +90,15 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 
 ### Fights
 
-Each enemy shows its next move, and each choice shows its odds before you commit. The options are strike, shove, shoot and slip past.
+Each enemy shows its next move, and each choice shows its odds before you commit. The options are strike, shove, shoot and slip past. The dead always head for the survivor by the shortest open way, and their hits always land unless they are stopped first.
+
+| Choice | Chance | If it works |
+| --- | --- | --- |
+| Strike, unarmed | 60% | 1 damage |
+| Strike with a melee weapon | 75% | 2 damage |
+| Shoot | 85% | 3 damage; uses a round either way |
+| Shove | 80% | Staggers it for 2 turns, counting the shove |
+| Slip past | 75%, less 15 for each further enemy | Through the door, or out |
 
 | Enemy | Health | Hit | Behavior |
 | --- | --- | --- | --- |

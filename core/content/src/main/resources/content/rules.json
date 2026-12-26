@@ -5,8 +5,8 @@
     "fallsBy": 1,
     "fallsEveryTurns": 2,
     "wakeSleepers": { "at": 30, "withinRooms": 2 },
-    "drawGroup": { "at": 60, "arrivesInTurns": 5 },
-    "swarm": { "at": 90, "arrivesInTurns": 5, "lastsDays": 3 }
+    "drawGroup": { "at": 60, "arrivesInTurns": 5, "size": 2 },
+    "swarm": { "at": 90, "arrivesInTurns": 5, "comeInPerExit": 1, "holdEachExit": 2, "lastsDays": 3 }
   },
   "actions": {
     "sneak": { "turns": 2, "noise": 1 },
@@ -18,6 +18,8 @@
     "forceDoor": { "turns": 1, "noise": 20 },
     "breakWindow": { "turns": 1, "noise": 25 },
     "shoot": { "turns": 1, "noise": 45 },
+    "shove": { "turns": 1, "noise": 5 },
+    "slipPast": { "turns": 1, "noise": 3 },
     "leave": { "turns": 1, "noise": 3 }
   },
   "survivor": { "health": 10, "stamina": 10, "traits": 2 },
@@ -25,10 +27,17 @@
   "supplies": { "foodPerDawn": 1, "waterPerDawn": 1, "missingCutsMaxStaminaBy": 2 },
   "pack": { "slots": 12, "heavyItemSlots": 2 },
   "bite": { "steps": 6, "stepsPerDawn": 1, "medicineTurnsBack": 2 },
+  "combat": {
+    "strikeUnarmed": { "chance": 60, "damage": 1 },
+    "strikeArmed": { "chance": 75, "damage": 2 },
+    "shoot": { "chance": 85, "damage": 3 },
+    "shove": { "chance": 80, "staggersTurns": 2 },
+    "slipPast": { "chance": 75, "lessPerExtraEnemy": 15, "lowestChance": 10 }
+  },
   "enemies": {
     "shambler": { "health": 3, "hit": 2, "turnsPerMove": 2 },
     "sleeper": { "health": 3, "hit": 2, "turnsPerMove": 2 },
-    "runner": { "health": 2, "hit": 2, "turnsPerMove": 1, "appearsAtNoise": 60 },
+    "runner": { "health": 2, "hit": 2, "turnsPerMove": 1, "appearsAtNoise": 60, "percentOfArrivals": 50 },
     "former": { "health": 5, "hit": 3 }
   },
   "horde": {

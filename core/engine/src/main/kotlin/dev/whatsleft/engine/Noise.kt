@@ -2,22 +2,29 @@ package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.NoiseRules
+import dev.whatsleft.content.Rules
+import dev.whatsleft.engine.combat.arrive
+import dev.whatsleft.engine.combat.enemiesAct
 import dev.whatsleft.model.Arrival
 import dev.whatsleft.model.ArrivalKind
-import dev.whatsleft.model.Building
 import dev.whatsleft.model.GameEvent
-import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.RandomStream
 
 /**
- * Moves the clock, brings in whatever was due by then, and changes the noise.
+ * Moves the clock and changes the noise. On each turn the enemies act, and then whatever is due comes in.
  * The building quietens while the turns pass, and the action's own noise lands at the end.
  */
-internal fun Draft.spend(cost: ActionCost, rules: NoiseRules) {
+internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream) {
+    val rules = allRules.noise
     val before = state.turn
     val now = before + cost.turns
-    setTurn(now)
-    raid.arrivals.filter { it.turn in before + 1..now }.sortedBy { it.turn }
-        .forEach { record(GameEvent.ArrivalReached(it)) }
+    for (turn in before + 1..now) {
+        setTurn(turn)
+        enemiesAct(allRules.enemies)
+        if (raid.status == RaidStatus.DIED) return
+        raid.arrivals.filter { it.turn == turn }.forEach { arrive(it, allRules, random) }
+    }
 
     // Counted on the game's clock, so ten short actions quieten the building as much as one long one.
     val falls = now / rules.fallsEveryTurns - before / rules.fallsEveryTurns
@@ -37,7 +44,8 @@ private fun Draft.changeNoise(to: Int, rules: NoiseRules) {
         if (it) record(GameEvent.NoiseThresholdCrossed(threshold))
     }
 
-    val distances = distancesFrom(raid.room, raid.building)
+    // Noise carries through shut doors.
+    val distances = distancesFrom(raid.room, raid.building) { true }
     val exits = raid.building.passages.filter { it.to == null }
     if (crossed(rules.wakeSleepers.at)) {
         wakeSleepers { enemy -> distances[enemy.room].let { it != null && it <= rules.wakeSleepers.withinRooms } }
@@ -55,25 +63,4 @@ private fun Draft.changeNoise(to: Int, rules: NoiseRules) {
 private fun Draft.expect(arrival: Arrival) {
     changeRaid { it.copy(arrivals = it.arrivals + arrival) }
     record(GameEvent.ArrivalExpected(arrival))
-}
-
-/** Rooms to walk through to reach each room. Noise carries through closed doors, so they do not count. */
-private fun distancesFrom(start: RoomId, building: Building): Map<RoomId, Int> {
-    val distances = mutableMapOf(start to 0)
-    val queue = ArrayDeque(listOf(start))
-    while (queue.isNotEmpty()) {
-        val room = queue.removeFirst()
-        for (passage in building.passages) {
-            val next = when (room) {
-                passage.from -> passage.to
-                passage.to -> passage.from
-                else -> null
-            }
-            if (next != null && next !in distances) {
-                distances[next] = distances.getValue(room) + 1
-                queue += next
-            }
-        }
-    }
-    return distances
 }

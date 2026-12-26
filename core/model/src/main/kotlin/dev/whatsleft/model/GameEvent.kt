@@ -70,6 +70,19 @@ sealed interface GameEvent {
     @SerialName("odds_rolled")
     data class OddsRolled(val action: GameAction, val chance: Int, val success: Boolean) : GameEvent
 
+    /** Fired or otherwise gone from the pack. */
+    @Serializable
+    @SerialName("item_used")
+    data class ItemUsed(val item: ItemTypeId) : GameEvent
+
+    @Serializable
+    @SerialName("enemy_staggered")
+    data class EnemyStaggered(val enemy: EnemyId) : GameEvent
+
+    @Serializable
+    @SerialName("enemy_recovered")
+    data class EnemyRecovered(val enemy: EnemyId) : GameEvent
+
     @Serializable
     @SerialName("enemy_hurt")
     data class EnemyHurt(val enemy: EnemyId, val damage: Int) : GameEvent

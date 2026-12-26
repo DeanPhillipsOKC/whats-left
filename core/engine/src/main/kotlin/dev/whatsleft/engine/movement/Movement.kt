@@ -3,6 +3,8 @@ package dev.whatsleft.engine.movement
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.Rules
 import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.combat.isContested
+import dev.whatsleft.engine.combat.startMovesAfresh
 import dev.whatsleft.engine.passage
 import dev.whatsleft.engine.room
 import dev.whatsleft.model.Door
@@ -23,7 +25,7 @@ internal fun movementActions(state: GameState, rules: Rules): List<GameAction> {
         buildList {
             if (passage.isOpen()) {
                 if (passage.to == null) {
-                    add(GameAction.Leave(passage.id))
+                    if (!state.isContested(passage.id)) add(GameAction.Leave(passage.id))
                 } else {
                     Pace.entries.forEach { add(GameAction.Move(passage.id, it)) }
                 }
@@ -43,25 +45,36 @@ internal fun movementActions(state: GameState, rules: Rules): List<GameAction> {
     }
 }
 
-private fun Passage.isOpen(): Boolean = when (this) {
+/** Anyone can go through, living or dead. */
+internal fun Passage.isOpen(): Boolean = when (this) {
     is Door -> state == DoorState.UNLOCKED || state == DoorState.BROKEN
     is Window -> broken
 }
 
 internal fun Draft.move(action: GameAction.Move, rules: Rules): ActionCost {
+    goThrough(raid.passage(action.through), rules)
+    return when (action.pace) {
+        Pace.SNEAK -> rules.actions.sneak
+        Pace.WALK -> rules.actions.walk
+    }
+}
+
+/** Takes the survivor into the next room, or out of the building. */
+internal fun Draft.goThrough(passage: Passage, rules: Rules) {
     val from = raid.room
-    val passage = raid.passage(action.through)
-    val to = if (passage.from == from) checkNotNull(passage.to) else passage.from
+    val to = if (passage.from == from) passage.to else passage.from
+    if (to == null) {
+        changeRaid { it.copy(status = RaidStatus.LEFT) }
+        record(GameEvent.SurvivorLeft(passage.id))
+        return
+    }
     changeRaid { it.copy(room = to) }
     record(GameEvent.SurvivorMoved(from, to))
     if (!raid.room(to).seen) {
         changeRoom(to) { it.copy(seen = true) }
         record(GameEvent.RoomSeen(to))
     }
-    return when (action.pace) {
-        Pace.SNEAK -> rules.actions.sneak
-        Pace.WALK -> rules.actions.walk
-    }
+    startMovesAfresh(setOf(from, to), rules.enemies)
 }
 
 internal fun Draft.unlockDoor(action: GameAction.UnlockDoor, rules: Rules): ActionCost {
@@ -71,20 +84,27 @@ internal fun Draft.unlockDoor(action: GameAction.UnlockDoor, rules: Rules): Acti
 
 internal fun Draft.forceDoor(action: GameAction.ForceDoor, rules: Rules): ActionCost {
     changeSurvivor { it.copy(stamina = it.stamina - rules.staminaCosts.forceDoor) }
-    changeDoor(action.door, DoorState.BROKEN)
+    breakOpen(action.door)
     return rules.actions.forceDoor
 }
 
 internal fun Draft.breakWindow(action: GameAction.BreakWindow, rules: Rules): ActionCost {
-    changePassage(action.window) { (it as Window).copy(broken = true) }
-    record(GameEvent.WindowBroken(action.window))
+    breakOpen(action.window)
     return rules.actions.breakWindow
 }
 
 internal fun Draft.leave(action: GameAction.Leave, rules: Rules): ActionCost {
-    changeRaid { it.copy(status = RaidStatus.LEFT) }
-    record(GameEvent.SurvivorLeft(action.through))
+    goThrough(raid.passage(action.through), rules)
     return rules.actions.leave
+}
+
+/** Leaves a door or window open for good. */
+internal fun Draft.breakOpen(id: PassageId) = when (raid.passage(id)) {
+    is Door -> changeDoor(id, DoorState.BROKEN)
+    is Window -> {
+        changePassage(id) { (it as Window).copy(broken = true) }
+        record(GameEvent.WindowBroken(id))
+    }
 }
 
 private fun Draft.changeDoor(id: PassageId, to: DoorState) {
