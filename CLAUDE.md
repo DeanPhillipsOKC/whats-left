@@ -39,7 +39,8 @@ Record these in an ADR or the item's outcome, and carry on:
 
 ## Stop only for
 
-- Spending money, publishing the app, or sending anything off Dean's phone. He has approved one exception: the proofs of concept may use Anthropic's API from the probe app, within the limits in `docs/adr/0025-haiku-for-the-proofs.md`.
+- Spending money, publishing the app, or sending anything off Dean's phone.
+- Building any test that calls a paid AI. Ask Dean first, each time, with what it tests, why that is critical, how many calls it makes and what one run costs. Test only what is critical, with as few calls as will answer the question. Ordinary tests use a fake model and cost nothing. The limits are in `docs/adr/0025-haiku-for-the-proofs.md`.
 - Deleting his data, such as the raid log, or anything git can't undo.
 - Switching to a game engine.
 

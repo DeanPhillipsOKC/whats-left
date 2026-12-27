@@ -8,6 +8,7 @@ Status: Accepted. Replaces Gemini Nano in the proofs of concept of 0021 and 0022
 **Decision, by Dean.**
 - The proofs use Claude Haiku 5.5 (`claude-haiku-5-5`), with thinking off, structured outputs, and conversation replies streamed.
 - He approves sending the test prompts and what he types to Anthropic's API, up to $5 in total. The probe app shows the total spent and stops at $5.
+- Added by Dean later the same day: the $5 is a limit for everything together, not for each run. Each test that uses AI needs his approval before it is built, and tests only what is critical.
 - The probe app calls the API directly from his phone. He types the key into a settings field, and it is stored encrypted on the phone. It is never in the repo, a build, a log or "Copy all results", because the repo and its builds are public.
 - Waits that were only there for Nano's limit are dropped. Nano tests that work now stay as an optional comparison, and no new ones are built.
 - All AI sits behind one interface. The game still plays fully with AI off or offline, and gets no AI, key field or backend yet.

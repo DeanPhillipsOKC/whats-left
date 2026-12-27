@@ -45,7 +45,7 @@ Order decides what comes next. Effort and value only explain it. You may reorder
 - All of them sit behind one "Run everything" button in the probe app, with one "Copy all results" button. What runs by itself comes first, and what needs Dean's hands comes last.
 - It ends as `Needs Dean`, because only his phone can run it. If another proof is already waiting, extend its steps and use the same "For Dean" text in both, so the board shows one job.
 - A measured pass mark decides by itself: a pass is a "go", and a miss after the retry is a "drop". Ask Dean for a verdict only where the pass mark is a matter of taste.
-- Those that need AI use Claude Haiku 5.5, within the limits in `docs/adr/0025-haiku-for-the-proofs.md`. Read it before building one.
+- Those that need AI use Claude Haiku 5.5, within the limits in `docs/adr/0025-haiku-for-the-proofs.md`. Read it before building one. Dean has to approve each one before it is built: show him the number of calls and the cost of a run, and leave out whatever is not critical. While you wait, go on with the next item that needs no approval.
 - Only "go" creates build items, and those are written fresh. Proof of concept code is never promoted into the game.
 
 ## Add
