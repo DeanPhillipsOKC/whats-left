@@ -18,6 +18,7 @@ import dev.whatsleft.engine.movement.forceDoor
 import dev.whatsleft.engine.movement.leave
 import dev.whatsleft.engine.movement.move
 import dev.whatsleft.engine.movement.movementActions
+import dev.whatsleft.engine.movement.takeDownBoards
 import dev.whatsleft.engine.movement.unlockDoor
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
@@ -42,7 +43,7 @@ class Engine(private val content: GameContent) {
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
         else -> movementActions(state, content.rules) + searchActions(state) + combatActions(state, content) +
             itemActions(state, content) + holdActions(state, content) + wearActions(state, content) +
-            carryActions(state, content)
+            carryActions(state, content) + craftActions(state, content)
     }
 
     /** The chance of a legal [action] working, as a percentage. Null means it always works. */
@@ -92,6 +93,8 @@ class Engine(private val content: GameContent) {
             is GameAction.WearItem -> costs.wear
             is GameAction.DropItem -> costs.drop
             is GameAction.TakeItem -> costs.take
+            is GameAction.Craft -> content.recipes.getValue(action.recipe).let { ActionCost(it.turns, it.noise) }
+            is GameAction.TakeDownBoards -> costs.takeDownBoards
             // The buildings stand in a row, and the noise and the clock of the next one start fresh.
             GameAction.GoOn, GameAction.Stop -> ActionCost(turns = 0, noise = 0)
         }
@@ -110,7 +113,7 @@ class Engine(private val content: GameContent) {
      * so a screen has to leave out the ones the survivor cannot see.
      */
     fun nextMoves(state: GameState): Map<EnemyId, EnemyMove> =
-        state.raid.enemies.associate { it.id to nextMove(it, state.raid, content.rules.enemies) }
+        state.raid.enemies.associate { it.id to nextMove(it, state.raid, content.rules.enemies, actsAt = state.turn + it.waits) }
 
     /** One of the dead is in the way, so only a fight, a way past or another weapon is possible. */
     fun isFight(state: GameState): Boolean =
@@ -157,6 +160,8 @@ class Engine(private val content: GameContent) {
             is GameAction.WearItem -> wear(action.item)
             is GameAction.DropItem -> drop(action.item)
             is GameAction.TakeItem -> take(action.item, content)
+            is GameAction.Craft -> craft(action, content)
+            is GameAction.TakeDownBoards -> takeDownBoards(action)
             GameAction.GoOn -> goOn()
             GameAction.Stop -> stop()
         }

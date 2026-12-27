@@ -9,10 +9,12 @@ import dev.whatsleft.engine.combat.enemiesAct
 import dev.whatsleft.model.Arrival
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.RoomId
 
 /**
  * Moves the clock and changes the noise. On each turn the enemies act, and then whatever is due comes in.
@@ -24,6 +26,7 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
     val now = before + cost.turns
     for (turn in before + 1..now) {
         setTurn(turn)
+        raid.lures.filter { it.from == turn }.forEach { goOff(it, rules) }
         enemiesAct(allRules.enemies)
         if (raid.status == RaidStatus.DIED) return
         raid.arrivals.filter { it.turn == turn }.forEach { arrive(it, allRules, random) }
@@ -33,11 +36,16 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
     // Counted on the game's clock, so ten short actions quieten the building as much as one long one.
     val falls = now / rules.fallsEveryTurns - before / rules.fallsEveryTurns
     val quieter = (raid.noise - falls * rules.fallsBy).coerceAtLeast(0)
-    changeNoise((quieter + cost.noise).coerceAtMost(rules.max), rules)
+    changeNoise((quieter + cost.noise).coerceAtMost(rules.max), raid.room, rules)
 }
 
-/** Sets off each threshold that noise rises past, lowest first. */
-private fun Draft.changeNoise(to: Int, rules: NoiseRules) {
+private fun Draft.goOff(lure: Lure, rules: NoiseRules) {
+    record(GameEvent.LureWentOff(lure.room))
+    changeNoise((raid.noise + lure.noise).coerceAtMost(rules.max), lure.room, rules)
+}
+
+/** Sets off each threshold that noise rises past, lowest first. The noise comes from room [source]. */
+private fun Draft.changeNoise(to: Int, source: RoomId, rules: NoiseRules) {
     val from = raid.noise
     if (to == from) return
     changeRaid { it.copy(noise = to) }
@@ -49,21 +57,21 @@ private fun Draft.changeNoise(to: Int, rules: NoiseRules) {
     }
 
     // Noise carries through shut doors.
-    val distances = distancesFrom(raid.room, raid.building) { true }
+    val distances = distancesFrom(source, raid.building) { true }
     val exits = raid.building.passages.filter { it.to == null }
     if (crossed(rules.wakeSleepers.at)) {
         wakeSleepers { enemy -> distances[enemy.room].let { it != null && it <= rules.wakeSleepers.withinRooms } }
     }
     if (crossed(rules.drawGroup.at)) {
-        raid.nearestExit()?.let { expect(Arrival(ArrivalKind.GROUP, it.id, state.turn + rules.drawGroup.arrivesInTurns)) }
+        raid.nearestExit(source)?.let { expect(Arrival(ArrivalKind.GROUP, it.id, state.turn + rules.drawGroup.arrivesInTurns)) }
     }
     if (crossed(rules.swarm.at) && raid.arrivals.none { it.kind == ArrivalKind.SWARM }) {
         exits.forEach { expect(Arrival(ArrivalKind.SWARM, it.id, state.turn + rules.swarm.arrivesInTurns)) }
     }
 }
 
-/** The nearest to the survivor as sound travels, open or not. */
-private fun Raid.nearestExit(): Passage? {
+/** The nearest to [room] as sound travels, open or not. */
+private fun Raid.nearestExit(room: RoomId): Passage? {
     val distances = distancesFrom(room, building) { true }
     return building.passages.filter { it.to == null && it.from in distances }
         .minWithOrNull(compareBy({ distances.getValue(it.from) }, { it.id.value }))
@@ -73,7 +81,7 @@ private fun Draft.expectWanderer(rules: WandererRules) {
     val comesAt = state.turn + rules.noticedTurnsAhead
     val turnsHere = comesAt - raid.startedAt
     if (rules.nextAfter(turnsHere - 1) == turnsHere) {
-        raid.nearestExit()?.let { expect(Arrival(ArrivalKind.WANDERER, it.id, comesAt)) }
+        raid.nearestExit(raid.room)?.let { expect(Arrival(ArrivalKind.WANDERER, it.id, comesAt)) }
     }
 }
 

@@ -64,6 +64,7 @@ class RaidGenerator(private val content: GameContent) {
             enemies = enemies,
             nextEnemy = EnemyId(enemies.size),
             arrivals = emptyList(),
+            lures = emptyList(),
             status = RaidStatus.ACTIVE,
         )
     }

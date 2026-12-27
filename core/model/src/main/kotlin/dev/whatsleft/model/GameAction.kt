@@ -71,6 +71,15 @@ sealed interface GameAction {
     @SerialName("take_item")
     data class TakeItem(val item: ItemTypeId) : GameAction
 
+    /** Makes something from the pack. [door] is what it goes on, and null for what is made in the room itself. */
+    @Serializable
+    @SerialName("craft")
+    data class Craft(val recipe: RecipeId, val door: PassageId?) : GameAction
+
+    @Serializable
+    @SerialName("take_down_boards")
+    data class TakeDownBoards(val door: PassageId) : GameAction
+
     /** Goes into the next building of the run. */
     @Serializable
     @SerialName("go_on")

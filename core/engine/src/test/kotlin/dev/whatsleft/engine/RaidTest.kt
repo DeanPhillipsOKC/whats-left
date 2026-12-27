@@ -44,6 +44,7 @@ abstract class RaidTest {
         floor: List<ItemStack> = emptyList(),
         enemies: List<Enemy> = emptyList(),
         arrivals: List<Arrival> = emptyList(),
+        lures: List<Lure> = emptyList(),
         ahead: List<Raid> = emptyList(),
     ) = GameState(
         turn = turn,
@@ -71,6 +72,7 @@ abstract class RaidTest {
             enemies = enemies,
             nextEnemy = EnemyId(100),
             arrivals = arrivals,
+            lures = lures,
             status = RaidStatus.ACTIVE,
         ),
         run = Run(behind = emptyList(), ahead = ahead, stopped = false),

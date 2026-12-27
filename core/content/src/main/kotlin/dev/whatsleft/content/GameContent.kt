@@ -2,6 +2,7 @@ package dev.whatsleft.content
 
 import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.Stats
 import kotlinx.serialization.SerialName
@@ -13,8 +14,13 @@ class GameContent internal constructor(
     val rooms: Map<RoomTypeId, RoomType>,
     val items: Map<ItemTypeId, ItemType>,
     val buildings: Map<BuildingTypeId, BuildingType>,
+    val recipes: Map<RecipeId, Recipe>,
     val stories: Stories,
-)
+) {
+    /** False for what waits on a later rule, such as bites. */
+    fun worksInARaid(item: ItemTypeId): Boolean =
+        items.getValue(item).worksOnItsOwn || recipes.values.any { item in it.tools || it.uses.any { part -> part.item == item } }
+}
 
 @Serializable
 data class RoomType(
@@ -95,6 +101,8 @@ data class BuildingChances(
     /** For each outside wall of each room. */
     val windowPercent: Int,
     val backDoorPercent: Int,
+    /** That everything one recipe needs lies somewhere in the building, besides the usual finds. */
+    val recipePercent: Int,
 )
 
 /** An item with twice the [weight] of another turns up twice as often. */
@@ -116,8 +124,8 @@ data class ItemType(
     /** Added to the survivor's stats while this is worn. All clothing has one, and nothing else does. */
     val wear: Stats? = null,
 ) {
-    /** False for what waits on a later rule, such as crafting or bites. */
-    val worksInARaid: Boolean
+    /** False for what only does something as part of a recipe, or waits on a later rule. */
+    val worksOnItsOwn: Boolean
         get() = use != null || attack != null || wear != null || ItemTag.AMMO in tags || ItemTag.KEY in tags
 }
 

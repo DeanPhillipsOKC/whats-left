@@ -40,12 +40,14 @@ class BuildingGenerator(private val content: GameContent) {
         val finds = types.map { findsIn(it, random.loot) }
         val weapon = random.loot.pickWeighted(building.earlyWeapon) { it.weight }.item
         val weaponRoom = random.loot.pick(listOf(ENTRY) + openDoors(passages).neighborsOf(ENTRY))
+        val parts = if (random.loot.chance(building.chances.recipePercent)) recipeParts(openRooms(passages.filterIsInstance<Door>()), random.loot) else emptyMap()
 
         return Building(
             id = id,
             type = type,
             rooms = areas.mapIndexed { index, area ->
-                val loot = keys[index].orEmpty() + stacksOf(finds[index] + if (index == weaponRoom) listOf(weapon) else emptyList())
+                val early = if (index == weaponRoom) listOf(weapon) else emptyList()
+                val loot = keys[index].orEmpty() + stacksOf(finds[index] + early + parts[index].orEmpty())
                 Room(RoomId(index), types[index].id, seen = false, SearchState.UNTOUCHED, loot, floor = emptyList(), area)
             },
             passages = passages,
@@ -65,8 +67,11 @@ class BuildingGenerator(private val content: GameContent) {
         return (listOf(building.entry) + others).map(content.rooms::getValue)
     }
 
-    /** Keys go only where the survivor can walk without opening any shut door, so none is ever behind its own. */
-    private fun placeKeys(doors: List<Door>, random: RandomStream): Map<Int, List<ItemStack>> {
+    /**
+     * Where the survivor can walk without opening any shut door. The entry is only among them when there is nowhere else,
+     * because being handed something at the front door is dull.
+     */
+    private fun openRooms(doors: List<Door>): List<Int> {
         val open = openDoors(doors)
         val reachable = mutableListOf(ENTRY)
         var next = 0
@@ -74,14 +79,28 @@ class BuildingGenerator(private val content: GameContent) {
             val room = reachable[next++]
             reachable += open.neighborsOf(room).filter { it !in reachable }
         }
-        // Handing over the key at the front door is dull, so only do it when there is nowhere else.
-        val spots = reachable.drop(1).ifEmpty { reachable }
+        return reachable.drop(1).ifEmpty { reachable }
+    }
+
+    /** Only in open rooms, so no key is ever behind its own door. */
+    private fun placeKeys(doors: List<Door>, random: RandomStream): Map<Int, List<ItemStack>> {
+        val spots = openRooms(doors)
         return doors.filter { it.state == DoorState.LOCKED }.mapNotNull { it.key }.distinct()
             .groupBy({ random.pick(spots) }, { ItemStack(it, 1) })
     }
 
     private fun findsIn(type: RoomType, random: RandomStream): List<ItemTypeId> =
         List(random.pick(type.finds)) { random.pickWeighted(type.loot) { it.weight }.item }
+
+    /**
+     * Everything one recipe needs, all in one room, as if someone had been about to make it. Parts that lie apart hardly
+     * ever meet in one pack.
+     */
+    private fun recipeParts(spots: List<Int>, random: RandomStream): Map<Int, List<ItemTypeId>> {
+        val recipe = random.pick(content.recipes.values.toList())
+        val tool = if (recipe.tools.isEmpty()) emptyList() else listOf(random.pick(recipe.tools))
+        return mapOf(random.pick(spots) to recipe.uses.flatMap { part -> List(part.count) { part.item } } + tool)
+    }
 
     private fun stacksOf(items: List<ItemTypeId>): List<ItemStack> =
         items.groupingBy { it }.eachCount().map { (item, count) -> ItemStack(item, count) }

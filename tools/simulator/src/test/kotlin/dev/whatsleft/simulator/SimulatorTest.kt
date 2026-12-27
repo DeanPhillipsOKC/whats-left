@@ -57,17 +57,19 @@ class SimulatorTest {
     @Test
     fun `a player who does anything at all always has a legal action`() {
         val used = ConcurrentHashMap.newKeySet<String>()
+        val made = ConcurrentHashMap.newKeySet<RecipeId>()
         LongStream.rangeClosed(1, 10_000).parallel().forEach { seed ->
             val dice = RandomStream(seed)
             val result = simulator.play(seed) { view ->
                 // Leaving at once would hide the later states, so it stays until nothing else is left.
                 val staying = view.legal.filter { it !is GameAction.Leave && it != GameAction.Stop }.ifEmpty { view.legal }
-                staying[dice.nextInt(staying.size)].also { used += it::class.simpleName!! }
+                staying[dice.nextInt(staying.size)].also { used += it::class.simpleName!!; (it as? GameAction.Craft)?.let { craft -> made += craft.recipe } }
             }
             assertTrue(result.ending != Ending.STUCK, "Stuck in building ${result.raids.size} from seed $seed")
         }
-        val all = setOf("Move", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "UseItem", "HoldItem", "WearItem", "DropItem", "TakeItem", "GoOn")
+        val all = setOf("Move", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "UseItem", "HoldItem", "WearItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOn")
         assertEquals(all, used - "Leave")
+        assertEquals(content.recipes.keys, made.toSet())
     }
 
     @Test
@@ -116,19 +118,19 @@ class SimulatorTest {
         val text = report(
             mapOf(
                 Style.CAREFUL to listOf(
-                    RunResult(5, Ending.FINISHED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), carriedOut = 6),
-                    RunResult(6, Ending.DIED, listOf(raid(30, 40, 2, died = true)), carriedOut = 0),
+                    RunResult(5, Ending.FINISHED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), carriedOut = 6, setOf("Board up")),
+                    RunResult(6, Ending.DIED, listOf(raid(30, 40, 2, died = true)), carriedOut = 0, emptySet()),
                 ),
                 Style.GREEDY to listOf(
-                    RunResult(5, Ending.STOPPED, listOf(raid(5, 6, 7)), carriedOut = 7),
-                    RunResult(7, Ending.STUCK, listOf(raid(9, 9, 9), raid(3, 3, 3, building = "shop")), carriedOut = 0),
+                    RunResult(5, Ending.STOPPED, listOf(raid(5, 6, 7)), carriedOut = 7, emptySet()),
+                    RunResult(7, Ending.STUCK, listOf(raid(9, 9, 9), raid(3, 3, 3, building = "shop")), carriedOut = 0, emptySet()),
                 ),
             ),
         ) { it.value.removePrefix("building.") }
 
         val rows = text.lines().map { it.trim().split(Regex(" {2,}")) }
-        assertContains(rows, listOf("Whole runs", "Entered 2", "Finished", "Stopped", "Died", "Turns", "Loot found", "Carried out"))
-        assertContains(rows, listOf("Careful", "50.0%", "50.0%", "0.0%", "50.0%", "30.0 (30-30)", "4.0 (2-2)", "3.0 (0-0)"))
+        assertContains(rows, listOf("Whole runs", "Entered 2", "Finished", "Stopped", "Died", "Turns", "Loot found", "Carried out", "Could board up"))
+        assertContains(rows, listOf("Careful", "50.0%", "50.0%", "0.0%", "50.0%", "30.0 (30-30)", "4.0 (2-2)", "3.0 (0-0)", "50.0%"))
         assertContains(rows, listOf("Building 2", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet"))
         // The house is also the first building of both runs.
         assertEquals(2, rows.count { it == listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00") })

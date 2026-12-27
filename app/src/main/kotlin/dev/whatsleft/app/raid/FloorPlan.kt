@@ -194,6 +194,12 @@ private class PlanPen(
                 bar(start - across * 1.3f, end + across * 1.3f, 2.4f, inks.danger)
                 bar(start + across * 1.3f, end - across * 1.3f, 2.4f, inks.danger)
             }
+            // Planks nailed across an open doorway. In ink, because the survivor can take them down.
+            WayLook.BOARDED_DOOR -> {
+                for (post in listOf(start, end)) bar(post - across, post + across, 2.6f, inks.ink)
+                bar(start - across * 1.3f, end + across * 1.3f, 3f, inks.ink)
+                bar(start + across * 1.3f, end - across * 1.3f, 3f, inks.ink)
+            }
             // What is left of the door hangs into the room from both sides.
             WayLook.BROKEN_DOOR -> {
                 bar(start, between(start, end, 0.25f) + across * 1.3f, 2.6f, inks.ink)

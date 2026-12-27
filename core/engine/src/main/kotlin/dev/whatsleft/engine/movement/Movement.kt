@@ -8,6 +8,7 @@ import dev.whatsleft.engine.passage
 import dev.whatsleft.engine.room
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
+import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
@@ -31,6 +32,7 @@ internal fun movementActions(state: GameState, rules: Rules): List<GameAction> {
             }
             when (passage) {
                 is Door -> {
+                    if (passage.boards > 0) add(GameAction.TakeDownBoards(passage.id))
                     val hasKey = state.survivor.pack.any { it.item == passage.key }
                     if (passage.state == DoorState.LOCKED && hasKey) add(GameAction.UnlockDoor(passage.id))
                     val shut = passage.state == DoorState.LOCKED || passage.state == DoorState.BRACED
@@ -46,8 +48,31 @@ internal fun movementActions(state: GameState, rules: Rules): List<GameAction> {
 
 /** Anyone can go through, living or dead. */
 fun Passage.isOpen(): Boolean = when (this) {
-    is Door -> state == DoorState.UNLOCKED || state == DoorState.BROKEN
+    is Door -> isUnbarred() && boards == 0
     is Window -> broken
+}
+
+private fun Door.isUnbarred() = state == DoorState.UNLOCKED || state == DoorState.BROKEN
+
+/** Only the boards are in the way, and the dead can get through those. */
+internal fun Passage.isBoarded(): Boolean = this is Door && boards > 0
+
+/** Boards go across an open door between two rooms. Those who come in from the street break through anything. */
+internal fun Passage.canBeBoarded(): Boolean = this is Door && to != null && isOpen()
+
+internal fun Draft.boardUp(door: PassageId, blows: Int) = changePassage(door) { (it as Door).copy(boards = blows) }
+
+/** Takes no stamina, so nobody can shut themselves in for good. */
+internal fun Draft.takeDownBoards(action: GameAction.TakeDownBoards) {
+    changePassage(action.door) { (it as Door).copy(boards = 0) }
+    record(GameEvent.BoardsTakenDown(action.door))
+}
+
+/** The last blow takes the door with it. */
+internal fun Draft.strikeBoards(id: PassageId, by: EnemyId) {
+    val left = (raid.passage(id) as Door).boards - 1
+    changePassage(id) { (it as Door).copy(boards = left, state = if (left == 0) DoorState.BROKEN else it.state) }
+    record(GameEvent.BoardsStruck(id, by, left))
 }
 
 internal fun Draft.move(action: GameAction.Move, rules: Rules) = goThrough(raid.passage(action.through), rules)

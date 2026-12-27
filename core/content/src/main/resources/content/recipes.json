@@ -1,0 +1,10 @@
+[
+  { "id": "recipe.board_up", "name": "Board up", "turns": 2, "noise": 12,
+    "uses": [{ "item": "item.boards", "count": 1 }, { "item": "item.nails", "count": 1 }],
+    "tools": ["item.hammer", "item.crowbar", "item.fire_axe"],
+    "makes": { "type": "barricade", "holdsBlows": 4 } },
+  { "id": "recipe.noise_lure", "name": "Rig a lure", "turns": 2, "noise": 2,
+    "uses": [{ "item": "item.duct_tape", "count": 1 }, { "item": "item.nails", "count": 1 }],
+    "tools": [],
+    "makes": { "type": "lure", "goesOffAfterTurns": 4, "lastsTurns": 8, "noise": 15 } }
+]

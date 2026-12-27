@@ -82,6 +82,9 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Put on gear | 1 | 0 |
 | Drop an item | 0 | 0 |
 | Pick up an item | 1 | 0 |
+| Board up a door | 2 | 12 |
+| Take boards down | 2 | 8 |
+| Rig a noise lure | 2 | 2, and 15 when it goes off |
 
 - **At 30:** sleepers within two rooms wake.
 - **At 70:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
@@ -109,18 +112,25 @@ Until there is a city, a run is three buildings in a row, each of a different ty
 
 ### Crafting
 
-Planned, not built. Crafting comes in two layers, because deep crafting only pays off once things are kept between raids.
+The first layer is built. Crafting comes in two layers, because deep crafting only pays off once things are kept between raids.
 
 | Layer | What it is | When |
 | --- | --- | --- |
 | In a raid | Quick, rough things from what is in the pack, paid for in turns and noise: a boarded door and a noise lure first | W-24, in P4 |
 | At home | A stash, a workbench, longer recipes, weapon wear and repair | Milestone 2, in P5 |
 
-Recipes are content, like every other number. On the phone, only what can be made right now is shown, so that depth does not turn into menus.
+Recipes are content (`recipes.json`), like every other number. On the phone, only what can be made right now is shown, so that depth does not turn into menus. See `docs/adr/0030-crafting-during-a-raid.md`.
+
+| Recipe | Uses | Needs | What it does |
+| --- | --- | --- | --- |
+| Board up | Boards, box of nails | A hammer, crowbar or fire axe | Shuts an open door between two rooms until it has taken 4 hits |
+| Rig a lure | Duct tape, box of nails | Nothing | Goes off 4 turns later in the room it was made in, and draws the dead there for 8 turns |
+
+Six buildings in ten hold everything one recipe needs, together in one room.
 
 ### Fights
 
-Each enemy shows its next move, and each choice shows its odds before you commit. The options are strike, shove, shoot and slip past. The dead always head for the survivor by the shortest open way, and their hits always land unless they are stopped first.
+Each enemy shows its next move, and each choice shows its odds before you commit. The options are strike, shove, shoot and slip past. The dead always head for the survivor by the shortest open way, or through boards if there is none. Something loud draws them away unless the survivor is in the same room. Their hits always land unless they are stopped first.
 
 | Choice | Chance | If it works |
 | --- | --- | --- |

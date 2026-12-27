@@ -137,6 +137,43 @@ internal fun validateRooms(rooms: List<RoomType>, items: List<ItemType>): List<C
 
 private const val MOST_FINDS = 10
 
+internal fun validateRecipes(recipes: List<Recipe>, items: List<ItemType>): List<ContentProblem> =
+    Checker(RECIPES_FILE).apply {
+        val itemsById = items.associateBy { it.id }
+        val seen = mutableSetOf<String>()
+        each(recipes) { recipe ->
+            id(recipe.id.value, "recipe", seen)
+            name(recipe.name)
+            range("turns", recipe.turns, 1..20)
+            range("noise", recipe.noise, 0..100)
+            if (recipe.uses.isEmpty()) problem("uses", "is empty")
+            val used = mutableSetOf<String>()
+            at("uses") {
+                each(recipe.uses) { part ->
+                    if (part.item !in itemsById) problem("item", "no item has the id \"${part.item.value}\"")
+                    if (!used.add(part.item.value)) problem("item", "duplicate id \"${part.item.value}\"")
+                    range("count", part.count, 1..10)
+                }
+            }
+            at("tools") {
+                recipe.tools.forEachIndexed { index, tool ->
+                    if (ItemTag.TOOL !in itemsById[tool]?.tags.orEmpty()) problem("[$index]", "no tool has the id \"${tool.value}\"")
+                    if (tool.value in used) problem("[$index]", "\"${tool.value}\" is used up, so it cannot be the tool too")
+                }
+            }
+            at("makes") {
+                when (val made = recipe.makes) {
+                    is Product.Barricade -> range("holdsBlows", made.holdsBlows, 1..100)
+                    is Product.Lure -> {
+                        range("goesOffAfterTurns", made.goesOffAfterTurns, 1..20)
+                        range("lastsTurns", made.lastsTurns, 1..100)
+                        range("noise", made.noise, 0..100)
+                    }
+                }
+            }
+        }
+    }.problems
+
 internal fun validateBuildings(
     buildings: List<BuildingType>,
     rooms: List<RoomType>,
@@ -181,7 +218,7 @@ internal fun validateBuildings(
 
             room("entry", building.entry)
             rooms.firstOrNull { it.id == building.entry }?.let { entry ->
-                val useless = entry.loot.filter { chance -> items.any { it.id == chance.item && !it.worksInARaid } }
+                val useless = entry.loot.filter { chance -> items.any { it.id == chance.item && !it.worksOnItsOwn } }
                 if (entry.finds.min < 1) problem("entry", "\"${entry.id.value}\" can be empty, and an entry never is")
                 for (chance in useless) problem("entry", "\"${chance.item.value}\" does nothing yet, so it is not for an entry")
             }
@@ -209,6 +246,7 @@ internal fun validateBuildings(
                 range("lockedPercent", chances.lockedPercent, 0..100)
                 range("windowPercent", chances.windowPercent, 0..100)
                 range("backDoorPercent", chances.backDoorPercent, 0..100)
+                range("recipePercent", chances.recipePercent, 0..100)
             }
         }
     }.problems
@@ -418,6 +456,7 @@ internal fun validateRules(rules: Rules, buildingTypes: Int?): List<ContentProbl
             range("noise", actions.drop.noise, 0..noiseMax)
         }
         cost("take", actions.take)
+        cost("takeDownBoards", actions.takeDownBoards)
     }
     at("survivor") {
         range("health", rules.survivor.health, health)

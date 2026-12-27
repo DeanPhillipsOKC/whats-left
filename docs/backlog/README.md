@@ -35,9 +35,9 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 ## Later
 
 - **P3 Build the hook:** [W-35](items/W-35.md) Type an action that has no button, [W-36](items/W-36.md) Buildings that follow from what you did, [W-37](items/W-37.md) Talk to a survivor behind a door
-- **P4 Depth:** [W-24](items/W-24.md) Crafting during a raid, [W-22](items/W-22.md) More uses for stamina, [W-23](items/W-23.md) Armor, [W-15](items/W-15.md) Let the bots see what the player sees
+- **P4 Depth:** [W-22](items/W-22.md) More uses for stamina, [W-23](items/W-23.md) Armor, [W-15](items/W-15.md) Let the bots see what the player sees
 - **P5 Outdoors and the city:** [W-19](items/W-19.md) Streets between buildings
 
 ## Finished
 
-28 done, 0 dropped.
+29 done, 0 dropped.

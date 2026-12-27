@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 class ContentTest {
-    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "stories.json").associateWith { file ->
+    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json").associateWith { file ->
         checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() }
     }
 
@@ -39,6 +39,7 @@ class ContentTest {
         assertEquals(26, content.rooms.size)
         assertEquals(34, content.items.size)
         assertEquals(8, content.buildings.size)
+        assertEquals(2, content.recipes.size)
     }
 
     @Test
@@ -153,6 +154,13 @@ class ContentTest {
             problemsAfter("items.json", "\"item.office_key\"", "\"Office Key\"").filter { it.file == "items.json" },
             "items.json", "[27].id", "not a valid id",
         )
+    }
+
+    @Test
+    fun `a recipe cannot name something missing`() {
+        assertOnly(problemsAfter("recipes.json", "item.boards", "item.planks"), "recipes.json", "[0].uses[0].item", "no item has the id \"item.planks\"")
+        assertOnly(problemsAfter("recipes.json", "item.crowbar", "item.saw"), "recipes.json", "[0].tools[1]", "no tool has the id \"item.saw\"")
+        assertOnly(problemsAfter("recipes.json", "barricade", "trap"), "recipes.json", "[0].makes", "trap")
     }
 
     @Test

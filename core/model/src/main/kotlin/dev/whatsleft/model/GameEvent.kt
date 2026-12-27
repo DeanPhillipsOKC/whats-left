@@ -40,6 +40,24 @@ sealed interface GameEvent {
     @SerialName("door_changed")
     data class DoorChanged(val door: PassageId, val to: DoorState) : GameEvent
 
+    /** The parts are gone, each with an [ItemUsed] of its own. */
+    @Serializable
+    @SerialName("crafted")
+    data class Crafted(val recipe: RecipeId, val room: RoomId, val door: PassageId?) : GameEvent
+
+    @Serializable
+    @SerialName("boards_taken_down")
+    data class BoardsTakenDown(val door: PassageId) : GameEvent
+
+    /** One of the dead struck the boards, which can take [left] more. At 0 the way is open, and the door is broken. */
+    @Serializable
+    @SerialName("boards_struck")
+    data class BoardsStruck(val door: PassageId, val by: EnemyId, val left: Int) : GameEvent
+
+    @Serializable
+    @SerialName("lure_went_off")
+    data class LureWentOff(val room: RoomId) : GameEvent
+
     @Serializable
     @SerialName("window_broken")
     data class WindowBroken(val window: PassageId) : GameEvent

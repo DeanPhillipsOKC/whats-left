@@ -288,7 +288,7 @@ class CombatTest : RaidTest() {
             var state = start(
                 room = 1,
                 noise = bot.nextInt(95),
-                pack = pistol,
+                pack = pistol + listOf("hammer", "boards", "nails", "duct_tape").map { ItemStack(ItemTypeId("item.$it"), 3) },
                 enemies = listOf(sleeper(1, 2), awake(2, 3), awake(3, 4), awake(4, 0, EnemyKind.RUNNER, waits = 1)),
             )
             while (state.raid.status == RaidStatus.ACTIVE && state.turn < 300) {
@@ -298,12 +298,14 @@ class CombatTest : RaidTest() {
                 val shown = engine.nextMoves(state)
                 val step = engine.reduce(state, action, random)
                 if (action.leavesPlansAlone() && step.state.turn == state.turn + 1 &&
-                    step.state.raid.room == state.raid.room && step.state.raid.status == RaidStatus.ACTIVE
+                    step.state.raid.room == state.raid.room && step.state.raid.status == RaidStatus.ACTIVE &&
+                    // The one who breaks through lets in those who strike after it.
+                    step.all<GameEvent.BoardsStruck>().none { it.left == 0 }
                 ) {
                     val woken = step.all<GameEvent.EnemyWoke>().map { it.enemy }
                     val target = action.target()
                     val watched = shown.filterKeys { it != target && it !in woken }
-                    assertEquals(watched.mapNotNull { (id, move) -> move.asEvent(id, state) }, step.events.filter { it.actor() in watched })
+                    assertEquals(watched.mapNotNull { (id, move) -> move.asEvent(id, state) }, step.events.filter { it.actor() in watched }.map(::uncounted))
                     acted += watched.count { (id, move) -> move.asEvent(id, state) != null }
                 }
                 state = step.state
@@ -316,7 +318,7 @@ class CombatTest : RaidTest() {
 
     /** Opening a way through gives the dead a new route, and going through one changes where they head. */
     private fun GameAction.leavesPlansAlone() =
-        this !is GameAction.UnlockDoor && this !is GameAction.ForceDoor && this !is GameAction.BreakWindow
+        this !is GameAction.TakeDownBoards && this !is GameAction.UnlockDoor && this !is GameAction.ForceDoor && this !is GameAction.BreakWindow
 
     private fun GameAction.target() = when (this) {
         is GameAction.Strike -> enemy
@@ -329,12 +331,17 @@ class CombatTest : RaidTest() {
         is EnemyMove.Walk -> GameEvent.EnemyMoved(id, before.raid.enemies.first { it.id == id }.room, to).takeIf { inTurns == 1 }
         is EnemyMove.Hit -> GameEvent.SurvivorHurt(id, damage).takeIf { inTurns == 1 }
         is EnemyMove.Recover -> GameEvent.EnemyRecovered(id).takeIf { inTurns == 1 }
-        EnemyMove.LieStill, EnemyMove.Wait -> null
+        is EnemyMove.StrikeBoards -> GameEvent.BoardsStruck(door, id, left = 0).takeIf { inTurns == 1 }
+        EnemyMove.LieStill, EnemyMove.Wait, is EnemyMove.Listen -> null
     }
+
+    /** Several can strike the same boards in one turn, so none of them knows how many will be left. */
+    private fun uncounted(event: GameEvent) = if (event is GameEvent.BoardsStruck) event.copy(left = 0) else event
 
     private fun GameEvent.actor(): EnemyId? = when (this) {
         is GameEvent.EnemyMoved -> enemy
         is GameEvent.SurvivorHurt -> by
+        is GameEvent.BoardsStruck -> by
         is GameEvent.EnemyRecovered -> enemy
         else -> null
     }

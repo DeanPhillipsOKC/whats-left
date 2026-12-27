@@ -15,6 +15,7 @@ internal const val RULES_FILE = "rules.json"
 internal const val ROOMS_FILE = "rooms.json"
 internal const val ITEMS_FILE = "items.json"
 internal const val BUILDINGS_FILE = "buildings.json"
+internal const val RECIPES_FILE = "recipes.json"
 internal const val STORIES_FILE = "stories.json"
 
 /** Loads the content shipped with the game. Throws [ContentException] listing every mistake found. */
@@ -27,26 +28,30 @@ fun loadContent(read: (file: String) -> String): GameContent {
     val rooms = parse<List<RoomType>>(ROOMS_FILE, read, problems)
     val items = parse<List<ItemType>>(ITEMS_FILE, read, problems)
     val buildings = parse<List<BuildingType>>(BUILDINGS_FILE, read, problems)
+    val recipes = parse<List<Recipe>>(RECIPES_FILE, read, problems)
     val stories = parse<Stories>(STORIES_FILE, read, problems)
 
     if (rules != null) problems += validateRules(rules, buildings?.size)
     if (items != null) problems += validateItems(items)
     // Without the item list, every reference to an item would look broken.
     if (rooms != null && items != null) problems += validateRooms(rooms, items)
+    if (recipes != null && items != null) problems += validateRecipes(recipes, items)
     if (buildings != null && rooms != null && items != null) problems += validateBuildings(buildings, rooms, items)
     // The texts are checked against everything else, so a mistake there would show up here again.
     if (stories != null && buildings != null && rooms != null && items != null && problems.isEmpty()) {
         problems += validateStories(stories, buildings, rooms, items)
     }
 
-    if (rules == null || rooms == null || items == null || buildings == null || stories == null || problems.isNotEmpty()) {
+    if (rules == null || rooms == null || items == null || buildings == null || recipes == null || stories == null) {
         throw ContentException(problems)
     }
+    if (problems.isNotEmpty()) throw ContentException(problems)
     return GameContent(
         rules,
         rooms.associateBy { it.id },
         items.associateBy { it.id },
         buildings.associateBy { it.id },
+        recipes.associateBy { it.id },
         stories,
     )
 }

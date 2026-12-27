@@ -76,6 +76,25 @@ open class ScreensTest {
     }
 
     @Test
+    fun crafting() {
+        val game = firstMoment { game ->
+            val view = game.view
+            view.ways.any { way -> way.choices.any { it.action is GameAction.Craft } } && view.ways.size >= 3 &&
+                view.subjects.any { it.choices.size == 3 && it.choices.any { choice -> choice.action is GameAction.Craft } }
+        }
+        picture("crafting") { Raid(game) }
+    }
+
+    @Test
+    fun boarded() {
+        val game = firstMoment { game ->
+            val doors = game.view.plan.ways.filter { it.look == WayLook.BOARDED_DOOR && it.label != null }.map { it.spot }
+            !game.view.fighting && game.view.plan.enemies.any { it.heading in doors }
+        }
+        picture("boarded") { Raid(game) }
+    }
+
+    @Test
     fun pack() {
         val game = firstMoment { !it.view.fighting && it.view.packItems.size >= 5 }
         picture("pack", before = { compose.onNodeWithText("Open pack", substring = true).performClick() }) { Raid(game) }

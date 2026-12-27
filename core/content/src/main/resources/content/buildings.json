@@ -34,7 +34,8 @@
       "bracedPercent": 30,
       "lockedPercent": 60,
       "windowPercent": 40,
-      "backDoorPercent": 60
+      "backDoorPercent": 60,
+      "recipePercent": 60
     }
   },
   {
@@ -71,7 +72,8 @@
       "bracedPercent": 40,
       "lockedPercent": 60,
       "windowPercent": 25,
-      "backDoorPercent": 70
+      "backDoorPercent": 70,
+      "recipePercent": 60
     }
   },
   {
@@ -109,7 +111,8 @@
       "bracedPercent": 40,
       "lockedPercent": 60,
       "windowPercent": 25,
-      "backDoorPercent": 70
+      "backDoorPercent": 70,
+      "recipePercent": 60
     }
   },
   {
@@ -145,7 +148,8 @@
       "bracedPercent": 30,
       "lockedPercent": 60,
       "windowPercent": 35,
-      "backDoorPercent": 70
+      "backDoorPercent": 70,
+      "recipePercent": 60
     }
   },
   {
@@ -185,7 +189,8 @@
       "bracedPercent": 40,
       "lockedPercent": 60,
       "windowPercent": 30,
-      "backDoorPercent": 70
+      "backDoorPercent": 70,
+      "recipePercent": 60
     }
   },
   {
@@ -225,7 +230,8 @@
       "bracedPercent": 40,
       "lockedPercent": 60,
       "windowPercent": 40,
-      "backDoorPercent": 70
+      "backDoorPercent": 70,
+      "recipePercent": 60
     }
   },
   {
@@ -264,7 +270,8 @@
       "bracedPercent": 40,
       "lockedPercent": 60,
       "windowPercent": 20,
-      "backDoorPercent": 70
+      "backDoorPercent": 70,
+      "recipePercent": 60
     }
   },
   {
@@ -302,7 +309,8 @@
       "bracedPercent": 35,
       "lockedPercent": 60,
       "windowPercent": 35,
-      "backDoorPercent": 60
+      "backDoorPercent": 60,
+      "recipePercent": 60
     }
   }
 ]

@@ -268,7 +268,7 @@ private fun WayRow(way: Subject, onChoose: (Choice) -> Unit) {
             Words(way.title, bold = true)
             Words(way.detail, size = 12)
         }
-        Row(Modifier.weight(2.4f).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.weight(if (way.choices.size < 3) 2.4f else 3.4f).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             way.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f)) { onChoose(choice) } }
         }
     }
@@ -285,7 +285,11 @@ private fun SubjectRow(subject: Subject, onChoose: (Choice) -> Unit) {
         }
         if (subject.choices.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                subject.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f)) { onChoose(choice) } }
+                subject.choices.forEach { choice ->
+                    // Two always fit. Of three, one with a long name gets more room.
+                    val weight = if (subject.choices.size < 3) 1f else choice.name.length.coerceAtLeast(10).toFloat()
+                    ChoiceButton(choice, Modifier.weight(weight)) { onChoose(choice) }
+                }
             }
         }
     }

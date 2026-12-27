@@ -12,6 +12,7 @@ class SavedGameTest {
     private val bandage = ItemTypeId("item.bandage")
     private val knife = ItemTypeId("item.kitchen_knife")
     private val gloves = ItemTypeId("item.work_gloves")
+    private val boardUp = RecipeId("recipe.board_up")
     private val officeKey = ItemTypeId("item.office_key")
 
     private val spots = List(5) { WallSpot(x = it, y = 0, Side.entries[it % 4]) }
@@ -33,7 +34,7 @@ class SavedGameTest {
             },
             passages = listOf(
                 Door(PassageId(0), RoomId(0), null, DoorState.UNLOCKED, key = null, spots[0]),
-                Door(PassageId(1), RoomId(0), RoomId(1), DoorState.BROKEN, key = null, spots[1]),
+                Door(PassageId(1), RoomId(0), RoomId(1), DoorState.BROKEN, key = null, spots[1], boards = 3),
                 Door(PassageId(2), RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey, spots[2]),
                 Door(PassageId(3), RoomId(2), RoomId(0), DoorState.BRACED, key = null, spots[3]),
                 Window(PassageId(4), RoomId(2), null, broken = false, spots[4]),
@@ -48,6 +49,7 @@ class SavedGameTest {
         },
         nextEnemy = EnemyId(3),
         arrivals = ArrivalKind.entries.map { Arrival(it, PassageId(0), turn = 17) },
+        lures = listOf(Lure(RoomId(1), noise = 15, from = 14, until = 22)),
         status = RaidStatus.ACTIVE,
     )
 
@@ -77,6 +79,8 @@ class SavedGameTest {
         GameAction.WearItem(gloves),
         GameAction.DropItem(bandage),
         GameAction.TakeItem(bandage),
+        GameAction.Craft(boardUp, PassageId(1)),
+        GameAction.TakeDownBoards(PassageId(1)),
         GameAction.GoOn,
         GameAction.Stop,
     )
@@ -90,6 +94,10 @@ class SavedGameTest {
         GameEvent.ItemDropped(RoomId(1), bandage),
         GameEvent.ItemTaken(RoomId(1), bandage),
         GameEvent.DoorChanged(PassageId(2), DoorState.UNLOCKED),
+        GameEvent.Crafted(boardUp, RoomId(0), PassageId(1)),
+        GameEvent.BoardsTakenDown(PassageId(1)),
+        GameEvent.BoardsStruck(PassageId(1), EnemyId(1), left = 2),
+        GameEvent.LureWentOff(RoomId(1)),
         GameEvent.WindowBroken(PassageId(4)),
         GameEvent.NoiseChanged(29, 31),
         GameEvent.NoiseThresholdCrossed(30),

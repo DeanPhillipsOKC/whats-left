@@ -79,8 +79,16 @@ data class Raid(
     val nextEnemy: EnemyId,
     /** What noise and time have drawn to the building, on its way or already here. Never removed during a raid. */
     val arrivals: List<Arrival>,
+    /** Everything rigged to make noise, whether it still has to go off, is loud now, or is over. */
+    val lures: List<Lure>,
     val status: RaidStatus,
 )
+
+/** Loud from turn [from] until just before turn [until]. It adds [noise] to the building once, when it goes off. */
+@Serializable
+data class Lure(val room: RoomId, val noise: Int, val from: Int, val until: Int) {
+    fun isLoudAt(turn: Int): Boolean = turn in from..<until
+}
 
 /** The dead reaching one exit. They are there from the moment the game's turn is [turn] or later. */
 @Serializable
@@ -174,6 +182,8 @@ data class Door(
     /** The item that unlocks it, or null if it can only be forced. */
     val key: ItemTypeId?,
     override val spot: WallSpot,
+    /** How many more blows the boards across it can take. Nobody gets through until it is 0. */
+    val boards: Int = 0,
 ) : Passage
 
 @Serializable

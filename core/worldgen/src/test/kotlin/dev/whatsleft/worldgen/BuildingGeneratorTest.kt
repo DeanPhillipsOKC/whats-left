@@ -1,6 +1,7 @@
 package dev.whatsleft.worldgen
 
 import dev.whatsleft.content.ItemTag
+import dev.whatsleft.content.Recipe
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.*
 import kotlin.test.Test
@@ -99,17 +100,40 @@ class BuildingGeneratorTest {
         assertTrue(spare.all(sometimes::remove), name)
         val early = type.earlyWeapon.map { it.item }
         var extra = 0
+        var sets = 0
         for (room in building.rooms) {
             val roomType = content.rooms.getValue(room.type)
             val finds = room.loot.filterNot { isKey(it.item) }
             assertEquals(finds.size, finds.map { it.item }.toSet().size, name)
-            assertTrue((roomType.loot.map { it.item } + early).containsAll(finds.map { it.item }), name)
+            val unusual = finds.map { it.item } - (roomType.loot.map { it.item } + early).toSet()
+            if (unusual.isNotEmpty()) {
+                // Everything for one recipe lies together, and in the entry only if every door from there is shut.
+                val shutIn = building.insideDoors().none { it.state == DoorState.UNLOCKED && (it.from == room.id || it.to == room.id) }
+                assertTrue((room.id != building.entry() || shutIn) && content.recipes.values.any { it.isIn(room) && it.needs().containsAll(unusual) }, name)
+                sets++
+            }
             val count = finds.sumOf { it.count }
             assertTrue(count >= roomType.finds.min, name)
             extra += (count - roomType.finds.max).coerceAtLeast(0)
         }
-        // Only the early weapon comes on top.
-        assertTrue(extra <= 1, name)
+        // Only the early weapon and what one recipe needs come on top.
+        val largestSet = content.recipes.values.maxOf { recipe -> recipe.uses.sumOf { it.count } + 1 }
+        assertTrue(sets <= 1 && extra <= 1 + largestSet, name)
+    }
+
+    private fun Recipe.needs() = uses.map { it.item } + tools
+
+    private fun Recipe.isIn(room: Room): Boolean {
+        fun has(item: ItemTypeId, count: Int) = room.loot.any { it.item == item && it.count >= count }
+        return uses.all { has(it.item, it.count) } && (tools.isEmpty() || tools.any { has(it, 1) })
+    }
+
+    @Test
+    fun `each recipe has all it needs together in at least one building of five`() {
+        for (recipe in content.recipes.values) {
+            val with = buildings.count { (building, _) -> building.rooms.any { recipe.isIn(it) } }
+            assertTrue(with > buildings.size / 5, "${recipe.id}: $with of ${buildings.size}")
+        }
     }
 
     @Test
@@ -117,7 +141,7 @@ class BuildingGeneratorTest {
         forEveryBuilding { building, name ->
             val entry = building.rooms.first { it.id == building.entry() }
             // Whichever room comes second, the entry alone is enough.
-            assertTrue(entry.loot.any { content.items.getValue(it.item).worksInARaid && !isKey(it.item) }, name)
+            assertTrue(entry.loot.any { content.items.getValue(it.item).worksOnItsOwn && !isKey(it.item) }, name)
             val next = building.insideDoors().filter { it.state == DoorState.UNLOCKED }
                 .mapNotNull { if (it.from == entry.id) it.to else if (it.to == entry.id) it.from else null }
             val early = content.buildings.getValue(building.type).earlyWeapon.map { it.item }

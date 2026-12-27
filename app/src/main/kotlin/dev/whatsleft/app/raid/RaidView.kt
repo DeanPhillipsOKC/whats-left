@@ -3,6 +3,7 @@ package dev.whatsleft.app.raid
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.ItemType
+import dev.whatsleft.content.Product
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.model.Area
@@ -16,6 +17,7 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
+import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Raid
@@ -52,7 +54,7 @@ data class RaidView(
     val plan: PlanView,
     /** One of the dead is in the way. */
     val fighting: Boolean,
-    /** The dead who are worth watching, and the room when it can be searched. */
+    /** The dead who are worth watching, what is rigged to make noise, and the room with what can be done in it. */
     val subjects: List<Subject>,
     /** Which of the dead awake here a walk outruns, or null when none are. */
     val outrun: String?,
@@ -105,6 +107,7 @@ enum class WayLook(val title: String) {
     LOCKED_DOOR("Locked door"),
     BRACED_DOOR("Braced door"),
     BROKEN_DOOR("Broken door"),
+    BOARDED_DOOR("Boarded door"),
     WINDOW("Window"),
     BROKEN_WINDOW("Broken window"),
 }
@@ -276,7 +279,11 @@ private class RaidViewBuilder(
             ways = raid.building.passages.filter { it.from in seen || it.to in seen }
                 .map { PlanWay(it.spot, it.look(), wayLabels[it.id], labelInside = it.from == raid.room) },
             enemies = enemies.map { enemy ->
-                val heading = (moves.getValue(enemy.id) as? EnemyMove.Walk)?.through
+                val heading = when (val move = moves.getValue(enemy.id)) {
+                    is EnemyMove.Walk -> move.through
+                    is EnemyMove.StrikeBoards -> move.door
+                    else -> null
+                }
                 PlanEnemy(
                     enemyLabels.getValue(enemy.id),
                     rooms.getValue(enemy.room).area,
@@ -290,11 +297,25 @@ private class RaidViewBuilder(
     private fun subjects(): List<Subject> {
         return buildList {
             enemies.sortedBy { it.room != raid.room }.forEach { add(enemy(it.id)) }
-            val searches = choices.filter { it.action is GameAction.Search }
+            raid.lures.filter { it.until > state.turn }.forEach { add(lure(it)) }
+            val inHere = choices.filter { it.action is GameAction.Search || (it.action is GameAction.Craft && it.action.door == null) }
             // During a fight only what can be done is worth the space.
-            if (!fighting) add(room(searches))
+            if (!fighting) add(room(inHere))
         }
     }
+
+    /** It was made by the survivor, so they always know where it is. */
+    private fun lure(lure: Lure) = Subject(
+        label = null,
+        title = if (lure.room == raid.room) "Lure in here" else "Lure, ${nameOf(lure.room)}",
+        detail = if (lure.from > state.turn) {
+            "Goes off in ${turns(lure.from - state.turn)}"
+        } else {
+            "Loud for ${turns(lure.until - state.turn)} more"
+        },
+        urgent = false,
+        choices = emptyList(),
+    )
 
     private fun ways(): List<Subject> = waysHere.map(::wayOut).filter { !fighting || it.choices.isNotEmpty() }
 
@@ -316,6 +337,8 @@ private class RaidViewBuilder(
         val next = when (move) {
             EnemyMove.LieStill -> "Asleep"
             EnemyMove.Wait -> "Cannot reach you"
+            is EnemyMove.Listen -> "Distracted for ${turns(move.turnsLeft)}"
+            is EnemyMove.StrikeBoards -> "Pounds in ${turns(move.inTurns)}"
             is EnemyMove.Recover -> "Off balance for ${turns(move.inTurns)}"
             is EnemyMove.Hit -> when (val free = move.inTurns - 1) {
                 0 -> "About to hit you for ${move.damage}"
@@ -336,7 +359,7 @@ private class RaidViewBuilder(
         )
     }
 
-    private fun room(searches: List<Choice>) = Subject(
+    private fun room(inHere: List<Choice>) = Subject(
         label = null,
         title = nameOf(raid.room),
         detail = when (rooms.getValue(raid.room).search) {
@@ -345,7 +368,7 @@ private class RaidViewBuilder(
             SearchState.SEARCHED_CAREFULLY -> "Nothing more to find"
         } + if (floor.isEmpty()) "" else " · ${floor.sumOf { it.count }} on the floor",
         urgent = false,
-        choices = searches,
+        choices = inHere,
     )
 
     private fun wayOut(way: Passage): Subject {
@@ -373,17 +396,20 @@ private class RaidViewBuilder(
                 "For the ${content.items.values.filter { it.ammo == item.id }.joinToString { it.name.lowercase() }}"
             ItemTag.KEY in item.tags ->
                 "Opens the ${content.rooms.values.filter { it.key == item.id }.joinToString { it.name.lowercase() }}"
-            else -> "Nothing to do with it here yet"
+            else -> content.recipesWith(item).ifEmpty { "Nothing to do with it here yet" }
         }
     }
 
     private fun choice(action: GameAction): Choice {
         val cost = engine.cost(state, action)
         return Choice(
-            action, action.title, engine.chance(state, action), engine.damage(state, action),
+            action, titleOf(action), engine.chance(state, action), engine.damage(state, action),
             cost.turns, cost.noise, engine.staminaCost(action), effectOf(action),
         )
     }
+
+    private fun titleOf(action: GameAction): String =
+        if (action is GameAction.Craft) content.recipes.getValue(action.recipe).name else action.title
 
     private fun effectOf(action: GameAction): String? = when (action) {
         is GameAction.Shove -> "stops its next hit"
@@ -392,6 +418,18 @@ private class RaidViewBuilder(
             1 -> "wakes the sleeper"
             else -> "wakes $woken sleepers"
         }
+        is GameAction.TakeDownBoards -> {
+            val boards = (raid.building.passages.first { it.id == action.door } as Door).boards
+            "holds ${if (boards == 1) "1 more hit" else "$boards more hits"}"
+        }
+        is GameAction.Craft -> {
+            val recipe = content.recipes.getValue(action.recipe)
+            val uses = "uses ${content.partsOf(recipe)}"
+            when (val made = recipe.makes) {
+                is Product.Barricade -> uses
+                is Product.Lure -> "$uses · goes off ${turns(made.goesOffAfterTurns)} later"
+            }
+        }
         else -> null
     }
 
@@ -399,7 +437,7 @@ private class RaidViewBuilder(
 }
 
 private fun Passage.look(): WayLook = when (this) {
-    is Door -> when (state) {
+    is Door -> if (boards > 0) WayLook.BOARDED_DOOR else when (state) {
         DoorState.UNLOCKED -> WayLook.OPEN_DOOR
         DoorState.LOCKED -> WayLook.LOCKED_DOOR
         DoorState.BRACED -> WayLook.BRACED_DOOR
@@ -425,6 +463,8 @@ private val GameAction.title: String
         is GameAction.WearItem -> "Wear"
         is GameAction.DropItem -> "Drop"
         is GameAction.TakeItem -> "Take"
+        is GameAction.Craft -> "Make"
+        is GameAction.TakeDownBoards -> "Take down"
         GameAction.GoOn -> "Go on"
         GameAction.Stop -> "Stop here"
     }
@@ -452,5 +492,7 @@ private fun GameAction.way(): PassageId? = when (this) {
     is GameAction.BreakWindow -> window
     is GameAction.Leave -> through
     is GameAction.SlipPast -> through
+    is GameAction.Craft -> door
+    is GameAction.TakeDownBoards -> door
     else -> null
 }

@@ -48,6 +48,8 @@ data class RunResult(
     val raids: List<RaidResult>,
     /** Items in the pack at the end, not counting keys. 0 for the dead. */
     val carriedOut: Int,
+    /** Names of the recipes that could be made at some moment, whether or not they were. */
+    val couldMake: Set<String>,
 )
 
 class Simulator(private val content: GameContent) {
@@ -69,10 +71,12 @@ class Simulator(private val content: GameContent) {
             peakNoise = 0
             found.clear()
         }
+        val couldMake = mutableSetOf<String>()
         var actions = 0
         var ending: Ending? = null
         while (ending == null) {
             val view = View(state, engine)
+            couldMake += view.legal.filterIsInstance<GameAction.Craft>().map { content.recipes.getValue(it.recipe).name }
             ending = when {
                 state.raid.status == RaidStatus.DIED -> Ending.DIED
                 state.run.stopped -> Ending.STOPPED
@@ -93,7 +97,7 @@ class Simulator(private val content: GameContent) {
         }
         finishRaid()
         val gotOut = ending == Ending.FINISHED || ending == Ending.STOPPED
-        return RunResult(seed, ending, raids, carriedOut = if (gotOut) countLoot(state.survivor.pack) else 0)
+        return RunResult(seed, ending, raids, carriedOut = if (gotOut) countLoot(state.survivor.pack) else 0, couldMake)
     }
 
     private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>) = RaidResult(
@@ -103,7 +107,7 @@ class Simulator(private val content: GameContent) {
         peakNoise,
         countLoot(found),
         foundForStamina = countLoot(found.filter { (content.items.getValue(it.item).use?.stamina ?: 0) > 0 }),
-        foundWithNoUse = countLoot(found.filter { !content.items.getValue(it.item).worksInARaid }),
+        foundWithNoUse = countLoot(found.filter { !content.worksInARaid(it.item) }),
     )
 
     private fun countLoot(items: List<ItemStack>): Int =

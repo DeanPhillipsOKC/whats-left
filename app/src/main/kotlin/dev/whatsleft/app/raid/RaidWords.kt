@@ -1,6 +1,9 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemType
+import dev.whatsleft.content.Product
+import dev.whatsleft.content.Recipe
 import dev.whatsleft.engine.Step
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.DoorState
@@ -25,6 +28,19 @@ internal fun raises(wear: Stats): String = listOf("strength" to wear.strength, "
 
 internal fun GameContent.nameOf(stack: ItemStack): String =
     items.getValue(stack.item).name + if (stack.count > 1) " ×${stack.count}" else ""
+
+/** Short enough for a button: "Box of nails" is "nails". */
+internal fun GameContent.partsOf(recipe: Recipe): String = recipe.uses.joinToString { part ->
+    val name = items.getValue(part.item).name.substringAfterLast(" of ").lowercase()
+    if (part.count > 1) "$name ×${part.count}" else name
+}
+
+/** Every recipe that uses up [item], with what else it needs. Empty when there is none. */
+internal fun GameContent.recipesWith(item: ItemType): String =
+    recipes.values.filter { it.uses.any { part -> part.item == item.id } }.joinToString(" ") { recipe ->
+        val tools = recipe.tools.map { items.getValue(it).name.lowercase() }
+        "${recipe.name}: ${partsOf(recipe)}${if (tools.isEmpty()) "" else ", and a ${tools.joinToString(" or ")}"}."
+    }
 
 internal val EnemyKind.title: String
     get() = when (this) {
@@ -82,6 +98,21 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
             is GameEvent.ItemWorn -> "Now worn: ${content.items.getValue(event.item).name}."
             is GameEvent.ItemDropped -> "You put down: ${content.items.getValue(event.item).name}."
             is GameEvent.ItemTaken -> "You pick up: ${content.items.getValue(event.item).name}."
+            is GameEvent.Crafted -> when (content.recipes.getValue(event.recipe).makes) {
+                is Product.Barricade -> "The boards are up."
+                is Product.Lure -> "It hangs by the tape, for now."
+            }
+            is GameEvent.BoardsTakenDown -> "The boards come down."
+            // Several blows during one action are one piece of news.
+            is GameEvent.BoardsStruck -> when {
+                event.left == 0 -> "The boards give way."
+                step.events.any { it is GameEvent.BoardsStruck && it.door == event.door && it.left < event.left } -> null
+                else -> "Something pounds on the boards."
+            }
+            is GameEvent.LureWentOff -> {
+                val room = after.building.rooms.first { it.id == event.room }.type
+                "Nails crash down in the ${content.rooms.getValue(room).name.lowercase()}."
+            }
             is GameEvent.EnemyDied -> "The ${name(event.enemy)} goes down."
             // The first of a group speaks for all of it.
             is GameEvent.EnemyWoke ->

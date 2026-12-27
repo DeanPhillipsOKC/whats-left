@@ -207,6 +207,20 @@ class RaidGameTest {
     }
 
     @Test
+    fun `what can be made is offered on the door or in the room, with what it uses`() {
+        fun view(vararg pack: String) = raidView(raidWith(pack = pack.toList()), engine, content)
+        fun RaidView.crafts() = choices().filter { it.action is GameAction.Craft }
+        assertEquals(emptyList(), view("boards", "duct_tape", "hammer").crafts())
+
+        val lure = view("duct_tape", "nails")
+        val make = lure.subjects.single().choices.single { it.action is GameAction.Craft }
+        assertEquals("Rig a lure", make.name)
+        assertContains(make.effect.orEmpty(), "uses duct tape, nails")
+        assertEquals(emptyList(), lure.ways.flatMap { it.choices }.filter { it.action is GameAction.Craft })
+        assertContains(lure.packItems.first { it.title == "Box of nails" }.detail, "Board up: boards, nails, and a hammer or crowbar or fire axe.")
+    }
+
+    @Test
     fun `something left behind counts as found once, even when it is taken later`() {
         val state = raidWith()
         val jerky = ItemTypeId("item.jerky")
