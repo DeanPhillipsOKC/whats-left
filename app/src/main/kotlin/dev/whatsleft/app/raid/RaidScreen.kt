@@ -304,7 +304,7 @@ private fun ItemRow(item: Subject, onChoose: (Choice) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        item.item?.let(Icons::of)?.let { Picture(it, 28.dp, colorResource(R.color.ink)) }
+        item.item?.let { Art.of(it) }?.let { Painted(it, Modifier.size(36.dp)) }
         Column(Modifier.weight(1.3f)) {
             Words(item.title, bold = true)
             Words(item.detail, size = 12)

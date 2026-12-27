@@ -22,7 +22,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +35,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import dev.whatsleft.model.Area
@@ -56,6 +59,8 @@ fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, m
     // Enough for every name in every size the layout tries, so a tap measures almost nothing.
     val text = rememberTextMeasurer(cacheSize = 128)
     val inks = inks()
+    val resources = LocalResources.current
+    val album = remember(resources) { Album(resources) }
     val here = plan.rooms.first { it.here }.name
     val spilled = remember { mutableMapOf<Pair<Stain, Size>, Offset>() }
     Spacer(
@@ -88,7 +93,7 @@ fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, m
                 }
             }
             val stage = Stage(layoutBefore, layout, traces, motion, density)
-            onDrawBehind { Cast(this, text, layout, stage, inks).draw(before, after, dry, stains, motion, now(), pack()) }
+            onDrawBehind { Cast(this, text, layout, stage, inks, album).draw(before, after, dry, stains, motion, now(), pack()) }
         },
     )
 }
@@ -320,6 +325,7 @@ private class Cast(
     private val layout: PlanLayout,
     private val stage: Stage,
     private val inks: Inks,
+    private val album: Album,
 ) {
     private val dp = scope.density
 
@@ -416,8 +422,9 @@ private class Cast(
         val corner = middle - Offset(wide / 2, side / 2)
         val words = corner + Offset(side + 6 * dp, (side - drawn.size.height) / 2)
         shape(Hand(4).shake(Rect(corner, Size(wide, side)).inflate(7 * dp).corners(), 1f * dp, 10 * dp, closed = true), inks.floor, 0.9f * alpha)
-        Icons.of(loot.item)?.let { icon ->
-            inset(corner.x, corner.y, size.width - corner.x - side, size.height - corner.y - side) { with(icon) { draw(icon.path(), inks.ink.copy(alpha = alpha)) } }
+        Art.of(loot.item)?.let { picture ->
+            val image = album[picture]
+            drawImage(image, dstOffset = IntOffset(corner.x.toInt(), corner.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), alpha = alpha, filterQuality = FilterQuality.High)
         }
         drawText(drawn, inks.ink, words, alpha, drawStyle = Fill)
     }

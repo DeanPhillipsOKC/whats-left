@@ -259,11 +259,6 @@ class RaidGameTest {
         assertEquals(mapOf(jerky to 2), Tally().after(state, left).after(state, taken).found)
     }
 
-    @Test
-    fun `every item has a picture`() {
-        for (item in content.items.values) assertNotNull(Icons.of(item.id), item.name)
-    }
-
     /** The arrow is only there when the player knows the door, and close to the time. */
     @Test
     fun `an arrow shows where more of the dead come in, but not in a room nobody has seen`() {

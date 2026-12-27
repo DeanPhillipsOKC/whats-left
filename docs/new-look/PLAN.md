@@ -28,7 +28,7 @@ Part 1 is approved. Part 2 comes from a game design review and Dean had no objec
 
 ## 1. The painted icons (effort 2)
 
-`icons/` holds 48 pictures, 256 px, clear background: every item in `items.json`, the actions, and the menu. The four kinds of key share `icon_key`, and Running shoes use `icon_sprint`. The knife is `icon_strike`.
+`app/src/main/res/drawable-nodpi/` holds 48 pictures, 256 px, clear background: every item in `items.json`, the actions, and the menu. The four kinds of key share `icon_key`, and Running shoes use `icon_sprint`. The knife is `icon_strike`.
 
 - Move them into the app as drawables that aren't scaled by density. Remove them from `docs/`.
 - Strike shows the weapon in hand, not always a knife. Bare hands use `icon_shove`.

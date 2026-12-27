@@ -87,6 +87,9 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** The weapon in hand takes more stamina than there is left, so a strike is one with bare hands. */
     fun isTooTired(state: GameState): Boolean = state.survivor.inHand?.let { content.isTooHeavy(it, state.survivor) } ?: false
 
+    /** What a strike is made with now, or null for bare hands. */
+    fun strikesWith(state: GameState): ItemTypeId? = content.weaponFor(state.survivor)
+
     /** The survivor's stats with everything worn and learned. */
     fun stats(state: GameState): Stats = content.statsOf(state.survivor)
 

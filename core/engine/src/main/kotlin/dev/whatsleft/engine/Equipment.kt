@@ -71,8 +71,10 @@ internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): At
 }
 
 /** A gun in hand is no better than a fist to strike with, and neither is a weapon the survivor is too tired to swing. */
-internal fun GameContent.strikeOf(survivor: Survivor): AttackRules =
-    attackWith(survivor.inHand?.takeIf { ItemTag.MELEE in items.getValue(it).tags && !isTooHeavy(it, survivor) }, survivor)
+internal fun GameContent.weaponFor(survivor: Survivor): ItemTypeId? =
+    survivor.inHand?.takeIf { ItemTag.MELEE in items.getValue(it).tags && !isTooHeavy(it, survivor) }
+
+internal fun GameContent.strikeOf(survivor: Survivor): AttackRules = attackWith(weaponFor(survivor), survivor)
 
 /** Striking with it takes more stamina than there is left. */
 internal fun GameContent.isTooHeavy(weapon: ItemTypeId, survivor: Survivor): Boolean =

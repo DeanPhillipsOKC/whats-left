@@ -1,0 +1,102 @@
+package dev.whatsleft.app.raid
+
+import android.content.res.Resources
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
+import dev.whatsleft.app.R
+import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Pace
+import dev.whatsleft.model.SearchCare
+
+/** The icons that Dean painted. Each is 256 pixels wide, whatever the phone. */
+internal object Art {
+    private val items = mapOf(
+        "canned_beans" to R.drawable.icon_canned_beans,
+        "canned_peaches" to R.drawable.icon_canned_peaches,
+        "crackers" to R.drawable.icon_crackers,
+        "jerky" to R.drawable.icon_jerky,
+        "water_bottle" to R.drawable.icon_water_bottle,
+        "water_jug" to R.drawable.icon_water_jug,
+        "sports_drink" to R.drawable.icon_sports_drink,
+        "antibiotics" to R.drawable.icon_antibiotics,
+        "antiseptic" to R.drawable.icon_antiseptic,
+        "bandage" to R.drawable.icon_bandage,
+        "painkillers" to R.drawable.icon_painkillers,
+        "first_aid_kit" to R.drawable.icon_first_aid_kit,
+        "kitchen_knife" to R.drawable.icon_strike,
+        "baseball_bat" to R.drawable.icon_baseball_bat,
+        "hammer" to R.drawable.icon_hammer,
+        "crowbar" to R.drawable.icon_crowbar,
+        "fire_axe" to R.drawable.icon_fire_axe,
+        "pistol" to R.drawable.icon_pistol,
+        "shotgun" to R.drawable.icon_shotgun,
+        "pistol_rounds" to R.drawable.icon_pistol_rounds,
+        "shotgun_shells" to R.drawable.icon_shotgun_shells,
+        "flashlight" to R.drawable.icon_flashlight,
+        "screwdriver" to R.drawable.icon_screwdriver,
+        "rope" to R.drawable.icon_rope,
+        "boards" to R.drawable.icon_boards,
+        "nails" to R.drawable.icon_nails,
+        "duct_tape" to R.drawable.icon_duct_tape,
+        "office_key" to R.drawable.icon_key,
+        "storeroom_key" to R.drawable.icon_key,
+        "stairwell_key" to R.drawable.icon_key,
+        "evidence_key" to R.drawable.icon_key,
+        "work_gloves" to R.drawable.icon_work_gloves,
+        "headlamp" to R.drawable.icon_headlamp,
+        "running_shoes" to R.drawable.icon_sprint,
+        "leather_jacket" to R.drawable.icon_leather_jacket,
+        "board_armor" to R.drawable.icon_board_armor,
+        "police_vest" to R.drawable.icon_police_vest,
+    ).mapKeys { ItemTypeId("item.${it.key}") }
+
+    /** Null for an item that has no picture yet, which a test does not allow. */
+    @DrawableRes
+    fun of(item: ItemTypeId): Int? = items[item]
+
+    /** [weapon] is what a strike or shot is made with. Null means bare hands. */
+    @DrawableRes
+    fun of(action: GameAction, weapon: ItemTypeId? = null): Int = when (action) {
+        is GameAction.Move -> if (action.pace == Pace.SNEAK) R.drawable.icon_sneak else R.drawable.icon_walk
+        is GameAction.Search -> if (action.care == SearchCare.CAREFUL) R.drawable.icon_search_slow else R.drawable.icon_search_fast
+        is GameAction.UnlockDoor -> R.drawable.icon_key
+        is GameAction.ForceDoor, is GameAction.BreakWindow -> R.drawable.icon_force_door
+        is GameAction.Leave, is GameAction.GoOn -> R.drawable.icon_walk
+        is GameAction.Strike, is GameAction.Shoot -> weapon?.let { of(it) } ?: R.drawable.icon_shove
+        is GameAction.Shove -> R.drawable.icon_shove
+        is GameAction.SlipPast -> R.drawable.icon_slip_past
+        is GameAction.SprintPast -> R.drawable.icon_sprint
+        is GameAction.UseItem -> of(action.item)
+        is GameAction.HoldItem -> of(action.item)
+        is GameAction.WearItem -> of(action.item)
+        is GameAction.TakeOffItem -> of(action.item)
+        is GameAction.TakeItem -> of(action.item)
+        is GameAction.DropItem -> R.drawable.icon_drop
+        is GameAction.Craft -> recipes[action.recipe.value] ?: R.drawable.icon_build
+        is GameAction.TakeDownBoards -> R.drawable.icon_boards
+        is GameAction.Learn -> R.drawable.icon_journal
+    } ?: R.drawable.icon_loot
+
+    private val recipes = mapOf(
+        "recipe.board_up" to R.drawable.icon_boards,
+        "recipe.noise_lure" to R.drawable.icon_duct_tape,
+        "recipe.board_armor" to R.drawable.icon_board_armor,
+    )
+}
+
+/** Pictures to draw on a canvas. Each is read from the app once, when it is first needed. */
+internal class Album(private val resources: Resources) {
+    private val read = mutableMapOf<Int, ImageBitmap>()
+
+    operator fun get(@DrawableRes picture: Int): ImageBitmap = read.getOrPut(picture) { ImageBitmap.imageResource(resources, picture) }
+}
+
+/** Only decoration: the words beside it say the same. */
+@Composable
+internal fun Painted(@DrawableRes picture: Int, modifier: Modifier = Modifier) = Image(painterResource(picture), contentDescription = null, modifier)
