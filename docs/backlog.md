@@ -16,7 +16,7 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 | W-08 | Simulator | 3 | 4 | W-06, W-07, W-14 | Done |
 | W-09 | Rough raid screen | 4 | 5 | W-05, W-06, W-07, W-14 | Done |
 | W-10 | Ink style study | 2 | 4 | W-09 | Todo |
-| W-11 | Raid playtest and tuning | 2 | 5 | W-07, W-08, W-09, W-16, W-17, W-18 | Todo |
+| W-11 | Raid playtest and tuning | 2 | 5 | W-07, W-08, W-09, W-16, W-17, W-18, W-22, W-23, W-24 | Todo |
 | W-12 | Choose what to carry when the pack is full | 2 | 3 | W-05 | Todo |
 | W-13 | Try structured output on the phone | 2 | 3 | W-02 | Todo |
 | W-14 | Start a raid in a new building | 2 | 5 | W-06, W-07 | Done |
@@ -27,6 +27,9 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 | W-19 | Streets between buildings | 5 | 4 | W-11 | Todo |
 | W-20 | What you see, hear and smell | 2 | 4 | W-09, W-17 | Todo |
 | W-21 | AI stories for buildings | 4 | 4 | W-13, W-20 | Todo |
+| W-22 | Stamina that matters | 2 | 5 | W-18 | Todo |
+| W-23 | Armor | 2 | 4 | W-18, W-22 | Todo |
+| W-24 | Crafting during a raid | 4 | 5 | W-18, W-22 | Todo |
 
 ## Done when
 
@@ -81,6 +84,11 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 ### W-11 Raid playtest and tuning
 - An installable build starts a new random raid in one tap and keeps a log of each raid.
 - `Needs Dean`: he plays five raids. If he does not want a sixth, tune noise, search times and room counts, then repeat.
+
+Dean's notes after playing the W-18 build, 2026-12-27. He has not said yet whether he wants another raid:
+- Combat seems hard, though maybe because he does not run enough before he has better weapons and armor.
+- Too many things restore stamina, and there is not enough to spend it on. Part of that may be how incomplete the game is.
+- He pictures a turn-based Project Zomboid: lots of advanced crafting and uses for things, without needing good hand-eye coordination.
 
 ### W-12 Choose what to carry when the pack is full
 - The survivor can drop an item, and take one that an earlier search left behind.
@@ -137,3 +145,22 @@ Notes for whoever starts it:
 - The player never waits: a template is used when the AI is late, fails or is off. A story is saved with the raid once accepted, and never changes.
 - Drafts pass the checks in `docs/architecture.md` that apply: no digits, length, blocked words, and nothing that contradicts the room.
 - `Needs Dean`: he reads ten stories on the phone and says whether they beat the templates.
+
+### W-22 Stamina that matters
+- Sprinting works: faster than walking, louder, and it costs stamina. `staminaCosts.sprint` is already in the content, but no rule uses it.
+- Striking with a heavy weapon costs stamina. Bare hands or a light weapon can always be used, so a tired survivor is never without a choice.
+- Fewer finds restore stamina, or they restore less. The simulator reports stamina spent and restored per raid, before and after.
+- The screen makes it plain that the survivor can outrun a Shambler. Walking takes 1 turn a room, and a Shambler takes 2.
+
+### W-23 Armor
+- Some clothing takes damage off a hit, using numbers from content. The hit shown for each enemy includes it.
+- Armor has a price, such as more noise or stamina, so wearing all of it is not always right. Taking it off becomes possible.
+- `docs/adr/0016-stats-and-equipment.md` lets everything be worn at once. Decide whether that still holds.
+
+### W-24 Crafting during a raid
+- Recipes live in content: what they use up, which tool they need, the turns and noise they take, and what they make. Loading refuses a recipe that names something missing.
+- The first recipes use items that do nothing today, such as boards, nails, duct tape, rope and tools. Three to start with: board up a door, make a nailed bat, and rig something that makes noise in another room.
+- The dead can be held up by a boarded door, and they go to a noise lure instead of the survivor for a while.
+- The screen shows only recipes that can be made right now, each with its cost, and making one is one tap.
+- Bots or random players use every recipe, and no raid gets stuck.
+- Workbenches, a stash, weapon wear and repair wait for the home in milestone 2.

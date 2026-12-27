@@ -23,11 +23,14 @@ You scavenge one ruined city, one survivor at a time. When a survivor dies, the 
 
 Here is the moment the whole game is built to produce. On day 9, Mara braces a pharmacy stairwell from the inside and dies there with two antibiotics in her pack. On day 14, your new survivor, Theo, finds the door braced. Inez is sitting against it, still waiting for the water Mara took from her. Behind the door, something is knocking.
 
-Four rules settle design arguments:
+The feel to aim for is a turn-based Project Zomboid: many things to find, many uses for each, and deep crafting, with no need for quick hands.
+
+Five rules settle design arguments:
 
 - **The city remembers.** Every raid, death and broken promise can come back.
 - **Noise is the real enemy.** Staying longer finds more and wakes more.
 - **Code decides, AI tells.** The AI writes stories and picks from presets. It never sets a number.
+- **Everything found is good for something.** Crafting is a main reason to search one more room.
 - **Ten minutes is a full day.** A player can stop at any tap and lose nothing.
 
 The goal is to repair three relay sites (power, antenna and codes), then hold out through one broadcast night. Any survivor can finish what an earlier one started. The city is lost if the horde gets thick enough everywhere first.
@@ -92,6 +95,17 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 - **Equipment:** one weapon is in hand, and only that one counts. Changing it takes a turn, even in a fight. Gear such as work gloves, a headlamp or running shoes raises a stat by 1 once it is worn. All of it still takes pack slots.
 - **Traits:** two per survivor, drawn from a preset list. There is no experience grind; progress lives in the home and the city.
 - **Bites:** a bite starts a six-step clock that advances each dawn. Medicine turns it back 2 steps. At step 6 the survivor turns, so a bitten player gets to choose how to spend the days left.
+
+### Crafting
+
+Planned, not built. Crafting comes in two layers, because deep crafting only pays off once things are kept between raids.
+
+| Layer | What it is | When |
+| --- | --- | --- |
+| In a raid | Quick, rough things from what is in the pack, paid for in turns and noise: a boarded door, a nailed bat, a noise lure | W-24, milestone 1 |
+| At home | A stash, a workbench, longer recipes, weapon wear and repair | Milestone 2 |
+
+Recipes are content, like every other number. On the phone, only what can be made right now is shown, so that depth does not turn into menus.
 
 ### Fights
 
@@ -409,8 +423,8 @@ Prove the raid is fun before building the city around it. The AI arrives at mile
 | Milestone | Builds | Done when |
 | --- | --- | --- |
 | 0. Phone probe | A tiny app that tests Gemini Nano on Dean’s phone | Model version, token limit, speed, usage limits and airplane mode results are in `docs/m0-results.md` |
-| 1. One raid | Engine, one building generator, noise, all enemies except the Former, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth |
-| 2. City and days | Five districts, travel, home, the horde, save and resume, 40 template encounters | Dean plays 10 days in airplane mode and survives a forced app kill mid-raid |
+| 1. One raid | Engine, one building generator, noise, all enemies except the Former, equipment, armor, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth |
+| 2. City and days | Five districts, travel, home with a stash and workbench, the horde, save and resume, 40 template encounters | Dean plays 10 days in airplane mode and survives a forced app kill mid-raid |
 | 3. Death and memory | Ledger, facts, Formers, new survivors, journal | A second survivor finds the first one’s body, pack and consequences |
 | 4. The Director | Nano writer, queue, checks, on-phone test set | 90% of drafts are accepted, and a 10-day run has five true callbacks and no contradictions |
 | 5. Finish | Relays, broadcast night, final ink style, sound, vibration, balance | Dean wins one city and loses another |
@@ -445,6 +459,7 @@ Work items, blockers and acceptance checks are in `docs/backlog.md`.
 | Risk | Early sign | Response |
 | --- | --- | --- |
 | The raid is not fun | Dean stops before the fifth raid | Stay in milestone 1 and tune |
+| Crafting turns into menus | Dean spends more time in the pack than on the map | Show fewer recipes at once, and merge ones that do the same job |
 | Phone limits AI use too tightly | Milestone 0 hits a limit before 7 stories | Write fewer stories, save the AI for callbacks, or test the Gemma backup |
 | Stories feel the same | Freshness check rejects over 20% | Add presets and vary the scene instructions |
 | Structured output changes, since it is experimental | A library update breaks the build | Pin the version; only `:platform:nano` is affected |
