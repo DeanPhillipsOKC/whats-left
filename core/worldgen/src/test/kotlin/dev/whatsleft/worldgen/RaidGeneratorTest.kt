@@ -8,17 +8,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
+private val content = loadContent()
+private val generator = RaidGenerator(content)
+
+/** Every type of building for each of 10,000 seeds. Made once for all tests, because that takes longer than checking. */
+private val starts: List<Pair<GameState, String>> by lazy {
+    content.buildings.keys.flatMap { type -> (1L..10_000L).map { type to it } }.parallelStream()
+        .map { (type, seed) -> generator.start(seed, type).state to "${type.value} from seed $seed" }.toList()
+}
+
 class RaidGeneratorTest {
-    private val content = loadContent()
-    private val generator = RaidGenerator(content)
     private val engine = Engine(content)
 
-    /** Every type of building for each of 10,000 seeds. The types are checked at the same time. */
-    private fun forEveryRaid(check: (state: GameState, name: String) -> Unit) {
-        content.buildings.keys.parallelStream().forEach { type ->
-            for (seed in 1L..10_000L) check(generator.start(seed, type).state, "${type.value} from seed $seed")
-        }
-    }
+    private fun forEveryRaid(check: (state: GameState, name: String) -> Unit) =
+        starts.parallelStream().forEach { (state, name) -> check(state, name) }
 
     private fun Raid.entry() = building.passages.first { it.id == building.frontDoor }.from
 

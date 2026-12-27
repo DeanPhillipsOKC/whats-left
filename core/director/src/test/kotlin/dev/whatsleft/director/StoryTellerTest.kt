@@ -22,11 +22,12 @@ class StoryTellerTest {
 
     @Test
     fun `every room has a line that fits it, and no two are the same`() {
-        for (type in content.buildings.keys) for (seed in 1L..2_000L) {
-            val story = tell(seed, type)
+        content.buildings.keys.flatMap { type -> (1L..2_000L).map { type to it } }.parallelStream().forEach { (type, seed) ->
+            val building = raid(seed, type).building
+            val story = teller.tell(building, RandomStreams.fromSeed(seed).stories)
             val template = stories.buildings.single { it.opening == story.opening }
             assertEquals(type, template.building)
-            val rooms = raid(seed, type).building.rooms
+            val rooms = building.rooms
             assertEquals(rooms.map { it.id }.toSet(), story.rooms.keys)
             assertEquals(rooms.size, story.rooms.values.toSet().size, "${type.value} from seed $seed")
             for (room in rooms) {

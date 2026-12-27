@@ -10,19 +10,21 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.measureTime
 
+private val content = loadContent()
+private val generator = BuildingGenerator(content)
+
+private fun build(type: BuildingTypeId, seed: Long, random: RandomStreams = RandomStreams.fromSeed(seed)) =
+    generator.generate(BuildingId(1), type, random)
+
+/** Every type of building for each of 10,000 seeds. Built once for all tests, because that takes longer than checking. */
+private val buildings: List<Pair<Building, String>> by lazy {
+    content.buildings.keys.flatMap { type -> (1L..10_000L).map { type to it } }.parallelStream()
+        .map { (type, seed) -> build(type, seed) to "${type.value} from seed $seed" }.toList()
+}
+
 class BuildingGeneratorTest {
-    private val content = loadContent()
-    private val generator = BuildingGenerator(content)
-
-    private fun build(type: BuildingTypeId, seed: Long, random: RandomStreams = RandomStreams.fromSeed(seed)) =
-        generator.generate(BuildingId(1), type, random)
-
-    /** Every type of building for each of 10,000 seeds. The types are checked at the same time. */
-    private fun forEveryBuilding(check: (building: Building, name: String) -> Unit) {
-        content.buildings.keys.parallelStream().forEach { type ->
-            for (seed in 1L..10_000L) check(build(type, seed), "${type.value} from seed $seed")
-        }
-    }
+    private fun forEveryBuilding(check: (building: Building, name: String) -> Unit) =
+        buildings.parallelStream().forEach { (building, name) -> check(building, name) }
 
     private fun Building.entry() = passages.first { it.id == frontDoor }.from
 

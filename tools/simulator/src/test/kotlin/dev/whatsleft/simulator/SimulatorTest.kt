@@ -4,20 +4,24 @@ import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.model.*
 import dev.whatsleft.worldgen.RaidGenerator
+import java.util.concurrent.ConcurrentHashMap
+import java.util.stream.LongStream
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class SimulatorTest {
-    private val content = loadContent()
-    private val simulator = Simulator(content)
+private val content = loadContent()
+private val simulator = Simulator(content)
 
-    /** 10,000 runs by each bot, played once for all tests. The bots play at the same time. */
-    private val runs: Map<Style, List<RunResult>> by lazy {
-        Style.entries.parallelStream().map { it to simulator.play(it, 1L..10_000L) }.toList().toMap()
+/** 10,000 runs by each bot, played once for all tests. They are outside the class because each test gets its own copy of that. */
+private val runs: Map<Style, List<RunResult>> by lazy {
+    Style.entries.associateWith { style ->
+        (1L..10_000L step 100).toList().parallelStream().map { simulator.play(style, it..<it + 100) }.toList().flatten()
     }
+}
 
+class SimulatorTest {
     @Test
     fun `every bot finishes 10,000 runs and always has a legal action`() {
         for ((style, results) in runs) {
@@ -52,8 +56,8 @@ class SimulatorTest {
     /** The bots only go where a sensible player would. This one ends up everywhere else. */
     @Test
     fun `a player who does anything at all always has a legal action`() {
-        val used = mutableSetOf<String>()
-        for (seed in 1L..10_000L) {
+        val used = ConcurrentHashMap.newKeySet<String>()
+        LongStream.rangeClosed(1, 10_000).parallel().forEach { seed ->
             val dice = RandomStream(seed)
             val result = simulator.play(seed) { view ->
                 // Leaving at once would hide the later states, so it stays until nothing else is left.
@@ -74,7 +78,7 @@ class SimulatorTest {
     @Test
     fun `a bot never uses what a player could not see`() {
         val engine = Engine(content)
-        for (style in Style.entries) for (seed in 1L..600L) {
+        for (style in Style.entries) LongStream.rangeClosed(1, 600).parallel().forEach { seed ->
             val start = RaidGenerator(content).startRun(seed)
             val random = RandomStreams(start.random)
             var state = start.state

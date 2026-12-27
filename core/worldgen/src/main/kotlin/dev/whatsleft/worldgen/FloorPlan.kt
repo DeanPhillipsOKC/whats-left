@@ -12,6 +12,8 @@ import dev.whatsleft.model.WallSpot
 /**
  * Cuts up the footprint again and again until the rooms fit it by the building's layout rules.
  * [types] starts with the entry, and the areas come back in the same order.
+ *
+ * Some buildings need hundreds of tries, so everything that stays the same between tries is worked out once.
  */
 internal fun placeRooms(
     building: BuildingType,
@@ -19,9 +21,10 @@ internal fun placeRooms(
     outside: Area,
     random: RandomStream,
 ): List<Area> {
+    val steps = placingOrder(building, types)
     repeat(MOST_TRIES) {
-        val areas = splitIntoRooms(outside, types.size, building.smallestSide, random)
-        fit(building, types, areas, outside, random)?.let { return it }
+        val areas = random.shuffled(splitIntoRooms(outside, types.size, building.smallestSide, random))
+        fit(steps, areas, outside, building.entryFillsFront)?.let { return it }
     }
     error("The layout of ${building.id.value} never fits ${types.map { it.id.value }} in $outside")
 }
@@ -33,59 +36,78 @@ private const val MOST_TRIES = 100_000
 private fun splitIntoRooms(footprint: Area, count: Int, smallestSide: Int, random: RandomStream): List<Area> {
     val areas = mutableListOf(footprint)
     while (areas.size < count) {
-        // Content checks that there is always a cut left to make.
-        val (area, parts) = random.pick(areas.flatMap { area -> area.cuts(smallestSide).map { area to it } })
-        areas -= area
-        areas += parts
+        // Every cut is as likely as any other. Content checks that there is always one left to make.
+        var cut = random.nextInt(areas.sumOf { it.cutsAcross(smallestSide) + it.cutsDown(smallestSide) })
+        val index = areas.indexOfFirst {
+            val cuts = it.cutsAcross(smallestSide) + it.cutsDown(smallestSide)
+            (cut < cuts).also { found -> if (!found) cut -= cuts }
+        }
+        val area = areas.removeAt(index)
+        val across = area.cutsAcross(smallestSide)
+        if (cut < across) {
+            val at = smallestSide + cut
+            areas += area.copy(width = at)
+            areas += area.copy(x = area.x + at, width = area.width - at)
+        } else {
+            val at = smallestSide + cut - across
+            areas += area.copy(height = at)
+            areas += area.copy(y = area.y + at, height = area.height - at)
+        }
     }
     return areas
 }
 
-private fun Area.cuts(smallestSide: Int): List<List<Area>> =
-    (smallestSide..width - smallestSide).map { listOf(copy(width = it), copy(x = x + it, width = width - it)) } +
-        (smallestSide..height - smallestSide).map { listOf(copy(height = it), copy(y = y + it, height = height - it)) }
+private fun Area.cutsAcross(smallestSide: Int) = (width - 2 * smallestSide + 1).coerceAtLeast(0)
+
+private fun Area.cutsDown(smallestSide: Int) = (height - 2 * smallestSide + 1).coerceAtLeast(0)
+
+/** One room to place. [opensOff] are the rooms placed before it that it can have its door from. */
+private class Step(val room: Int, val layout: RoomLayout, val opensOff: List<Int>)
+
+/** The entry first, and then always a room that opens off one that already has its place. */
+private fun placingOrder(building: BuildingType, types: List<RoomType>): List<Step> {
+    val layouts = types.map { building.layoutOf(it.id) }
+    val steps = mutableListOf(Step(room = 0, layouts[0], opensOff = emptyList()))
+    while (steps.size < types.size) {
+        val placed = steps.map { it.room }
+        // Content checks that every room can open off one that is always there, so there is always a next one.
+        val room = types.indices.first { it !in placed && placed.any { other -> types[other].id in layouts[it].opensOff } }
+        steps += Step(room, layouts[room], placed.filter { types[it].id in layouts[room].opensOff })
+    }
+    return steps
+}
 
 /** Gives each room an area next to one it opens off, starting at the entry. Null when that does not work out. */
-private fun fit(
-    building: BuildingType,
-    types: List<RoomType>,
-    areas: List<Area>,
-    outside: Area,
-    random: RandomStream,
-): List<Area>? {
-    val rules = types.map { building.layoutOf(it.id) }
-    val order = random.shuffled(areas)
-    val placed = mutableMapOf<Int, Area>()
+private fun fit(steps: List<Step>, areas: List<Area>, outside: Area, entryFillsFront: Boolean): List<Area>? {
+    // Most tries end here, because some room fits none of the areas.
+    val choices = steps.map { step -> areas.filter(step.layout::allows).ifEmpty { return null } }
+    val placed = arrayOfNulls<Area>(steps.size)
 
-    fun fits(room: Int, area: Area): Boolean {
-        val (shorter, longer) = minOf(area.width, area.height) to maxOf(area.width, area.height)
-        val rule = rules[room]
-        return area !in placed.values && shorter >= rule.sides.min && longer <= rule.sides.max &&
-            shorter <= (rule.mostAcross ?: shorter)
-    }
-
-    fun placeRest(): Boolean {
-        if (placed.size == types.size) return true
-        // Content checks that every room can open off one that is always there, so there is always a next one.
-        val placedTypes = placed.keys.map { types[it].id }
-        val room = types.indices.first { it !in placed && rules[it].opensOff.any(placedTypes::contains) }
-        val opensOff = placed.filterKeys { types[it].id in rules[room].opensOff }.values
-        for (area in order.filter { fits(room, it) && opensOff.any(it::touches) }) {
-            placed[room] = area
-            if (placeRest()) return true
-            placed -= room
+    fun placeFrom(index: Int): Boolean {
+        if (index == steps.size) return true
+        val step = steps[index]
+        for (area in choices[index]) {
+            // The front door is at the bottom of the map, nearest the player's thumb.
+            val isInPlace = if (index == 0) {
+                area.isOnEdge(outside, Side.BOTTOM) && (!entryFillsFront || area.width == outside.width)
+            } else {
+                step.opensOff.any { area.touches(checkNotNull(placed[it])) }
+            }
+            if (!isInPlace || area in placed) continue
+            placed[step.room] = area
+            if (placeFrom(index + 1)) return true
+            placed[step.room] = null
         }
         return false
     }
 
-    // The front door is at the bottom of the map, nearest the player's thumb.
-    val front = order.filter { it.isOnEdge(outside, Side.BOTTOM) && (!building.entryFillsFront || it.width == outside.width) }
-    for (area in front.filter { fits(0, it) }) {
-        placed[0] = area
-        if (placeRest()) return types.indices.map(placed::getValue)
-        placed.clear()
-    }
-    return null
+    return if (placeFrom(0)) placed.map(::checkNotNull) else null
+}
+
+private fun RoomLayout.allows(area: Area): Boolean {
+    val shorter = minOf(area.width, area.height)
+    val longer = maxOf(area.width, area.height)
+    return shorter >= sides.min && longer <= sides.max && shorter <= (mostAcross ?: shorter)
 }
 
 internal fun BuildingType.layoutOf(room: RoomTypeId): RoomLayout = layout.first { it.room == room }
