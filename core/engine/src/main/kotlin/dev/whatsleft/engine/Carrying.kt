@@ -6,11 +6,12 @@ import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Survivor
 
 /** Anything can be dropped, and anything on the floor here can be taken if there is room for it. */
 internal fun carryActions(state: GameState, content: GameContent): List<GameAction> {
     val pack = state.survivor.pack
-    val free = content.slotsFree(pack)
+    val free = content.slotsFree(state.survivor)
     return pack.map { GameAction.DropItem(it.item) } +
         state.raid.room(state.raid.room).floor.filter { content.slotsFor(it.item) <= free }.map { GameAction.TakeItem(it.item) }
 }
@@ -40,7 +41,7 @@ internal fun GameContent.slotsFor(item: ItemTypeId): Int = if (items.getValue(it
 
 internal fun GameContent.slotsUsed(pack: List<ItemStack>): Int = pack.sumOf { it.count * slotsFor(it.item) }
 
-internal fun GameContent.slotsFree(pack: List<ItemStack>): Int = (rules.pack.slots - slotsUsed(pack)).coerceAtLeast(0)
+internal fun GameContent.slotsFree(survivor: Survivor): Int = (limitsOf(survivor).packSlots - slotsUsed(survivor.pack)).coerceAtLeast(0)
 
 internal fun List<ItemStack>.plusStack(added: ItemStack): List<ItemStack> =
     if (any { it.item == added.item }) {

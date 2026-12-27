@@ -46,6 +46,8 @@ data class Survivor(
     val inHand: ItemTypeId?,
     /** Gear being worn, which stays in the pack too. */
     val worn: Set<ItemTypeId>,
+    /** What was learned on this run, in order. The same one can be in here more than once. */
+    val skills: List<SkillId> = emptyList(),
 ) {
     init {
         val carried = pack.map { it.item }

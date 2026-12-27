@@ -31,10 +31,13 @@ data class TimeRules(val minutesPerTurn: Int, val daylightTurns: Int, val crossB
  * What makes later buildings of a run harder, and the way from one to the next. One more of the dead is inside after
  * every [moreDeadEvery] buildings, up to [mostMoreDead]. A meal on the way gives back [mealHealth] and [mealStamina],
  * and going without costs [hungryDamage] health.
+ *
+ * A building that counted lets the survivor learn one of [lessonsOffered] skills.
  */
 @Serializable
 data class RunRules(
     val roomsToCount: Int,
+    val lessonsOffered: Int,
     val moreDeadEvery: Int,
     val mostMoreDead: Int,
     val risky: RiskyRules,

@@ -29,7 +29,7 @@ class PlanLayoutTest {
             val dice = RandomStream(seed)
             generateSequence(RaidGame.start(content, seed).goIn()) { game ->
                 val view = game.view
-                val choices = (view.subjects + view.ways + view.packItems).flatMap { it.choices } + view.next?.places.orEmpty().map { it.choice }
+                val choices = (view.subjects + view.ways + view.packItems).flatMap { it.choices } + view.next?.choices.orEmpty()
                 if (choices.isEmpty()) null else game.after(choices[dice.nextInt(choices.size)].action).goIn()
             }.map { it.view.plan }.toList()
         }.distinct()

@@ -99,7 +99,8 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
             } else if (view.status == RaidStatus.ACTIVE) {
                 CompositionLocalProvider(LocalShow provides show) { Actions(shown, onChoose, onOpenMore, onPackPlaced = { pack = it }) }
             } else if (view.next != null) {
-                Between(view.next, onChoose)
+                // Choosing what to learn puts new buttons under the finger.
+                key(view.next.lessons.isEmpty()) { Between(view.next, onChoose) }
             } else if (summary != null) {
                 RunOver(summary, onNewRun, onOpenMore)
             }
@@ -285,6 +286,7 @@ private fun Pack(view: RaidView, onChoose: (Choice) -> Unit) {
                 Words("${stat.name} ${stat.value}${if (stat.raised) " ↑" else ""}", Modifier.alignByBaseline(), bold = stat.raised)
             }
         }
+        view.learned?.let { Words("Learned: $it") }
         if (view.floorItems.isNotEmpty()) {
             Words("On the floor here", size = 16, bold = true)
             for (item in view.floorItems) ItemRow(item, onChoose)
@@ -555,18 +557,28 @@ private fun Between(next: NextView, onChoose: (Choice) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Words("You got out.", size = 22, bold = true)
         Words("${if (next.counted) "That one counts." else "You searched too little of it to count."} ${searched(next.score)} so far.", size = 16)
+        if (next.lessons.isNotEmpty()) {
+            Words("What did you get better at?", size = 16)
+            for (lesson in next.lessons) BigChoice(lesson.name, lesson.detail, ready) { onChoose(lesson.choice) }
+            return@Column
+        }
         Words(next.meal, size = 16, bold = next.hungry, color = if (next.hungry) colorResource(R.color.danger) else null)
         Words("Where to?", size = 16)
         for (place in next.places) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).inkBox("Next ${place.risky}")
-                    .clickable(enabled = ready, role = Role.Button) { onChoose(place.choice) }.padding(horizontal = 14.dp, vertical = 10.dp),
-                Arrangement.spacedBy(3.dp),
-            ) {
-                Words(if (place.risky) "${place.building}, risky" else place.building, size = 18, bold = true)
-                Words(place.detail)
-            }
+            BigChoice(if (place.risky) "${place.building}, risky" else place.building, place.detail, ready) { onChoose(place.choice) }
         }
+    }
+}
+
+@Composable
+private fun BigChoice(name: String, detail: String, ready: Boolean, onChoose: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).inkBox(name)
+            .clickable(enabled = ready, role = Role.Button, onClick = onChoose).padding(horizontal = 14.dp, vertical = 10.dp),
+        Arrangement.spacedBy(3.dp),
+    ) {
+        Words(name, size = 18, bold = true)
+        Words(detail)
     }
 }
 

@@ -4,6 +4,7 @@ import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.RoomTypeId
+import dev.whatsleft.model.SkillId
 import dev.whatsleft.model.Stats
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -16,6 +17,8 @@ class GameContent internal constructor(
     val buildings: Map<BuildingTypeId, BuildingType>,
     val recipes: Map<RecipeId, Recipe>,
     val stories: Stories,
+    /** In the order of the file, which the seed picks from. */
+    val skills: Map<SkillId, Skill>,
 ) {
     /** False for what waits on a later rule, such as bites. */
     fun worksInARaid(item: ItemTypeId): Boolean =
@@ -130,6 +133,26 @@ data class ItemType(
     val worksOnItsOwn: Boolean
         get() = use != null || attack != null || wear != null || ItemTag.AMMO in tags || ItemTag.KEY in tags
 }
+
+/**
+ * Something a survivor can get better at, up to [most] times in a run. Each time adds all of its numbers.
+ * [health] and [stamina] raise the most there can be, and [meal] is health from food on the way to the next building.
+ */
+@Serializable
+data class Skill(
+    val id: SkillId,
+    val name: String,
+    val most: Int,
+    val stats: Stats = Stats(0, 0, 0),
+    val health: Int = 0,
+    val stamina: Int = 0,
+    val packSlots: Int = 0,
+    val meal: Int = 0,
+    /** Percent added to the chance of slipping past. */
+    val slipPast: Int = 0,
+    /** Turns taken off a careful search. */
+    val quickerSearch: Int = 0,
+)
 
 /** Gives back [health] and [stamina], up to the survivor's limits. */
 @Serializable

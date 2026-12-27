@@ -190,8 +190,14 @@ open class ScreensTest {
 
     @Test
     fun between() {
-        val game = firstMoment { it.view.next != null && it.view.packItems.size >= 2 }
+        val game = firstMoment { it.view.next?.places?.isNotEmpty() == true && it.view.packItems.size >= 2 }
         picture("between") { Raid(game) }
+    }
+
+    @Test
+    fun lesson() {
+        val game = firstMoment { it.view.next?.lessons?.isNotEmpty() == true && it.view.learned != null }
+        picture("lesson") { Raid(game) }
     }
 
     @Test
@@ -458,7 +464,7 @@ open class ScreensTest {
         return generateSequence(RaidGame.start(content, seed).goIn()) { game ->
             val view = game.view
             val choices = (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices }.filter { drops || it.action !is GameAction.DropItem } +
-                view.next?.places.orEmpty().map { it.choice }
+                view.next?.choices.orEmpty()
             if (choices.isEmpty()) null else game.after(choices[dice.nextInt(choices.size)].action).goIn()
         }
     }

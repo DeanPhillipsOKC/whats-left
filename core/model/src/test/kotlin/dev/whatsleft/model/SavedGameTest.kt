@@ -83,6 +83,7 @@ class SavedGameTest {
         GameAction.Craft(boardUp, PassageId(1)),
         GameAction.TakeDownBoards(PassageId(1)),
         GameAction.GoOn(BuildingId(4)),
+        GameAction.Learn(SkillId("skill.tough")),
     )
 
     private val events = listOf(
@@ -118,6 +119,7 @@ class SavedGameTest {
         GameEvent.EnemyDied(EnemyId(1)),
         GameEvent.SurvivorHurt(EnemyId(0), 2),
         GameEvent.EnemyMissed(EnemyId(0)),
+        GameEvent.SkillLearned(SkillId("skill.tough")),
         GameEvent.SneakedUpOn(EnemyId(0), caught = true),
         GameEvent.SurvivorDied(SurvivorId(1), RoomId(1)),
         GameEvent.SurvivorLeft(PassageId(0)),

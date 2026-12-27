@@ -78,7 +78,9 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
             leaving = false
             leftAlone.clear()
             cameInWith = null
-            val brave = view.survivor.health * 100 > style.takesRisksAbovePercent * content.rules.survivor.health
+            // All bots learn whatever comes first, which mixes everything over many runs.
+            view.legal.firstOrNull { it is GameAction.Learn }?.let { return it }
+            val brave = view.survivor.health * 100 > style.takesRisksAbovePercent * view.limits.health
             return view.ahead.entries.first { it.value == brave }.key
         }
         cameInWith = cameInWith ?: view.survivor.health
@@ -106,14 +108,13 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
      * turning around at the door would only mean starving, so then it takes a wound to send them out.
      */
     private fun isSpent(view: View): Boolean {
-        val rules = content.rules
         val health = view.survivor.health
-        return (health * 100 <= style.leavesAtHealthPercent * rules.survivor.health && health < checkNotNull(cameInWith)) || isFull(view)
+        return (health * 100 <= style.leavesAtHealthPercent * view.limits.health && health < checkNotNull(cameInWith)) || isFull(view)
     }
 
     private fun isFull(view: View): Boolean = view.survivor.pack.sumOf {
         it.count * if (content.items.getValue(it.item).heavy) content.rules.pack.heavyItemSlots else 1
-    } >= content.rules.pack.slots
+    } >= view.limits.packSlots
 
     private fun hasFood(view: View): Boolean = view.survivor.pack.any { ItemTag.FOOD in content.items.getValue(it.item).tags }
 
@@ -127,7 +128,7 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
     /** Heals once nothing would go to waste, and eats or drinks when too tired to shove. The same for every style. */
     private fun useItem(view: View): GameAction? {
         val rules = content.rules
-        val missing = rules.survivor.health - view.survivor.health
+        val missing = view.limits.health - view.survivor.health
         return view.legal.filterIsInstance<GameAction.UseItem>().firstOrNull {
             val use = checkNotNull(content.items.getValue(it.item).use)
             use.health in 1..missing || (use.stamina > 0 && view.survivor.stamina < rules.staminaCosts.shove)

@@ -40,9 +40,9 @@ internal fun Draft.wear(item: ItemTypeId) {
     record(GameEvent.ItemWorn(item))
 }
 
-/** The survivor's own stats and everything worn. */
+/** The survivor's own stats, everything worn and everything learned. */
 internal fun GameContent.statsOf(survivor: Survivor): Stats =
-    survivor.worn.mapNotNull { items.getValue(it).wear }.fold(survivor.stats, Stats::plus)
+    survivor.worn.mapNotNull { items.getValue(it).wear }.fold(survivor.stats, Stats::plus).let { survivor.skills.map { id -> skills.getValue(id).stats }.fold(it, Stats::plus) }
 
 /** Attacking with [weapon], or bare hands for null, with stats counted in. Strength does nothing for a bullet. */
 internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): AttackRules {

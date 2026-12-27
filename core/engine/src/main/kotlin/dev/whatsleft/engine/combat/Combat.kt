@@ -8,6 +8,7 @@ import dev.whatsleft.engine.attackWith
 import dev.whatsleft.engine.movement.goThrough
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.passage
+import dev.whatsleft.engine.skill
 import dev.whatsleft.engine.statsOf
 import dev.whatsleft.engine.strikeAt
 import dev.whatsleft.engine.strikeOf
@@ -50,14 +51,14 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
         is GameAction.SlipPast -> {
             val outside = if (state.isContested(action.through)) content.rules.noise.swarm.holdEachExit else 0
             val extra = state.raid.enemiesInTheWay().size + outside - 1
-            (combat.slipPast.chance - extra * combat.slipPast.lessPerExtraEnemy)
-                .coerceIn(combat.slipPast.lowestChance, combat.slipPast.chance)
+            val alone = combat.slipPast.chance + content.skill(state.survivor) { slipPast }
+            (alone - extra * combat.slipPast.lessPerExtraEnemy).coerceIn(combat.slipPast.lowestChance, alone.coerceAtMost(100))
         }
         is GameAction.Move, is GameAction.Search, is GameAction.UnlockDoor, is GameAction.ForceDoor,
         is GameAction.BreakWindow, is GameAction.Leave, is GameAction.UseItem,
         is GameAction.HoldItem, is GameAction.WearItem, is GameAction.DropItem, is GameAction.TakeItem,
         is GameAction.Craft, is GameAction.TakeDownBoards,
-        is GameAction.GoOn,
+        is GameAction.GoOn, is GameAction.Learn,
         -> null
     }
 }

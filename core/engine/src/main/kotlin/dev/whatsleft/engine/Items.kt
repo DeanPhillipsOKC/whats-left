@@ -1,7 +1,6 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.GameContent
-import dev.whatsleft.content.SurvivorRules
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
@@ -9,8 +8,8 @@ import dev.whatsleft.model.ItemTypeId
 
 /** Everything in the pack that would do some good now. An item that would change nothing is not offered. */
 internal fun itemActions(state: GameState, content: GameContent): List<GameAction> {
-    val most = content.rules.survivor
     val survivor = state.survivor
+    val most = content.limitsOf(survivor)
     return survivor.pack.filter { stack ->
         val use = content.items.getValue(stack.item).use
         use != null && ((use.health > 0 && survivor.health < most.health) || (use.stamina > 0 && survivor.stamina < most.stamina))
@@ -21,10 +20,11 @@ internal fun itemActions(state: GameState, content: GameContent): List<GameActio
 internal fun Draft.useItem(action: GameAction.UseItem, content: GameContent) {
     val use = checkNotNull(content.items.getValue(action.item).use)
     takeOneFromPack(action.item)
-    restore(use.health, use.stamina, content.rules.survivor)
+    restore(use.health, use.stamina, content)
 }
 
-internal fun Draft.restore(health: Int, stamina: Int, most: SurvivorRules) {
+internal fun Draft.restore(health: Int, stamina: Int, content: GameContent) {
+    val most = content.limitsOf(state.survivor)
     val before = state.survivor
     changeSurvivor {
         it.copy(health = (it.health + health).coerceAtMost(most.health), stamina = (it.stamina + stamina).coerceAtMost(most.stamina))

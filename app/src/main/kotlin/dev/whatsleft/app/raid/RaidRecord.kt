@@ -50,13 +50,14 @@ internal fun summaryOf(state: GameState, tally: Tally, best: Int, content: GameC
     val pack = names(state.survivor.pack)
     return RunSummary(
         title = if (died) "You died in the $room, in building $number." else "You starved after building $number.",
-        lines = listOf(
+        lines = listOfNotNull(
             "${searched(score)}${when {
                 score > best -> ", your best yet."
                 best > 0 -> ". Your best is $best."
                 else -> "."
             }}",
             "$buildings. ${turns(state.turn)}, peak noise ${tally.peakNoise}, ${tally.damage} damage taken.",
+            content.learned(state.survivor)?.let { "You got better: $it." },
             "You found: $found.",
             "Still in your pack: $pack.",
         ),

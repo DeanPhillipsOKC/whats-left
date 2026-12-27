@@ -29,7 +29,7 @@ class MotionTest {
             buildList {
                 while (game.summary == null && size < 120) {
                     val view = game.view
-                    val all = (view.subjects + view.ways + view.packItems).flatMap { it.choices } + view.next?.places.orEmpty().map { it.choice }
+                    val all = (view.subjects + view.ways + view.packItems).flatMap { it.choices } + view.next?.choices.orEmpty()
                     val choices = all.filter { it.action !is GameAction.Leave }.ifEmpty { all }
                     val action = choices[dice.nextInt(choices.size)].action
                     val next = game.after(action)

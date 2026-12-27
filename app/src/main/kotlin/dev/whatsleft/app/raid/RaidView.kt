@@ -45,6 +45,8 @@ data class RaidView(
     val health: Meter,
     val stamina: Meter,
     val stats: List<StatView>,
+    /** What was learned on this run, or null for nothing yet. */
+    val learned: String?,
     val packSlots: Meter,
     val noise: Meter,
     val noiseMarks: List<NoiseMark>,
@@ -86,8 +88,13 @@ data class NextView(
     val meal: String,
     /** Going on means losing health, or worse. */
     val hungry: Boolean,
+    /** What the survivor can get better at first. Until one is chosen there is nowhere to go. */
+    val lessons: List<Lesson>,
     val places: List<NextPlace>,
 )
+
+/** Something to get better at, and what it does. */
+data class Lesson(val name: String, val detail: String, val choice: Choice)
 
 /** One building to go to next, with what is known about it from outside. */
 data class NextPlace(val building: String, val detail: String, val risky: Boolean, val choice: Choice)
@@ -199,6 +206,7 @@ private class RaidViewBuilder(
     private val seen = rooms.values.filter { it.seen }.map { it.id }.toSet()
     private val moves = engine.nextMoves(state)
     private val fighting = engine.isFight(state)
+    private val limits = engine.limits(state)
     private val choices = engine.legalActions(state).map(::choice)
 
     /** The dead in rooms the map shows. The rest stay unknown. */
@@ -220,10 +228,11 @@ private class RaidViewBuilder(
         place = state.run.behind.size + 1,
         turn = state.turn,
         moreDeadIn = (coming.map { it.turn } + engine.nextWanderer(state)).min() - state.turn,
-        health = Meter(state.survivor.health, rules.survivor.health),
-        stamina = Meter(state.survivor.stamina, rules.survivor.stamina),
+        health = Meter(state.survivor.health, limits.health),
+        stamina = Meter(state.survivor.stamina, limits.stamina),
         stats = stats(),
-        packSlots = Meter(engine.slotsUsed(state), rules.pack.slots),
+        learned = content.learned(state.survivor),
+        packSlots = Meter(engine.slotsUsed(state), limits.packSlots),
         noise = Meter(raid.noise, rules.noise.max),
         noiseMarks = listOf(
             NoiseMark(rules.noise.wakeSleepers.at, "wakes sleepers"),
@@ -260,12 +269,16 @@ private class RaidViewBuilder(
             counted = raid.roomsSearched >= run.roomsToCount,
             score = state.run.score,
             meal = when {
-                meal != null -> "On the way you eat: ${content.items.getValue(meal).name}. ${givesBack(run.mealHealth, run.mealStamina)}."
+                meal != null -> "On the way you eat: ${content.items.getValue(meal).name}. ${givesBack(engine.mealHealth(state), run.mealStamina)}."
                 state.survivor.health > run.hungryDamage -> "You have no food. Going on hungry costs ${run.hungryDamage} health."
                 else -> "You have no food, and you are too weak to go on without it."
             },
             hungry = meal == null,
-            places = state.run.ahead.map { ahead ->
+            lessons = choices.mapNotNull { choice ->
+                val skill = content.skills.getValue((choice.action as? GameAction.Learn ?: return@mapNotNull null).skill)
+                Lesson(skill.name + if (skill.id in state.survivor.skills) ", again" else "", content.doesWhat(skill), choice)
+            },
+            places = if (choices.none { it.action is GameAction.GoOn }) emptyList() else state.run.ahead.map { ahead ->
                 val type = content.buildings.getValue(ahead.building.type)
                 val more = run.moreDead(state.run.behind.size + 2, ahead.risky)
                 NextPlace(
@@ -302,7 +315,7 @@ private class RaidViewBuilder(
     }
 
     private fun stats(): List<StatView> {
-        val own = state.survivor.stats
+        val own = engine.stats(state.copy(survivor = state.survivor.copy(worn = emptySet())))
         val now = engine.stats(state)
         fun stat(name: String, value: (Stats) -> Int) = StatView(name, value(now), raised = value(now) > value(own))
         return listOf(stat("Strength", Stats::strength), stat("Aim", Stats::aim), stat("Stealth", Stats::stealth))
@@ -593,6 +606,7 @@ private val GameAction.title: String
         is GameAction.Craft -> "Make"
         is GameAction.TakeDownBoards -> "Take down"
         is GameAction.GoOn -> "Go on"
+        is GameAction.Learn -> "Learn"
     }
 
 /** The item in the pack that this is about. */

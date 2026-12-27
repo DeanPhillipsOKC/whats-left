@@ -1,6 +1,7 @@
 package dev.whatsleft.simulator
 
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.Limits
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.movement.isOpen
@@ -34,6 +35,8 @@ class View(private val state: GameState, private val engine: Engine) {
     val aboutToHit: List<Enemy> = engine.nextMoves(state).let { moves ->
         deadHere.filter { enemy -> (moves[enemy.id] as? EnemyMove.Hit)?.inTurns == 1 }
     }
+
+    val limits: Limits = engine.limits(state)
 
     private val seenRooms = state.raid.building.rooms.filter { it.seen }.associateBy { it.id }
 

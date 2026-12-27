@@ -151,6 +151,10 @@ sealed interface GameEvent {
     data class SneakedUpOn(val enemy: EnemyId, val caught: Boolean) : GameEvent
 
     @Serializable
+    @SerialName("skill_learned")
+    data class SkillLearned(val skill: SkillId) : GameEvent
+
+    @Serializable
     @SerialName("survivor_died")
     data class SurvivorDied(val survivor: SurvivorId, val room: RoomId) : GameEvent
 

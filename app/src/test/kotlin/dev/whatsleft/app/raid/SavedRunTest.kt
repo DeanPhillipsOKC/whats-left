@@ -15,7 +15,7 @@ class SavedRunTest {
     private val fresh by lazy { RaidGame.start(content, 99) }
 
     private fun RaidGame.choices() =
-        (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices } + view.next?.places.orEmpty().map { it.choice }
+        (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices } + view.next?.choices.orEmpty()
 
     private fun reopen(lines: List<String>) = assertNotNull(resume(lines, content) { fresh })
 

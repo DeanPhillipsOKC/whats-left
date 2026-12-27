@@ -34,6 +34,7 @@ import dev.whatsleft.model.NextBuildings
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
+import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.Stats
 
 /** What one action led to. [events] are in the order they happened. */
@@ -43,7 +44,7 @@ data class Step(val state: GameState, val events: List<GameEvent>)
 class Engine(private val content: GameContent, private val buildings: NextBuildings) {
     /** Everything the survivor can do now. Between buildings, that is choosing the next one. Empty once the run is over. */
     fun legalActions(state: GameState): List<GameAction> = when {
-        state.isBetweenBuildings -> runActions(state)
+        state.isBetweenBuildings -> runActions(state, content)
         state.isOver -> emptyList()
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
         else -> movementActions(state, content.rules) + searchActions(state) + combatActions(state, content) +
@@ -73,7 +74,13 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** What the survivor will eat on the way to the next building, or null when that means going hungry. */
     fun meal(state: GameState): ItemTypeId? = content.mealOf(state.survivor)
 
-    /** The survivor's stats with everything worn. */
+    /** The health a meal on the way gives back. */
+    fun mealHealth(state: GameState): Int = content.mealHealth(state.survivor)
+
+    /** The most health and stamina the survivor can have, and their pack slots. */
+    fun limits(state: GameState): Limits = content.limitsOf(state.survivor)
+
+    /** The survivor's stats with everything worn and learned. */
     fun stats(state: GameState): Stats = content.statsOf(state.survivor)
 
     /** The pack slots everything carried takes up. */
@@ -91,7 +98,10 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
                 Pace.SNEAK -> costs.sneak
                 Pace.WALK -> costs.walk
             }
-            is GameAction.Search -> costs.of(action.care).let { ActionCost(it.turns, it.noise) }
+            is GameAction.Search -> {
+                val quicker = if (action.care == SearchCare.CAREFUL) content.skill(survivor) { quickerSearch } else 0
+                costs.of(action.care).let { ActionCost((it.turns - quicker).coerceAtLeast(1), it.noise) }
+            }
             is GameAction.UnlockDoor -> costs.unlockDoor
             is GameAction.ForceDoor -> costs.forceDoor
             is GameAction.BreakWindow -> costs.breakWindow
@@ -110,7 +120,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             is GameAction.Craft -> content.recipes.getValue(action.recipe).let { ActionCost(it.turns, it.noise) }
             is GameAction.TakeDownBoards -> costs.takeDownBoards
             // The noise and the clock of the next building start fresh.
-            is GameAction.GoOn -> ActionCost(turns = 0, noise = 0)
+            is GameAction.GoOn, is GameAction.Learn -> ActionCost(turns = 0, noise = 0)
         }
         return content.quietened(usual, survivor)
     }
@@ -181,6 +191,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             is GameAction.Craft -> craft(action, content)
             is GameAction.TakeDownBoards -> takeDownBoards(action)
             is GameAction.GoOn -> goOn(action, content, buildings)
+            is GameAction.Learn -> learn(action, content)
         }
     }
 }

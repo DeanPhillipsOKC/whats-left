@@ -137,6 +137,26 @@ internal fun validateRooms(rooms: List<RoomType>, items: List<ItemType>): List<C
 
 private const val MOST_FINDS = 10
 
+/** Enough of them that three can be offered for a long time, and each does something. */
+internal fun validateSkills(skills: List<Skill>, rules: Rules?): List<ContentProblem> =
+    Checker(SKILLS_FILE).apply {
+        val seen = mutableSetOf<String>()
+        if (rules != null && skills.size < rules.run.lessonsOffered) problem("", "has fewer than the ${rules.run.lessonsOffered} to offer")
+        each(skills) { skill ->
+            id(skill.id.value, "skill", seen)
+            name(skill.name)
+            range("most", skill.most, 1..10)
+            stats("stats", skill.stats)
+            range("health", skill.health, 0..100)
+            range("stamina", skill.stamina, 0..100)
+            range("packSlots", skill.packSlots, 0..100)
+            range("meal", skill.meal, 0..100)
+            range("slipPast", skill.slipPast, 0..100)
+            range("quickerSearch", skill.quickerSearch, 0..20)
+            if (skill == Skill(skill.id, skill.name, skill.most)) problem("most", "the skill does nothing")
+        }
+    }.problems
+
 internal fun validateRecipes(recipes: List<Recipe>, items: List<ItemType>): List<ContentProblem> =
     Checker(RECIPES_FILE).apply {
         val itemsById = items.associateBy { it.id }
@@ -395,6 +415,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
     at("run") {
         val run = rules.run
         range("roomsToCount", run.roomsToCount, 1..5)
+        range("lessonsOffered", run.lessonsOffered, 1..4)
         range("moreDeadEvery", run.moreDeadEvery, 1..20)
         range("mostMoreDead", run.mostMoreDead, 0..20)
         at("risky") {

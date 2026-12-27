@@ -41,7 +41,7 @@ internal fun Draft.search(action: GameAction.Search, content: GameContent, rando
     var floor = raid.room(here).floor
     for (stack in raid.room(here).loot) {
         val found = (1..stack.count).count { random.nextInt(100) < findsPercent }
-        val taken = found.coerceAtMost(content.slotsFree(pack) / content.slotsFor(stack.item))
+        val taken = found.coerceAtMost(content.slotsFree(state.survivor.copy(pack = pack)) / content.slotsFor(stack.item))
         if (taken > 0) {
             val takenStack = stack.copy(count = taken)
             pack = pack.plusStack(takenStack)

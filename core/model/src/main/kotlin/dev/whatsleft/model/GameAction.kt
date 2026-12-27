@@ -84,6 +84,11 @@ sealed interface GameAction {
     @Serializable
     @SerialName("go_on")
     data class GoOn(val building: BuildingId) : GameAction
+
+    /** Gets better at something after a building that counted. */
+    @Serializable
+    @SerialName("learn")
+    data class Learn(val skill: SkillId) : GameAction
 }
 
 @Serializable

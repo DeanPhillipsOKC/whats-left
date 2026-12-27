@@ -54,6 +54,7 @@ private fun Door.requireKnown(content: GameContent) {
     val rooms = raids.flatMap { it.building.rooms }
     val keys = raids.flatMap { it.building.passages }.filterIsInstance<BuildingDoor>().mapNotNull { it.key }
     require(content.buildings.keys.containsAll(raids.map { it.building.type } + state.run.behind))
+    require(content.skills.keys.containsAll(state.survivor.skills))
     require(content.rooms.keys.containsAll(rooms.map { it.type }))
     require(content.items.keys.containsAll((rooms.flatMap { it.loot + it.floor } + state.survivor.pack).map { it.item } + keys + tally.found.keys))
 }

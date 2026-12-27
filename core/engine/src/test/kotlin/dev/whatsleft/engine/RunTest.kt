@@ -71,8 +71,9 @@ class RunTest : RaidTest() {
         assertEquals(0, between(searched = run.roomsToCount - 1).run.score)
         val out = between(searched = run.roomsToCount)
         assertEquals(1, out.run.score)
-        assertEquals(1, out.after(goOn).state.run.score)
-        assertEquals(1, out.after(goOn).state.after(GameAction.Leave(frontDoor)).state.run.score)
+        val on = out.after(engine.legalActions(out).first()).state.after(goOn).state
+        assertEquals(1, on.run.score)
+        assertEquals(1, on.after(GameAction.Leave(frontDoor)).state.run.score)
     }
 
     @Test

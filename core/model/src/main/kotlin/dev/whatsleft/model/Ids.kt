@@ -41,3 +41,7 @@ value class ItemTypeId(val value: String)
 @Serializable
 @JvmInline
 value class RecipeId(val value: String)
+
+@Serializable
+@JvmInline
+value class SkillId(val value: String)

@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 class ContentTest {
-    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json").associateWith { file ->
+    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json").associateWith { file ->
         checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() }
     }
 
@@ -31,6 +31,13 @@ class ContentTest {
     private fun assertOnly(problems: List<ContentProblem>, file: String, field: String, message: String) {
         assertEquals(listOf(file to field), problems.map { it.file to it.field }, problems.toString())
         assertContains(problems.single().message, message)
+    }
+
+    @Test
+    fun `a skill has to do something, and there are enough to choose from`() {
+        assertOnly(problemsAfter("skills.json", "\"most\": 3, \"health\": 2", "\"most\": 3"), "skills.json", "[3].most", "does nothing")
+        assertOnly(problemsAfter("skills.json", "skill.tough", "skill.strong_arms"), "skills.json", "[3].id", "duplicate id")
+        assertOnly(problemsIn(mapOf("skills.json" to "[]")), "skills.json", "", "fewer than the 3 to offer")
     }
 
     @Test

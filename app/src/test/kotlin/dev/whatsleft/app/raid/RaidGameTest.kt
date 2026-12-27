@@ -35,7 +35,7 @@ class RaidGameTest {
         }
     }
 
-    private fun RaidView.choices() = (subjects + ways + packItems + floorItems).flatMap { it.choices } + next?.places.orEmpty().map { it.choice }
+    private fun RaidView.choices() = (subjects + ways + packItems + floorItems).flatMap { it.choices } + next?.choices.orEmpty()
 
     /** Plays a run by tapping any button. [check] sees each step. */
     private fun playToTheEnd(seed: Long, check: (before: RaidGame, now: RaidGame) -> Unit = { _, _ -> }): RaidGame {
@@ -141,6 +141,21 @@ class RaidGameTest {
                 assertTrue(game.news.any { "hungry" in it })
             }
         }
+    }
+
+    @Test
+    fun `a building that counted asks what to learn, and only then where to go`() {
+        var taught = 0
+        for (seed in 1L..300L) playToTheEnd(seed) { before, now ->
+            val next = before.view.next ?: return@playToTheEnd
+            assertEquals(next.lessons.isEmpty(), next.places.isNotEmpty())
+            if (next.lessons.isEmpty()) return@playToTheEnd
+            taught++
+            assertTrue(next.lessons.all { it.detail.isNotEmpty() })
+            assertTrue(now.news.single().startsWith("Learned: "), "${now.news}")
+            assertContains(now.view.learned!!, now.news.single().removePrefix("Learned: ").removeSuffix("."))
+        }
+        assertTrue(taught > 20, "Only $taught")
     }
 
     @Test
@@ -265,7 +280,7 @@ class RaidGameTest {
                     arrows++
                 }
                 if (view.plan.alarms.isEmpty() && view.moreDeadIn <= CLOSE) hidden++
-                val choice = (view.subjects + view.ways).flatMap { it.choices }.firstOrNull() ?: view.next!!.places.first().choice
+                val choice = (view.subjects + view.ways).flatMap { it.choices }.firstOrNull() ?: view.next!!.choices.first()
                 game = game.after(choice.action).goIn()
             }
         }

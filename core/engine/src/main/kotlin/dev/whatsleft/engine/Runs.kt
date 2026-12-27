@@ -10,12 +10,16 @@ import dev.whatsleft.model.NextBuildings
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.Survivor
 
-internal fun runActions(state: GameState): List<GameAction> = state.run.ahead.map { GameAction.GoOn(it.building.id) }
+/** What can be learned comes before where to go. */
+internal fun runActions(state: GameState, content: GameContent): List<GameAction> =
+    lessons(state, content).map(GameAction::Learn).ifEmpty { state.run.ahead.map { GameAction.GoOn(it.building.id) } }
 
 /** The food that restores the least stamina goes first, because the rest is worth more during a raid. */
 internal fun GameContent.mealOf(survivor: Survivor): ItemTypeId? =
     survivor.pack.map { items.getValue(it.item) }.filter { ItemTag.FOOD in it.tags }
         .minWithOrNull(compareBy({ it.use?.stamina ?: 0 }, { it.id.value }))?.id
+
+internal fun GameContent.mealHealth(survivor: Survivor): Int = rules.run.mealHealth + skill(survivor) { meal }
 
 /** The survivor is carried over, and everything about the last building stays behind. Hunger can kill on the way. */
 internal fun Draft.goOn(action: GameAction.GoOn, content: GameContent, buildings: NextBuildings) {
@@ -38,5 +42,5 @@ private fun Draft.eat(content: GameContent) {
         return record(GameEvent.SurvivorWentHungry(damage))
     }
     takeOneFromPack(meal)
-    restore(rules.mealHealth, rules.mealStamina, content.rules.survivor)
+    restore(content.mealHealth(state.survivor), rules.mealStamina, content)
 }
