@@ -6,6 +6,8 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
@@ -51,6 +53,15 @@ internal object Ms {
     const val DREAD = 250
     const val DIM = 400
 
+    /** Loot shows itself, and then it goes into the pack. */
+    const val FIND = 420
+    const val STOW = 300
+
+    /** Out of the door, with the lamp. The last part of it is outside. */
+    const val LEAVE = 600
+    const val OUTSIDE = 420
+    const val LAMP_OUT = 900
+
     /** At the end of a walk, everybody turns to where they look while they stand. */
     const val TURN = 90
 }
@@ -88,6 +99,9 @@ data class Stroke(val start: Int, val end: Int)
 /** Sound that spreads from [room], or from the survivor when that is null. */
 data class Ripple(val at: Int, val noise: Int, val room: Area?)
 
+/** [name] says how many, too. */
+data class Loot(val at: Int, val item: ItemTypeId, val name: String)
+
 /**
  * What one action looked like, from the events the engine gave. It is a picture of what is already decided, so
  * skipping it changes nothing. Whatever happens in unseen rooms is left out.
@@ -113,6 +127,7 @@ data class Motion(
     val busy: Int,
     /** When health gets low, which it was not before. */
     val weakens: Int?,
+    val loot: List<Loot>,
 ) {
     /** How many turns are over. */
     fun turnsOver(now: Int): Int = strokes.count { it.end <= now }
@@ -160,9 +175,9 @@ internal fun Traces.after(before: GameState, step: Step, from: PlanView, to: Pla
 }
 
 /** Null when there is nothing to see. [noise] is what the action itself makes. */
-internal fun motionOf(before: GameState, plan: PlanView, traces: Traces, action: GameAction, noise: Int, step: Step): Motion? {
+internal fun motionOf(before: GameState, plan: PlanView, traces: Traces, action: GameAction, noise: Int, step: Step, name: (ItemStack) -> String): Motion? {
     if (step.state.raid.building.id != before.raid.building.id) return null
-    val made = MotionMaker(before, action, noise, step).make(plan, traces)
+    val made = MotionMaker(before, action, noise, step, name).make(plan, traces)
     return made.takeIf { it.busy > 0 }
 }
 
@@ -170,7 +185,7 @@ internal fun motionOf(before: GameState, plan: PlanView, traces: Traces, action:
  * Puts every event at a moment. The engine does the action first and then lets the turns pass, but on the screen it takes
  * as long as it does in the game. So its result comes after the last stroke, and what happened on a turn comes after that turn's stroke.
  */
-private class MotionMaker(before: GameState, private val action: GameAction, private val noise: Int, step: Step) {
+private class MotionMaker(before: GameState, private val action: GameAction, private val noise: Int, step: Step, private val name: (ItemStack) -> String) {
     private val after = step.state.raid
     private val healthBefore = before.survivor.health
     private val events = step.events
@@ -204,6 +219,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
     private val dead = mutableMapOf<EnemyId, MutableList<Leg>>()
     private val beats = mutableListOf<Beat>()
     private val ripples = mutableListOf<Ripple>()
+    private val loot = mutableListOf<Loot>()
 
     /** The turn that is passing. */
     private var turn: Int? = null
@@ -219,8 +235,11 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         is GameAction.Craft -> action.door
         is GameAction.TakeDownBoards -> action.door
         is GameAction.SlipPast -> action.through
+        is GameAction.Leave -> atOnce.filterIsInstance<GameEvent.SurvivorLeft>().firstOrNull()?.through
         else -> null
     }
+
+    private val leaves = atOnce.any { it is GameEvent.SurvivorLeft }
 
     /** Where the survivor is after the last leg. */
     private val stands get() = survivor.lastOrNull()?.path?.last() ?: Point.Start
@@ -248,14 +267,18 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
             noiseMade.forEach { beat(now, it) }
             if (noiseMade.any { it is GameEvent.NoiseThresholdCrossed }) now += Ms.CROSS
         }
-        // Loot comes last.
-        if (working) atOnce.filterIsInstance<GameEvent.ItemFound>().forEach { beat(now, it) }
+        // Loot comes last, one thing at a time.
+        if (working) atOnce.filterIsInstance<GameEvent.ItemFound>().forEach {
+            beat(now, it)
+            loot += Loot(now, it.found.item, name(it.found))
+            now += Ms.FIND + Ms.STOW
+        }
         now = maxOf(now, survivor.lastOrNull()?.end ?: 0)
 
         beats.sortBy { it.at }
         val changes = beats.firstOrNull { it.event.redraws() }?.at ?: now
         val opened = if (atOnce.any { it is GameEvent.RoomSeen }) moved?.let { ways.getValue(it.through).spot } else null
-        return Motion(action, plan, traces, strokes, working, survivor, dead, opened, if (moved == null) changes else null, beats, ripples, busy = now, weakens())
+        return Motion(action, plan, traces, strokes, working, survivor, dead, opened, if (moved == null && !leaves) changes else null, beats, ripples, busy = now, weakens(), loot)
     }
 
     private fun weakens(): Int? {
@@ -297,7 +320,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
     }
 
     /** Anything that is over in one go: a blow, a door that gives way, or a way that is not free. */
-    private fun act(): Int = when (action) {
+    private fun act(): Int = if (leaves) leave() else when (action) {
         is GameAction.Strike, is GameAction.Shove, is GameAction.Shoot -> happens(Ms.LUNGE) + Ms.HIT
         is GameAction.ForceDoor, is GameAction.BreakWindow -> {
             go(0, Ms.TO_DOOR, atDoor(door!!, 0.9f))
@@ -311,7 +334,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
             go(turned, Ms.STEP, Point.End)
             turned + Ms.STEP
         }
-        is GameAction.SlipPast -> if (events.any { it is GameEvent.SurvivorLeft }) 0 else {
+        is GameAction.SlipPast -> {
             // There and back, and nothing gained.
             go(0, Ms.HIT / 2, atDoor(door!!, 0.35f))
             go(Ms.HIT / 2, Ms.HIT / 2, Point.End)
@@ -319,6 +342,14 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
             pass(atOnce, happens(Ms.HIT / 2) + Ms.HIT / 2)
         }
         else -> 0
+    }
+
+    private fun leave(): Int {
+        val (near, far) = ways.getValue(door!!).sides(after.room)
+        ripple(0)
+        atOnce.forEach { beat(if (it is GameEvent.SurvivorLeft) Ms.OUTSIDE else 0, it) }
+        survivor += Leg(0, Ms.LEAVE, listOf(Point.Start, near, far))
+        return Ms.LEAVE
     }
 
     /** The result of the action, with its noise. */
@@ -351,7 +382,10 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
                     beat(now, event)
                     now += Ms.HIT
                 }
-                is GameEvent.SurvivorDied -> beat(now, event)
+                is GameEvent.SurvivorDied -> {
+                    beat(now, event)
+                    now += Ms.LAMP_OUT
+                }
                 else -> Unit
             }
         }

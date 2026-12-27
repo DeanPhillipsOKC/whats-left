@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -48,7 +50,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import dev.whatsleft.app.R
 import dev.whatsleft.model.EnemyId
@@ -70,6 +75,8 @@ internal const val LOW = 3
 @Composable
 fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onNewRun: () -> Unit, onOpenMore: () -> Unit, speaker: Speaker = Silence) {
     val show = play(game, speaker)
+    var map by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var pack by remember { mutableStateOf<LayoutCoordinates?>(null) }
     // The words and buttons wait for the motion to end, and a tap ends it. The meters follow it.
     val shown = if (show.busy) show.before else game
     val view = shown.view
@@ -79,13 +86,18 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Status(view, show)
-        FloorPlan(game.view.plan, game.traces, game.motion, show::now, Modifier.fillMaxWidth().height(MAP))
+        // Loot falls from the plan into the pack, in front of whatever is between them.
+        FloorPlan(
+            game.view.plan, game.traces, game.motion, show::now,
+            Modifier.fillMaxWidth().height(MAP).zIndex(1f).onGloballyPositioned { map = it },
+            pack = { map?.takeIf { it.isAttached }?.let { from -> pack?.takeIf { it.isAttached }?.let { from.localPositionOf(it, it.size.center.toOffset()) } } },
+        )
         News(if (shown.opening == null && !show.busy) game.news else emptyList())
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomStart) {
             if (shown.opening != null) {
                 Opening(shown.opening, onGoIn)
             } else if (view.status == RaidStatus.ACTIVE) {
-                CompositionLocalProvider(LocalShow provides show) { Actions(shown, onChoose, onOpenMore) }
+                CompositionLocalProvider(LocalShow provides show) { Actions(shown, onChoose, onOpenMore, onPackPlaced = { pack = it }) }
             } else if (view.next != null) {
                 Between(view.building, view.next, onChoose)
             } else if (summary != null) {
@@ -236,7 +248,7 @@ private fun Opening(story: String, onGoIn: () -> Unit) {
 
 /** The list of actions or the open pack, with the button that switches between them always in the same place. */
 @Composable
-private fun Actions(game: RaidGame, onChoose: (Choice) -> Unit, onOpenMore: () -> Unit) {
+private fun Actions(game: RaidGame, onChoose: (Choice) -> Unit, onOpenMore: () -> Unit, onPackPlaced: (LayoutCoordinates) -> Unit) {
     val view = game.view
     // Sorting out the pack takes several taps, so it stays open for them. When a fight starts, the dead come first.
     var packOpen by remember(view.fighting) { mutableStateOf(false) }
@@ -259,7 +271,7 @@ private fun Actions(game: RaidGame, onChoose: (Choice) -> Unit, onOpenMore: () -
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val ready = if (usable > 0) ", $usable to use now" else ""
             val pack = if (packOpen) "Close pack" else "Open pack (${view.packSlots.words()}$ready)"
-            PlainButton(pack, Modifier.weight(4f)) { packOpen = !packOpen }
+            PlainButton(pack, Modifier.weight(4f).onGloballyPositioned(onPackPlaced)) { packOpen = !packOpen }
             PlainButton("More", Modifier.weight(1f), onClick = onOpenMore)
         }
     }

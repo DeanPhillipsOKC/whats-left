@@ -61,7 +61,7 @@ class RaidGame private constructor(
         return RaidGame(
             content, engine, next, Snapshot(step.state, random.positions()), stories, if (entered) story.opening else null,
             news + listOfNotNull(line), seed, tally.after(state, step),
-            traces.after(state, step, view.plan, next.plan), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step),
+            traces.after(state, step, view.plan, next.plan), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step, content::nameOf),
         )
     }
 

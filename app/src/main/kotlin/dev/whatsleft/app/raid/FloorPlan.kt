@@ -17,11 +17,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
@@ -46,17 +48,22 @@ import kotlin.random.Random
 
 /**
  * The building from above, in the Wash style. [now] is the moment of [motion] to show. It is only read while drawing,
- * so a frame draws the people again and nothing else: the plan itself is kept as two pictures.
+ * so a frame draws the people again and nothing else: the plan itself is kept as two pictures. [pack] is where loot goes,
+ * from the corner of the plan.
  */
 @Composable
-fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, modifier: Modifier = Modifier) {
+fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, modifier: Modifier = Modifier, pack: () -> Offset? = { null }) {
     // Enough for every name in every size the layout tries, so a tap measures almost nothing.
     val text = rememberTextMeasurer(cacheSize = 128)
     val inks = inks()
     val here = plan.rooms.first { it.here }.name
     val spilled = remember { mutableMapOf<Pair<Stain, Size>, Offset>() }
     Spacer(
-        modifier.graphicsLayer().semantics { contentDescription = "Floor plan. You are in the $here." }.drawWithCache {
+        modifier.graphicsLayer().semantics { contentDescription = when (plan.fate) {
+        Fate.INSIDE -> "Floor plan. You are in the $here."
+        Fate.OUT -> "Floor plan. You got out."
+        Fate.DEAD -> "Floor plan. You lie in the $here, in the dark."
+    } }.drawWithCache {
             val measure = Measure { name, size, bold -> text.measure(name, nameStyle(size, bold)).size.let { Size(it.width.toFloat(), it.height.toFloat()) } }
             fun pictures(plan: PlanView): Pair<PlanLayout, List<GraphicsLayer>> {
                 val layout = PlanLayout(plan, size, density, measure)
@@ -81,7 +88,7 @@ fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, m
                 }
             }
             val stage = Stage(layoutBefore, layout, traces, motion, density)
-            onDrawBehind { Cast(this, text, layout, stage, inks).draw(before, after, dry, stains, motion, now()) }
+            onDrawBehind { Cast(this, text, layout, stage, inks).draw(before, after, dry, stains, motion, now(), pack()) }
         },
     )
 }
@@ -316,9 +323,10 @@ private class Cast(
 ) {
     private val dp = scope.density
 
-    fun draw(before: List<GraphicsLayer>, after: List<GraphicsLayer>, dry: GraphicsLayer, stains: List<Pair<Stain, Offset>>, motion: Motion?, now: Int) {
+    fun draw(before: List<GraphicsLayer>, after: List<GraphicsLayer>, dry: GraphicsLayer, stains: List<Pair<Stain, Offset>>, motion: Motion?, now: Int, pack: Offset?) {
         val shaken = stage.shake(now)
         scope.translate(shaken.x, shaken.y) { drawAll(before, after, dry, stains, motion, now) }
+        stage.loot(now)?.let { (loot, up, away) -> loot(loot, up, away, pack) }
     }
 
     private fun drawAll(before: List<GraphicsLayer>, after: List<GraphicsLayer>, dry: GraphicsLayer, stains: List<Pair<Stain, Offset>>, motion: Motion?, now: Int) {
@@ -339,9 +347,16 @@ private class Cast(
         if (motion == null || now >= motion.busy) layout.dead.forEach(::heading)
         val dead = stage.dead(now)
         for ((enemy, pose) in dead) scope.deadFigure(pose, enemy.awake, inks)
-        scope.survivorFigure(survivor, inks)
+        val night = stage.night(now)
+        scope.survivorFigure(survivor.copy(alpha = survivor.alpha * (1 - night)), inks)
+        scope.fallenFigure(survivor.copy(alpha = survivor.alpha * night), inks)
         if (motion != null && motion.working && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
         for ((enemy, pose) in dead) number(enemy, pose)
+        if (night > 0f) {
+            // The darker of the two, by day and by night.
+            val dark = if (inks.ink.luminance() < 0.5f) inks.ink else inks.sink
+            scope.shape(Hand(8).shake(layout.whole.inflate(4 * dp).corners(), 1.5f * dp, 12 * dp, closed = true), dark, 0.55f * night)
+        }
         stage.slashes(now).forEach(::slash)
         stage.rising(now).forEach(::rise)
     }
@@ -386,6 +401,25 @@ private class Cast(
         // Paper around it, or red would be lost on red.
         if (slash.hits) brush(Hand(3), points, 11 * dp, inks.paper, alpha, ends = 0.3f, step = 5 * dp)
         brush(Hand(3), points, (if (slash.hits) 7 else 3) * dp, color, alpha, ends = 0.1f, step = 5 * dp)
+    }
+
+    /** Its icon and name rise from the survivor, and then drop into the pack. */
+    private fun loot(loot: Loot, up: Float, away: Float, pack: Offset?) = with(scope) {
+        val side = 26 * dp
+        val drawn = text.measure(loot.name, nameStyle(18, bold = true))
+        val wide = side + 6 * dp + drawn.size.width
+        val from = stage.survivor(AT_REST).at - Offset(0f, (30 + 34 * (up * 2.2f).coerceAtMost(1f)) * dp)
+        val least = wide / 2 + 8 * dp
+        // Slow at first, like something that falls.
+        val middle = between(from, pack ?: from, away * away).let { it.copy(x = it.x.coerceIn(least, maxOf(size.width - least, least))) }
+        val alpha = (up * 5).coerceAtMost(1f) * (1 - (if (pack == null) 1f else 0.5f) * away * away)
+        val corner = middle - Offset(wide / 2, side / 2)
+        val words = corner + Offset(side + 6 * dp, (side - drawn.size.height) / 2)
+        shape(Hand(4).shake(Rect(corner, Size(wide, side)).inflate(7 * dp).corners(), 1f * dp, 10 * dp, closed = true), inks.floor, 0.9f * alpha)
+        Icons.of(loot.item)?.let { icon ->
+            inset(corner.x, corner.y, size.width - corner.x - side, size.height - corner.y - side) { with(icon) { draw(icon.path(), inks.ink.copy(alpha = alpha)) } }
+        }
+        drawText(drawn, inks.ink, words, alpha, drawStyle = Fill)
     }
 
     private fun rise(rising: Rising) = with(scope) {

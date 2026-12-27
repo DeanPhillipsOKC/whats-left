@@ -55,7 +55,8 @@ class MotionTest {
             assertEquals(still.survivor(0), moved.survivor(AT_REST))
             assertEquals(still.dead(0).associateBy { it.enemy.id }, moved.dead(AT_REST).associateBy { it.enemy.id })
             assertEquals(1f, moved.soaked(AT_REST))
-            assertEquals(listOf(1f), moved.lamp(AT_REST).map { it.second }.filter { it > 0 })
+            assertEquals(still.lamp(0).map { it.second }, moved.lamp(AT_REST).map { it.second }.filter { it > 0 }.ifEmpty { listOf(0f) })
+            assertEquals(still.night(0), moved.night(AT_REST))
         }
     }
 
@@ -70,8 +71,27 @@ class MotionTest {
             for (cue in cues) assertTrue(cue.at in seen, "$cue")
             for (cue in cues) assertTrue(cue.moment != Moment.DANGER || cue.level in 1..3, "$cue")
         }
-        // Leaving has no motion yet, and guns and keys are rare.
-        assertEquals(Moment.entries.toSet() - setOf(Moment.ESCAPE), heard + Moment.SHOT + Moment.UNLOCK)
+        // Guns and keys are rare.
+        assertEquals(Moment.entries.toSet(), heard + Moment.SHOT + Moment.UNLOCK)
+    }
+
+    @Test
+    fun `nobody is left inside after an escape, and the lamp goes out with a death`() {
+        val left = played.filter { it.after.view.plan.fate == Fate.OUT && it.before.view.plan.fate == Fate.INSIDE }
+        val died = played.filter { it.after.view.plan.fate == Fate.DEAD }
+        assertTrue(left.isNotEmpty() && died.isNotEmpty())
+        for (one in left) {
+            val stage = stage(one)
+            assertEquals(0f, stage.survivor(AT_REST).alpha)
+            assertEquals(0f, stage(Played(one.after, one.action, one.after)).survivor(AT_REST).alpha)
+            assertEquals(1f to 1f, stage.survivor(0).alpha to stage.lamp(0).single().second)
+            assertEquals(Ms.LEAVE, one.after.motion!!.survivor.single().length)
+        }
+        for (one in died) {
+            val at = one.after.motion!!.beats.single { it.event is GameEvent.SurvivorDied }.at
+            assertEquals(listOf(0f, 1f), listOf(at, at + Ms.LAMP_OUT).map(stage(one)::night))
+            assertTrue(stage(one).lamp(AT_REST).all { it.second == 0f })
+        }
     }
 
     @Test
@@ -129,6 +149,7 @@ class MotionTest {
                 // At most 600 dp across the plan in 300 ms, at the fastest moment.
                 assertTrue(steps.all { it < 18f }, "A step of ${steps.max()} at $now of ${one.action}: $motion")
                 last = next
+                if (stage.survivor(now + 4).alpha == 0f) break
             }
         }
     }

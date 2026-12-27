@@ -45,6 +45,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
 
     val weak get() = plan.weak
     val dread get() = plan.dread
+    val fate get() = plan.fate
     val whole get() = building
 
     /** The room the survivor is in. */

@@ -320,6 +320,9 @@ open class ScreensTest {
         look("miss", listOf(170)) { _, motion -> motion.rolled(false) { it is GameAction.Strike } }
         look("shove", listOf(290)) { _, motion -> motion.rolled(true) { it is GameAction.Shove } }
         look("force", listOf(520, 5_000)) { after, motion -> motion.action is GameAction.ForceDoor && after.view.plan.dread == Dread.GROUP }
+        look("loot", listOf(1_650, 1_910)) { _, motion -> motion.loot.size == 1 && motion.action is GameAction.Search && motion.loot.single().at == 3 * Ms.WORK }
+        look("leave", listOf(250, 480, 5_000)) { after, motion -> after.view.plan.fate == Fate.OUT && motion.action is GameAction.Leave }
+        look("die", listOf(800, 1_100, 5_000)) { after, _ -> after.view.plan.fate == Fate.DEAD }
         look("swarm", listOf(5_000)) { after, _ -> after.view.plan.dread == Dread.SWARM && after.view.plan.alarms.isNotEmpty() }
     }
 

@@ -34,18 +34,25 @@ internal fun DrawScope.deadFigure(pose: Pose, awake: Boolean, inks: Inks) = figu
         body(inks.danger, inks.paper, ::arms)
         dot(Offset(1.5f, 0f), 5.3f, inks.danger, inks.paper, 1.6f)
     } else {
-        val limbs = Path().apply {
-            for ((from, to) in LYING) {
-                moveTo(from.x, from.y)
-                lineTo(to.x, to.y)
-            }
-        }
-        limbs(inks.danger, 5.6f, limbs)
-        limbs(inks.paper, 2.6f, limbs)
-        drawOval(inks.paper, BODY, BODY_SIZE)
-        drawOval(inks.danger, BODY, BODY_SIZE, style = Stroke(1.7f))
-        dot(Offset(6f, 0f), 5f, inks.paper, inks.danger, 1.7f)
+        lying(inks.danger, inks.paper)
     }
+}
+
+/** The survivor, after the last hit. Filled in and without a light. */
+internal fun DrawScope.fallenFigure(pose: Pose, inks: Inks) = figure(pose, inks) { lying(inks.paper, inks.ink) }
+
+private fun DrawScope.lying(line: Color, fill: Color) {
+    val limbs = Path().apply {
+        for ((from, to) in LYING) {
+            moveTo(from.x, from.y)
+            lineTo(to.x, to.y)
+        }
+    }
+    limbs(line, 5.6f, limbs)
+    limbs(fill, 2.6f, limbs)
+    drawOval(fill, BODY, BODY_SIZE)
+    drawOval(line, BODY, BODY_SIZE, style = Stroke(1.7f))
+    dot(Offset(6f, 0f), 5f, fill, line, 1.7f)
 }
 
 private val BODY = Offset(-5.4f, -10.5f)

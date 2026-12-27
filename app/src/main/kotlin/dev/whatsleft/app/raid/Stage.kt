@@ -80,7 +80,7 @@ internal class Stage(
     }
 
     fun survivor(now: Int): Pose {
-        val pose = survivorTrack.at(now)
+        val pose = survivorTrack.at(now).let { if (after.fate == Fate.OUT) it.copy(alpha = 1 - share(now, Ms.OUTSIDE, Ms.LEAVE - Ms.OUTSIDE).since(motion)) else it }
         if (motion == null || now == AT_REST) return pose
         var (at, reach) = pose.at to 0f
         for (beat in motion.beats) {
@@ -195,10 +195,26 @@ internal class Stage(
         else -> ease(share(now, crossing, Ms.SOAK))
     }
 
+    /** The lamp leaves with the survivor, or goes out with them. */
+    private fun light(now: Int): Float = when (after.fate) {
+        Fate.INSIDE -> 1f
+        Fate.OUT -> 1 - ease(share(now, 0, Ms.LEAVE)).since(motion)
+        Fate.DEAD -> 1 - ease(share(now, died, Ms.LAMP_OUT)).since(motion)
+    }
+
+    private val died = motion?.beats?.firstOrNull { it.event is GameEvent.SurvivorDied }?.at ?: 0
+
+    /** How far the survivor has fallen into the dark. */
+    fun night(now: Int): Float = if (after.fate == Fate.DEAD) 1 - light(now) else 0f
+
+    /** What was just found and how far it is on its way up, and then into the pack. */
+    fun loot(now: Int): Triple<Loot, Float, Float>? = motion?.loot?.lastOrNull { now >= it.at && now < it.at + Ms.FIND + Ms.STOW }
+        ?.let { Triple(it, share(now, it.at, Ms.FIND), share(now, it.at + Ms.FIND, Ms.STOW)) }
+
     /** How bright the lamp is in each room that it lights. */
     fun lamp(now: Int): List<Pair<Area, Float>> {
         val here = after.here to share(now, crossing, Ms.LAMP)
-        return if (before.here == after.here) listOf(after.here to 1f) else listOf(before.here to 1 - here.second, here)
+        return if (before.here == after.here) listOf(after.here to light(now)) else listOf(before.here to 1 - here.second, here).map { (room, bright) -> room to bright * light(now) }
     }
 
     private inner class DeadTrack(
@@ -309,6 +325,9 @@ internal class Stage(
         }
     }
 }
+
+/** Without a motion it is over already. */
+private fun Float.since(motion: Motion?) = if (motion == null) 1f else this
 
 /** One swing from the survivor to one of the dead. */
 internal data class Slash(val from: Offset, val to: Offset, val hits: Boolean, val shot: Boolean, val passed: Float)

@@ -99,7 +99,11 @@ data class PlanView(
     /** The survivor has little health left, and their lamp shines less far. */
     val weak: Boolean = false,
     val dread: Dread = Dread.CALM,
+    val fate: Fate = Fate.INSIDE,
 )
+
+/** Where the survivor is. Once out they are not drawn, and once dead they lie in the dark. */
+enum class Fate { INSIDE, OUT, DEAD }
 
 /** What the noise has set off, which shows at the edge of the map. */
 enum class Dread { CALM, GROUP, SWARM }
@@ -329,6 +333,11 @@ private class RaidViewBuilder(
                 )
             },
             alarms = if (raid.status == RaidStatus.ACTIVE) alarms() else emptyList(),
+            fate = when (raid.status) {
+                RaidStatus.ACTIVE -> Fate.INSIDE
+                RaidStatus.LEFT -> Fate.OUT
+                RaidStatus.DIED -> Fate.DEAD
+            },
             weak = state.survivor.health <= LOW,
             dread = when {
                 raid.noise >= rules.noise.swarm.at -> Dread.SWARM
