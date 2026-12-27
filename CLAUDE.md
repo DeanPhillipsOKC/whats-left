@@ -26,7 +26,7 @@ Game numbers (noise, health, loot, odds) live in content JSON, never in code.
 
 ## Working an item
 
-1. Take the item named in the request. If none is named, take the unblocked `Todo` item with the highest value divided by effort. On a tie, take the lowest ID.
+1. Take the item named in the request. If none is named, follow the agreed order at the top of the backlog. After that, take the unblocked `Todo` item with the highest value divided by effort. On a tie, take the lowest ID.
 2. Work on one item per session and one branch per item, named like `w-05-reduce`.
 3. Write tests for the item's "Done when" checks. Run the full build and tests before calling it done.
 4. Set the item's status in `docs/backlog.md` in the same change. Add follow-up work as new items instead of growing this one.

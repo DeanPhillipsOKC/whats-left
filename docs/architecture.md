@@ -102,7 +102,7 @@ Planned, not built. Crafting comes in two layers, because deep crafting only pay
 
 | Layer | What it is | When |
 | --- | --- | --- |
-| In a raid | Quick, rough things from what is in the pack, paid for in turns and noise: a boarded door, a nailed bat, a noise lure | W-24, milestone 1 |
+| In a raid | Quick, rough things from what is in the pack, paid for in turns and noise: a boarded door and a noise lure first | W-24, milestone 1 |
 | At home | A stash, a workbench, longer recipes, weapon wear and repair | Milestone 2 |
 
 Recipes are content, like every other number. On the phone, only what can be made right now is shown, so that depth does not turn into menus.
@@ -423,7 +423,7 @@ Prove the raid is fun before building the city around it. The AI arrives at mile
 | Milestone | Builds | Done when |
 | --- | --- | --- |
 | 0. Phone probe | A tiny app that tests Gemini Nano on Dean’s phone | Model version, token limit, speed, usage limits and airplane mode results are in `docs/m0-results.md` |
-| 1. One raid | Engine, one building generator, noise, all enemies except the Former, equipment, armor, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth |
+| 1. One raid | Engine, one building generator, noise, all enemies except the Former, equipment, runs of three linked buildings, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth |
 | 2. City and days | Five districts, travel, home with a stash and workbench, the horde, save and resume, 40 template encounters | Dean plays 10 days in airplane mode and survives a forced app kill mid-raid |
 | 3. Death and memory | Ledger, facts, Formers, new survivors, journal | A second survivor finds the first one’s body, pack and consequences |
 | 4. The Director | Nano writer, queue, checks, on-phone test set | 90% of drafts are accepted, and a 10-day run has five true callbacks and no contradictions |

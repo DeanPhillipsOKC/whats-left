@@ -1,6 +1,6 @@
 # Backlog
 
-Take the unblocked `Todo` item with the highest value divided by effort. Effort and value run from 1 to 5. Status is `Todo`, `Doing`, `Needs Dean` or `Done`.
+Dean agreed this order on 2026-12-27: W-25, W-26, W-20, W-10, W-27, W-28, W-24. Follow it first. After that, take the unblocked `Todo` item with the highest value divided by effort. Effort and value run from 1 to 5. Status is `Todo`, `Doing`, `Needs Dean` or `Done`.
 
 Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 gets written once the raid is fun.
 
@@ -16,7 +16,7 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 | W-08 | Simulator | 3 | 4 | W-06, W-07, W-14 | Done |
 | W-09 | Rough raid screen | 4 | 5 | W-05, W-06, W-07, W-14 | Done |
 | W-10 | Ink style study | 2 | 4 | W-09 | Todo |
-| W-11 | Raid playtest and tuning | 2 | 5 | W-07, W-08, W-09, W-16, W-17, W-18, W-22, W-23, W-24 | Todo |
+| W-11 | Raid playtest | 2 | 5 | W-07, W-08, W-09, W-16, W-17, W-18 | Done |
 | W-12 | Choose what to carry when the pack is full | 2 | 3 | W-05 | Todo |
 | W-13 | Try structured output on the phone | 2 | 3 | W-02 | Todo |
 | W-14 | Start a raid in a new building | 2 | 5 | W-06, W-07 | Done |
@@ -24,12 +24,16 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 | W-16 | Use items during a raid | 2 | 5 | W-09 | Done |
 | W-17 | Floor plans that make sense | 2 | 5 | W-06 | Done |
 | W-18 | Stats and equipment | 3 | 5 | W-16 | Done |
-| W-19 | Streets between buildings | 5 | 4 | W-11 | Todo |
+| W-19 | Streets between buildings | 5 | 4 | W-27, W-28 | Todo |
 | W-20 | What you see, hear and smell | 2 | 4 | W-09, W-17 | Todo |
 | W-21 | AI stories for buildings | 4 | 4 | W-13, W-20 | Todo |
-| W-22 | Stamina that matters | 2 | 5 | W-18 | Todo |
+| W-22 | More uses for stamina | 2 | 4 | W-26 | Todo |
 | W-23 | Armor | 2 | 4 | W-18, W-22 | Todo |
-| W-24 | Crafting during a raid | 4 | 5 | W-18, W-22 | Todo |
+| W-24 | Crafting during a raid | 4 | 5 | W-27 | Todo |
+| W-25 | Clear, fair fights | 2 | 5 | W-18 | Todo |
+| W-26 | Better loot, tuning and a raid log | 3 | 5 | W-25 | Todo |
+| W-27 | Three linked buildings | 3 | 5 | W-26 | Todo |
+| W-28 | Second playtest | 1 | 5 | W-20, W-25, W-26, W-27 | Todo |
 
 ## Done when
 
@@ -82,10 +86,10 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 - `Needs Dean`: he picks one or rejects all three.
 
 ### W-11 Raid playtest and tuning
-- An installable build starts a new random raid in one tap and keeps a log of each raid.
+- An installable build starts a new random raid in one tap. The raid log moved to W-26.
 - `Needs Dean`: he plays five raids. If he does not want a sixth, tune noise, search times and room counts, then repeat.
 
-Dean's result after playing the W-18 build, 2026-12-27: he found it fun and addictive, and wanted a sixth raid despite its shortcomings. The raid log is still to be built.
+Dean's result after playing the W-18 build, 2026-12-27: he found it fun and addictive, and wanted a sixth raid despite its shortcomings. So the raid passes, and tuning goes on in W-26.
 
 His notes:
 - It needs prose (W-20, W-21) and visuals (W-10). The concept is fun.
@@ -135,7 +139,7 @@ Notes for whoever starts it:
 
 ### W-19 Streets between buildings
 - One street with a few buildings to enter, keeping the same pack, health and stamina throughout.
-- Waits until Dean says the raid is fun. Forests and other outdoor places come later.
+- Grows out of the linked buildings in W-27, and waits for the second playtest. Forests and other outdoor places come later.
 
 ### W-20 What you see, hear and smell
 - Each building has a short story: who was here and what happened. Entering a new room gives one or two sentences that fit the room, its state and that story.
@@ -149,11 +153,10 @@ Notes for whoever starts it:
 - Drafts pass the checks in `docs/architecture.md` that apply: no digits, length, blocked words, and nothing that contradicts the room.
 - `Needs Dean`: he reads ten stories on the phone and says whether they beat the templates.
 
-### W-22 Stamina that matters
-- Sprinting works: faster than walking, louder, and it costs stamina. `staminaCosts.sprint` is already in the content, but no rule uses it.
+### W-22 More uses for stamina
 - Striking with a heavy weapon costs stamina. Bare hands or a light weapon can always be used, so a tired survivor is never without a choice.
-- Fewer finds restore stamina, or they restore less. The simulator reports stamina spent and restored per raid, before and after.
-- The screen makes it plain that the survivor can outrun a Shambler. Walking takes 1 turn a room, and a Shambler takes 2.
+- Sprinting gets a rule worth having, or is cut. Walking already takes 1 turn, the shortest there is, so sprinting could cross two rooms or make slipping past certain, at a price in stamina.
+- The simulator reports stamina spent and restored per raid, before and after.
 
 ### W-23 Armor
 - Some clothing takes damage off a hit, using numbers from content. The hit shown for each enemy includes it.
@@ -162,8 +165,35 @@ Notes for whoever starts it:
 
 ### W-24 Crafting during a raid
 - Recipes live in content: what they use up, which tool they need, the turns and noise they take, and what they make. Loading refuses a recipe that names something missing.
-- The first recipes use items that do nothing today, such as boards, nails, duct tape, rope and tools. Three to start with: board up a door, make a nailed bat, and rig something that makes noise in another room.
+- Two recipes to start with: board up a door, and rig something that makes noise in another room. More come only if these change how Dean plays.
 - The dead can be held up by a boarded door, and they go to a noise lure instead of the survivor for a while.
-- The screen shows only recipes that can be made right now, each with its cost, and making one is one tap.
+- The parts turn up together often enough to be used, as measured in the simulator.
+- The screen shows only recipes that can be made right now, each with its cost, and making one is one tap. Boarding up is offered on the door itself.
 - Bots or random players use every recipe, and no raid gets stuck.
 - Workbenches, a stash, weapon wear and repair wait for the home in milestone 2.
+
+### W-25 Clear, fair fights
+- The news reports all the damage of an action, first and as a total. Today two hits from the same kind of enemy show as one, because `describe` in `RaidWords.kt` ends with `lines.distinct()`. Only the swarm line should be merged. Two of the same kind coming in are both reported too.
+- A search button says when it will wake a sleeper in the room. The marks on the noise meter say what they do, and passing 30 is announced.
+- An enemy's next move makes a free turn plain. "Hits you for 2 in 2 turns" reads like a rate. The shove button says that it stops the next attack.
+- The screen makes it plain that the survivor can outrun a Shambler.
+- With four of the dead in the room, every exit can be used without scrolling.
+- Items that cannot be used during a fight say why.
+
+### W-26 Better loot, tuning and a raid log
+- Every building has something worth finding in its first two rooms, and a weak weapon turns up early. Loot still comes from the loot stream only.
+- Fewer finds restore stamina, or they restore less. Items with no use yet turn up less often.
+- Playing slowly has a price. Before this, careful bots die in 0.7% of raids and carry out 3.4 items, against 14.6% and 3.2 for greedy ones. The simulator shows the results before and after.
+- The app keeps a log of each raid, on the phone only, that Dean can read and share: seed, building, turns, noise, damage, finds and how it ended.
+
+### W-27 Three linked buildings
+- A run is three buildings in a row. The pack, what is equipped, health, stamina and stats carry over, and noise starts again at 0.
+- Before each of the next buildings, the player sees what kind it is, and can go on or stop with what they have. Dying ends the run.
+- The end of a run sums up all of it. The same seed gives the same three buildings.
+- Bots play whole runs, and the simulator reports how far they get.
+- No outdoor map. That is W-19.
+
+### W-28 Second playtest
+- `Needs Dean`: he plays five runs over several days and says whether he starts them without being asked, and whether he ever risks a building for something he needs.
+- `Needs Dean`: two or three other people play while he watches and says nothing.
+- His answer decides whether milestone 2 starts.
