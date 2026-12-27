@@ -15,7 +15,7 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 | W-07 | Enemies and combat | 3 | 4 | W-05 | Done |
 | W-08 | Simulator | 3 | 4 | W-06, W-07, W-14 | Done |
 | W-09 | Rough raid screen | 4 | 5 | W-05, W-06, W-07, W-14 | Done |
-| W-10 | Ink style study | 2 | 4 | W-09 | Todo |
+| W-10 | Ink style study | 2 | 4 | W-09 | Needs Dean |
 | W-11 | Raid playtest | 2 | 5 | W-07, W-08, W-09, W-16, W-17, W-18 | Done |
 | W-12 | Choose what to carry when the pack is full | 2 | 3 | W-05 | Todo |
 | W-13 | Try structured output on the phone | 2 | 3 | W-02 | Todo |
@@ -34,6 +34,7 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 | W-26 | Better loot, tuning and a raid log | 3 | 5 | W-25 | Done |
 | W-27 | Three linked buildings | 3 | 5 | W-26 | Todo |
 | W-28 | Second playtest | 1 | 5 | W-20, W-25, W-26, W-27 | Todo |
+| W-29 | Draw the raid screen in the chosen style | 3 | 4 | W-10 | Todo |
 
 ## Done when
 
@@ -84,6 +85,8 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 ### W-10 Ink style study
 - One street and one building, each drawn in three distinct ink styles, in light and dark.
 - `Needs Dean`: he picks one or rejects all three.
+
+Ready for Dean, 2026-12-27: open `docs/ink-study/index.html`. The styles are Pen, Woodcut and Wash. The building is a real raid moment (hardware store, seed 1222). The street is invented, because the game has none yet. The study is throwaway JavaScript that keeps to drawing Compose Canvas also has. It has not been tried in Compose or timed on the phone.
 
 ### W-11 Raid playtest and tuning
 - An installable build starts a new random raid in one tap. The raid log moved to W-26.
@@ -197,3 +200,11 @@ Notes for whoever starts it:
 - `Needs Dean`: he plays five runs over several days and says whether he starts them without being asked, and whether he ever risks a building for something he needs.
 - `Needs Dean`: two or three other people play while he watches and says nothing.
 - His answer decides whether milestone 2 starts.
+
+### W-29 Draw the raid screen in the chosen style
+- The floor plan, buttons, meters and raid log use the style Dean picked in W-10, in light and dark, following the phone's setting.
+- Everything the plan shows now is still there, and still readable at about 200 dp high.
+- The drawing stays the same from tap to tap. Lines do not wobble when nothing has changed.
+- Tap to result stays under 100 ms on the phone (`Needs Dean`).
+- Furniture appears only if Dean liked it in the study. It is decoration and never hints at loot.
+- Any font is bundled in the app with its license, so the screen works offline.
