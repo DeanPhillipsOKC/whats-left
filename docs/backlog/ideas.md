@@ -12,5 +12,5 @@ From Dean after the second playtest, 2026-12-27. To keep in mind, not to tune ye
 - Bare hands feel too weak: 60% for 1 damage against 3 health is about 5 turns of striking, while a shambler hits every 2.
 - Sneak up on a zombie that is awake and strike first.
 - Striking a sleeping or prone zombie earns something, such as extra damage or no hit back that turn. Today it has the same odds and damage as any strike, and wakes the sleeper.
-- A zombie's damage is told in words or not at all, because the number breaks immersion. The player still has to see that a hit is coming (ADR 0017).
+- The warning before a hit does not say how much damage it will do, because that breaks immersion. It still says that a hit is coming (ADR 0017). Saying how much damage was dealt, once a hit lands, is fine.
 - Craft armor or padding (goes with W-23 and W-24).
