@@ -111,8 +111,8 @@ Planned, not built. Crafting comes in two layers, because deep crafting only pay
 
 | Layer | What it is | When |
 | --- | --- | --- |
-| In a raid | Quick, rough things from what is in the pack, paid for in turns and noise: a boarded door and a noise lure first | W-24, milestone 1 |
-| At home | A stash, a workbench, longer recipes, weapon wear and repair | Milestone 2 |
+| In a raid | Quick, rough things from what is in the pack, paid for in turns and noise: a boarded door and a noise lure first | W-24, in P4 |
+| At home | A stash, a workbench, longer recipes, weapon wear and repair | Milestone 2, in P5 |
 
 Recipes are content, like every other number. On the phone, only what can be made right now is shown, so that depth does not turn into menus.
 
@@ -261,7 +261,8 @@ The prototype uses no game engine, because a turn-based map does not need physic
 ```
 CLAUDE.md               the nine rules above, plus build and test commands
 docs/architecture.md    this doc, exported
-docs/backlog.md         work items with effort, value, blockers
+docs/backlog/           the roadmap, one file per work item, ideas, and a generated board
+.claude/skills/backlog/ how to work the backlog, and its script
 docs/adr/               one page per decision
 docs/m0-results.md      what the phone can really do
 docs/before-release.md  shortcuts to revisit before a public release
@@ -431,24 +432,22 @@ The player sees a template and no error message. The error names below come from
 
 ## Delivery plan
 
-Prove the raid is fun before building the city around it. The AI arrives at milestone 4, on top of a game that already works without it.
+The plan is in [`docs/backlog/roadmap.md`](backlog/roadmap.md): the phases, which one is current, and the question that ends each. This section only explains the older milestones, because decision records and code comments still mention them.
 
-| Milestone | Builds | Done when |
-| --- | --- | --- |
-| 0. Phone probe | A tiny app that tests Gemini Nano on Dean’s phone | Model version, token limit, speed, usage limits and airplane mode results are in `docs/m0-results.md` |
-| 1. One raid | Engine, one building generator, noise, all enemies except the Former, equipment, runs of three linked buildings, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth |
-| 2. City and days | Five districts, travel, home with a stash and workbench, the horde, save and resume, 40 template encounters | Dean plays 10 days in airplane mode and survives a forced app kill mid-raid |
-| 3. Death and memory | Ledger, facts, Formers, new survivors, journal | A second survivor finds the first one’s body, pack and consequences |
-| 4. The Director | Nano writer, queue, checks, on-phone test set | 90% of drafts are accepted, and a 10-day run has five true callbacks and no contradictions |
-| 5. Finish | Relays, broadcast night, final ink style, sound, vibration, balance | Dean wins one city and loses another |
+| Milestone | Builds | Done when | Phase now |
+| --- | --- | --- | --- |
+| 0. Phone probe | A tiny app that tests Gemini Nano on Dean’s phone | Model version, token limit, speed, usage limits and airplane mode results are in `docs/m0-results.md` | P1, done |
+| 1. One raid | Engine, one building generator, noise, all enemies except the Former, equipment, runs of three linked buildings, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth | P1, done, except crafting, which is in P4 |
+| 2. City and days | Five districts, travel, home with a stash and workbench, the horde, save and resume, 40 template encounters | Dean plays 10 days in airplane mode and survives a forced app kill mid-raid | P5 |
+| 3. Death and memory | Ledger, facts, Formers, new survivors, journal | A second survivor finds the first one’s body, pack and consequences | P5 |
+| 4. The Director | Nano writer, queue, checks, on-phone test set | 90% of drafts are accepted, and a 10-day run has five true callbacks and no contradictions | Proofs of concept in P2, what gets a "go" in P3, and the rest in P5 |
+| 5. Finish | Relays, broadcast night, final ink style, sound, vibration, balance | Dean wins one city and loses another | P5. The raid screen gets its ink style in P2 |
 
-**Stop at milestone 1 if the raid is not fun.** Tune noise, search times and room counts until it is. No later milestone will fix a dull raid.
+**Prove the raid is fun before building the city around it.** No later work will fix a dull raid. If it stops being fun, tune noise, search times and room counts until it is.
 
-Milestones 0 and 1 can run at the same time. The others run in order, though template and preset writing can start any time after the preset format is fixed.
+### Real-time decision
 
-### Real-time decision after milestone 4
-
-Decide before milestone 5, because final ink art would be wasted if the game moves to an engine. Go ahead with real time if the raid is still fun and the city’s memory lands. The first step would be one building in real time with placeholder art.
+Decide in P5, after the rest of milestone 4 and before milestone 5, because final ink art would be wasted if the game moves to an engine. Go ahead with real time if the raid is still fun and the city’s memory lands. The first step would be one building in real time with placeholder art.
 
 | Part | In a real-time version |
 | --- | --- |
@@ -465,13 +464,13 @@ The prototype cannot show whether real-time movement and combat feel good. It te
 
 ### Backlog
 
-Work items, blockers and acceptance checks are in `docs/backlog.md`.
+Work items, blockers and acceptance checks are in [`docs/backlog/`](backlog/README.md), one file per item.
 
 ## Risks and scope
 
 | Risk | Early sign | Response |
 | --- | --- | --- |
-| The raid is not fun | Dean stops before the fifth raid | Stay in milestone 1 and tune |
+| The raid is not fun | Dean stops before the fifth raid | Stop adding, and tune |
 | Crafting turns into menus | Dean spends more time in the pack than on the map | Show fewer recipes at once, and merge ones that do the same job |
 | Phone limits AI use too tightly | Milestone 0 hits a limit before 7 stories | Write fewer stories, save the AI for callbacks, or test the Gemma backup |
 | Stories feel the same | Freshness check rejects over 20% | Add presets and vary the scene instructions |
