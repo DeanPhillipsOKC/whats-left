@@ -88,7 +88,10 @@ private class PlanPen(
             textAlign = TextAlign.Center,
         )
         val widest = (area.width - 2 * wall).toInt()
-        val name = text.measure(room.name, style, constraints = Constraints(maxWidth = widest))
+        // A second line would end up under the survivor, so a long name gets a little smaller first.
+        val fitting = listOf(12.sp, 11.sp, 10.sp).map { style.copy(fontSize = it) }
+            .firstOrNull { text.measure(room.name, it).size.width <= widest } ?: style
+        val name = text.measure(room.name, fitting, constraints = Constraints(maxWidth = widest))
         val at = Offset(area.center.x - name.size.width / 2, area.top + badge * 2.4f)
         drawRect(if (room.here) lit else paper, at, Size(name.size.width.toFloat(), name.size.height.toFloat()))
         drawText(name, topLeft = at)
