@@ -1,7 +1,6 @@
 package dev.whatsleft.app.raid
 
 import androidx.compose.ui.geometry.Offset
-import dev.whatsleft.model.Area
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
@@ -201,7 +200,7 @@ internal class Stage(
     }
 
     /** The lamp leaves with the survivor, or goes out with them. */
-    private fun light(now: Int): Float = when (after.fate) {
+    fun light(now: Int): Float = when (after.fate) {
         Fate.INSIDE -> 1f
         Fate.OUT -> 1 - ease(share(now, 0, Ms.LEAVE)).since(motion)
         Fate.DEAD -> 1 - ease(share(now, died, Ms.LAMP_OUT)).since(motion)
@@ -215,12 +214,6 @@ internal class Stage(
     /** What was just found and how far it is on its way up, and then into the pack. */
     fun loot(now: Int): Triple<Loot, Float, Float>? = motion?.loot?.lastOrNull { now >= it.at && now < it.at + Ms.FIND + Ms.STOW }
         ?.let { Triple(it, share(now, it.at, Ms.FIND), share(now, it.at + Ms.FIND, Ms.STOW)) }
-
-    /** How bright the lamp is in each room that it lights. */
-    fun lamp(now: Int): List<Pair<Area, Float>> {
-        val here = after.here to share(now, crossing, Ms.LAMP)
-        return if (before.here == after.here) listOf(after.here to light(now)) else listOf(before.here to 1 - here.second, here).map { (room, bright) -> room to bright * light(now) }
-    }
 
     private inner class DeadTrack(
         val enemy: PlanEnemy, val asleep: PlanEnemy?, val wakes: Int, val track: Track, val appears: Int?, val leaves: Int?, val fades: Int,
@@ -316,7 +309,7 @@ internal class Stage(
         const val KNOCK = 9
 
         /** How far a weak survivor's lamp shines, against a strong one's. */
-        const val WEAK = 0.62f
+        const val WEAK = 0.77f
 
         /** Out until the blow lands, and back after it. */
         fun lunge(now: Int, blow: Int) = if (now < blow) share(now, blow - Ms.LUNGE, Ms.LUNGE) else 1 - share(now, blow, Ms.HIT)

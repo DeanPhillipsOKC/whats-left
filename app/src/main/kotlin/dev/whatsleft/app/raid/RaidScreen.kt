@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -118,14 +121,13 @@ fun RaidScreen(
     Column(Modifier.fillMaxSize().background(Look.night).flashes(show).tapFinishes(show)) {
         // Loot falls from the map into the pack, in front of the dock.
         Box(Modifier.fillMaxWidth().weight(1f).zIndex(1f)) {
-            Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = HUD.grown(), bottom = NEWS.grown())) {
-                FloorPlan(
-                    game.view.plan, game.traces, game.motion, show::now,
-                    Modifier.fillMaxSize().onGloballyPositioned { map = it },
-                    pack = { map?.takeIf { it.isAttached }?.let { from -> pack?.takeIf { it.isAttached }?.let { from.localPositionOf(it, it.size.center.toOffset()) } } },
-                    onPick = { if (playing && view.offerFor(it) != null) seat.choose(it) },
-                )
-            }
+            FloorPlan(
+                game.view.plan, game.traces, game.motion, show::now, Modifier.fillMaxSize().onGloballyPositioned { map = it },
+                top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown(),
+                chosen = seat.pick.takeIf { playing && !show.busy },
+                pack = { map?.takeIf { it.isAttached }?.let { from -> pack?.takeIf { it.isAttached }?.let { from.localPositionOf(it, it.size.center.toOffset()) } } },
+                onPick = { if (playing && view.offerFor(it) != null) seat.choose(it) },
+            )
             Hud(view, show, touched?.noiseAfter, Modifier.statusBarsPadding())
             News(if (shown.opening != null) shown.opening else if (!show.busy && playing) game.news.joinToString(" ") else "", Modifier.align(Alignment.BottomCenter))
             when {

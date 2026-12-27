@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
@@ -159,7 +160,8 @@ class ScreensTest {
         compose.onRoot().captureToImage()
         val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
         val size = map.fetchSemanticsNode().size
-        val layout = PlanLayout(game.view.plan, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()), compose.density.density) { name, letters, _ ->
+        val dp = compose.density.density
+        val layout = PlanLayout(game.view.plan, Rect(0f, (STATUS_BAR + 104) * dp, size.width.toFloat(), size.height - 66 * dp), dp) { name, letters ->
             androidx.compose.ui.geometry.Size(name.length * letters * 1.1f, letters * 2.4f)
         }
         for (letter in layout.letters.filter { letter -> game.view.ways.any { it.label == letter.label } }) {
@@ -366,7 +368,10 @@ class ScreensTest {
         val maps = listOf(before, after).map { game ->
             show { Raid(game) }
             val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
-            map.fetchSemanticsNode().boundsInRoot to map.captureToImage().asAndroidBitmap()
+            // Without the status on top of it and the news.
+            val dp = compose.density.density
+            val top = ((STATUS_BAR + 104) * dp).toInt()
+            map.fetchSemanticsNode().boundsInRoot to map.captureToImage().asAndroidBitmap().let { Bitmap.createBitmap(it, 0, top, it.width, it.height - top - (66 * dp).toInt()) }
         }
         assertEquals(maps[0].first, maps[1].first)
         assertNull(differenceBetween(maps[0].second, maps[1].second))

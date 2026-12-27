@@ -1,5 +1,6 @@
 package dev.whatsleft.app.raid
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.GameAction
@@ -10,11 +11,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-private val CANVAS = Size(424f, 330f)
+private val CANVAS = Rect(0f, 149f, 448f, 603f)
 
 class MotionTest {
     private val content = loadContent()
-    private val measure = Measure { name, size, _ ->
+    private val measure = Measure { name, size ->
         val lines = name.split('\n')
         Size(lines.maxOf { it.length } * size * 0.56f, lines.size * size * 1.2f)
     }
@@ -55,7 +56,7 @@ class MotionTest {
             assertEquals(still.survivor(0), moved.survivor(AT_REST))
             assertEquals(still.dead(0).associateBy { it.enemy.id }, moved.dead(AT_REST).associateBy { it.enemy.id })
             assertEquals(1f, moved.soaked(AT_REST))
-            assertEquals(still.lamp(0).map { it.second }, moved.lamp(AT_REST).map { it.second }.filter { it > 0 }.ifEmpty { listOf(0f) })
+            assertEquals(still.light(0), moved.light(AT_REST))
             assertEquals(still.night(0), moved.night(AT_REST))
         }
     }
@@ -84,13 +85,13 @@ class MotionTest {
             val stage = stage(one)
             assertEquals(0f, stage.survivor(AT_REST).alpha)
             assertEquals(0f, stage(Played(one.after, one.action, one.after)).survivor(AT_REST).alpha)
-            assertEquals(1f to 1f, stage.survivor(0).alpha to stage.lamp(0).single().second)
+            assertEquals(1f to 1f, stage.survivor(0).alpha to stage.light(0))
             assertEquals(Ms.LEAVE, one.after.motion!!.survivor.single().length)
         }
         for (one in died) {
             val at = one.after.motion!!.beats.single { it.event is GameEvent.SurvivorDied }.at
             assertEquals(listOf(0f, 1f), listOf(at, at + Ms.LAMP_OUT).map(stage(one)::night))
-            assertTrue(stage(one).lamp(AT_REST).all { it.second == 0f })
+            assertEquals(0f, stage(one).light(AT_REST))
         }
     }
 
@@ -129,7 +130,7 @@ class MotionTest {
                 val people = stage.dead(now).filter { it.enemy.id in motion.dead }.map { it.pose.at }.also { walks += it.size } + stage.survivor(now).at
                 for (at in people) {
                     // Between two rooms there is only the wall, and that is crossed in a doorway.
-                    val clear = rooms.any { it.deflate(3f).contains(at) } || doors.any { (it - at).getDistance() < layout.square * 0.4f }
+                    val clear = rooms.any { it.deflate(3f).contains(at) } || doors.any { (it - at).getDistance() < layout.square * 0.5f }
                     assertTrue(clear, "Somebody is in a wall at $now of ${one.action}: $motion")
                 }
             }

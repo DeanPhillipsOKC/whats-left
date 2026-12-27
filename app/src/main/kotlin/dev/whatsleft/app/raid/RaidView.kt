@@ -126,6 +126,8 @@ data class PlanView(
     val ways: List<PlanWay>,
     val enemies: List<PlanEnemy>,
     val alarms: List<PlanAlarm> = emptyList(),
+    /** The rooms where something is rigged to make noise. */
+    val lures: List<Area> = emptyList(),
     /** The survivor has little health left, and their lamp shines less far. */
     val weak: Boolean = false,
     val dread: Dread = Dread.CALM,
@@ -422,6 +424,7 @@ private class RaidViewBuilder(
                 )
             },
             alarms = if (raid.status == RaidStatus.ACTIVE) alarms() else emptyList(),
+            lures = raid.lures.filter { it.until > state.turn }.map { rooms.getValue(it.room).area }.distinct(),
             fate = when (raid.status) {
                 RaidStatus.ACTIVE -> Fate.INSIDE
                 RaidStatus.LEFT, RaidStatus.STARVED -> Fate.OUT

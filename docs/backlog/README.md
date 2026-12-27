@@ -33,10 +33,10 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Later
 
-- **P6 Look like a game:** [W-54](items/W-54.md) The map as a place, [W-55](items/W-55.md) People you can tell apart, [W-56](items/W-56.md) Searching the room, [W-57](items/W-57.md) Pack and the screens between, [W-58](items/W-58.md) One look from Dean, [W-59](items/W-59.md) Small fixes, [W-60](items/W-60.md) The prize room, [W-61](items/W-61.md) Four new kinds of the dead, [W-62](items/W-62.md) One building, one rule
+- **P6 Look like a game:** [W-55](items/W-55.md) People you can tell apart, [W-56](items/W-56.md) Searching the room, [W-57](items/W-57.md) Pack and the screens between, [W-58](items/W-58.md) One look from Dean, [W-59](items/W-59.md) Small fixes, [W-60](items/W-60.md) The prize room, [W-61](items/W-61.md) Four new kinds of the dead, [W-62](items/W-62.md) One building, one rule
 - **P3 Build the hook:** [W-35](items/W-35.md) Type an action that has no button, [W-36](items/W-36.md) Buildings that follow from what you did, [W-37](items/W-37.md) Talk to a survivor behind a door
 - **P5 Outdoors and the city:** [W-19](items/W-19.md) Streets between buildings
 
 ## Finished
 
-47 done, 1 dropped.
+48 done, 1 dropped.
