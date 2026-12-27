@@ -109,6 +109,13 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 - The rules live in content, and hold across 10,000 seeds for each building type.
 - The checks from W-06 still pass: every room can be reached, and no key is locked behind its own door.
 
+Notes for whoever starts it:
+- Dean asked for this after playing: the living room and the entry were on opposite sides of a house.
+- The cause is in `BuildingGenerator.kt`. `roomTypes` shuffles the room types over the areas, and `insideDoors` joins neighbors at random. Neither looks at what a room is. `docs/adr/0009-floor-plans.md` has the current rules.
+- The plan comes from the city stream only. Loot and the dead must not change it (rule 3), and `RaidGeneratorTest` checks that.
+- Run the simulator before and after, since a new layout changes how far the dead walk. The latest numbers are in `docs/adr/0014-using-items.md`.
+- Draw some finished plans and look at them. The rules can pass while a plan still looks odd. There is no emulator in the cloud session. Robolectric 4.16 can render `RaidScreen`, but keep it out of the repo, because it is not in the stack table. If Maven Central answers 429, use Google's mirror, `https://maven-central.storage-download.googleapis.com/maven2`.
+
 ### W-18 Stats and equipment
 - The survivor has Strength (hit damage), Aim (hit chance) and Stealth (less noise), shown on the raid screen.
 - Weapons differ in damage, odds and noise, and the player chooses which one is in hand. Some gear can be worn to raise a stat.
@@ -123,6 +130,7 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 - Each building has a short story: who was here and what happened. Entering a new room gives one or two sentences that fit the room, its state and that story.
 - All of it is hand-written templates in content, picked with the stories stream, so it works offline with AI off and the same seed gives the same words.
 - The text never promises an item, an enemy or an exit that is not there.
+- Dean decided that sounds and smells are real clues. When one of the dead is behind a door, the text can hint at it and at which door, but never gives a number. A hint is always true.
 
 ### W-21 AI stories for buildings
 - Gemini Nano writes the building's story and the room lines that W-20 writes from templates. This brings a small part of milestone 4 forward.
