@@ -22,6 +22,12 @@ internal fun wearActions(state: GameState, content: GameContent): List<GameActio
         .filter { content.items.getValue(it).wear != null && it !in state.survivor.worn }
         .map(GameAction::WearItem)
 
+/** Any weapon beats bare hands, so the first one to come along needs no choice. */
+internal fun Draft.fillEmptyHands(content: GameContent) {
+    if (state.survivor.inHand != null) return
+    state.survivor.pack.firstOrNull { content.items.getValue(it.item).attack != null }?.let { hold(it.item) }
+}
+
 internal fun Draft.hold(item: ItemTypeId) {
     changeSurvivor { it.copy(inHand = item) }
     record(GameEvent.ItemHeld(item))

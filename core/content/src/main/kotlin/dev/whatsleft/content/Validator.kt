@@ -412,6 +412,12 @@ internal fun validateRules(rules: Rules, buildingTypes: Int?): List<ContentProbl
         cost("leave", actions.leave)
         cost("hold", actions.hold)
         cost("wear", actions.wear)
+        // Dropping may be free, because taking the same thing back never is.
+        at("drop") {
+            range("turns", actions.drop.turns, 0..turns.last)
+            range("noise", actions.drop.noise, 0..noiseMax)
+        }
+        cost("take", actions.take)
     }
     at("survivor") {
         range("health", rules.survivor.health, health)

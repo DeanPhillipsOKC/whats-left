@@ -61,6 +61,16 @@ sealed interface GameAction {
     @SerialName("wear_item")
     data class WearItem(val item: ItemTypeId) : GameAction
 
+    /** Puts one from the pack on the floor of this room. Also takes it out of hand or off if it was the last one. */
+    @Serializable
+    @SerialName("drop_item")
+    data class DropItem(val item: ItemTypeId) : GameAction
+
+    /** Puts one from the floor of this room in the pack. */
+    @Serializable
+    @SerialName("take_item")
+    data class TakeItem(val item: ItemTypeId) : GameAction
+
     /** Goes into the next building of the run. */
     @Serializable
     @SerialName("go_on")

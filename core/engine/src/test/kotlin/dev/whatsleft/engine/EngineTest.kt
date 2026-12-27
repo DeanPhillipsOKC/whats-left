@@ -114,14 +114,15 @@ class EngineTest : RaidTest() {
     }
 
     @Test
-    fun `what does not fit in the pack stays in the room`() {
+    fun `what does not fit in the pack lies on the floor`() {
         // 9 of 12 slots are taken, so one jug at 2 slots fits, then one tin.
         val after = start(
             pack = listOf(ItemStack(beans, 9)),
             loot = listOf(ItemStack(jug, 2), ItemStack(beans, 3)),
         ).after(GameAction.Search(SearchCare.CAREFUL))
         assertEquals(listOf(ItemStack(beans, 10), ItemStack(jug, 1)), after.state.survivor.pack)
-        assertEquals(listOf(ItemStack(jug, 1), ItemStack(beans, 2)), after.state.raid.room(RoomId(0)).loot)
+        assertEquals(listOf(ItemStack(jug, 1), ItemStack(beans, 2)), after.state.raid.room(RoomId(0)).floor)
+        assertEquals(emptyList(), after.state.raid.room(RoomId(0)).loot)
         assertEquals(listOf(ItemStack(jug, 1), ItemStack(beans, 2)), after.all<GameEvent.ItemLeftBehind>().map { it.left })
     }
 

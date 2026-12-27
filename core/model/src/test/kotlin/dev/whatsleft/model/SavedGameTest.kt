@@ -27,6 +27,7 @@ class SavedGameTest {
                     seen = index != 2,
                     search = search,
                     loot = if (index == 1) listOf(ItemStack(officeKey, 1)) else emptyList(),
+                    floor = if (index == 0) listOf(ItemStack(bandage, 2)) else emptyList(),
                     area = Area(x = index * 2, y = 0, width = 2, height = 3),
                 )
             },
@@ -74,6 +75,8 @@ class SavedGameTest {
         GameAction.UseItem(bandage),
         GameAction.HoldItem(knife),
         GameAction.WearItem(gloves),
+        GameAction.DropItem(bandage),
+        GameAction.TakeItem(bandage),
         GameAction.GoOn,
         GameAction.Stop,
     )
@@ -84,6 +87,8 @@ class SavedGameTest {
         GameEvent.RoomSearched(RoomId(1), SearchCare.FAST),
         GameEvent.ItemFound(RoomId(1), ItemStack(bandage, 1)),
         GameEvent.ItemLeftBehind(RoomId(1), ItemStack(bandage, 1)),
+        GameEvent.ItemDropped(RoomId(1), bandage),
+        GameEvent.ItemTaken(RoomId(1), bandage),
         GameEvent.DoorChanged(PassageId(2), DoorState.UNLOCKED),
         GameEvent.WindowBroken(PassageId(4)),
         GameEvent.NoiseChanged(29, 31),

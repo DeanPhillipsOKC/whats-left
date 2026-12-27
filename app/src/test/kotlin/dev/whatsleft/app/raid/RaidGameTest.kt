@@ -34,7 +34,7 @@ class RaidGameTest {
         }
     }
 
-    private fun RaidView.choices() = (subjects + ways + packItems).flatMap { it.choices } + next?.choices.orEmpty()
+    private fun RaidView.choices() = (subjects + ways + packItems + floorItems).flatMap { it.choices } + next?.choices.orEmpty()
 
     /** Plays a run by tapping any button. [check] sees each step. */
     private fun playToTheEnd(seed: Long, check: (before: RaidGame, now: RaidGame) -> Unit = { _, _ -> }): RaidGame {
@@ -155,7 +155,7 @@ class RaidGameTest {
                 enemies = state.raid.enemies.filter { it.room in seen },
                 building = state.raid.building.copy(
                     rooms = rooms.map {
-                        val bare = it.copy(loot = emptyList())
+                        val bare = it.copy(loot = emptyList(), floor = if (it.id == state.raid.room) it.floor else emptyList())
                         if (it.seen) bare else bare.copy(type = RoomTypeId("room.kitchen"), search = SearchState.SEARCHED_FAST)
                     },
                 ),
@@ -180,6 +180,43 @@ class RaidGameTest {
     }
 
     @Test
+    fun `what lies on the floor is shown only here, and says when there is no room for it`() {
+        val state = raidWith(pack = listOf("bandage"))
+        fun withFloor(state: GameState, room: (Room) -> Boolean) = state.copy(
+            raid = state.raid.copy(
+                building = state.raid.building.copy(
+                    rooms = state.raid.building.rooms.map {
+                        if (room(it)) it.copy(floor = listOf(ItemStack(ItemTypeId("item.fire_axe"), 1), ItemStack(ItemTypeId("item.jerky"), 2))) else it
+                    },
+                ),
+            ),
+        )
+        assertEquals(emptyList(), raidView(withFloor(state) { it.id != state.raid.room }, engine, content).floorItems)
+
+        val here = withFloor(state) { it.id == state.raid.room }
+        val view = raidView(here, engine, content)
+        assertEquals(listOf("Fire axe", "Jerky ×2"), view.floorItems.map { it.title })
+        assertEquals(listOf("Take", "Take"), view.floorItems.map { it.choices.single().name })
+        assertContains(view.subjects.single().detail, "3 on the floor")
+
+        // 11 of 12 slots are taken, and an axe needs two.
+        val full = here.copy(survivor = here.survivor.copy(pack = listOf(ItemStack(ItemTypeId("item.bandage"), 11))))
+        val blocked = raidView(full, engine, content).floorItems
+        assertEquals(listOf("No room in the pack", null), blocked.map { it.blocked })
+        assertEquals(listOf(0, 1), blocked.map { it.choices.size })
+    }
+
+    @Test
+    fun `something left behind counts as found once, even when it is taken later`() {
+        val state = raidWith()
+        val jerky = ItemTypeId("item.jerky")
+        val room = state.raid.room
+        val left = Step(state, listOf(GameEvent.ItemLeftBehind(room, ItemStack(jerky, 2))))
+        val taken = Step(state, listOf(GameEvent.ItemTaken(room, jerky)))
+        assertEquals(mapOf(jerky to 2), Tally().after(state, left).after(state, taken).found)
+    }
+
+    @Test
     fun `stats and what is equipped are shown`() {
         val state = RaidGenerator(content).start(1, content.buildings.keys.first()).state
         val knife = ItemTypeId("item.kitchen_knife")
@@ -196,7 +233,7 @@ class RaidGameTest {
         assertEquals(listOf("Kitchen knife (in hand)", "Work gloves (worn)", "Bandage", "Pistol"), view.pack)
         assertEquals("Strikes: 85% for 2, +4 noise", view.packItems.first().detail)
         assertEquals("+1 strength while worn", view.packItems[1].detail)
-        assertEquals(listOf("Hold"), view.packItems.last().choices.map { it.name })
+        assertEquals(listOf("Hold", "Drop"), view.packItems.last().choices.map { it.name })
     }
 
     @Test

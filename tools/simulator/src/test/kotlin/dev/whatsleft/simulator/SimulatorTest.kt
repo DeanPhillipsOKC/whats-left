@@ -62,7 +62,7 @@ class SimulatorTest {
             }
             assertTrue(result.ending != Ending.STUCK, "Stuck in building ${result.raids.size} from seed $seed")
         }
-        val all = setOf("Move", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "UseItem", "HoldItem", "WearItem", "GoOn")
+        val all = setOf("Move", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "UseItem", "HoldItem", "WearItem", "DropItem", "TakeItem", "GoOn")
         assertEquals(all, used - "Leave")
     }
 

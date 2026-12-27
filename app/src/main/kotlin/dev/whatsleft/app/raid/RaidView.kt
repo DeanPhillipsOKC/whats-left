@@ -60,10 +60,14 @@ data class RaidView(
     val ways: List<Subject>,
     /** Everything carried, with what it is for. */
     val packItems: List<Subject>,
+    /** What lies on the floor of this room, to take. */
+    val floorItems: List<Subject>,
     /** Only between two buildings. */
     val next: NextView?,
     val status: RaidStatus,
 )
+
+private const val NOT_IN_A_FIGHT = "Not in a fight: one of the dead is in your way"
 
 /** What is known of the next building, and the choice of going on or stopping. */
 data class NextView(val building: String, val choices: List<Choice>)
@@ -163,6 +167,8 @@ private class RaidViewBuilder(
     private val waysHere = waysHere(raid)
     private val wayLabels = wayLetters(raid)
 
+    private val floor = rooms.getValue(raid.room).floor
+
     private val equipped = setOfNotNull(state.survivor.inHand) + state.survivor.worn
     private val pack = state.survivor.pack.sortedBy { it.item !in equipped }
 
@@ -174,12 +180,7 @@ private class RaidViewBuilder(
         health = Meter(state.survivor.health, rules.survivor.health),
         stamina = Meter(state.survivor.stamina, rules.survivor.stamina),
         stats = stats(),
-        packSlots = Meter(
-            state.survivor.pack.sumOf {
-                it.count * if (content.items.getValue(it.item).heavy) rules.pack.heavyItemSlots else 1
-            },
-            rules.pack.slots,
-        ),
+        packSlots = Meter(engine.slotsUsed(state), rules.pack.slots),
         pack = pack.map(::carried),
         noise = Meter(raid.noise, rules.noise.max),
         noiseMarks = listOf(
@@ -199,10 +200,11 @@ private class RaidViewBuilder(
                 title = carried(stack),
                 detail = purposeOf(content.items.getValue(stack.item)),
                 urgent = false,
-                choices = choices.filter { it.action.item() == stack.item },
-                blocked = if (fighting && stack.item.needsTime()) "Not in a fight: one of the dead is in your way" else null,
+                choices = choices.filter { it.action.packItem() == stack.item },
+                blocked = if (fighting && stack.item.needsTime()) NOT_IN_A_FIGHT else null,
             )
         },
+        floorItems = if (raid.status == RaidStatus.ACTIVE) floorItems() else emptyList(),
         next = if (!state.isBetweenBuildings) {
             null
         } else {
@@ -210,6 +212,22 @@ private class RaidViewBuilder(
         },
         status = raid.status,
     )
+
+    private fun floorItems() = floor.map { stack ->
+        val take = choices.filter { it.action == GameAction.TakeItem(stack.item) }
+        Subject(
+            label = null,
+            title = content.nameOf(stack),
+            detail = purposeOf(content.items.getValue(stack.item)),
+            urgent = false,
+            choices = take,
+            blocked = when {
+                take.isNotEmpty() -> null
+                fighting -> NOT_IN_A_FIGHT
+                else -> "No room in the pack"
+            },
+        )
+    }
 
     /** Using it or putting it on has to wait until nothing is in the way. */
     private fun ItemTypeId.needsTime(): Boolean {
@@ -325,7 +343,7 @@ private class RaidViewBuilder(
             SearchState.UNTOUCHED -> "Not searched"
             SearchState.SEARCHED_FAST -> "Searched fast, so some may be left"
             SearchState.SEARCHED_CAREFULLY -> "Nothing more to find"
-        },
+        } + if (floor.isEmpty()) "" else " · ${floor.sumOf { it.count }} on the floor",
         urgent = false,
         choices = searches,
     )
@@ -405,14 +423,18 @@ private val GameAction.title: String
         is GameAction.UseItem -> "Use"
         is GameAction.HoldItem -> "Hold"
         is GameAction.WearItem -> "Wear"
+        is GameAction.DropItem -> "Drop"
+        is GameAction.TakeItem -> "Take"
         GameAction.GoOn -> "Go on"
         GameAction.Stop -> "Stop here"
     }
 
-private fun GameAction.item(): ItemTypeId? = when (this) {
+/** The item in the pack that this is about. */
+private fun GameAction.packItem(): ItemTypeId? = when (this) {
     is GameAction.UseItem -> item
     is GameAction.HoldItem -> item
     is GameAction.WearItem -> item
+    is GameAction.DropItem -> item
     else -> null
 }
 

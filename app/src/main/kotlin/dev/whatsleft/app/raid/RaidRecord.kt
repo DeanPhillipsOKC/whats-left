@@ -12,13 +12,15 @@ import dev.whatsleft.model.RaidStatus
 data class Tally(
     val peakNoise: Int = 0,
     val damage: Int = 0,
+    /** Everything searches turned up, whether or not there was room for it. */
     val found: Map<ItemTypeId, Int> = emptyMap(),
     /** The last to land a hit, as a title. */
     val lastHitBy: String? = null,
 ) {
     fun after(before: GameState, step: Step): Tally {
         val hits = step.events.filterIsInstance<GameEvent.SurvivorHurt>()
-        val finds = step.events.filterIsInstance<GameEvent.ItemFound>().map { it.found }
+        val finds = step.events.filterIsInstance<GameEvent.ItemFound>().map { it.found } +
+            step.events.filterIsInstance<GameEvent.ItemLeftBehind>().map { it.left }
         val kinds = (before.raid.enemies + step.state.raid.enemies).associate { it.id to it.kind }
         return Tally(
             peakNoise = maxOf(peakNoise, step.state.raid.noise),

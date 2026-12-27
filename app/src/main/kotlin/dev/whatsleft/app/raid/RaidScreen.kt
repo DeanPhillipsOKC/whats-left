@@ -66,8 +66,7 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
             if (game.opening != null) {
                 Opening(game.opening, onGoIn)
             } else if (view.status == RaidStatus.ACTIVE) {
-                // A new list starts at its top, where the dead are.
-                key(game) { Actions(view, onChoose, onOpenLog) }
+                Actions(game, onChoose, onOpenLog)
             } else if (view.next != null) {
                 Between(view.building, view.next, onChoose)
             } else if (summary != null) {
@@ -154,14 +153,24 @@ private fun Opening(story: String, onGoIn: () -> Unit) {
 
 /** The list of actions or the open pack, with the button that switches between them always in the same place. */
 @Composable
-private fun Actions(view: RaidView, onChoose: (Choice) -> Unit, onOpenLog: () -> Unit) {
-    var packOpen by remember { mutableStateOf(false) }
+private fun Actions(game: RaidGame, onChoose: (Choice) -> Unit, onOpenLog: () -> Unit) {
+    val view = game.view
+    // Sorting out the pack takes several taps, so it stays open for them. When a fight starts, the dead come first.
+    var packOpen by remember(view.fighting) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomStart) {
-            key(packOpen) { if (packOpen) Pack(view.packItems, onChoose) else Subjects(view, onChoose) }
+            if (packOpen) {
+                Pack(view) { choice ->
+                    packOpen = choice.action.sortsPack()
+                    onChoose(choice)
+                }
+            } else {
+                // A new list starts at its top, where the dead are.
+                key(game) { Subjects(view, onChoose) }
+            }
         }
-        // Another weapon can nearly always be taken in hand, so counting those would say nothing.
-        val usable = view.packItems.count { item -> item.choices.any { it.action !is GameAction.HoldItem } }
+        // Another weapon can nearly always be taken in hand, and anything can be dropped, so counting those would say nothing.
+        val usable = view.packItems.count { item -> item.choices.any { it.action !is GameAction.HoldItem && !it.action.sortsPack() } }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val ready = if (usable > 0) ", $usable to use now" else ""
             val pack = if (packOpen) "Close pack" else "Open pack (${view.packSlots.words()}$ready)"
@@ -172,25 +181,39 @@ private fun Actions(view: RaidView, onChoose: (Choice) -> Unit, onOpenLog: () ->
 }
 
 @Composable
-private fun Pack(items: List<Subject>, onChoose: (Choice) -> Unit) {
+private fun Pack(view: RaidView, onChoose: (Choice) -> Unit) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (items.isEmpty()) Words("Nothing in the pack yet")
-        for (item in items) {
-            Row(
-                Modifier.heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Column(Modifier.weight(1.3f)) {
-                    Words(item.title, bold = true)
-                    Words(item.detail, size = 12)
-                }
-                item.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f)) { onChoose(choice) } }
-                item.blocked?.let { Box(Modifier.weight(1f)) { Words(it, size = 12) } }
-            }
+        if (view.floorItems.isNotEmpty()) {
+            Words("On the floor here", size = 16, bold = true)
+            for (item in view.floorItems) ItemRow(item, onChoose)
+            Words("In your pack", size = 16, bold = true)
         }
+        if (view.packItems.isEmpty()) Words("Nothing in the pack yet")
+        for (item in view.packItems) ItemRow(item, onChoose)
     }
 }
+
+@Composable
+private fun ItemRow(item: Subject, onChoose: (Choice) -> Unit) {
+    Row(
+        Modifier.heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Column(Modifier.weight(1.3f)) {
+            Words(item.title, bold = true)
+            Words(item.detail, size = 12)
+        }
+        // Dropping is always the last column, so it is never where another button was.
+        val used = item.choices.size + if (item.blocked == null) 0 else 1
+        if (used < 2) Spacer(Modifier.weight(2f - used))
+        item.blocked?.let { Box(Modifier.weight(1f)) { Words(it, size = 12) } }
+        item.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f)) { onChoose(choice) } }
+    }
+}
+
+/** Only moves things between the pack and the floor. */
+private fun GameAction.sortsPack(): Boolean = this is GameAction.DropItem || this is GameAction.TakeItem
 
 /** Short lists sit at the bottom, near the thumb. A long list of the dead scrolls, but the ways out never do. */
 @Composable
@@ -290,7 +313,8 @@ private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null,
         val stamina = if (choice.stamina > 0) " · −${choice.stamina} stamina" else ""
         val noise = if (choice.noise > 0) "+${choice.noise} noise" else "silent"
         val target = to?.let { "$it · " }.orEmpty()
-        Words("$target$damage${turns(choice.turns)} · $noise$stamina", size = 12)
+        val time = if (choice.turns == 0) "no time" else turns(choice.turns)
+        Words("$target$damage$time · $noise$stamina", size = 12)
         choice.effect?.let { Words(it, size = 12, bold = true) }
     }
 }

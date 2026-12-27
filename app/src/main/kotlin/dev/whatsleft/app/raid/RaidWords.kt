@@ -80,6 +80,8 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
             is GameEvent.SurvivorRestored -> "That helps: ${givesBack(event.health, event.stamina)}."
             is GameEvent.ItemHeld -> "In hand: ${content.items.getValue(event.item).name}."
             is GameEvent.ItemWorn -> "Now worn: ${content.items.getValue(event.item).name}."
+            is GameEvent.ItemDropped -> "You put down: ${content.items.getValue(event.item).name}."
+            is GameEvent.ItemTaken -> "You pick up: ${content.items.getValue(event.item).name}."
             is GameEvent.EnemyDied -> "The ${name(event.enemy)} goes down."
             // The first of a group speaks for all of it.
             is GameEvent.EnemyWoke ->

@@ -137,8 +137,10 @@ data class Room(
     /** The survivor has seen inside, so the map may ink it in. */
     val seen: Boolean,
     val search: SearchState,
-    /** What is still here. Finding an item removes it. */
+    /** What is still hidden here. Finding an item removes it. */
     val loot: List<ItemStack>,
+    /** What lies in plain sight: found with no room for it, or dropped. */
+    val floor: List<ItemStack>,
     val area: Area,
 )
 

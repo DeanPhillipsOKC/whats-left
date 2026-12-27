@@ -51,7 +51,8 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
         }
         is GameAction.Move, is GameAction.Search, is GameAction.UnlockDoor, is GameAction.ForceDoor,
         is GameAction.BreakWindow, is GameAction.Leave, is GameAction.UseItem,
-        is GameAction.HoldItem, is GameAction.WearItem, GameAction.GoOn, GameAction.Stop,
+        is GameAction.HoldItem, is GameAction.WearItem, is GameAction.DropItem, is GameAction.TakeItem,
+        GameAction.GoOn, GameAction.Stop,
         -> null
     }
 }

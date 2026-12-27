@@ -41,6 +41,7 @@ abstract class RaidTest {
         inHand: ItemTypeId? = pack.map { it.item }.firstOrNull { content.items.getValue(it).attack != null },
         worn: Set<ItemTypeId> = emptySet(),
         loot: List<ItemStack> = emptyList(),
+        floor: List<ItemStack> = emptyList(),
         enemies: List<Enemy> = emptyList(),
         arrivals: List<Arrival> = emptyList(),
         ahead: List<Raid> = emptyList(),
@@ -52,7 +53,7 @@ abstract class RaidTest {
                 BuildingId(1),
                 BuildingTypeId("building.house"),
                 rooms = listOf("entry_hall", "living_room", "office", "kitchen", "storeroom").mapIndexed { i, type ->
-                    Room(RoomId(i), RoomTypeId("room.$type"), seen = i == room, SearchState.UNTOUCHED, loot, Area(i, 0, 1, 1))
+                    Room(RoomId(i), RoomTypeId("room.$type"), seen = i == room, SearchState.UNTOUCHED, loot, floor, Area(i, 0, 1, 1))
                 },
                 passages = listOf(
                     Door(frontDoor, RoomId(0), null, DoorState.UNLOCKED, key = null, spot),

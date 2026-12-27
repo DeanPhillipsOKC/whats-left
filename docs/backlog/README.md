@@ -35,9 +35,9 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 ## Later
 
 - **P3 Build the hook:** nothing planned yet
-- **P4 Depth:** [W-12](items/W-12.md) Choose what to carry when the pack is full, [W-24](items/W-24.md) Crafting during a raid, [W-22](items/W-22.md) More uses for stamina, [W-23](items/W-23.md) Armor, [W-15](items/W-15.md) Let the bots see what the player sees
+- **P4 Depth:** [W-24](items/W-24.md) Crafting during a raid, [W-22](items/W-22.md) More uses for stamina, [W-23](items/W-23.md) Armor, [W-15](items/W-15.md) Let the bots see what the player sees
 - **P5 Outdoors and the city:** [W-19](items/W-19.md) Streets between buildings
 
 ## Finished
 
-22 done, 0 dropped.
+23 done, 0 dropped.

@@ -41,7 +41,8 @@ class Engine(private val content: GameContent) {
         state.isOver -> emptyList()
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
         else -> movementActions(state, content.rules) + searchActions(state) + combatActions(state, content) +
-            itemActions(state, content) + holdActions(state, content) + wearActions(state, content)
+            itemActions(state, content) + holdActions(state, content) + wearActions(state, content) +
+            carryActions(state, content)
     }
 
     /** The chance of a legal [action] working, as a percentage. Null means it always works. */
@@ -59,6 +60,9 @@ class Engine(private val content: GameContent) {
 
     /** The survivor's stats with everything worn. */
     fun stats(state: GameState): Stats = content.statsOf(state.survivor)
+
+    /** The pack slots everything carried takes up. */
+    fun slotsUsed(state: GameState): Int = content.slotsUsed(state.survivor.pack)
 
     /** What attacking with [weapon] would be like for this survivor, whether or not it is in hand. */
     fun attackWith(state: GameState, weapon: ItemTypeId): AttackRules = content.attackWith(weapon, state.survivor)
@@ -86,6 +90,8 @@ class Engine(private val content: GameContent) {
                 checkNotNull(content.items.getValue(action.item).use).let { ActionCost(it.turns, it.noise) }
             is GameAction.HoldItem -> costs.hold
             is GameAction.WearItem -> costs.wear
+            is GameAction.DropItem -> costs.drop
+            is GameAction.TakeItem -> costs.take
             // The buildings stand in a row, and the noise and the clock of the next one start fresh.
             GameAction.GoOn, GameAction.Stop -> ActionCost(turns = 0, noise = 0)
         }
@@ -149,6 +155,8 @@ class Engine(private val content: GameContent) {
             is GameAction.UseItem -> useItem(action, content)
             is GameAction.HoldItem -> hold(action.item)
             is GameAction.WearItem -> wear(action.item)
+            is GameAction.DropItem -> drop(action.item)
+            is GameAction.TakeItem -> take(action.item, content)
             GameAction.GoOn -> goOn()
             GameAction.Stop -> stop()
         }

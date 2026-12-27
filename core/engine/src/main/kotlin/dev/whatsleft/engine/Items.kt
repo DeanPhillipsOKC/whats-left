@@ -32,12 +32,6 @@ internal fun Draft.useItem(action: GameAction.UseItem, content: GameContent) {
 }
 
 internal fun Draft.takeOneFromPack(item: ItemTypeId) {
-    changeSurvivor { survivor ->
-        survivor.copy(
-            pack = survivor.pack.mapNotNull {
-                if (it.item != item) it else if (it.count > 1) it.copy(count = it.count - 1) else null
-            },
-        )
-    }
+    changeSurvivor { it.copy(pack = it.pack.minusOne(item)) }
     record(GameEvent.ItemUsed(item))
 }

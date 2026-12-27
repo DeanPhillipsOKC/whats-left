@@ -22,10 +22,19 @@ sealed interface GameEvent {
     @SerialName("item_found")
     data class ItemFound(val room: RoomId, val found: ItemStack) : GameEvent
 
-    /** The survivor saw this but had no room for it, so it stays in the room. */
+    /** The survivor saw this but had no room for it, so it lies on the floor of the room. */
     @Serializable
     @SerialName("item_left_behind")
     data class ItemLeftBehind(val room: RoomId, val left: ItemStack) : GameEvent
+
+    @Serializable
+    @SerialName("item_dropped")
+    data class ItemDropped(val room: RoomId, val item: ItemTypeId) : GameEvent
+
+    /** Picked up from the floor, where it was already seen. It was found or left behind before that. */
+    @Serializable
+    @SerialName("item_taken")
+    data class ItemTaken(val room: RoomId, val item: ItemTypeId) : GameEvent
 
     @Serializable
     @SerialName("door_changed")

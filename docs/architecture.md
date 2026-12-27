@@ -80,6 +80,8 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Slip past | 1 | 3 |
 | Take a weapon in hand | 1 | 0 |
 | Put on gear | 1 | 0 |
+| Drop an item | 0 | 0 |
+| Pick up an item | 1 | 0 |
 
 - **At 30:** sleepers within two rooms wake.
 - **At 70:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
@@ -98,7 +100,7 @@ Until there is a city, a run is three buildings in a row, each of a different ty
 
 - **Body:** 10 health and 10 stamina. Shoving, sprinting and forcing doors cost 2 stamina. A night at home restores stamina.
 - **Supplies:** 1 food and 1 water each dawn. Missing either cuts maximum stamina by 2 until fixed.
-- **Pack:** 12 slots. Heavy items take 2.
+- **Pack:** 12 slots. Heavy items take 2. What does not fit lies on the floor of the room. Anything can be dropped or picked up, except while an enemy is in the way.
 - **Using items:** during a raid, first aid restores health, and food and drink restore stamina. Each takes turns, and none can be used while an enemy is in the way.
 - **Stats:** Strength, Aim and Stealth, each 3 at the start. A point of Strength adds 1 damage to strikes, a point of Aim adds 10% to hit with any weapon, and a point of Stealth takes 25% off the noise of every action. Points below 3 do the opposite. All other numbers here are for a survivor with 3 in each.
 - **Equipment:** one weapon is in hand, and only that one counts. Changing it takes a turn, even in a fight. Gear such as work gloves, a headlamp or running shoes raises a stat by 1 once it is worn. All of it still takes pack slots.

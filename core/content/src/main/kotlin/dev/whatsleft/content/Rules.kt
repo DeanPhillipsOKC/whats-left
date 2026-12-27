@@ -81,6 +81,8 @@ data class ActionRules(
     val leave: ActionCost,
     val hold: ActionCost,
     val wear: ActionCost,
+    val drop: ActionCost,
+    val take: ActionCost,
 )
 
 @Serializable

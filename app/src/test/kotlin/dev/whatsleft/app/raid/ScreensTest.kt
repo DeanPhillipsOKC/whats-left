@@ -6,15 +6,22 @@ import android.graphics.Insets
 import android.view.WindowInsets
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import dev.whatsleft.app.MainActivity
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import java.io.File
@@ -75,6 +82,28 @@ open class ScreensTest {
     }
 
     @Test
+    fun packFull() {
+        // Someone who drops things at random never fills the pack.
+        val game = firstMoment(drops = false) { !it.view.fighting && it.view.floorItems.any { item -> item.blocked != null } }
+        picture("pack-full", before = { compose.onNodeWithText("Open pack", substring = true).performClick() }) { Raid(game) }
+    }
+
+    @Test
+    fun `the pack stays open while it is sorted out, and closes for anything else`() {
+        val start = firstMoment { !it.view.fighting && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } }
+        var game by mutableStateOf(start)
+        show { RaidScreen(game, onGoIn = {}, onChoose = { game = game.after(it.action) }, onNewRun = {}, onOpenLog = {}) }
+        compose.onNodeWithText("Open pack", substring = true).performClick()
+        compose.onAllNodesWithText("Drop").onFirst().performClick()
+        assertTrue(game.view.floorItems.isNotEmpty())
+        compose.onNodeWithText("Close pack").assertExists()
+        compose.onAllNodesWithText("Take").onFirst().performClick()
+        compose.onNodeWithText("Close pack").assertExists()
+        compose.onAllNodesWithText("Wear").onFirst().performScrollTo().performClick()
+        compose.onNodeWithText("Close pack").assertDoesNotExist()
+    }
+
+    @Test
     fun between() {
         val game = firstMoment { it.view.next != null && it.view.pack.size >= 2 }
         picture("between") { Raid(game) }
@@ -117,18 +146,19 @@ open class ScreensTest {
     private fun Raid(game: RaidGame) = RaidScreen(game, onGoIn = {}, onChoose = {}, onNewRun = {}, onOpenLog = {})
 
     /** Every moment of one run that is played by tapping any button. The same seed always gives the same run. */
-    private fun play(seed: Long): Sequence<RaidGame> {
+    private fun play(seed: Long, drops: Boolean = true): Sequence<RaidGame> {
         val dice = RandomStream(seed)
         return generateSequence(RaidGame.start(content, seed).goIn()) { game ->
             val view = game.view
-            val choices = (view.subjects + view.ways + view.packItems).flatMap { it.choices } + view.next?.choices.orEmpty()
+            val choices = (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices }.filter { drops || it.action !is GameAction.DropItem } +
+                view.next?.choices.orEmpty()
             if (choices.isEmpty()) null else game.after(choices[dice.nextInt(choices.size)].action).goIn()
         }
     }
 
     /** Searching from seed 1 always ends at the same moment, and still finds one after the game's numbers change. */
-    private fun firstMoment(wanted: (RaidGame) -> Boolean): RaidGame =
-        (1L..5_000L).asSequence().flatMap(::play).first(wanted)
+    private fun firstMoment(drops: Boolean = true, wanted: (RaidGame) -> Boolean): RaidGame =
+        (1L..5_000L).asSequence().flatMap { play(it, drops) }.first(wanted)
 
     private fun picture(moment: String, before: () -> Unit = {}, screen: @Composable () -> Unit) {
         show(screen)

@@ -46,7 +46,7 @@ class BuildingGenerator(private val content: GameContent) {
             type = type,
             rooms = areas.mapIndexed { index, area ->
                 val loot = keys[index].orEmpty() + stacksOf(finds[index] + if (index == weaponRoom) listOf(weapon) else emptyList())
-                Room(RoomId(index), types[index].id, seen = false, SearchState.UNTOUCHED, loot, area)
+                Room(RoomId(index), types[index].id, seen = false, SearchState.UNTOUCHED, loot, floor = emptyList(), area)
             },
             passages = passages,
             frontDoor = PassageId(0),

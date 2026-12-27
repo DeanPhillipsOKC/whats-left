@@ -37,38 +37,29 @@ internal fun Draft.search(action: GameAction.Search, content: GameContent, rando
     wakeSleepers { it in waking }
 
     var pack = state.survivor.pack
-    val remaining = mutableListOf<ItemStack>()
+    val hidden = mutableListOf<ItemStack>()
+    var floor = raid.room(here).floor
     for (stack in raid.room(here).loot) {
         val found = (1..stack.count).count { random.nextInt(100) < findsPercent }
-        val slotsFree = content.rules.pack.slots - pack.sumOf { it.count * content.slotsFor(it) }
-        val taken = found.coerceAtMost(slotsFree.coerceAtLeast(0) / content.slotsFor(stack))
+        val taken = found.coerceAtMost(content.slotsFree(pack) / content.slotsFor(stack.item))
         if (taken > 0) {
             val takenStack = stack.copy(count = taken)
             pack = pack.plusStack(takenStack)
             record(GameEvent.ItemFound(here, takenStack))
         }
-        if (found > taken) record(GameEvent.ItemLeftBehind(here, stack.copy(count = found - taken)))
-        if (stack.count > taken) remaining += stack.copy(count = stack.count - taken)
+        if (found > taken) {
+            val leftStack = stack.copy(count = found - taken)
+            floor = floor.plusStack(leftStack)
+            record(GameEvent.ItemLeftBehind(here, leftStack))
+        }
+        if (stack.count > found) hidden += stack.copy(count = stack.count - found)
     }
     changeSurvivor { it.copy(pack = pack) }
-    changeRoom(here) { it.copy(search = searched, loot = remaining) }
-    // Any weapon beats bare hands, so the first one found needs no choice.
-    if (state.survivor.inHand == null) {
-        pack.firstOrNull { content.items.getValue(it.item).attack != null }?.let { hold(it.item) }
-    }
+    changeRoom(here) { it.copy(search = searched, loot = hidden, floor = floor) }
+    fillEmptyHands(content)
 }
 
 internal fun ActionRules.of(care: SearchCare): SearchCost = when (care) {
     SearchCare.CAREFUL -> searchCarefully
     SearchCare.FAST -> searchFast
 }
-
-private fun GameContent.slotsFor(stack: ItemStack): Int =
-    if (items.getValue(stack.item).heavy) rules.pack.heavyItemSlots else 1
-
-private fun List<ItemStack>.plusStack(added: ItemStack): List<ItemStack> =
-    if (any { it.item == added.item }) {
-        map { if (it.item == added.item) it.copy(count = it.count + added.count) else it }
-    } else {
-        this + added
-    }
