@@ -8,36 +8,29 @@ Nothing right now.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
-## Now: P2 Decide what this game is
+## Now: P4 Depth
 
-**Goal:** The game looks as it should, Dean plays it for real, and cheap proofs of concept show what AI could add.
+**Goal:** Enough in the game to keep playing: a run that goes on until you die, a survivor who gets better, fairer fights, and more uses for each thing.
 
-**Exit question:** Do I start runs without being asked, and which AI ideas are worth building, if any?
+**Exit question:** After three runs, does it still get boring quickly?
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-33](items/W-33.md) Pictures of every screen in the repo | build | Done | 2 | 4 |
-| 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Done | 3 | 4 |
-| 3 | [W-34](items/W-34.md) Five new building types | build | Done | 4 | 4 |
-| 4 | [W-28](items/W-28.md) Second playtest | playtest | Dropped | 1 | 5 |
-| 5 | [W-38](items/W-38.md) The dot walks | build | Done | 4 | 5 |
-| 6 | [W-39](items/W-39.md) Map first, words second | build | Done | 3 | 5 |
-| 7 | [W-40](items/W-40.md) Waiting shows its turns | build | Done | 2 | 4 |
-| 8 | [W-41](items/W-41.md) Hits and noise land | build | Done | 3 | 5 |
-| 9 | [W-42](items/W-42.md) Sound | build | Done | 3 | 4 |
-| 10 | [W-43](items/W-43.md) One enemy at a time | build | Done | 3 | 4 |
-| 11 | [W-44](items/W-44.md) Finding, escaping, dying | build | Done | 2 | 3 |
-| 12 | [W-45](items/W-45.md) Playtest motion and sound | playtest | Done | 1 | 4 |
-| 13 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Done | 3 | 3 |
-| 14 | [W-30](items/W-30.md) Understand a typed action | poc | Done | 2 | 4 |
-| 15 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Done | 2 | 5 |
-| 16 | [W-21](items/W-21.md) Can AI invent a building worth raiding | poc | Done | 3 | 4 |
-| 17 | [W-32](items/W-32.md) Journal page from a raid | poc | Done | 2 | 3 |
+| 1 | [W-12](items/W-12.md) Choose what to carry when the pack is full | build | Done | 2 | 3 |
+| 2 | [W-24](items/W-24.md) Crafting during a raid | build | Done | 4 | 5 |
+| 3 | [W-46](items/W-46.md) A run that goes on until you die | build | Todo | 4 | 5 |
+| 4 | [W-47](items/W-47.md) Pick up where you left off | build | Todo, waits for W-46 | 2 | 4 |
+| 5 | [W-15](items/W-15.md) Let the bots see what the player sees | build | Todo | 1 | 2 |
+| 6 | [W-48](items/W-48.md) Fairer fights | build | Todo, waits for W-15 | 3 | 5 |
+| 7 | [W-49](items/W-49.md) Strike first | build | Todo, waits for W-48 | 3 | 5 |
+| 8 | [W-50](items/W-50.md) Get better at it | build | Todo, waits for W-46, W-49 | 3 | 5 |
+| 9 | [W-22](items/W-22.md) More uses for stamina | build | Todo | 2 | 4 |
+| 10 | [W-23](items/W-23.md) Armor | build | Todo, waits for W-22 | 2 | 4 |
+| 11 | [W-51](items/W-51.md) Short playtest of the deeper game | playtest | Todo, waits for W-22, W-23, W-46, W-47, W-48, W-49, W-50 | 1 | 5 |
 
 ## Later
 
 - **P3 Build the hook:** [W-35](items/W-35.md) Type an action that has no button, [W-36](items/W-36.md) Buildings that follow from what you did, [W-37](items/W-37.md) Talk to a survivor behind a door
-- **P4 Depth:** [W-22](items/W-22.md) More uses for stamina, [W-23](items/W-23.md) Armor, [W-15](items/W-15.md) Let the bots see what the player sees
 - **P5 Outdoors and the city:** [W-19](items/W-19.md) Streets between buildings
 
 ## Finished
