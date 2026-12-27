@@ -160,4 +160,4 @@ Done when: each rule is told in one line on the way in, and using it is never th
 
 # Not in this phase
 
-Live AI, a backend, streets, the city, music, and new art styles. P3 comes next, in this order: W-37 with a written version first, then W-35, then W-36. So keep room in the dock for a text box and for a conversation. Dead survivors never come back.
+Live AI, a backend, streets, the city, music, and new art styles. Dean is not sure the game should have AI at all, so nothing here may depend on it. The survivor behind a door (W-37) comes next, as a written conversation that works without AI. Only then is one AI version tried beside it, and Dean decides whether AI stays. W-35 and W-36 wait for that. Still, leave room in the dock for a conversation and a text box. Dead survivors never come back.
