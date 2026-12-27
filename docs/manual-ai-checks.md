@@ -131,7 +131,7 @@ Afterwards, open the block again and check when the secret came out.
 **Question:** can it make places worth raiding? One message, about 5 minutes.
 
 ```text
-Invent five buildings for a zombie survival game set in one ordinary town. Each should follow from what happened in this run:
+Invent five buildings for a zombie survival game set in one ordinary town. Each is somewhere the survivor has not been yet, and follows from what happened in this run:
 
 The survivor searched a pharmacy and found it already emptied, with the back door taped shut from the inside. In a house next door they found a police radio under a bed. They were hurt by a runner in a school gym, and got out through a broken window with a bandage, two tins of peaches and an office key.
 
@@ -142,7 +142,7 @@ For each building give:
 - the entry, which is one of those rooms
 - for every other room: which room it opens off. Following these must lead back to the entry
 - size of each room: small, medium or large
-- danger: low, medium or high
+- danger of each room: low, medium or high
 - story: two or three sentences about what happened there, shown by things left behind and never explained
 
 Never use a number or a digit, except to count the five buildings.

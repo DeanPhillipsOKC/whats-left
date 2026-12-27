@@ -4,10 +4,6 @@
 
 ## Waiting on Dean
 
-- **[W-21](items/W-21.md) Can AI invent a building worth raiding, [W-31](items/W-31.md) Talk to a survivor behind a door** (3 to 15 minutes for each of the four, whenever you feel like it)
-  1. Open [Checking the AI ideas by hand](https://github.com/DeanPhillipsOKC/whats-left/blob/main/docs/manual-ai-checks.md) and pick a check. They cost no API money, and you can skip any.
-  2. Copy its block into a new chat in the Claude app, on Haiku if it is offered.
-  3. Paste the reply here, with the name of the model and what you thought of it.
 - **[W-28](items/W-28.md) Second playtest** (5 minutes to install, then five runs over several days)
   1. On the phone, signed in to GitHub, open [the build with the clearer hit warning](https://github.com/DeanPhillipsOKC/whats-left/actions/runs/52095547356). Under Artifacts, download `whats-left-debug-apk` and unzip it. It is there until 2027-03-27.
   2. Open `app-debug.apk` and install it over the old app. If Android refuses, stop and say so. Do not uninstall, because that deletes the raid log.
@@ -15,6 +11,10 @@
   4. Play five runs over several days, only when you feel like it. If you don't feel like it, that is an answer too.
   5. Let two or three other people play a run each. Watch, say nothing, and note where they get stuck.
   6. Tap Log, then Share, and send the log with your answers:
+- **[W-31](items/W-31.md) Talk to a survivor behind a door** (3 to 15 minutes for each of the four, whenever you feel like it)
+  1. Open [Checking the AI ideas by hand](https://github.com/DeanPhillipsOKC/whats-left/blob/main/docs/manual-ai-checks.md) and pick a check. They cost no API money, and you can skip any.
+  2. Copy its block into a new chat in the Claude app, on Haiku if it is offered.
+  3. Paste the reply here, with the name of the model and what you thought of it.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -33,15 +33,15 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 5 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Done | 3 | 3 |
 | 6 | [W-30](items/W-30.md) Understand a typed action | poc | Done | 2 | 4 |
 | 7 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Needs Dean | 2 | 5 |
-| 8 | [W-21](items/W-21.md) Can AI invent a building worth raiding | poc | Needs Dean | 3 | 4 |
+| 8 | [W-21](items/W-21.md) Can AI invent a building worth raiding | poc | Done | 3 | 4 |
 | 9 | [W-32](items/W-32.md) Journal page from a raid | poc | Done | 2 | 3 |
 
 ## Later
 
-- **P3 Build the hook:** [W-35](items/W-35.md) Type an action that has no button
+- **P3 Build the hook:** [W-35](items/W-35.md) Type an action that has no button, [W-36](items/W-36.md) Buildings that follow from what you did
 - **P4 Depth:** [W-24](items/W-24.md) Crafting during a raid, [W-22](items/W-22.md) More uses for stamina, [W-23](items/W-23.md) Armor, [W-15](items/W-15.md) Let the bots see what the player sees
 - **P5 Outdoors and the city:** [W-19](items/W-19.md) Streets between buildings
 
 ## Finished
 
-26 done, 0 dropped.
+27 done, 0 dropped.
