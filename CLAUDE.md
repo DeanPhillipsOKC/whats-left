@@ -31,6 +31,7 @@ Game numbers (noise, health, loot, odds) live in content JSON, never in code.
 3. Write tests for the item's "Done when" checks. Run the full build and tests before calling it done.
 4. Set the item's status in `docs/backlog.md` in the same change. Add follow-up work as new items instead of growing this one.
 5. If the design doc is wrong or silent, choose the simplest option that keeps the rules above, record it in `docs/adr/`, and mention it in your summary.
+6. When the item is finished and the full build passes, push the branch and merge it into `main` without asking. Dean always wants finished work merged. If he asks to hold a merge, hold it.
 
 ## Stop and ask Dean
 
