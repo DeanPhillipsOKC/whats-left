@@ -23,7 +23,7 @@ The scene: a storeroom. There is a tall metal shelf, a closed window, and a dead
 For each line, give one table row with these columns:
 - line: its number
 - understood: yes or no
-- possible: yes or no, with what is in the scene and what the player carries
+- possible: only yes or no. Judge it by what is in the scene and what the player carries
 - effect: block_way, open_way, make_noise, hurt_enemy, hide or none
 - target: door_a, door_b, shelf, window, sleeper or none
 - difficulty: easy, medium or hard

@@ -4,7 +4,7 @@
 
 ## Waiting on Dean
 
-- **[W-21](items/W-21.md) Can AI invent a building worth raiding, [W-30](items/W-30.md) Understand a typed action, [W-31](items/W-31.md) Talk to a survivor behind a door, [W-32](items/W-32.md) Journal page from a raid** (3 to 15 minutes for each of the four, whenever you feel like it)
+- **[W-21](items/W-21.md) Can AI invent a building worth raiding, [W-31](items/W-31.md) Talk to a survivor behind a door, [W-32](items/W-32.md) Journal page from a raid** (3 to 15 minutes for each of the four, whenever you feel like it)
   1. Open [Checking the AI ideas by hand](https://github.com/DeanPhillipsOKC/whats-left/blob/main/docs/manual-ai-checks.md) and pick a check. They cost no API money, and you can skip any.
   2. Copy its block into a new chat in the Claude app, on Haiku if it is offered.
   3. Paste the reply here, with the name of the model and what you thought of it.
@@ -15,6 +15,8 @@
   4. Play five runs over several days, only when you feel like it. If you don't feel like it, that is an answer too.
   5. Let two or three other people play a run each. Watch, say nothing, and note where they get stuck.
   6. Tap Log, then Share, and send the log with your answers:
+- **[W-30](items/W-30.md) Understand a typed action** (under a minute)
+  1. Say which model answered the typed actions check. The Claude app shows its name in that chat.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
