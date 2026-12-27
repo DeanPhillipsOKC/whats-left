@@ -8,6 +8,11 @@
   1. Install the newest build over the old app. Do not uninstall first, so that nothing saved is lost.
   2. Play three runs. They can be split over several sittings, because a run is saved when the app closes.
   3. Answer three questions: did it still get boring quickly, and where? Did you ever risk a building for something you needed? Did fights feel fair?
+- **[W-58](items/W-58.md) One look from Dean** (10 minutes.)
+  1. Install the newest build over the old app. Do not uninstall first, so that nothing saved is lost.
+  2. Play two buildings. Search a room slowly at least once, get into one fight, and open the pack.
+  3. Say whether anything is hard to read, hard to reach or slow.
+  4. Watch the walking and the light while a room is searched. Is it smooth? Nobody could measure that without the phone.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
