@@ -4,13 +4,10 @@
 
 ## Waiting on Dean
 
-- **[W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone** (about 10 minutes, once on Wi-Fi and once on mobile data)
-  1. On the phone, signed in to GitHub, open [the build with the Haiku test](https://github.com/DeanPhillipsOKC/whats-left/actions/runs/52101240710). Under Artifacts, download `phone-probe-debug-apk` and unzip it.
-  2. Open `probe-debug.apk` and install it. If Android refuses, uninstall the Phone Probe app and try again. Its old results are already in `docs/m0-results.md`. Never uninstall the game, because that deletes the raid log.
-  3. On Wi-Fi, open Phone Probe, type or paste in your Anthropic API key and tap "Save the key".
-  4. Tap "Run everything" and keep the app open until it is done.
-  5. Turn Wi-Fi off, so the phone is on mobile data. Tap "Only Haiku speed, for the other network" and wait again.
-  6. Tap "Copy all results" and paste them in the chat. The key is not in them.
+- **[W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone** (about 2 minutes, on mobile data)
+  1. Turn Wi-Fi off, so the phone is on mobile data.
+  2. Open Phone Probe, tap "Only Haiku speed, for the other network" and keep the app open until it is done.
+  3. Tap "Copy all results" and paste them in the chat.
 - **[W-28](items/W-28.md) Second playtest** (5 minutes to install, then five runs over several days)
   1. On the phone, signed in to GitHub, open [the build with the clearer hit warning](https://github.com/DeanPhillipsOKC/whats-left/actions/runs/52095547356). Under Artifacts, download `whats-left-debug-apk` and unzip it. It is there until 2027-03-27.
   2. Open `app-debug.apk` and install it over the old app. If Android refuses, stop and say so. Do not uninstall, because that deletes the raid log.
