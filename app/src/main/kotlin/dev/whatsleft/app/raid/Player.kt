@@ -20,8 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import dev.whatsleft.model.GameAction
 import kotlin.coroutines.coroutineContext
 
-/** One motion being shown. [before] is the game it started from. */
-internal class Show(val before: RaidGame, val motion: Motion?) {
+/** One motion being shown. [before] is the game it started from. Without a [motion] the result is there at once. */
+internal class Show(val before: RaidGame, val motion: Motion?, private val cues: List<Cue>, private val speaker: Speaker) {
     var now by mutableIntStateOf(if (motion == null) AT_REST else 0)
         private set
 
@@ -32,29 +32,41 @@ internal class Show(val before: RaidGame, val motion: Motion?) {
     /** The action whose button was pressed, while it is being shown. */
     val pressed: GameAction? get() = if (busy) motion?.action else null
 
+    /** What is left of the motion is skipped, and so is what is left of its sound. */
     fun finish() {
+        if (busy) speaker.hush()
         busy = false
         now = AT_REST
     }
 
     /** Calls [notice] for each beat when it is reached. Beats that are skipped are never noticed. */
     suspend fun play(notice: (Beat) -> Unit) {
-        if (motion == null) return
+        if (motion == null) return speakUp()
         val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-        if (scale <= 0f) return finish()
+        if (scale <= 0f) {
+            finish()
+            return speakUp()
+        }
         val start = withFrameMillis { it }
         val coming = ArrayDeque(motion.beats)
+        val silent = ArrayDeque(cues)
         while (now != AT_REST) {
             withFrameMillis { time ->
                 // It may have been finished since the last frame.
                 if (now != AT_REST) {
                     val passed = ((time - start) / scale).toInt()
                     while (coming.isNotEmpty() && coming.first().at <= passed) notice(coming.removeFirst())
+                    while (silent.isNotEmpty() && silent.first().at <= passed) speaker.play(silent.removeFirst())
                     if (passed >= motion.busy) busy = false
                     now = if (passed >= motion.busy + LONGEST_TAIL) AT_REST else passed
                 }
             }
         }
+    }
+
+    /** All of them at once would be a mess, so only the one that matters most is heard. */
+    private fun speakUp() {
+        cues.maxByOrNull { it.moment.volume }?.let(speaker::play)
     }
 
     private companion object {
@@ -65,11 +77,11 @@ internal class Show(val before: RaidGame, val motion: Motion?) {
 
 /** Shows how [game] came about when it takes the place of another. A screen that opens on a game shows it as it is. */
 @Composable
-internal fun play(game: RaidGame): Show {
+internal fun play(game: RaidGame, speaker: Speaker): Show {
     val last = remember { arrayOf(game) }
     val show = remember(game) {
-        val moves = last[0] !== game && ValueAnimator.areAnimatorsEnabled()
-        Show(last[0], if (moves) game.motion else null).also { last[0] = game }
+        val motion = if (last[0] !== game) game.motion else null
+        Show(last[0], motion.takeIf { ValueAnimator.areAnimatorsEnabled() }, motion?.let { soundsOf(it, game.view.noiseMarks) }.orEmpty(), speaker).also { last[0] = game }
     }
     val context = LocalContext.current
     val buzzer = remember { Buzzer(context) }

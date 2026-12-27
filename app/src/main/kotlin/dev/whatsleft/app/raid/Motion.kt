@@ -111,6 +111,8 @@ data class Motion(
     val ripples: List<Ripple>,
     /** Until then a tap finishes the motion. What goes on after it, such as footprints that fade, never holds up a tap. */
     val busy: Int,
+    /** When health gets low, which it was not before. */
+    val weakens: Int?,
 ) {
     /** How many turns are over. */
     fun turnsOver(now: Int): Int = strokes.count { it.end <= now }
@@ -170,6 +172,7 @@ internal fun motionOf(before: GameState, plan: PlanView, traces: Traces, action:
  */
 private class MotionMaker(before: GameState, private val action: GameAction, private val noise: Int, step: Step) {
     private val after = step.state.raid
+    private val healthBefore = before.survivor.health
     private val events = step.events
     private val rooms = after.building.rooms.associateBy { it.id }
     private val ways = after.building.passages.associateBy { it.id }
@@ -252,7 +255,21 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         beats.sortBy { it.at }
         val changes = beats.firstOrNull { it.event.redraws() }?.at ?: now
         val opened = if (atOnce.any { it is GameEvent.RoomSeen }) moved?.let { ways.getValue(it.through).spot } else null
-        return Motion(action, plan, traces, strokes, working, survivor, dead, opened, if (moved == null) changes else null, beats, ripples, busy = now)
+        return Motion(action, plan, traces, strokes, working, survivor, dead, opened, if (moved == null) changes else null, beats, ripples, busy = now, weakens())
+    }
+
+    private fun weakens(): Int? {
+        var health = healthBefore
+        for (beat in beats) {
+            val event = beat.event
+            if (event is GameEvent.SurvivorRestored) health += event.health
+            if (event is GameEvent.SurvivorHurt) {
+                val was = health
+                health -= event.damage
+                if (was > LOW && health in 1..LOW) return beat.at
+            }
+        }
+        return null
     }
 
     /** Anything that takes a while in one place, and has its result at the end. */

@@ -65,8 +65,8 @@ internal const val LOW = 3
 
 /** The floor plan comes first, with a little status above it and every button within reach of a thumb. */
 @Composable
-fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onNewRun: () -> Unit, onOpenLog: () -> Unit) {
-    val show = play(game)
+fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onNewRun: () -> Unit, onOpenMore: () -> Unit, speaker: Speaker = Silence) {
+    val show = play(game, speaker)
     // The words and buttons wait for the motion to end, and a tap ends it. The meters follow it.
     val shown = if (show.busy) show.before else game
     val view = shown.view
@@ -82,11 +82,11 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
             if (shown.opening != null) {
                 Opening(shown.opening, onGoIn)
             } else if (view.status == RaidStatus.ACTIVE) {
-                CompositionLocalProvider(LocalShow provides show) { Actions(shown, onChoose, onOpenLog) }
+                CompositionLocalProvider(LocalShow provides show) { Actions(shown, onChoose, onOpenMore) }
             } else if (view.next != null) {
                 Between(view.building, view.next, onChoose)
             } else if (summary != null) {
-                RunOver(summary, onNewRun, onOpenLog)
+                RunOver(summary, onNewRun, onOpenMore)
             }
         }
     }
@@ -233,7 +233,7 @@ private fun Opening(story: String, onGoIn: () -> Unit) {
 
 /** The list of actions or the open pack, with the button that switches between them always in the same place. */
 @Composable
-private fun Actions(game: RaidGame, onChoose: (Choice) -> Unit, onOpenLog: () -> Unit) {
+private fun Actions(game: RaidGame, onChoose: (Choice) -> Unit, onOpenMore: () -> Unit) {
     val view = game.view
     // Sorting out the pack takes several taps, so it stays open for them. When a fight starts, the dead come first.
     var packOpen by remember(view.fighting) { mutableStateOf(false) }
@@ -255,7 +255,7 @@ private fun Actions(game: RaidGame, onChoose: (Choice) -> Unit, onOpenLog: () ->
             val ready = if (usable > 0) ", $usable to use now" else ""
             val pack = if (packOpen) "Close pack" else "Open pack (${view.packSlots.words()}$ready)"
             PlainButton(pack, Modifier.weight(4f)) { packOpen = !packOpen }
-            PlainButton("Log", Modifier.weight(1f), onClick = onOpenLog)
+            PlainButton("More", Modifier.weight(1f), onClick = onOpenMore)
         }
     }
 }
@@ -489,7 +489,7 @@ private fun Between(left: String, next: NextView, onChoose: (Choice) -> Unit) {
 }
 
 @Composable
-private fun RunOver(summary: RunSummary, onNewRun: () -> Unit, onOpenLog: () -> Unit) {
+private fun RunOver(summary: RunSummary, onNewRun: () -> Unit, onOpenMore: () -> Unit) {
     val ready = readyToTap()
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Three buildings can fill a long list, and it must not push the buttons out.
@@ -500,7 +500,7 @@ private fun RunOver(summary: RunSummary, onNewRun: () -> Unit, onOpenLog: () -> 
             Words(summary.title, size = 22, bold = true)
             for (line in summary.lines) Words(line)
         }
-        PlainButton("Raid log", Modifier.fillMaxWidth(), onClick = onOpenLog)
+        PlainButton("Raid log", Modifier.fillMaxWidth(), onClick = onOpenMore)
         BigButton("New run", ready, onNewRun)
     }
 }

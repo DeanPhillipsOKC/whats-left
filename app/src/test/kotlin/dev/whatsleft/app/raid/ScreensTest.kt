@@ -121,7 +121,7 @@ open class ScreensTest {
     fun `the pack stays open while it is sorted out, and closes for anything else`() {
         val start = firstMoment { !it.view.fighting && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } }
         var game by mutableStateOf(start)
-        show { RaidScreen(game, onGoIn = {}, onChoose = { game = game.after(it.action) }, onNewRun = {}, onOpenLog = {}) }
+        show { RaidScreen(game, onGoIn = {}, onChoose = { game = game.after(it.action) }, onNewRun = {}, onOpenMore = {}) }
         compose.onNodeWithText("Open pack", substring = true).performClick()
         compose.onAllNodesWithText("Drop").onFirst().performClick()
         assertTrue(game.view.floorItems.isNotEmpty())
@@ -154,8 +154,11 @@ open class ScreensTest {
     fun log() {
         val ended = (1L..6L).map { seed -> play(seed).first { it.record != null }.record!! }
         val runs = ended.mapIndexed { index, record -> "2026-01-0${index + 1} 20:15 · $record" }
-        picture("log") { LogScreen(runs, onShare = {}, onClose = {}) }
+        picture("log") { MoreScreen(runs, sound = true, onSound = {}, onAbout = {}, onShare = {}, onClose = {}) }
     }
+
+    @Test
+    fun about() = picture("about") { AboutScreen(File("src/main/assets/licenses/sounds.txt").readLines(), onClose = {}) }
 
     @Test
     fun `the map looks the same and stays in place when only the rest changes`() {
@@ -278,15 +281,15 @@ open class ScreensTest {
         val still = screen()
         var game by mutableStateOf(before)
         var taps = 0
-        show { RaidScreen(game, onGoIn = {}, onChoose = { taps++ }, onNewRun = {}, onOpenLog = { taps++ }) }
+        show { RaidScreen(game, onGoIn = {}, onChoose = { taps++ }, onNewRun = {}, onOpenMore = { taps++ }) }
         swap { game = after }
         compose.mainClock.advanceTimeBy(100)
-        val log = compose.onNodeWithText("Log")
-        log.performTouchInput { click() }
+        val more = compose.onNodeWithText("More")
+        more.performTouchInput { click() }
         compose.mainClock.advanceTimeBy(64)
         assertEquals(0, taps)
         assertNull(differenceBetween(still, screen()))
-        log.performTouchInput { click() }
+        more.performTouchInput { click() }
         compose.mainClock.advanceTimeBy(64)
         assertEquals(1, taps)
     }
@@ -320,9 +323,11 @@ open class ScreensTest {
         scale.invoke(null, 0f)
         try {
             var game by mutableStateOf(before)
-            show { Raid(game) }
+            val speaker = Listener()
+            show { Raid(game, speaker) }
             swap { game = after }
             assertNull(differenceBetween(still, screen()))
+            assertEquals(1, speaker.heard.size)
             // Nothing shakes, not even the phone.
             swap { game = hurt.first }
             swap { game = hurt.second }
@@ -332,8 +337,60 @@ open class ScreensTest {
         }
     }
 
+    /** Writes down what is played and when, on the clock of the pictures. */
+    private inner class Listener : Speaker {
+        val heard = mutableListOf<Pair<Cue, Long>>()
+        var hushed = 0
+
+        override fun play(cue: Cue) {
+            heard += cue to compose.mainClock.currentTime
+        }
+
+        override fun hush() {
+            hushed++
+        }
+    }
+
+    @Test
+    fun `every sound starts with its picture, and skipping stops the rest`() {
+        val (before, after) = hurt
+        val cues = soundsOf(after.motion!!, after.view.noiseMarks)
+        val speaker = Listener()
+        var game by mutableStateOf(before)
+        show { Raid(game, speaker) }
+        val start = compose.mainClock.currentTime
+        swap { game = after }
+        compose.mainClock.advanceTimeBy(5_000)
+        assertEquals(cues, speaker.heard.map { it.first })
+        // The first frames go to starting, so the times are counted from the first sound.
+        val first = speaker.heard.first().second - cues.first().at
+        assertTrue(first - start < 100)
+        for ((cue, at) in speaker.heard) assertTrue("$cue came at ${at - first}", at - first - cue.at in -50..50)
+        assertEquals(0, speaker.hushed)
+
+        swap { game = before }
+        speaker.heard.clear()
+        swap { game = after }
+        compose.onRoot().performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(5_000)
+        assertEquals(1, speaker.hushed)
+        assertTrue(speaker.heard.size < cues.size)
+    }
+
+    @Test
+    fun `the switch for sound is remembered`() {
+        val app = compose.activity.application
+        val speaker = PhoneSpeaker(app)
+        assertTrue(speaker.on)
+        speaker.turn(false)
+        assertFalse(PhoneSpeaker(app).on)
+        speaker.play(Cue(0, Moment.STEP))
+        speaker.turn(true)
+        assertTrue(PhoneSpeaker(app).on)
+    }
+
     @Composable
-    private fun Raid(game: RaidGame) = RaidScreen(game, onGoIn = {}, onChoose = {}, onNewRun = {}, onOpenLog = {})
+    private fun Raid(game: RaidGame, speaker: Speaker = Silence) = RaidScreen(game, onGoIn = {}, onChoose = {}, onNewRun = {}, onOpenMore = {}, speaker)
 
     /** Every moment of one run that is played by tapping any button. The same seed always gives the same run. */
     private fun play(seed: Long, drops: Boolean = true): Sequence<RaidGame> {

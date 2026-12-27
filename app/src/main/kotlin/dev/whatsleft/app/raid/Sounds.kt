@@ -1,0 +1,136 @@
+package dev.whatsleft.app.raid
+
+import dev.whatsleft.model.DoorState
+import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.GameEvent
+import kotlin.random.Random
+
+/** Everything that has a sound. [id] starts the names of its files, and [volume] is its place in the mix. */
+enum class Moment(val id: String, val volume: Float) {
+    STEP("step", 0.4f),
+    SNEAK("soft", 0.35f),
+    SEARCH("rustle", 0.55f),
+    BREAK("slam", 1f),
+    GLASS("glass", 0.9f),
+    UNLOCK("key", 0.5f),
+    GROAN("groan", 0.7f),
+    DRAG("scrape", 0.45f),
+    HIT("thump", 0.85f),
+    MISS("whoosh", 0.4f),
+    SHOVE("shove", 0.65f),
+    KILL("down", 0.7f),
+    HURT("hurt", 0.85f),
+    DANGER("drum", 0.9f),
+    FIND("loot", 0.45f),
+    SHOT("gun", 1f),
+    WEAK("heart", 0.8f),
+    ESCAPE("air", 0.7f),
+    DEATH("out", 0.85f),
+}
+
+/** [moment] is heard at [at]. [far] is behind a wall. [level] is 1, 2 or 3 for noise that passes a mark, and picks the drum. */
+data class Cue(val at: Int, val moment: Moment, val far: Boolean = false, val level: Int = 0)
+
+/** The same sound this close together is heard once. A crowd is not louder than one of them. */
+private const val TOGETHER = 100
+
+/** What there is to hear in a motion, in order. It comes from what the player sees move, so it never tells more. */
+fun soundsOf(motion: Motion, marks: List<NoiseMark>): List<Cue> {
+    val cues = buildList {
+        if (motion.action is GameAction.Search || motion.action is GameAction.Craft || motion.action is GameAction.TakeDownBoards) {
+            for (stroke in motion.strokes) add(Cue(stroke.start, Moment.SEARCH))
+        }
+        for (leg in motion.survivor.filter { leg -> leg.length >= Ms.SNEAK }) {
+            if (leg.length < Ms.WALK) add(Cue(leg.start, Moment.SNEAK)) else for (step in 0..2) add(Cue(leg.start + leg.length * step / 3, Moment.STEP))
+        }
+        for (beat in motion.beats) for (moment in momentsOf(beat, motion)) {
+            val passed = (beat.event as? GameEvent.NoiseThresholdCrossed)?.let { event -> marks.count { it.at <= event.threshold } } ?: 0
+            add(Cue(beat.at, moment, beat.far || beat.event is GameEvent.BoardsStruck && moment == Moment.BREAK && beat.event.left > 0, passed))
+        }
+        motion.weakens?.let { add(Cue(it, Moment.WEAK)) }
+    }
+    // The nearest and the loudest one stays.
+    val kept = mutableListOf<Cue>()
+    for (cue in cues.sortedWith(compareBy({ it.far }, { -it.level }))) {
+        if (kept.none { it.moment == cue.moment && it.at - cue.at in -TOGETHER..TOGETHER }) kept += cue
+    }
+    return kept.sortedBy { it.at }
+}
+
+private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val event = beat.event) {
+    is GameEvent.OddsRolled -> when (event.action) {
+        is GameAction.Shoot -> listOf(Moment.SHOT)
+        is GameAction.Strike -> listOf(if (event.success) Moment.HIT else Moment.MISS)
+        is GameAction.Shove -> listOf(if (event.success) Moment.SHOVE else Moment.MISS)
+        is GameAction.SlipPast -> listOfNotNull(Moment.MISS.takeIf { !event.success })
+        else -> emptyList()
+    }
+    is GameEvent.DoorChanged -> listOfNotNull(
+        when {
+            event.to == DoorState.BROKEN -> Moment.BREAK
+            motion.action is GameAction.UnlockDoor && beat.turn == null -> Moment.UNLOCK
+            else -> null
+        },
+    )
+    is GameEvent.BoardsStruck -> listOf(Moment.BREAK)
+    is GameEvent.WindowBroken -> listOf(Moment.GLASS)
+    is GameEvent.EnemyAppeared -> listOf(Moment.GROAN)
+    is GameEvent.EnemyWoke -> listOf(Moment.GROAN)
+    is GameEvent.EnemyMoved -> if (beat.far) listOf(Moment.DRAG) else listOf(Moment.DRAG, Moment.GROAN)
+    is GameEvent.EnemyDied -> listOf(Moment.KILL)
+    is GameEvent.SurvivorHurt -> listOf(Moment.HURT)
+    is GameEvent.SurvivorDied -> listOf(Moment.DEATH)
+    is GameEvent.SurvivorLeft -> listOf(Moment.ESCAPE)
+    is GameEvent.NoiseThresholdCrossed -> listOf(Moment.DANGER)
+    is GameEvent.ItemFound, is GameEvent.ItemTaken, is GameEvent.ItemUsed, is GameEvent.ItemHeld, is GameEvent.ItemWorn -> listOf(Moment.FIND)
+    else -> emptyList()
+}
+
+/** One file to play, with a little change so that it never sounds quite the same. [rate] is speed and pitch together. */
+data class Take(val file: String, val volume: Float, val rate: Float)
+
+private const val VARY_PITCH = 0.05f
+private const val VARY_VOLUME = 0.12f
+
+/** How loud something behind a wall is. Its file is muffled already. */
+private const val THROUGH_A_WALL = 0.45f
+
+/**
+ * Picks a version of a sound from [files], called moment-set-take.ogg. The game never sees [random], so a sound
+ * can't change what happens.
+ */
+class Shuffle(files: List<String>, private val random: Random) {
+    private val last = mutableMapOf<Moment, String>()
+    private val versions = files.groupBy { it.substringBefore('-') }
+
+    fun pick(cue: Cue): Take? {
+        val all = versions[cue.moment.id].orEmpty()
+        val muffled = all.filter { it.endsWith(FAR) }
+        val near = all - muffled.toSet()
+        val fitting = if (cue.far && muffled.isNotEmpty()) muffled else near
+        val wanted = if (cue.moment == Moment.DANGER) fitting.filter { it.removeSuffix(OGG).endsWith("-${cue.level}") } else fitting
+        val file = wanted.filter { it != last[cue.moment] }.ifEmpty { wanted }.randomOrNull(random) ?: return null
+        last[cue.moment] = file
+        fun vary(by: Float) = 1 + by * (random.nextFloat() * 2 - 1)
+        val volume = cue.moment.volume * (if (cue.far) THROUGH_A_WALL else 1f) * vary(VARY_VOLUME)
+        return Take(file, volume.coerceAtMost(1f), vary(VARY_PITCH))
+    }
+
+    private companion object {
+        const val OGG = ".ogg"
+        const val FAR = "-far.ogg"
+    }
+}
+
+/** Where sounds come out. */
+interface Speaker {
+    fun play(cue: Cue)
+
+    /** Everything that is still heard stops. */
+    fun hush()
+}
+
+object Silence : Speaker {
+    override fun play(cue: Cue) = Unit
+    override fun hush() = Unit
+}

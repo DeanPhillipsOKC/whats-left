@@ -19,6 +19,8 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
     private val content = loadContent()
     private val log = RaidLog(File(app.filesDir, "raids.txt"))
 
+    val speaker = PhoneSpeaker(app)
+
     var game by mutableStateOf(newGame())
         private set
 
@@ -40,6 +42,11 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Every run that ended on this phone, oldest first. */
     fun pastRuns(): List<String> = log.read()
+
+    /** Where every sound in the app is from, and under which license. */
+    fun soundLicenses(): List<String> = getApplication<Application>().assets.open("licenses/sounds.txt").bufferedReader().use { it.readLines() }
+
+    override fun onCleared() = speaker.release()
 
     // Only the seed comes from outside. Everything after it is repeatable.
     private fun newGame() = RaidGame.start(content, seed = Random.nextLong())

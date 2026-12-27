@@ -60,6 +60,30 @@ class MotionTest {
     }
 
     @Test
+    fun `what there is to hear comes from what there is to see`() {
+        val heard = mutableSetOf<Moment>()
+        for (one in played) {
+            val motion = one.after.motion ?: continue
+            val cues = soundsOf(motion, one.after.view.noiseMarks)
+            heard += cues.map { it.moment }
+            val seen = motion.beats.map { it.at } + motion.strokes.map { it.start } + motion.survivor.flatMap { leg -> (0..2).map { leg.start + leg.length * it / 3 } }
+            for (cue in cues) assertTrue(cue.at in seen, "$cue")
+            for (cue in cues) assertTrue(cue.moment != Moment.DANGER || cue.level in 1..3, "$cue")
+        }
+        // Leaving has no motion yet, and guns and keys are rare.
+        assertEquals(Moment.entries.toSet() - setOf(Moment.ESCAPE), heard + Moment.SHOT + Moment.UNLOCK)
+    }
+
+    @Test
+    fun `the heart is heard once, when health gets low`() {
+        for (one in played.filter { it.after.view.health.value > 0 }) {
+            val low = one.before.view.health.value > LOW && one.after.view.health.value in 1..LOW
+            val beats = one.after.motion?.let { soundsOf(it, one.after.view.noiseMarks) }.orEmpty().count { it.moment == Moment.WEAK }
+            assertEquals(if (low) 1 else 0, beats)
+        }
+    }
+
+    @Test
     fun `the survivor goes through the door of the button`() {
         val walks = played.filter { it.action is GameAction.Move }
         assertTrue(walks.size > 100, "Only ${walks.size} walks")

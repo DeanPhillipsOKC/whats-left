@@ -255,6 +255,7 @@ flowchart TD
 | AI build tools | `com.google.mlkit:genai-schema-compiler:1.0.0` and KSP 2.3.16 | Structured output needs them to turn Kotlin types into a reply format |
 | AI in the probe | `com.anthropic:anthropic-java:3.24.0`, in `:tools:probe` only | The Haiku speed test, which runs only when Dean taps it (ADR 0028) |
 | Android version | Minimum API 36 | One target phone; lower it only for a store release |
+| Sound | Android `SoundPool`, with files in the app | Short sounds that start at once, with no library to add |
 | Letters | Newsreader, under the SIL Open Font License, in the app | The font of the Wash study, and it works offline |
 | Screen pictures | Robolectric 4.18, in tests only | Draws the real screens without a phone, so agents can see them |
 | Wiring | Constructors, by hand, in `:app` | Nothing hidden for an agent to trace |

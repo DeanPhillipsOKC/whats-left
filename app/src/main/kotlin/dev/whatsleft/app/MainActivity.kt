@@ -2,6 +2,7 @@ package dev.whatsleft.app
 
 import android.content.Intent
 import android.graphics.Color
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -14,7 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import dev.whatsleft.app.raid.LogScreen
+import dev.whatsleft.app.raid.AboutScreen
+import dev.whatsleft.app.raid.MoreScreen
 import dev.whatsleft.app.raid.RaidScreen
 import dev.whatsleft.app.raid.RaidViewModel
 
@@ -29,16 +31,27 @@ class MainActivity : ComponentActivity() {
         // The clock and battery are dark on light paper, and light at night.
         val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         setContent {
-            var logOpen by rememberSaveable { mutableStateOf(false) }
-            if (logOpen) {
+            var moreOpen by rememberSaveable { mutableStateOf(false) }
+            var aboutOpen by rememberSaveable { mutableStateOf(false) }
+            if (aboutOpen) {
+                BackHandler { aboutOpen = false }
+                AboutScreen(remember { raid.soundLicenses() }, onClose = { aboutOpen = false })
+            } else if (moreOpen) {
                 val runs = remember { raid.pastRuns() }
-                BackHandler { logOpen = false }
-                LogScreen(runs, onShare = { share(runs) }, onClose = { logOpen = false })
+                val speaker = raid.speaker
+                BackHandler { moreOpen = false }
+                MoreScreen(runs, speaker.on, speaker::turn, onAbout = { aboutOpen = true }, onShare = { share(runs) }, onClose = { moreOpen = false })
             } else {
-                RaidScreen(raid.game, raid::goIn, raid::choose, raid::newRun, onOpenLog = { logOpen = true })
+                RaidScreen(raid.game, raid::goIn, raid::choose, raid::newRun, onOpenMore = { moreOpen = true }, raid.speaker)
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        raid.speaker.hush()
     }
 
     /** Nothing leaves the phone unless Dean picks where to send it. */
