@@ -53,14 +53,13 @@ class RaidGameTest {
         val ends = (1L..1_000L).map { seed ->
             val game = playToTheEnd(seed)
             assertTrue(game.view.choices().isEmpty())
-            game.summary!!.title.substringBefore(" in the ").substringBefore(" after ")
+            game.summary!!.title.substringBefore(" in the ")
         }
-        assertEquals(setOf("You died", "You starved"), ends.toSet())
+        assertEquals(setOf("You died"), ends.toSet())
     }
 
     @Test
     fun `a run is logged once it ends, with what happened in all of it`() {
-        val endings = mutableSetOf<String>()
         for (seed in 1L..1_000L) {
             val buildings = mutableListOf(RaidGame.start(content, seed).view.building)
             var damage = 0
@@ -73,17 +72,11 @@ class RaidGameTest {
                     ?.groupValues?.get(1)?.toInt() ?: 0
             }
             val record = checkNotNull(end.record)
-            val ending = when {
-                end.view.status == RaidStatus.DIED -> "died in the "
-                else -> "starved after building ${buildings.size} · score ${end.score} · ${turns(end.view.turn)} · "
-            }
-            assertTrue(record.startsWith("${buildings.joinToString()} · $ending"), record)
-            if (end.view.status == RaidStatus.DIED) assertContains(record, ", building ${buildings.size} · score ${end.score} · ")
+            assertTrue(record.startsWith("${buildings.joinToString()} · died in the "), record)
+            assertContains(record, ", building ${buildings.size} · score ${end.score} · ")
             assertContains(record, " · peak noise $peak · damage $damage · found ")
             assertTrue(record.endsWith(" · seed $seed"), record)
-            endings += ending.substringBefore(" ")
         }
-        assertEquals(setOf("died", "starved"), endings)
     }
 
     @Test
@@ -93,18 +86,19 @@ class RaidGameTest {
         val over = state.copy(
             turn = 41,
             survivor = state.survivor.copy(pack = listOf(bandages)),
-            raid = state.run.ahead.first().copy(status = RaidStatus.STARVED),
+            raid = state.run.ahead.first().copy(status = RaidStatus.DIED),
             run = state.run.copy(behind = listOf(state.raid.building.type), score = 2),
         )
         fun found(item: String, count: Int) =
             Step(state, listOf(GameEvent.ItemFound(RoomId(0), ItemStack(ItemTypeId("item.$item"), count))))
-        val tally = Tally().after(state, found("bandage", 1)).after(state, found("jerky", 1)).after(state, found("bandage", 2))
+        val tally = Tally().after(state, found("bandage", 1)).after(state, found("jerky", 1)).after(state, found("bandage", 2)).copy(lastHitBy = "runner")
+        val room = content.rooms.getValue(over.raid.building.rooms.first { it.id == over.raid.room }.type).name
         val summary = summaryOf(over, tally, best = 1, content)
         val names = listOf(state.raid, state.run.ahead.first()).joinToString { content.buildings.getValue(it.building.type).name }
-        assertEquals("You starved after building 2.", summary.title)
-        assertEquals(listOf(2, "Your best yet", null), listOf(summary.score, summary.best, summary.killer))
+        assertEquals("You died in the $room, in building 2.", summary.title)
+        assertEquals(listOf(2, "Your best yet", "A runner got you."), listOf(summary.score, summary.best, summary.killer))
         assertEquals(listOf("Bandage ×3" to 3), summary.carried.map { it.name to it.count })
-        assertEquals("$names · starved after building 2 · score 2 · 41 turns · peak noise 0 · damage 0 · found Bandage ×3, Jerky · still had Bandage ×3", summary.record)
+        assertEquals("$names · died in the $room to a runner, building 2 · score 2 · 41 turns · peak noise 0 · damage 0 · found Bandage ×3, Jerky · still had Bandage ×3", summary.record)
     }
 
     @Test
@@ -481,7 +475,7 @@ class RaidGameTest {
             assertEquals(now.view.noise.value, deed.noiseAfter)
             val passed = now.motion!!.beats.filter { it.event is GameEvent.NoiseThresholdCrossed }
             if (passed.isNotEmpty()) warned++
-            val words = listOf("akes sleepers", "raws a group", "raws a swarm")
+            val words = listOf("akes sleepers", "raws a runner", "raws a group", "raws a swarm")
             assertEquals(passed.isNotEmpty(), words.any { it in deed.line }, "$deed")
         }
         assertTrue(warned > 5)

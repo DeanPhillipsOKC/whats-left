@@ -31,6 +31,9 @@ enum class Moment(val id: String, val volume: Float) {
 /** [moment] is heard at [at]. [far] is behind a wall. [level] is 1, 2 or 3 for noise that passes a mark, and picks the drum. */
 data class Cue(val at: Int, val moment: Moment, val far: Boolean = false, val level: Int = 0)
 
+/** One for each of the highest marks. Any mark below those shares the softest. */
+private const val DRUMS = 3
+
 /** The same sound this close together is heard once. A crowd is not louder than one of them. */
 private const val TOGETHER = 100
 
@@ -44,7 +47,7 @@ fun soundsOf(motion: Motion, marks: List<NoiseMark>): List<Cue> {
             if (leg.length < Ms.WALK) add(Cue(leg.start, Moment.SNEAK)) else for (step in 0..2) add(Cue(leg.start + leg.length * step / 3, Moment.STEP))
         }
         for (beat in motion.beats) for (moment in momentsOf(beat, motion)) {
-            val passed = (beat.event as? GameEvent.NoiseThresholdCrossed)?.let { event -> marks.count { it.at <= event.threshold } } ?: 0
+            val passed = (beat.event as? GameEvent.NoiseThresholdCrossed)?.let { event -> (DRUMS - marks.count { it.at > event.threshold }).coerceAtLeast(1) } ?: 0
             add(Cue(beat.at, moment, beat.far || beat.event is GameEvent.BoardsStruck && moment == Moment.BREAK && beat.event.left > 0, passed))
         }
         motion.weakens?.let { add(Cue(it, Moment.WEAK)) }

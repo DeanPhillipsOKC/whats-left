@@ -397,7 +397,7 @@ class ScreensTest {
 
     @Test
     fun runOver() {
-        val game = firstMoment { it.summary != null && it.view.status == RaidStatus.STARVED && it.score >= 2 }
+        val game = firstMoment { it.summary != null && it.score >= 2 }
         picture("run-over") { Raid(game) }
     }
 

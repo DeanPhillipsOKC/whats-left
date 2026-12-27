@@ -17,7 +17,7 @@ data class GameState(
         get() = raid.status == RaidStatus.LEFT
 
     /** The survivor is dead, and nothing more can happen. */
-    val isOver: Boolean get() = raid.status == RaidStatus.DIED || raid.status == RaidStatus.STARVED
+    val isOver: Boolean get() = raid.status == RaidStatus.DIED
 }
 
 /** The other buildings of the run that [GameState.raid] is part of. It goes on until the survivor dies. */
@@ -109,6 +109,9 @@ enum class ArrivalKind {
     /** One of the dead, drawn by time and not by noise. */
     @SerialName("wanderer") WANDERER,
 
+    /** One runner, drawn by noise that is not enough for a group. */
+    @SerialName("runner") RUNNER,
+
     /** Comes to every exit at once. */
     @SerialName("swarm") SWARM,
 }
@@ -118,9 +121,6 @@ enum class RaidStatus {
     @SerialName("active") ACTIVE,
     @SerialName("left") LEFT,
     @SerialName("died") DIED,
-
-    /** Got out alive, and died of hunger on the way to the next building. */
-    @SerialName("starved") STARVED,
 }
 
 @Serializable

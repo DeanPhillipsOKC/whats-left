@@ -9,7 +9,6 @@ import dev.whatsleft.engine.Step
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
-import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
@@ -138,7 +137,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 val room = after.building.rooms.first { it.id == event.room }.type
                 "Nails crash down in the ${content.rooms.getValue(room).name.lowercase()}."
             }
-            is GameEvent.SurvivorWentHungry -> if (after.status == RaidStatus.STARVED) "Hunger was stronger than you." else "You came here hungry, and it cost you ${event.damage} health."
+            is GameEvent.SurvivorWentHungry -> "You came here hungry${if (event.damage > 0) ", and it cost you ${event.damage} health" else ""}."
             // The first of them speaks for all.
             is GameEvent.SneakedUpOn -> when {
                 event != step.events.first { it is GameEvent.SneakedUpOn } -> null
@@ -166,6 +165,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 if (event.threshold == content.rules.noise.wakeSleepers.at) "Loud enough to wake any sleepers nearby." else null
             is GameEvent.ArrivalExpected -> when (event.arrival.kind) {
                 ArrivalKind.GROUP -> "Something outside heard that."
+                ArrivalKind.RUNNER -> "A runner outside heard that."
                 ArrivalKind.WANDERER -> "One of the dead has found this place."
                 ArrivalKind.SWARM -> swarmNews
             }

@@ -20,18 +20,18 @@ internal fun Draft.arrive(arrival: Arrival, rules: Rules, random: RandomStream) 
     record(GameEvent.ArrivalReached(arrival))
     val count = when (arrival.kind) {
         ArrivalKind.GROUP -> rules.noise.drawGroup.size
-        ArrivalKind.WANDERER -> 1
+        ArrivalKind.WANDERER, ArrivalKind.RUNNER -> 1
         ArrivalKind.SWARM -> rules.noise.swarm.comeInPerExit
     }
-    repeat(count) { comeIn(arrival.at, rules, random) }
+    repeat(count) { comeIn(arrival.at, rules, random, certainly = EnemyKind.RUNNER.takeIf { arrival.kind == ArrivalKind.RUNNER }) }
 }
 
-/** One of the dead comes in from the street, through a shut door or window if it has to. */
-internal fun Draft.comeIn(exit: PassageId, rules: Rules, random: RandomStream) {
+/** One of the dead comes in from the street, through a shut door or window if it has to. Its kind is a matter of chance unless it is [certainly] one. */
+internal fun Draft.comeIn(exit: PassageId, rules: Rules, random: RandomStream, certainly: EnemyKind? = null) {
     if (!raid.passage(exit).isOpen()) breakOpen(exit)
     val runner = rules.enemies.runner
-    val runs = raid.noise >= runner.appearsAtNoise && random.nextInt(100) < runner.percentOfArrivals
-    val kind = if (runs) EnemyKind.RUNNER else EnemyKind.SHAMBLER
+    val runs = certainly == null && raid.noise >= runner.appearsAtNoise && random.nextInt(100) < runner.percentOfArrivals
+    val kind = certainly ?: if (runs) EnemyKind.RUNNER else EnemyKind.SHAMBLER
     val id = raid.nextEnemy
     val room = raid.passage(exit).from
     val stats = rules.enemies.of(kind)

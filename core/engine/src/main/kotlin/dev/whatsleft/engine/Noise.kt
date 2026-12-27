@@ -53,7 +53,7 @@ internal fun noiseAhead(state: GameState, cost: ActionCost, rules: NoiseRules): 
     val lures = state.raid.lures.filter { it.from in state.turn + 1..state.turn + cost.turns }.sortedBy { it.from }
     val levels = lures.runningFold(state.raid.noise) { noise, lure -> (noise + lure.noise).coerceAtMost(rules.max) }
     val to = rules.after(levels.last(), state.turn, cost)
-    val marks = listOf(rules.wakeSleepers.at, rules.drawGroup.at, rules.swarm.at)
+    val marks = listOf(rules.wakeSleepers.at, rules.drawRunner.at, rules.drawGroup.at, rules.swarm.at)
     val passed = (levels + to).zipWithNext().flatMap { (from, next) -> marks.filter { it in from + 1..next } }
     return NoiseAhead(to, passed.maxOrNull())
 }
@@ -80,6 +80,9 @@ private fun Draft.changeNoise(to: Int, source: RoomId, rules: NoiseRules) {
     val exits = raid.building.passages.filter { it.to == null }
     if (crossed(rules.wakeSleepers.at)) {
         wakeSleepers { enemy -> distances[enemy.room].let { it != null && it <= rules.wakeSleepers.withinRooms } }
+    }
+    if (crossed(rules.drawRunner.at)) {
+        raid.nearestExit(source)?.let { expect(Arrival(ArrivalKind.RUNNER, it.id, state.turn + rules.drawRunner.arrivesInTurns)) }
     }
     if (crossed(rules.drawGroup.at)) {
         raid.nearestExit(source)?.let { expect(Arrival(ArrivalKind.GROUP, it.id, state.turn + rules.drawGroup.arrivesInTurns)) }

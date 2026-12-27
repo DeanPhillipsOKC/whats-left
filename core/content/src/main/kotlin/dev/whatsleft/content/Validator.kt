@@ -417,7 +417,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
     val percent = 0..100
     val health = 1..100
     // Upper limits that depend on another field stay usable even when that field is itself wrong.
-    val noiseMax = rules.noise.max.coerceIn(3, 1000)
+    val noiseMax = rules.noise.max.coerceIn(4, 1000)
     val staminaMax = rules.survivor.stamina.coerceIn(1, 100)
     val biteSteps = rules.bite.steps.coerceIn(1, 100)
     val hordeMax = rules.horde.maxLevel.coerceIn(1, 100)
@@ -440,23 +440,27 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         }
         range("mealHealth", run.mealHealth, 0..rules.survivor.health.coerceIn(1, 100))
         range("mealStamina", run.mealStamina, 0..staminaMax)
-        // Without this, walking in and out of front doors would go on for ever.
         range("hungryDamage", run.hungryDamage, 1..rules.survivor.health.coerceIn(1, 100))
     }
     at("noise") {
         val noise = rules.noise
-        range("max", noise.max, 3..1000)
+        range("max", noise.max, 4..1000)
         range("fallsBy", noise.fallsBy, 0..noiseMax)
         range("fallsEveryTurns", noise.fallsEveryTurns, turns)
         // Each threshold sits above the one before it, and all of them can be reached.
-        val wakeAt = noise.wakeSleepers.at.coerceIn(1, noiseMax - 2)
-        val groupAt = noise.drawGroup.at.coerceIn(wakeAt + 1, noiseMax - 1)
+        val wakeAt = noise.wakeSleepers.at.coerceIn(1, noiseMax - 3)
+        val runnerAt = noise.drawRunner.at.coerceIn(wakeAt + 1, noiseMax - 2)
+        val groupAt = noise.drawGroup.at.coerceIn(runnerAt + 1, noiseMax - 1)
         at("wakeSleepers") {
-            range("at", noise.wakeSleepers.at, 1..noiseMax - 2)
+            range("at", noise.wakeSleepers.at, 1..noiseMax - 3)
             range("withinRooms", noise.wakeSleepers.withinRooms, 0..20)
         }
+        at("drawRunner") {
+            range("at", noise.drawRunner.at, wakeAt + 1..noiseMax - 2)
+            range("arrivesInTurns", noise.drawRunner.arrivesInTurns, turns)
+        }
         at("drawGroup") {
-            range("at", noise.drawGroup.at, wakeAt + 1..noiseMax - 1)
+            range("at", noise.drawGroup.at, runnerAt + 1..noiseMax - 1)
             range("arrivesInTurns", noise.drawGroup.arrivesInTurns, turns)
             range("size", noise.drawGroup.size, 1..20)
         }
@@ -491,6 +495,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         search("searchCarefully", actions.searchCarefully)
         search("searchFast", actions.searchFast)
         cost("unlockDoor", actions.unlockDoor)
+        cost("pickLock", actions.pickLock)
         cost("forceDoor", actions.forceDoor)
         cost("breakWindow", actions.breakWindow)
         cost("shove", actions.shove)

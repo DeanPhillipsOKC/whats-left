@@ -1,13 +1,16 @@
 package dev.whatsleft.simulator
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Product
 import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.Door
+import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
@@ -117,12 +120,14 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
         it.count * if (content.items.getValue(it.item).heavy) content.rules.pack.heavyItemSlots else 1
     } >= view.limits.packSlots
 
+    private fun View.has(item: ItemTypeId, count: Int) = survivor.pack.any { it.item == item && it.count >= count }
+
     private fun hasFood(view: View): Boolean = view.survivor.pack.any { ItemTag.FOOD in content.items.getValue(it.item).tags }
 
-    /** A full pack with no food in it means going hungry, so whatever is worth the least is left here. */
+    /** A full pack with no food in it means going hungry, so whatever is worth the least is left here. Nothing in use goes, but a spare one does. */
     private fun makeRoom(view: View): GameAction? {
         if (!isFull(view) || hasFood(view)) return null
-        return view.legal.filterIsInstance<GameAction.DropItem>().filter { it.item != view.survivor.inHand && it.item !in view.survivor.worn }
+        return view.legal.filterIsInstance<GameAction.DropItem>().filter { (it.item != view.survivor.inHand && it.item !in view.survivor.worn) || view.has(it.item, 2) }
             .minWithOrNull(compareBy({ content.items.getValue(it.item).let { item -> (item.use?.health ?: 0) + if (content.worksInARaid(item.id)) 1 else 0 } }, { it.item.value }))
     }
 
@@ -204,7 +209,7 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
     }
 
     private fun unlock(view: View, door: Door): GameAction? =
-        GameAction.UnlockDoor(door.id).takeIf { view.survivor.pack.any { it.item == door.key } }
+        GameAction.UnlockDoor(door.id).takeIf { door.state == DoorState.LOCKED && view.survivor.pack.any { it.item == door.key || content.items.getValue(it.item).help == ItemHelp.PICK_LOCK } }
 
     private fun force(view: View, door: Door): GameAction? = GameAction.ForceDoor(door.id).takeIf {
         style.forcesDoors && view.survivor.stamina >= content.rules.staminaCosts.forceDoor

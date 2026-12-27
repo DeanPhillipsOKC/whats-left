@@ -16,9 +16,6 @@ enum class Ending {
     /** Killed by the dead. */
     DIED,
 
-    /** Got out of a building, and had nothing to eat on the way to the next. */
-    STARVED,
-
     /** The run was still going, but nothing was legal. Always a bug in the rules. */
     STUCK,
 
@@ -52,7 +49,7 @@ data class RunResult(
     val raids: List<RaidResult>,
     /** The buildings that counted. */
     val score: Int,
-    /** How many buildings the survivor went on from without a meal, whether or not that killed. */
+    /** How many buildings the survivor went on from without a meal. */
     val wentHungry: Int,
     /** Names of the recipes that could be made at some moment, whether or not they were. */
     val couldMake: Set<String>,
@@ -97,7 +94,6 @@ class Simulator(private val content: GameContent) {
             couldMake += view.legal.filterIsInstance<GameAction.Craft>().map { content.recipes.getValue(it.recipe).name }
             ending = when {
                 state.raid.status == RaidStatus.DIED -> Ending.DIED
-                state.raid.status == RaidStatus.STARVED -> Ending.STARVED
                 view.legal.isEmpty() -> Ending.STUCK
                 actions == MOST_ACTIONS -> Ending.NEVER_ENDED
                 else -> null

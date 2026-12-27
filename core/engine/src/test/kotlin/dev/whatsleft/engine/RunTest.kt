@@ -58,12 +58,13 @@ class RunTest : RaidTest() {
     }
 
     @Test
-    fun `hunger can kill, and then the run is over`() {
-        val starved = between(health = run.hungryDamage).after(goOn).state
-        assertEquals(RaidStatus.STARVED to 0, starved.raid.status to starved.survivor.health)
-        assertEquals(true to false, starved.isOver to starved.isBetweenBuildings)
-        assertEquals(BuildingId(1), starved.raid.building.id)
-        assertEquals(emptyList(), engine.legalActions(starved))
+    fun `hunger stops at 1 health, so a run ends in a room`() {
+        for (health in 1..run.hungryDamage) {
+            val step = between(health = health).after(goOn)
+            assertEquals(1 to BuildingId(2), step.state.survivor.health to step.state.raid.building.id)
+            assertEquals(listOf(GameEvent.SurvivorWentHungry(health - 1)), step.all<GameEvent.SurvivorWentHungry>())
+            assertEquals(RaidStatus.ACTIVE, step.state.raid.status)
+        }
     }
 
     @Test

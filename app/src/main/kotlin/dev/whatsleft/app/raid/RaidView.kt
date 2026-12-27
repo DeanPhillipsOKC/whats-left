@@ -1,6 +1,7 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.ItemType
 import dev.whatsleft.content.Product
@@ -277,6 +278,7 @@ private class RaidViewBuilder(
         noise = Meter(raid.noise, rules.noise.max),
         noiseMarks = listOf(
             NoiseMark(rules.noise.wakeSleepers.at, "wakes sleepers"),
+            NoiseMark(rules.noise.drawRunner.at, "draws a runner"),
             NoiseMark(rules.noise.drawGroup.at, "draws a group"),
             NoiseMark(rules.noise.swarm.at, "swarm"),
         ),
@@ -316,8 +318,8 @@ private class RaidViewBuilder(
             score = state.run.score,
             meal = when {
                 meal != null -> "Eat ${content.items.getValue(meal).name.lowercase()}: ${givesBack(engine.mealHealth(state), run.mealStamina)}"
-                state.survivor.health > run.hungryDamage -> "No food: −${run.hungryDamage} health"
-                else -> "You would starve"
+                state.survivor.health > 1 -> "No food: −${minOf(run.hungryDamage, state.survivor.health - 1)} health"
+                else -> "No food"
             },
             hungry = meal == null,
             lessons = choices.mapNotNull { choice ->
@@ -384,11 +386,15 @@ private class RaidViewBuilder(
         if (coming != null) {
             val time = turns(coming.turn - state.turn)
             val from = raid.building.passages.first { it.id == coming.at }.from
-            val alone = coming.kind == ArrivalKind.WANDERER
+            val alone = when (coming.kind) {
+                ArrivalKind.WANDERER -> "One of the dead"
+                ArrivalKind.RUNNER -> "A runner"
+                else -> null
+            }
             return when {
                 coming.kind == ArrivalKind.SWARM -> "A swarm reaches every exit in $time"
-                alone && from in seen -> "One of the dead reaches the ${nameOf(from)} in $time"
-                alone -> "One of the dead gets in somewhere in $time"
+                alone != null && from in seen -> "$alone reaches the ${nameOf(from)} in $time"
+                alone != null -> "$alone gets in somewhere in $time"
                 from in seen -> "The dead reach the ${nameOf(from)} in $time"
                 else -> "The dead get in somewhere in $time"
             }
@@ -434,7 +440,7 @@ private class RaidViewBuilder(
             lures = raid.lures.filter { it.until > state.turn }.map { rooms.getValue(it.room).area }.distinct(),
             fate = when (raid.status) {
                 RaidStatus.ACTIVE -> Fate.INSIDE
-                RaidStatus.LEFT, RaidStatus.STARVED -> Fate.OUT
+                RaidStatus.LEFT -> Fate.OUT
                 RaidStatus.DIED -> Fate.DEAD
             },
             outfit = state.survivor.worn.firstNotNullOfOrNull { OUTFITS[it.value] } ?: Outfit.COAT,
@@ -563,6 +569,8 @@ private class RaidViewBuilder(
         return when {
             use != null -> givesBack(use.health, use.stamina)
             wear != null -> raises(wear)
+            item.help == ItemHelp.LIGHT -> "Shows who is in the next room"
+            item.help == ItemHelp.PICK_LOCK -> "Opens a lock without its key, in ${turns(rules.actions.pickLock.turns)}"
             item.armor != null -> item.armor!!.let { "Hits do ${it.blocks} less, moving is +${it.moreNoise} noise" }
             item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
             hits != null -> "Strikes: $hits"
@@ -570,7 +578,7 @@ private class RaidViewBuilder(
                 "For the ${content.items.values.filter { it.ammo == item.id }.joinToString { it.name.lowercase() }}"
             ItemTag.KEY in item.tags ->
                 "Opens the ${content.rooms.values.filter { it.key == item.id }.joinToString { it.name.lowercase() }}"
-            else -> content.recipesWith(item).ifEmpty { "Nothing to do with it here yet" }
+            else -> content.recipesWith(item)
         }
     }
 

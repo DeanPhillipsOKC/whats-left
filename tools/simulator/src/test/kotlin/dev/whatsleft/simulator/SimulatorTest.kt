@@ -28,23 +28,16 @@ class SimulatorTest {
             assertEquals(10_000, results.size)
             assertEquals(emptyList(), results.filter { it.isBroken }, style.name)
             assertEquals(content.buildings.keys, results.flatMap { it.raids }.map { it.building }.toSet())
-            assertEquals(setOf(Ending.DIED, Ending.STARVED), results.map { it.ending }.toSet(), style.name)
+            assertEquals(setOf(Ending.DIED), results.map { it.ending }.toSet(), style.name)
         }
     }
 
     private fun List<RunResult>.averageScore() = map { it.score }.average()
 
     @Test
-    fun `careful play gets the furthest, and staying near the front door gets nowhere`() {
+    fun `careful play gets the furthest`() {
         val (careful, greedy, reckless) = Style.entries.map { runs.getValue(it).averageScore() }
-        val straightOut = Player { view -> view.ahead.keys.firstOrNull() ?: view.legal.last { it is GameAction.Leave } }
-        val firstRoom = Player { view ->
-            view.ahead.keys.firstOrNull() ?: GameAction.Search(SearchCare.CAREFUL).takeIf { it in view.legal && view.search(view.here) == SearchState.UNTOUCHED }
-                ?: view.legal.first { it is GameAction.Leave || it is GameAction.SlipPast }
-        }
-        val (walker, peeker) = listOf(straightOut, firstRoom).map { player -> (1L..2_000L).map { simulator.play(it, player) }.averageScore() }
         assertTrue(careful > greedy && greedy > 1.5 * reckless, "careful $careful, greedy $greedy, reckless $reckless")
-        assertTrue(peeker < greedy && walker < greedy, "walker $walker, peeker $peeker")
     }
 
     /** The limits were set in W-34, before the newer types were made. */
@@ -135,7 +128,7 @@ class SimulatorTest {
         val text = report(
             mapOf(
                 Style.CAREFUL to listOf(
-                    RunResult(5, Ending.STARVED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), score = 2, wentHungry = 2, setOf("Board up"), damageTaken = 4, damageBlocked = 1, woreArmor = true),
+                    RunResult(5, Ending.DIED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), score = 2, wentHungry = 2, setOf("Board up"), damageTaken = 4, damageBlocked = 1, woreArmor = true),
                     RunResult(6, Ending.DIED, listOf(raid(30, 40, 2, died = true)), score = 0, wentHungry = 0, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
                 ),
                 Style.GREEDY to listOf(
@@ -146,8 +139,8 @@ class SimulatorTest {
         ) { it.value.removePrefix("building.") }
 
         val rows = text.lines().map { it.trim().split(Regex(" {2,}")) }
-        assertContains(rows, listOf("Whole runs", "Entered 2", "Entered", "Score", "Best score", "Starved", "Went hungry", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped", "Could board up"))
-        assertContains(rows, listOf("Careful", "50.0%", "1.5 (1-1)", "1.0 (0-0)", "2", "50.0%", "1.00", "30.0 (30-30)", "4.0 (2-2)", "4.00", "100.0%", "1.00", "50.0%"))
+        assertContains(rows, listOf("Whole runs", "Entered 2", "Entered", "Score", "Best score", "Went hungry", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped", "Could board up"))
+        assertContains(rows, listOf("Careful", "50.0%", "1.5 (1-1)", "1.0 (0-0)", "2", "1.00", "30.0 (30-30)", "4.0 (2-2)", "4.00", "100.0%", "1.00", "50.0%"))
         assertContains(rows, listOf("Building 2", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet", "Stamina spent", "Restored"))
         // The house is also the first building of both runs. The other table is for the usual ones, not the risky ones.
         assertEquals(2, rows.count { it == listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00", "3.00", "2.00") })

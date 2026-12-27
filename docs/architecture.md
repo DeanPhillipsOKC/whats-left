@@ -71,6 +71,7 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Search carefully | 3 | 2 |
 | Search fast (finds half) | 1 | 8 |
 | Unlock a door with its key | 1 | 1 |
+| Pick a lock with a screwdriver | 3 | 2 |
 | Leave the building | 1 | 3 |
 | Melee strike | 1 | 10 unarmed, 4 to 14 by weapon |
 | Force a door | 1 | 20 |
@@ -87,6 +88,7 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Rig a noise lure | 2 | 2, and 15 when it goes off |
 
 - **At 30:** sleepers within two rooms wake.
+- **At 45:** one runner comes in at the nearest entrance in 5 turns.
 - **At 70:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
 - **Over time:** however quiet it is, one of the dead comes in at the nearest entrance on turn 20 in the building, and then every 10 turns. Each is noticed 5 turns ahead.
 - **At 90:** every exit is contested in 5 turns: one enemy comes in at each, and leaving means slipping past the rest. The building stays swarmed for 3 days.
@@ -97,7 +99,7 @@ Until there is a city, a run is one building after another until the survivor di
 
 - **What carries over:** the pack, what is equipped, health, stamina and stats. Noise starts again at 0, and the turns until one of the dead comes in are counted from the door of each building.
 - **Between buildings:** the survivor picks a usual building or a risky one, which has more of the dead and more to find. This takes no time.
-- **Food:** going on takes a meal, which gives back 3 health and 5 stamina. Going hungry costs 3 health. Every building has at least one meal.
+- **Food:** going on takes a meal, which gives back 3 health and 5 stamina. Going hungry costs up to 3 health, but never the last one, so a run always ends in a room. Every building has at least one meal.
 - **Harder:** every 3 buildings, one more of the dead is inside.
 - **Score:** a building counts once at least 2 of its rooms were searched and the survivor got out.
 - **One seed:** the same seed and the same choices give the same buildings, whatever happens inside them.
@@ -107,7 +109,7 @@ Until there is a city, a run is one building after another until the survivor di
 - **Body:** 10 health and 10 stamina. Shoving and forcing doors cost 2 stamina, sprinting past the dead costs 5, and each strike with a heavy weapon costs 1 or 2. A night at home restores stamina.
 - **Supplies:** 1 food and 1 water each dawn. Missing either cuts maximum stamina by 2 until fixed.
 - **Pack:** 12 slots. Heavy items take 2. What does not fit lies on the floor of the room. Anything can be dropped or picked up, except while an enemy is in the way.
-- **Using items:** during a raid, first aid restores health, and food and drink restore stamina. Each takes turns, and none can be used while an enemy is in the way.
+- **Using items:** during a raid, first aid restores health, and food and drink restore stamina. Each takes turns, and none can be used while an enemy is in the way. A flashlight in the pack shows every room behind an open door.
 - **Stats:** Strength, Aim and Stealth, each 3 at the start. A point of Strength adds 1 damage to strikes, a point of Aim adds 10% to hit with any weapon, and a point of Stealth takes 25% off the noise of every action. Points below 3 do the opposite. All other numbers here are for a survivor with 3 in each.
 - **Equipment:** one weapon is in hand, and only that one counts. Changing it takes a turn, even in a fight. Gear such as work gloves, a headlamp or running shoes raises a stat by 1 once it is worn. Armor takes 1 or 2 off each hit, which still does at least 1, and makes every way of moving louder by 1 or 3. Only one piece of armor is worn at a time. All of it still takes pack slots.
 - **Traits:** two per survivor, drawn from a preset list. There is no experience grind; progress lives in the home and the city.
@@ -152,7 +154,7 @@ Each enemy shows its next move, and each choice shows its odds before you commit
 | --- | --- | --- | --- |
 | Shambler | 3 | 2 | Moves one room every 2 turns |
 | Sleeper | 3 | 2 | A shambler that lies still until noise reaches 30 or its room is searched |
-| Runner | 2 | 2 | Moves every turn; appears only at noise 70 or more |
+| Runner | 2 | 2 | Moves every turn; one comes at noise 45, and others join a group at 70 or more |
 | Former | 5 | 3 | One of your dead survivors, still carrying their pack |
 
 ### Words and clues

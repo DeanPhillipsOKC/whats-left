@@ -7,7 +7,6 @@ import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.NextBuildings
-import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.Survivor
 
 /** What can be learned comes before where to go. */
@@ -21,10 +20,9 @@ internal fun GameContent.mealOf(survivor: Survivor): ItemTypeId? =
 
 internal fun GameContent.mealHealth(survivor: Survivor): Int = rules.run.mealHealth + skill(survivor) { meal }
 
-/** The survivor is carried over, and everything about the last building stays behind. Hunger can kill on the way. */
+/** The survivor is carried over, and everything about the last building stays behind. */
 internal fun Draft.goOn(action: GameAction.GoOn, content: GameContent, buildings: NextBuildings) {
     eat(content)
-    if (state.survivor.health == 0) return changeRaid { it.copy(status = RaidStatus.STARVED) }
     val next = state.run.ahead.first { it.building.id == action.building }.copy(startedAt = state.turn)
     val left = raid.building.type
     changeRaid { next }
@@ -33,11 +31,12 @@ internal fun Draft.goOn(action: GameAction.GoOn, content: GameContent, buildings
     record(GameEvent.BuildingEntered(next.building.id))
 }
 
+/** Hunger weakens, but never kills: a run ends in a room. */
 private fun Draft.eat(content: GameContent) {
     val rules = content.rules.run
     val meal = content.mealOf(state.survivor)
     if (meal == null) {
-        val damage = minOf(rules.hungryDamage, state.survivor.health)
+        val damage = minOf(rules.hungryDamage, state.survivor.health - 1)
         changeSurvivor { it.copy(health = it.health - damage) }
         return record(GameEvent.SurvivorWentHungry(damage))
     }

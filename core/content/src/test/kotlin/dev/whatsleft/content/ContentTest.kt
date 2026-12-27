@@ -50,12 +50,12 @@ class ContentTest {
     }
 
     @Test
-    fun `every item is random loot, a key or made`() {
+    fun `every item is random loot, a key or made, and antibiotics wait for survivors who want them`() {
         val content = loadContent()
         val loot = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
         val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }.toSet()
         val made = content.recipes.values.mapNotNull { (it.makes as? Product.Item)?.item }.toSet()
-        assertEquals(content.items.keys, loot + keys + made)
+        assertEquals(content.items.keys - ItemTypeId("item.antibiotics"), loot + keys + made)
     }
 
     @Test
@@ -139,7 +139,7 @@ class ContentTest {
     @Test
     fun `thresholds must rise`() = assertOnly(
         problemsAfter("rules.json", "\"at\": 70", "\"at\": 30"),
-        "rules.json", "noise.drawGroup.at", "30 is out of range, expected 31 to 99",
+        "rules.json", "noise.drawGroup.at", "30 is out of range, expected 46 to 99",
     )
 
     @Test
@@ -230,8 +230,8 @@ class ContentTest {
             "buildings.json", "[0].entry", "can be empty",
         )
         assertOnly(
-            onlyBuildings(problemsAfter("rooms.json", "item.running_shoes", "item.flashlight")),
-            "buildings.json", "[0].entry", "\"item.flashlight\" does nothing yet",
+            onlyBuildings(problemsAfter("rooms.json", "item.running_shoes", "item.rope")),
+            "buildings.json", "[0].entry", "\"item.rope\" does nothing yet",
         )
         assertOnly(
             problemsAfter("buildings.json", "item.kitchen_knife", "item.pistol"),
@@ -325,6 +325,13 @@ class ContentTest {
         )
         assertEquals(setOf("rules.json", "rooms.json", "recipes.json"), problems.map { it.file }.toSet())
         assertEquals("rules.json: pack.slots: 0 is out of range, expected 1 to 100", problems.first().toString())
+    }
+
+    @Test
+    fun `everything there is to find does something`() {
+        val content = loadContent()
+        val found = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
+        assertEquals(emptyList(), found.filter { !content.worksInARaid(it) })
     }
 
     @Test

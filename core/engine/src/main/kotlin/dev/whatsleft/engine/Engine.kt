@@ -20,19 +20,23 @@ import dev.whatsleft.engine.combat.strike
 import dev.whatsleft.engine.combat.surpriseChance
 import dev.whatsleft.engine.movement.breakWindow
 import dev.whatsleft.engine.movement.forceDoor
+import dev.whatsleft.engine.movement.hasKeyTo
 import dev.whatsleft.engine.movement.leave
+import dev.whatsleft.engine.movement.lightUp
 import dev.whatsleft.engine.movement.move
 import dev.whatsleft.engine.movement.movementActions
 import dev.whatsleft.engine.movement.takeDownBoards
 import dev.whatsleft.engine.movement.unlockDoor
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.Door
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.NextBuildings
 import dev.whatsleft.model.Pace
+import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.SearchCare
@@ -48,7 +52,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         state.isBetweenBuildings -> runActions(state, content)
         state.isOver -> emptyList()
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
-        else -> movementActions(state, content.rules) + searchActions(state) + combatActions(state, content) +
+        else -> movementActions(state, content) + searchActions(state) + combatActions(state, content) +
             itemActions(state, content) + holdActions(state, content) + wearActions(state, content) +
             carryActions(state, content) + craftActions(state, content)
     }
@@ -112,7 +116,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
                 val quicker = if (action.care == SearchCare.CAREFUL) content.skill(survivor) { quickerSearch } else 0
                 costs.of(action.care).let { ActionCost((it.turns - quicker).coerceAtLeast(1), it.noise) }
             }
-            is GameAction.UnlockDoor -> costs.unlockDoor
+            is GameAction.UnlockDoor -> if (hasKey(state, action.door)) costs.unlockDoor else costs.pickLock
             is GameAction.ForceDoor -> costs.forceDoor
             is GameAction.BreakWindow -> costs.breakWindow
             is GameAction.Leave -> costs.leave
@@ -138,6 +142,9 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         val rattle = if (moves) content.armorOf(survivor)?.moreNoise ?: 0 else 0
         return content.quietened(usual.copy(noise = usual.noise + rattle), survivor)
     }
+
+    /** Without it, only something that picks locks opens this [door] quietly. */
+    fun hasKey(state: GameState, door: PassageId): Boolean = state.hasKeyTo(state.raid.passage(door) as Door)
 
     /** What [action] does to the noise, which also falls while the turns pass. */
     fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = noiseAhead(state, cost(state, action), content.rules.noise)
@@ -184,6 +191,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         require(action in legalActions(state)) { "$action is not possible now" }
         val draft = Draft(state)
         draft.perform(action, random)
+        draft.lightUp(content)
         draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state))
         return Step(draft.state, draft.events)
     }

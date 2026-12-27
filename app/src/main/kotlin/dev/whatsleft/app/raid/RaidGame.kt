@@ -6,7 +6,6 @@ import dev.whatsleft.director.BuildingStory
 import dev.whatsleft.director.StoryTeller
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
@@ -71,7 +70,7 @@ class RaidGame private constructor(
         val entered = raid.building.id != state.raid.building.id
         val story = if (entered) StoryTeller(content).tell(raid.building, random.stories) else story
         val moved = entered || raid.room != state.raid.room
-        val firstVisit = entered || step.events.any { it is GameEvent.RoomSeen }
+        val firstVisit = entered || raid.room !in traces.visited
         val active = raid.status == RaidStatus.ACTIVE
         val noticed = if (active && moved) StoryTeller(content).notice(raid, random) else null
         val news = describe(state, step, content) + listOfNotNull(noticed)
@@ -109,7 +108,7 @@ class RaidGame private constructor(
             val story = BuildingStory(door.opening, door.rooms.mapKeys { RoomId(it.key) })
             return RaidGame(
                 content, engine, raidView(door.snapshot.state, engine, content), door.snapshot, story, door.opening, door.news, door.seed, door.tally, door.best,
-                Traces(building.passages.first { it.id == building.frontDoor }.spot), motion = null, door,
+                Traces(building.passages.first { it.id == building.frontDoor }.spot, visited = setOf(door.snapshot.state.raid.room)), motion = null, door,
             )
         }
 

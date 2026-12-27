@@ -116,11 +116,9 @@ internal fun RunOver(summary: RunSummary) = Night {
             if (summary.best.isNotEmpty()) Words(summary.best, size = 17, color = DIM)
         }
     }
-    summary.killer?.let {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Painted(R.drawable.icon_dead, Modifier.size(52.dp))
-            Words(it, size = 19, color = Look.paper)
-        }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Painted(R.drawable.icon_dead, Modifier.size(52.dp))
+        Words(summary.killer, size = 19, color = Look.paper)
     }
     FrontOf(summary.building, 5, Modifier.fillMaxWidth().weight(1f).clip(LARGE))
     for (row in summary.carried.chunked(IN_A_ROW)) {

@@ -68,12 +68,17 @@ data class NoiseRules(
     val fallsBy: Int,
     val fallsEveryTurns: Int,
     val wakeSleepers: WakeSleepers,
+    val drawRunner: DrawRunner,
     val drawGroup: DrawGroup,
     val swarm: Swarm,
 )
 
 @Serializable
 data class WakeSleepers(val at: Int, val withinRooms: Int)
+
+/** One runner reaches the nearest entrance and comes in. */
+@Serializable
+data class DrawRunner(val at: Int, val arrivesInTurns: Int)
 
 /** A group of [size] reaches the nearest entrance and comes in. */
 @Serializable
@@ -99,6 +104,8 @@ data class ActionRules(
     val searchCarefully: SearchCost,
     val searchFast: SearchCost,
     val unlockDoor: ActionCost,
+    /** Without the key, and with something to pick it. */
+    val pickLock: ActionCost,
     val forceDoor: ActionCost,
     val breakWindow: ActionCost,
     val shove: ActionCost,

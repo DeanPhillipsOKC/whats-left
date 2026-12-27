@@ -1,6 +1,7 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Product
 import dev.whatsleft.engine.Engine
@@ -102,6 +103,7 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
 
     private fun markWords(mark: Int) = when (mark) {
         rules.noise.wakeSleepers.at -> "Wakes sleepers"
+        rules.noise.drawRunner.at -> "Draws a runner"
         rules.noise.drawGroup.at -> "Draws a group"
         else -> "Draws a swarm"
     }
@@ -147,10 +149,11 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
         }
         if (way is Door && !open) {
             val locked = way.state == DoorState.LOCKED
-            val hasKey = state.survivor.pack.any { it.item == way.key }
+            val hasKey = engine.hasKey(state, way.id)
+            val picks = state.survivor.pack.map { content.items.getValue(it.item) }.firstOrNull { it.help == ItemHelp.PICK_LOCK }
             return Offer(
                 head, line,
-                deed(GameAction.UnlockDoor(way.id), "Unlock", "Keeps your key", blocked = if (!locked) "It has no lock" else if (hasKey) null else "You have no key"),
+                deed(GameAction.UnlockDoor(way.id), "Unlock", if (hasKey || picks == null) "Keeps your key" else "With the ${picks.name.lowercase()}", blocked = if (!locked) "It has no lock" else if (hasKey || picks != null) null else "You have no key"),
                 deed(GameAction.ForceDoor(way.id), "Force it", "Breaks the door"),
             )
         }

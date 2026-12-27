@@ -1,6 +1,7 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
+import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.*
 import kotlin.random.Random
 import kotlin.test.Test
@@ -64,6 +65,29 @@ class EngineTest : RaidTest() {
         val back = there.state.after(GameAction.Move(hallDoor, Pace.SNEAK))
         assertEquals(RoomId(0), back.state.raid.room)
         assertEquals(emptyList(), back.all<GameEvent.RoomSeen>())
+    }
+
+    @Test
+    fun `a screwdriver opens a lock slowly and almost silently, and a key is still better`() {
+        val unlock = GameAction.UnlockDoor(lockedDoor)
+        val screwdriver = ItemStack(ItemTypeId("item.screwdriver"), 1)
+        val picking = start(room = 1, pack = listOf(screwdriver))
+        assertEquals(rules.actions.pickLock, engine.cost(picking, unlock))
+        assertEquals(listOf(GameEvent.DoorChanged(lockedDoor, DoorState.UNLOCKED)), picking.after(unlock).all<GameEvent.DoorChanged>())
+        assertEquals(rules.actions.unlockDoor, engine.cost(start(room = 1, pack = listOf(screwdriver, ItemStack(officeKey, 1))), unlock))
+    }
+
+    @Test
+    fun `a flashlight shows every room behind an open door, and nothing behind a shut one`() {
+        val pack = listOf(ItemStack(ItemTypeId("item.flashlight"), 1))
+        fun seen(state: GameState) = state.raid.building.rooms.filter { it.seen }.map { it.id.value }
+        val dark = start().after(GameAction.Move(hallDoor, Pace.WALK)).state
+        val lit = start(pack = pack).after(GameAction.Move(hallDoor, Pace.WALK)).state
+        assertEquals(listOf(0, 1), seen(dark))
+        val open = lit.raid.building.passages.filter { it.isOpen() }.mapNotNull { if (it.from.value == 1) it.to else it.from.takeIf { _ -> it.to?.value == 1 } }
+        assertEquals((listOf(0, 1) + open.map { it.value }).distinct().sorted(), seen(lit))
+        assertTrue(2 !in seen(lit))
+        assertTrue(2 in seen(lit.after(GameAction.ForceDoor(lockedDoor)).state))
     }
 
     @Test
@@ -212,6 +236,17 @@ class EngineTest : RaidTest() {
         assertEquals(listOf(30), after.thresholds())
         assertEquals(listOf(EnemyId(1), EnemyId(2)), after.all<GameEvent.EnemyWoke>().map { it.enemy })
         assertEquals(listOf(true, true, false, false), after.state.raid.enemies.map { it.awake })
+    }
+
+    @Test
+    fun `at 45 one runner reaches the nearest entrance in 5 turns`() {
+        val heard = start(room = 1, noise = 30).after(GameAction.ForceDoor(lockedDoor))
+        assertEquals(listOf(45), heard.thresholds())
+        assertEquals(listOf(Arrival(ArrivalKind.RUNNER, frontDoor, turn = 6)), heard.state.raid.arrivals)
+
+        val due = start(room = 1).let { it.copy(raid = it.raid.copy(arrivals = listOf(Arrival(ArrivalKind.RUNNER, frontDoor, turn = 1)))) }
+        val came = due.after(GameAction.Move(PassageId(4), Pace.WALK)).all<GameEvent.EnemyAppeared>()
+        assertEquals(listOf(EnemyKind.RUNNER to RoomId(0)), came.map { it.kind to it.room })
     }
 
     @Test

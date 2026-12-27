@@ -1,5 +1,7 @@
 package dev.whatsleft.engine.movement
 
+import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.Rules
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.combat.isContested
@@ -16,10 +18,14 @@ import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.Window
 
 /** Every way through, or of opening a way through, from the survivor's room. */
-internal fun movementActions(state: GameState, rules: Rules): List<GameAction> {
+internal fun movementActions(state: GameState, content: GameContent): List<GameAction> {
+    val rules = content.rules
+    val picksLocks = content.carriesHelp(state.survivor, ItemHelp.PICK_LOCK)
     val here = state.raid.room
     return state.raid.building.passages.filter { it.from == here || it.to == here }.flatMap { passage ->
         buildList {
@@ -33,8 +39,7 @@ internal fun movementActions(state: GameState, rules: Rules): List<GameAction> {
             when (passage) {
                 is Door -> {
                     if (passage.boards > 0) add(GameAction.TakeDownBoards(passage.id))
-                    val hasKey = state.survivor.pack.any { it.item == passage.key }
-                    if (passage.state == DoorState.LOCKED && hasKey) add(GameAction.UnlockDoor(passage.id))
+                    if (passage.state == DoorState.LOCKED && (picksLocks || state.hasKeyTo(passage))) add(GameAction.UnlockDoor(passage.id))
                     val shut = passage.state == DoorState.LOCKED || passage.state == DoorState.BRACED
                     if (shut && state.survivor.stamina >= rules.staminaCosts.forceDoor) {
                         add(GameAction.ForceDoor(passage.id))
@@ -44,6 +49,25 @@ internal fun movementActions(state: GameState, rules: Rules): List<GameAction> {
             }
         }
     }
+}
+
+internal fun GameState.hasKeyTo(door: Door) = survivor.pack.any { it.item == door.key }
+
+private fun GameContent.carriesHelp(survivor: Survivor, help: ItemHelp) = survivor.pack.any { items.getValue(it.item).help == help }
+
+/** With a light, every room behind an open door or window of this one is seen before anyone goes in. */
+internal fun Draft.lightUp(content: GameContent) {
+    if (raid.status != RaidStatus.ACTIVE || !content.carriesHelp(state.survivor, ItemHelp.LIGHT)) return
+    val here = raid.room
+    for (way in raid.building.passages.filter { it.isOpen() }) {
+        if (way.from == here) way.to?.let { see(it) } else if (way.to == here) see(way.from)
+    }
+}
+
+private fun Draft.see(room: RoomId) {
+    if (raid.room(room).seen) return
+    changeRoom(room) { it.copy(seen = true) }
+    record(GameEvent.RoomSeen(room))
 }
 
 /** Anyone can go through, living or dead. */
@@ -89,10 +113,7 @@ internal fun Draft.goThrough(passage: Passage, rules: Rules) {
     }
     changeRaid { it.copy(room = to) }
     record(GameEvent.SurvivorMoved(from, to, passage.id))
-    if (!raid.room(to).seen) {
-        changeRoom(to) { it.copy(seen = true) }
-        record(GameEvent.RoomSeen(to))
-    }
+    see(to)
     startMovesAfresh(setOf(from, to), rules.enemies)
 }
 

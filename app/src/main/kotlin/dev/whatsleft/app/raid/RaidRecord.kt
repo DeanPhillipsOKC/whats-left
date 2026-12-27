@@ -7,7 +7,6 @@ import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
-import dev.whatsleft.model.RaidStatus
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -45,8 +44,8 @@ data class RunSummary(
     val score: Int,
     /** Next to the best run before it. */
     val best: String,
-    /** Who did it, or null when it was hunger. */
-    val killer: String?,
+    /** Who did it. */
+    val killer: String,
     /** What was in the pack. */
     val carried: List<Carried>,
     /** All that came of it, on one line. */
@@ -57,7 +56,6 @@ data class Carried(val item: ItemTypeId, val name: String, val count: Int)
 
 internal fun summaryOf(state: GameState, tally: Tally, best: Int, content: GameContent): RunSummary {
     val raid = state.raid
-    val died = raid.status == RaidStatus.DIED
     val number = state.run.behind.size + 1
     val score = state.run.score
     val buildings = (state.run.behind + raid.building.type).joinToString { content.buildings.getValue(it).name }
@@ -66,15 +64,15 @@ internal fun summaryOf(state: GameState, tally: Tally, best: Int, content: GameC
     val found = names(tally.found.map { (item, count) -> ItemStack(item, count) })
     val pack = names(state.survivor.pack)
     return RunSummary(
-        title = if (died) "You died in the $room, in building $number." else "You starved after building $number.",
+        title = "You died in the $room, in building $number.",
         building = raid.building.type,
         score = score,
         best = if (score > best) "Your best yet" else if (best > 0) "Your best is $best" else "",
-        killer = if (died) "A ${tally.lastHitBy} got you." else null,
+        killer = "A ${tally.lastHitBy} got you.",
         carried = state.survivor.pack.map { Carried(it.item, content.nameOf(it), it.count) },
         record = listOfNotNull(
             buildings,
-            if (died) "died in the $room to a ${tally.lastHitBy}, building $number" else "starved after building $number",
+            "died in the $room to a ${tally.lastHitBy}, building $number",
             "score $score",
             turns(state.turn),
             "peak noise ${tally.peakNoise}",
@@ -104,6 +102,7 @@ internal class PastRun(line: String) {
 
     private companion object {
         val DIED = Regex("died in the (.+) to an? (.+), building \\d+")
+        /** From before hunger stopped at 1 health. */
         val STARVED = Regex("starved after building \\d+")
         const val SCORE = "score "
         val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)

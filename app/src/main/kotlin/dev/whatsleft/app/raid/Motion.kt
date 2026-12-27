@@ -158,6 +158,8 @@ data class Traces(
     val cameBy: WallSpot? = null,
     /** Everything spilled in this building, oldest first. */
     val stains: List<Stain> = emptyList(),
+    /** Where the survivor has been. A light shows other rooms too. */
+    val visited: Set<RoomId> = emptySet(),
 )
 
 /** Where [enemy] stood on [plan], or the survivor when that is null. [size] is in squares. Each looks different by [seed]. */
@@ -179,7 +181,7 @@ internal fun Traces.after(before: GameState, step: Step, from: PlanView, to: Pla
         }
     }
     val moved = step.events.filterIsInstance<GameEvent.SurvivorMoved>().lastOrNull()
-    return Traces(if (moved == null) cameBy else raid.building.passages.first { it.id == moved.through }.spot, stains + new)
+    return Traces(if (moved == null) cameBy else raid.building.passages.first { it.id == moved.through }.spot, stains + new, visited + raid.room)
 }
 
 /** Null when there is nothing to see. [noise] is what the action itself makes. */

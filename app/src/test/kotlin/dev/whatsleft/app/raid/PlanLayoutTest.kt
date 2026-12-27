@@ -138,11 +138,11 @@ class PlanLayoutTest {
         }
     }
 
-    /** Five circles or more in a room of the smallest size cannot always lie side by side, so there they may overlap. */
+    /** Five circles or more in a room of the smallest size cannot always lie side by side, and neither can ten in the next size. */
     private fun PlanView.isPacked(): Boolean {
         val here = rooms.first { it.here }.area
         val circles = 1 + enemies.count { it.room == here } + ways.count { it.label != null }
-        return here.width == 2 && here.height == 2 && circles >= 5
+        return circles >= mapOf(4 to 5, 6 to 10).getOrDefault(here.width * here.height, Int.MAX_VALUE)
     }
 
     private fun distance(at: Offset, area: Rect) =

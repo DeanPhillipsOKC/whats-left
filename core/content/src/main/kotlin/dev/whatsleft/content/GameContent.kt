@@ -20,7 +20,7 @@ class GameContent internal constructor(
     /** In the order of the file, which the seed picks from. */
     val skills: Map<SkillId, Skill>,
 ) {
-    /** False for what waits on a later rule, such as bites. */
+    /** False for what waits on a later rule. Nothing like that is ever found. */
     fun worksInARaid(item: ItemTypeId): Boolean =
         items.getValue(item).worksOnItsOwn || recipes.values.any { item in it.tools || it.uses.any { part -> part.item == item } }
 }
@@ -114,6 +114,15 @@ data class BuildingChances(
 @Serializable
 data class LootChance(val item: ItemTypeId, val weight: Int)
 
+@Serializable
+enum class ItemHelp {
+    /** Shows every room behind an open door or window of this one. */
+    @SerialName("light") LIGHT,
+
+    /** Opens a lock without its key. */
+    @SerialName("pick_lock") PICK_LOCK,
+}
+
 /** Takes [blocks] off each hit, which still does at least 1, and adds [moreNoise] to every way of moving. */
 @Serializable
 data class Armor(val blocks: Int, val moreNoise: Int)
@@ -134,10 +143,12 @@ data class ItemType(
     val wear: Stats? = null,
     /** Only one piece of armor is worn at a time. */
     val armor: Armor? = null,
+    /** What it does just by being in the pack. */
+    val help: ItemHelp? = null,
 ) {
     /** False for what only does something as part of a recipe, or waits on a later rule. */
     val worksOnItsOwn: Boolean
-        get() = use != null || attack != null || wear != null || armor != null || ItemTag.AMMO in tags || ItemTag.KEY in tags
+        get() = use != null || attack != null || wear != null || armor != null || help != null || ItemTag.AMMO in tags || ItemTag.KEY in tags
 }
 
 /**

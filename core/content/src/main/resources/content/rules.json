@@ -11,6 +11,7 @@
     "fallsBy": 1,
     "fallsEveryTurns": 2,
     "wakeSleepers": { "at": 30, "withinRooms": 2 },
+    "drawRunner": { "at": 45, "arrivesInTurns": 5 },
     "drawGroup": { "at": 70, "arrivesInTurns": 5, "size": 2 },
     "swarm": { "at": 90, "arrivesInTurns": 5, "comeInPerExit": 1, "holdEachExit": 2, "lastsDays": 3 }
   },
@@ -21,6 +22,7 @@
     "searchCarefully": { "turns": 3, "noise": 2, "findsPercent": 100 },
     "searchFast": { "turns": 1, "noise": 8, "findsPercent": 50 },
     "unlockDoor": { "turns": 1, "noise": 1 },
+    "pickLock": { "turns": 3, "noise": 2 },
     "forceDoor": { "turns": 1, "noise": 20 },
     "breakWindow": { "turns": 1, "noise": 25 },
     "shove": { "turns": 1, "noise": 5 },
