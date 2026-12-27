@@ -4,7 +4,7 @@ Four checks, one for each AI idea. None is part of a build, and none spends API 
 
 **How to do one**
 
-1. Start a new chat in the Claude app. Choose Haiku if it is offered, because that is the model the game would use. A bigger model makes the idea look better than it would be.
+1. Start a new chat in the Claude app. Choose Haiku if it is offered, because that is the model the game would use. A bigger model makes the idea look better than it would be. Set effort to Low. The proofs use Haiku with thinking off (ADR 0025), which the app does not offer, and Low is the closest.
 2. Copy the block with the copy button in its corner, paste it and send it.
 3. Judge the reply with the list under the block.
 4. Paste the reply in the chat about the game, with the name of the model and your answers.
