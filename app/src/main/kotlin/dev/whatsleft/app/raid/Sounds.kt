@@ -38,7 +38,7 @@ private const val TOGETHER = 100
 fun soundsOf(motion: Motion, marks: List<NoiseMark>): List<Cue> {
     val cues = buildList {
         if (motion.action is GameAction.Search || motion.action is GameAction.Craft || motion.action is GameAction.TakeDownBoards) {
-            for (stroke in motion.strokes) add(Cue(stroke.start, Moment.SEARCH))
+            for (stroke in motion.strokes) add(Cue(motion.digs.firstOrNull { it.start in stroke.start..stroke.end }?.start ?: stroke.start, Moment.SEARCH))
         }
         for (leg in motion.survivor.filter { leg -> leg.length >= Ms.SNEAK }) {
             if (leg.length < Ms.WALK) add(Cue(leg.start, Moment.SNEAK)) else for (step in 0..2) add(Cue(leg.start + leg.length * step / 3, Moment.STEP))

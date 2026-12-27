@@ -511,8 +511,8 @@ class ScreensTest {
                 screen().save(File(folder, "$name-$moment.png"))
             }
         }
-        look("search", listOf(100, 700, 1100)) { after, motion ->
-            motion.action is GameAction.Search && motion.strokes.size == 3 && motion.dead.isNotEmpty() && motion.beats.any { it.event is GameEvent.ItemFound }
+        look("search", listOf(200, 800, 1250, 1750, 2700)) { _, motion ->
+            motion.digs.size == 3 && motion.loot.size > 1 && motion.beats.any { it.event is GameEvent.ItemFound }
         }
         fun Motion.rolled(success: Boolean, action: (GameAction) -> Boolean) =
             beats.any { beat -> (beat.event as? GameEvent.OddsRolled)?.let { it.success == success && action(it.action) } == true }
@@ -523,7 +523,7 @@ class ScreensTest {
         look("missed", listOf(330, 400, 460)) { _, motion -> motion.action is GameAction.Strike && motion.beats.any { it.event is GameEvent.EnemyMissed } }
         look("shove", listOf(290)) { _, motion -> motion.rolled(true) { it is GameAction.Shove } }
         look("force", listOf(520, 5_000)) { after, motion -> motion.action is GameAction.ForceDoor && after.view.plan.dread == Dread.GROUP }
-        look("loot", listOf(1_650, 1_910)) { _, motion -> motion.loot.size == 1 && motion.action is GameAction.Search && motion.loot.single().at == 3 * Ms.WORK }
+        look("loot", listOf(500, 1_500)) { _, motion -> motion.loot.isNotEmpty() && motion.action is GameAction.Search && motion.digs.isEmpty() }
         look("leave", listOf(250, 480, 5_000)) { after, motion -> after.view.plan.fate == Fate.OUT && motion.action is GameAction.Leave }
         look("die", listOf(800, 1_100, 5_000)) { after, _ -> after.view.plan.fate == Fate.DEAD }
         look("swarm", listOf(5_000)) { after, _ -> after.view.plan.dread == Dread.SWARM && after.view.plan.alarms.isNotEmpty() }

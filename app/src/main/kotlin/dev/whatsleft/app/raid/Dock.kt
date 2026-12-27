@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -291,8 +290,7 @@ private fun Amount(icon: Icon, amount: String) {
 }
 
 /** The lamp's light sweeps over the button while its action is shown, one part for each turn. */
-private fun Modifier.fills(motion: Motion, now: () -> Int) = drawWithContent {
-    drawContent()
+private fun Modifier.fills(motion: Motion, now: () -> Int) = drawBehind {
     val share = if (motion.strokes.isEmpty()) 1f else motion.drawn(now()) / motion.strokes.size
     drawRect(Look.lamp, size = Size(size.width * share, size.height), alpha = 0.45f)
 }

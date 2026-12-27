@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -237,7 +238,8 @@ private class Cast(
         val fallen = stage.night(now)
         scope.survivorFigure(survivor.copy(alpha = survivor.alpha * (1 - fallen)), layout.outfit)
         scope.fallenFigure(survivor.copy(alpha = survivor.alpha * fallen), layout.outfit)
-        if (motion != null && motion.working && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
+        stage.search(now)?.let { (at, passed) -> dig(at, passed) }
+        if (motion != null && motion.working && motion.digs.isEmpty() && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
         if (still) for (letter in layout.letters) badge(letter.label, letter.at, layout.letterRadius, if (chosen == Pick.Way(letter.way)) Look.lamp else Look.paper, Look.ink)
         for ((enemy, pose) in dead) number(enemy, pose)
         stage.slashes(now).forEach(::slash)
@@ -282,6 +284,19 @@ private class Cast(
         val warm = Brush.radialGradient(0f to Color(0x8CFFC45C), 0.5f to Color(0x42F4A03C), 1f to Color(0x00F4963C), center = at, radius = reach)
         drawPath(beams[0], warm, lit, blendMode = BlendMode.Softlight)
         clipPath(seen) { drawPath(beams[0], warm, lit * 0.35f) }
+    }
+
+    /** A ring that fills around what is being searched, and a little dust. */
+    private fun dig(at: Offset, passed: Float) = with(scope) {
+        val radius = layout.square * (0.42f + 0.06f * sin(passed * 4 * PI.toFloat()))
+        val area = Rect(at, radius)
+        drawCircle(Color.Black, radius, at, 0.35f, Stroke(5 * dp))
+        drawArc(FOUND, -90f, 360 * passed, false, area.topLeft, area.size, 0.95f, Stroke(3 * dp, cap = StrokeCap.Round))
+        val hand = Hand(5 + (passed * 9).toInt())
+        repeat(5) {
+            val spot = at + Offset(hand.off(0.45f), hand.off(0.35f)) * layout.square
+            drawCircle(DUST, (1 + hand.share() * 2.2f) * dp, spot, 0.55f)
+        }
     }
 
     /** A dotted line to the chosen way, or a ring around the chosen one of the dead. */
@@ -383,19 +398,20 @@ private class Cast(
         val side = 26 * dp
         val drawn = text.measure(loot.name, nameStyle(18, bold = true))
         val wide = side + 6 * dp + drawn.size.width
-        val from = stage.survivor(AT_REST).at - Offset(0f, (30 + 34 * (up * 2.2f).coerceAtMost(1f)) * dp)
+        val from = stage.source(loot) - Offset(0f, (12 + 40 * (up * 2.2f).coerceAtMost(1f)) * dp)
         val least = wide / 2 + 8 * dp
         // Slow at first, like something that falls.
         val middle = between(from, pack ?: from, away * away).let { it.copy(x = it.x.coerceIn(least, maxOf(size.width - least, least))) }
         val alpha = (up * 5).coerceAtMost(1f) * (1 - (if (pack == null) 1f else 0.5f) * away * away)
         val corner = middle - Offset(wide / 2, side / 2)
         val words = corner + Offset(side + 6 * dp, (side - drawn.size.height) / 2)
-        shape(Hand(4).shake(Rect(corner, Size(wide, side)).inflate(7 * dp).corners(), 1f * dp, 10 * dp, closed = true), inks.floor, 0.9f * alpha)
+        val card = Rect(corner, Size(wide, side)).inflate(7 * dp)
+        drawRoundRect(Look.night, card.topLeft, card.size, CornerRadius(12 * dp), alpha = 0.88f * alpha)
         Art.of(loot.item)?.let { picture ->
             val image = album[picture]
             drawImage(image, dstOffset = IntOffset(corner.x.toInt(), corner.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), alpha = alpha, filterQuality = FilterQuality.High)
         }
-        drawText(drawn, inks.ink, words, alpha, drawStyle = Fill)
+        drawText(drawn, FOUND, words, alpha, drawStyle = Fill)
     }
 
     private fun rise(rising: Rising) = with(scope) {
@@ -410,6 +426,8 @@ private class Cast(
     private companion object {
         /** From this much noise on, the ring is red. */
         const val LOUD = 15
+        val FOUND = Color(0xFFFFD27A)
+        val DUST = Color(0xFFF0E1BE)
 
         /** How far a strong lamp shines, in squares. */
         const val REACH = 5.6f

@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import dev.whatsleft.model.EnemyKind
 import kotlin.math.PI
+import kotlin.math.sin
 
 /** People seen from above, facing right before they are turned. The numbers are in units of a fourteenth of their radius. */
 private const val UNITS = 14f
@@ -33,8 +34,11 @@ enum class Outfit { COAT, JACKET, VEST, BOARDS }
 /** In a coat, with a backpack, and the lamp in the right hand. */
 internal fun DrawScope.survivorFigure(pose: Pose, outfit: Outfit = Outfit.COAT) = figure(pose) {
     val sleeve = if (outfit == Outfit.JACKET) rgb(0x54341F) else SLEEVE
-    arm(-11f, 8f, -15f, 13f, -8f, sleeve, SKIN)
-    arm(11f, 8f, 14f, 14 + pose.reach, 9f, sleeve, SKIN)
+    // Both hands are in it, one after the other.
+    val digs = if (pose.dig > 0f) sin(pose.dig * 22) else 0f
+    val bent = if (pose.dig > 0f) 5f else 0f
+    arm(-11f, 8f, -15f, 13 + bent + digs * 6, -8 + digs * 2, sleeve, SKIN)
+    arm(11f, 8f, 14f, 14 + pose.reach + bent * 0.4f - digs * 4, 9f, sleeve, SKIN)
     oval(-9f, 0f, 7.5f, 9.5f, rgb(0x8A6238))
     for (y in listOf(-3f, 3f)) drawLine(EDGE, Offset(-13f, y), Offset(-5f, y), 1.8f)
     oval(0f, 0f, 8.5f, 14.5f, if (outfit == Outfit.JACKET) rgb(0x6E4528) else COAT)
@@ -50,7 +54,7 @@ internal fun DrawScope.survivorFigure(pose: Pose, outfit: Outfit = Outfit.COAT) 
     }
     oval(1.5f, 0f, 7.5f, 7.5f, HAIR)
     drawCircle(rgb(0x64452E), 3.5f, Offset(-0.5f, -2f))
-    val lamp = Offset(17 + pose.reach, 8f)
+    val lamp = Offset(17 + pose.reach + bent * 0.4f - digs * 4, 8f)
     drawCircle(Brush.radialGradient(listOf(Color(0xCCFFC65A), Color(0x00FFC65A)), lamp, 13f), 13f, lamp)
     drawCircle(rgb(0xFFE3A0), 4f, lamp)
     drawCircle(EDGE, 4f, lamp, style = Stroke(1.5f))

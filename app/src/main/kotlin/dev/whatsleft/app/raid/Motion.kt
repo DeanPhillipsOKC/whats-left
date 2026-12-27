@@ -27,6 +27,10 @@ internal object Ms {
     const val WORK = 420
     const val FAST = 460
 
+    /** One turn of a search: across the room to the next thing, and through it. */
+    const val STROLL = 420
+    const val DIG = 560
+
     /** One turn of something small, such as taking an item in hand. */
     const val HANDY = 300
 
@@ -79,7 +83,7 @@ sealed interface Point {
 
     data class Middle(val room: Area) : Point
 
-    /** Beside a piece of furniture in the survivor's room. There are more numbers than pieces, so they go round. */
+    /** At one of the places in the room that a search goes to. */
     data class Near(val number: Int) : Point
 
     data class Part(val from: Point, val to: Point, val share: Float) : Point
@@ -100,7 +104,10 @@ data class Stroke(val start: Int, val end: Int)
 data class Ripple(val at: Int, val noise: Int, val room: Area?)
 
 /** [name] says how many, too. */
-data class Loot(val at: Int, val item: ItemTypeId, val name: String)
+data class Loot(val at: Int, val item: ItemTypeId, val name: String, /** The place it was found at, or null for where the survivor is. */ val stop: Int? = null)
+
+/** Somebody goes through the thing at this [stop]. */
+data class Dig(val start: Int, val stop: Int)
 
 /**
  * What one action looked like, from the events the engine gave. It is a picture of what is already decided, so
@@ -128,6 +135,7 @@ data class Motion(
     /** When health gets low, which it was not before. */
     val weakens: Int?,
     val loot: List<Loot>,
+    val digs: List<Dig> = emptyList(),
 ) {
     /** How many turns are over. */
     fun turnsOver(now: Int): Int = strokes.count { it.end <= now }
@@ -220,6 +228,11 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
     private val beats = mutableListOf<Beat>()
     private val ripples = mutableListOf<Ripple>()
     private val loot = mutableListOf<Loot>()
+    private val digs = mutableListOf<Dig>()
+
+    /** Nobody turns their back on the dead. So with them in the room, a search happens on the spot. */
+    private var alone = before.raid.enemies.none { it.room == before.raid.room }
+    private val finds = ArrayDeque(if (action is GameAction.Search) events.filterIsInstance<GameEvent.ItemFound>() else emptyList())
 
     /** The turn that is passing. */
     private var turn: Int? = null
@@ -257,29 +270,39 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
             }
             strokes += Stroke(start, now)
             if (index == turns.lastIndex && working) {
-                if (stands != Point.Start) go(now, Ms.STEP, Point.End)
+                if (stands != Point.Start) go(now, if (digs.isEmpty()) Ms.STEP else Ms.STROLL, Point.End)
                 atOnce.filter { it !is GameEvent.ItemFound && it !is GameEvent.EnemyWoke }.forEach { beat(now, it) }
             }
+            // What was found here, but for the last place, which has all that is left.
+            if (digs.lastOrNull()?.stop == index && index < turns.lastIndex && finds.isNotEmpty()) find(maxOf(now, found), finds.removeFirst())
             turn = index
             now = pass(events, now)
             turn = null
+            if (events.any { (it as? GameEvent.EnemyAppeared)?.room == after.room || (it as? GameEvent.EnemyMoved)?.to == after.room }) alone = false
         }
         if (noiseMade.isNotEmpty()) {
             noiseMade.forEach { beat(now, it) }
             if (noiseMade.any { it is GameEvent.NoiseThresholdCrossed }) now += Ms.CROSS
         }
         // Loot comes last, one thing at a time.
-        if (working) atOnce.filterIsInstance<GameEvent.ItemFound>().forEach {
-            beat(now, it)
-            loot += Loot(now, it.found.item, name(it.found))
-            now += Ms.FIND + Ms.STOW
-        }
+        now = maxOf(now, found)
+        for (find in finds) now = find(now, find)
         now = maxOf(now, survivor.lastOrNull()?.end ?: 0)
 
         beats.sortBy { it.at }
         val changes = beats.firstOrNull { it.event.redraws() }?.at ?: now
         val opened = if (atOnce.any { it is GameEvent.RoomSeen }) moved?.let { ways.getValue(it.through).spot } else null
-        return Motion(action, plan, traces, strokes, working, survivor, dead, opened, if (moved == null && !leaves) changes else null, beats, ripples, busy = now, weakens(), loot)
+        return Motion(action, plan, traces, strokes, working, survivor, dead, opened, if (moved == null && !leaves) changes else null, beats, ripples, busy = now, weakens(), loot, digs)
+    }
+
+    /** When the last find is in the pack. */
+    private var found = 0
+
+    private fun find(at: Int, event: GameEvent.ItemFound): Int {
+        beats += Beat(at, event, turn = null, far = false)
+        loot += Loot(at, event.found.item, name(event.found), digs.lastOrNull()?.stop)
+        found = at + Ms.FIND + Ms.STOW
+        return found
     }
 
     private fun weakens(): Int? {
@@ -311,7 +334,11 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
             atOnce.filterIsInstance<GameEvent.EnemyWoke>().forEach { beat(start, it) }
             if (door != null) go(start, Ms.STEP, atDoor(door, 0.9f))
         }
-        if (action is GameAction.Search) go(start, Ms.STEP, Point.Near(turn))
+        if (action is GameAction.Search && alone) {
+            go(start, Ms.STROLL, Point.Near(turn))
+            digs += Dig(start + Ms.STROLL, turn)
+            return start + Ms.STROLL + Ms.DIG
+        }
         val length = when {
             action is GameAction.Search && turns.size == 1 -> Ms.FAST
             action is GameAction.Search || turns.size > 1 -> Ms.WORK

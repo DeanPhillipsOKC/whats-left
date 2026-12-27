@@ -14,7 +14,7 @@ import kotlin.math.sin
 internal const val AT_REST = Int.MAX_VALUE
 
 /** How somebody stands at one moment. [angle] is where they face, in radians, with 0 to the right. [reach] is how far they stretch out their arms. */
-internal data class Pose(val at: Offset, val radius: Float, val angle: Float, val alpha: Float, val reach: Float = 0f)
+internal data class Pose(val at: Offset, val radius: Float, val angle: Float, val alpha: Float, val reach: Float = 0f, /** From 0 to 1 while they dig through something. */ val dig: Float = 0f)
 
 internal data class DeadPose(val enemy: PlanEnemy, val pose: Pose)
 
@@ -81,6 +81,10 @@ internal class Stage(
     fun survivor(now: Int): Pose {
         val pose = survivorTrack.at(now).let { if (after.fate == Fate.OUT) it.copy(alpha = 1 - share(now, Ms.OUTSIDE, Ms.LEAVE - Ms.OUTSIDE).since(motion)) else it }
         if (motion == null || now == AT_REST) return pose
+        digging(now)?.let { (stop, passed) ->
+            val turned = share(now, motion.digs.first { it.stop == stop }.start, Ms.TURN)
+            return pose.copy(angle = turn(pose.angle, pose.at.angleTo(after.stops[stop % after.stops.size].target), turned), dig = passed)
+        }
         var (at, reach) = pose.at to 0f
         for (beat in motion.beats) {
             val attack = beat.attack()
@@ -102,6 +106,15 @@ internal class Stage(
         }
         return pose.copy(at = at, reach = reach)
     }
+
+    private fun digging(now: Int): Pair<Int, Float>? =
+        motion?.digs?.firstOrNull { now >= it.start && now < it.start + Ms.DIG }?.let { it.stop to share(now, it.start, Ms.DIG) }
+
+    /** What the survivor is searching, and how far they are with it. */
+    fun search(now: Int): Pair<Offset, Float>? = digging(now)?.let { (stop, passed) -> after.stops[stop % after.stops.size].target to passed }
+
+    /** Where this was found. */
+    fun source(loot: Loot): Offset = if (loot.stop == null) survivor(AT_REST).at else after.stops[loot.stop % after.stops.size].target
 
     fun dead(now: Int): List<DeadPose> = dead.mapNotNull { track -> track.at(now)?.let { if (motion == null || now == AT_REST) it else it.copy(pose = pushed(it, now)) } }
 
@@ -227,7 +240,7 @@ internal class Stage(
 
     /** With [shifts], somebody who has to make room without walking slides over. */
     private inner class Track(private val from: Pose, private val to: Pose, private val legs: List<Leg>, private val shifts: Boolean) {
-        private val lines = legs.map { leg -> Line(leg, leg.path.map { it.place(from.at, to.at) }) }
+        private val lines = legs.map { leg -> Line(leg, leg.path.map { it.place(from.at, to.at) }, leg.path.map { it !is Point.Part }) }
 
         fun at(now: Int): Pose {
             val busy = motion?.busy ?: 0
@@ -262,12 +275,27 @@ internal class Stage(
             Point.End -> to
             is Point.Door -> after.middle(spot) + spot.inward() * ((if (inside) 1 else -1) * after.square * 0.2f)
             is Point.Middle -> after.screen(room).center
-            is Point.Near -> after.besideFurniture.let { it[number % it.size] }
+            is Point.Near -> after.stops.let { it[number % it.size].at }
             is Point.Part -> between(this.from.place(from, to), this.to.place(from, to), share)
         }
     }
 
-    private inner class Line(val leg: Leg, val points: List<Offset>) {
+    /** [corners] are the places it has to go by. Between two of them that are [free], it goes around the furniture. */
+    private inner class Line(val leg: Leg, corners: List<Offset>, free: List<Boolean>) {
+        private val points: List<Offset>
+
+        /** Where each of the corners is among the points. */
+        private val marks = mutableListOf(0)
+
+        init {
+            val all = mutableListOf(corners.first())
+            for (index in 1..corners.lastIndex) {
+                all += if (free[index - 1] && free[index]) after.route(corners[index - 1], corners[index]).drop(1) else listOf(corners[index])
+                marks += all.lastIndex
+            }
+            points = all
+        }
+
         private val lengths = points.zipWithNext { one, other -> (other - one).getDistance() }
         private val whole = lengths.sum()
 
@@ -286,7 +314,7 @@ internal class Stage(
             return between(from, to, if (lengths[index] == 0f) 1f else (left / lengths[index]).coerceAtMost(1f)) to atan2(far.y, far.x)
         }
 
-        fun timeAt(corner: Int): Int = timeAfter(lengths.take(corner).sum())
+        fun timeAt(corner: Int): Int = timeAfter(lengths.take(marks[corner]).sum())
 
         private fun timeAfter(distance: Float): Int = (leg.start..leg.end).firstOrNull { now ->
             val share = share(now, leg.start, leg.length)

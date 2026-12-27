@@ -3,6 +3,11 @@ package dev.whatsleft.app.raid
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.model.Area
+import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.SearchState
+import dev.whatsleft.model.Side
+import dev.whatsleft.model.WallSpot
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.RandomStream
@@ -68,7 +73,7 @@ class MotionTest {
             val motion = one.after.motion ?: continue
             val cues = soundsOf(motion, one.after.view.noiseMarks)
             heard += cues.map { it.moment }
-            val seen = motion.beats.map { it.at } + motion.strokes.map { it.start } + motion.survivor.flatMap { leg -> (0..2).map { leg.start + leg.length * it / 3 } }
+            val seen = motion.beats.map { it.at } + motion.strokes.map { it.start } + motion.digs.map { it.start } + motion.survivor.flatMap { leg -> (0..2).map { leg.start + leg.length * it / 3 } }
             for (cue in cues) assertTrue(cue.at in seen, "$cue")
             for (cue in cues) assertTrue(cue.moment != Moment.DANGER || cue.level in 1..3, "$cue")
         }
@@ -192,10 +197,46 @@ class MotionTest {
     }
 
     @Test
-    fun `loot comes last`() {
-        val found = played.mapNotNull { it.after.motion }.filter { motion -> motion.beats.any { it.event is GameEvent.ItemFound } }
-        assertTrue(found.size > 20)
-        for (motion in found) assertTrue(motion.beats.dropWhile { it.event !is GameEvent.ItemFound }.all { it.event is GameEvent.ItemFound })
+    fun `a search goes to one place for each turn, and what is found rises from there`() {
+        var onTheMove = 0
+        for (one in played.filter { it.action is GameAction.Search }) {
+            val motion = one.after.motion!!
+            val here = one.before.view.plan.run { rooms.first { it.here }.area.let { room -> enemies.any { it.room == room } } }
+            if (here) assertTrue(motion.digs.isEmpty()) else assertEquals(0, motion.digs.first().stop)
+            // It ends early when the dead come in.
+            val comes = motion.beats.firstOrNull { !it.far && (it.event is GameEvent.EnemyAppeared || it.event is GameEvent.EnemyMoved) }
+            if (!here && comes == null) assertEquals(motion.strokes.indices.toList(), motion.digs.map { it.stop })
+            for (dig in motion.digs) assertTrue(motion.strokes[dig.stop].let { dig.start > it.start && dig.start + Ms.DIG == it.end })
+            assertTrue(motion.loot.zipWithNext().all { (first, second) -> second.at >= first.at + Ms.FIND + Ms.STOW }, "Two at once in $motion")
+            for (loot in motion.loot) loot.stop?.let { assertTrue(loot.at >= motion.strokes[it].end) }
+            if (motion.loot.any { it.at < motion.strokes.last().end }) onTheMove++
+        }
+        assertTrue(onTheMove > 10, "$onTheMove")
+    }
+
+    @Test
+    fun `in every type of room there are three places to search, and the way there goes around the furniture`() {
+        val doors = listOf(listOf(WallSpot(1, 0, Side.TOP)), listOf(WallSpot(0, 1, Side.LEFT), WallSpot(1, 1, Side.BOTTOM)))
+        for (type in content.rooms.values) for ((width, height) in listOf(2 to 2, 3 to 2, 2 to 4, 4 to 4, 8 to 4)) for (spots in doors) {
+            val room = PlanRoom(type.id, type.name, Area(0, 0, width, height), SearchState.UNTOUCHED, here = true)
+            val ways = spots.mapIndexed { index, spot -> PlanWay(PassageId(index), if (spot.side == Side.BOTTOM) spot.copy(y = height - 1) else spot, WayLook.OPEN_DOOR, "A", labelInside = true) }
+            val layout = PlanLayout(PlanView(8, 8, listOf(room), ways, emptyList()), CANVAS, 1f, measure)
+            val floor = layout.screen(room.area).deflate(RoomArt.THICK * layout.square)
+            val things = furnish(room, ways.map { it.spot }).map { Rect(layout.corner + it.area.topLeft * layout.square, layout.corner + it.area.bottomRight * layout.square) }
+            val stops = layout.stops
+            assertEquals(3, stops.size)
+            assertTrue(stops.map { it.at }.zipWithNext().all { (one, other) -> (one - other).getDistance() > 10 }, "Two stops in one place in $room: $stops")
+            for (stop in stops) {
+                assertTrue(floor.contains(stop.at) && things.none { it.contains(stop.at) }, "On top of something in $room")
+                assertTrue((stop.at - stop.target).getDistance() < layout.square * 1.3f, "Out of reach in $room")
+            }
+            for ((from, to) in (listOf(layout.survivor.first) + stops.map { it.at } + layout.survivor.first).zipWithNext()) {
+                val route = layout.route(from, to)
+                assertEquals(from to to, route.first() to route.last())
+                assertTrue(route.all(floor::contains), "Through a wall in $room")
+                for ((one, other) in route.zipWithNext()) assertTrue(things.none { crosses(one, other, it.deflate(1f)) }, "Over the furniture in $room: $route")
+            }
+        }
     }
 
     @Test

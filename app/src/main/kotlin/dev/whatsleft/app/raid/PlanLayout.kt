@@ -125,21 +125,20 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
         }.value
     }
 
-    /** Where somebody who searches the room can stand, one place for each piece of furniture, from the nearest one on. */
-    val besideFurniture: List<Offset> by lazy {
-        val room = screen(here)
-        val (at, radius) = survivor
-        val free = room.deflate(radius + 2 * dp)
-        val others = dead.filter { it.enemy.room == here }
-        val spots = furniture.getValue(here).map { piece ->
-            // From its nearest edge towards the middle of the room.
-            val edge = room.center.within(piece)
-            (edge + (room.center - edge).unit() * radius).within(free)
-        }.filter { spot -> others.none { (it.at - spot).getDistance() < it.radius + radius } }
-        val far = mutableListOf<Offset>()
-        for (spot in spots.sortedBy { (it - at).getDistanceSquared() }) if (far.none { (it - spot).getDistance() < 2 * radius }) far += spot
-        // Always something to look at, even in a room without furniture.
-        far.ifEmpty { listOf(at) }
+    private val floors = mutableMapOf<Area, Paths>()
+
+    private fun floor(room: Area) = floors.getOrPut(room) {
+        val radius = if (room == here) survivor.second else dead.firstOrNull { it.enemy.room == room }?.radius ?: radii.first()
+        Paths(screen(room).deflate(RoomArt.THICK * square + radius * 0.8f), furniture.getValue(room), radius)
+    }
+
+    /** Where somebody who searches the room goes, one place for each turn. */
+    val stops: List<Stop> by lazy { floor(here).stops(survivor.first, MOST_STOPS) }
+
+    /** Around the furniture, when both are in one room that has been seen. A doorway counts for the room it is in. */
+    fun route(from: Offset, to: Offset): List<Offset> {
+        val room = plan.rooms.firstOrNull { room -> screen(room.area).let { it.contains(from) && it.contains(to) } } ?: return listOf(from, to)
+        return floor(room.area).route(from, to)
     }
 
     private fun placeAlarm(alarm: PlanAlarm): AlarmSpot {
@@ -270,6 +269,9 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
     private companion object {
         /** A finger this close to something means it, in dp. */
         const val NEAR = 26
+
+        /** A search never takes more turns. */
+        const val MOST_STOPS = 3
     }
 }
 
