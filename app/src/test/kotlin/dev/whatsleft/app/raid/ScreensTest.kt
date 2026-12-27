@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performTouchInput
 import dev.whatsleft.app.MainActivity
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import java.io.File
@@ -235,6 +236,28 @@ open class ScreensTest {
         assertTrue(differenceBetween(first, halfway) != null)
         compose.mainClock.advanceTimeBy(5_000)
         assertNull(differenceBetween(still, screen()))
+    }
+
+    /** For looking at. What has to be true of any moment is in MotionTest. */
+    @Test
+    fun `moments in the middle of a motion`() {
+        val folder = System.getProperty("screens.look") ?: return
+        fun look(name: String, moments: List<Int>, wanted: (RaidGame, Motion) -> Boolean) {
+            val (before, after) = (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.motion?.let { wanted(after, it) } == true }
+            var game by mutableStateOf(before)
+            compose.mainClock.autoAdvance = true
+            show { Raid(game) }
+            swap { game = after }
+            var passed = 0
+            for (moment in moments) {
+                compose.mainClock.advanceTimeBy((moment - passed).toLong())
+                passed = moment
+                screen().save(File(folder, "$name-$moment.png"))
+            }
+        }
+        look("search", listOf(100, 700, 1100)) { after, motion ->
+            motion.action is GameAction.Search && motion.strokes.size == 3 && motion.dead.isNotEmpty() && motion.beats.any { it.event is GameEvent.ItemFound }
+        }
     }
 
     @Test

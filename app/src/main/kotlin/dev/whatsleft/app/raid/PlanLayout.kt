@@ -93,6 +93,29 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
         }
     }
 
+    /** Where somebody who searches the room can stand, one place for each piece of furniture, from the nearest one on. */
+    val besideFurniture: List<Offset> by lazy {
+        val room = screen(here)
+        val (at, radius) = survivor
+        val free = room.deflate(radius + 2 * dp)
+        val others = dead.filter { it.enemy.room == here }
+        fun Offset.place() = corner + this * square
+        val spots = furnish(plan.rooms.first { it.here }, plan.ways.map(PlanWay::spot)).mapNotNull { shape ->
+            val piece = when (shape) {
+                is Shape.Block -> Rect(shape.area.topLeft.place(), shape.area.bottomRight.place())
+                is Shape.Round -> Rect(shape.center.place(), shape.radius * square)
+                is Shape.Line -> return@mapNotNull null
+            }
+            // From its nearest edge towards the middle of the room.
+            val edge = room.center.within(piece)
+            (edge + (room.center - edge).unit() * radius).within(free)
+        }.filter { spot -> others.none { (it.at - spot).getDistance() < it.radius + radius } }
+        val far = mutableListOf<Offset>()
+        for (spot in spots.sortedBy { (it - at).getDistanceSquared() }) if (far.none { (it - spot).getDistance() < 2 * radius }) far += spot
+        // Always something to look at, even in a room without furniture.
+        far.ifEmpty { listOf(at) }
+    }
+
     private fun placeAlarm(alarm: PlanAlarm): AlarmSpot {
         val out = alarm.at.inward() * -1f
         val tip = middle(alarm.at) + out * (3 * dp)
@@ -283,7 +306,7 @@ internal fun WallSpot.inward() = when (side) {
 }
 
 /** The closest point inside [area]. */
-private fun Offset.within(area: Rect) = Offset(
+internal fun Offset.within(area: Rect) = Offset(
     if (area.width < 0) area.center.x else x.coerceIn(area.left, area.right),
     if (area.height < 0) area.center.y else y.coerceIn(area.top, area.bottom),
 )

@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -61,7 +62,7 @@ fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, m
             val (layout, after) = pictures(plan)
             val (layoutBefore, before) = if (motion == null || motion.before == plan) layout to after else pictures(motion.before)
             val stage = Stage(layoutBefore, layout, traces, motion, density)
-            onDrawBehind { Cast(this, text, layout, stage, inks).draw(before, after, motion?.opened, now()) }
+            onDrawBehind { Cast(this, text, layout, stage, inks).draw(before, after, motion, now()) }
         },
     )
 }
@@ -296,7 +297,8 @@ private class Cast(
 ) {
     private val dp = scope.density
 
-    fun draw(before: List<GraphicsLayer>, after: List<GraphicsLayer>, opened: WallSpot?, now: Int) {
+    fun draw(before: List<GraphicsLayer>, after: List<GraphicsLayer>, motion: Motion?, now: Int) {
+        val opened = motion?.opened
         val survivor = stage.survivor(now)
         val soaked = stage.soaked(now)
         soak(before[0], after[0], opened, soaked)
@@ -304,10 +306,11 @@ private class Cast(
         for ((room, bright) in stage.lamp(now)) lamp(room, survivor.at, bright)
         for (print in stage.prints) print(print, now)
         soak(before[1], after[1], opened, soaked)
-        if (now >= stage.length) layout.dead.forEach(::heading)
+        if (motion == null || now >= motion.busy) layout.dead.forEach(::heading)
         val dead = stage.dead(now)
         for ((enemy, pose) in dead) scope.deadFigure(pose, enemy.awake, inks)
         scope.survivorFigure(survivor, inks)
+        if (motion != null && motion.working && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
         for ((enemy, pose) in dead) number(enemy, pose)
     }
 
@@ -326,6 +329,21 @@ private class Cast(
         if (bright <= 0f) return@with
         val area = layout.screen(room)
         inside(area) { pool(at, maxOf(area.width, area.height) * 0.82f, inks.lamp, 0.95f * bright) }
+    }
+
+    /** A ring with a part for each turn. */
+    private fun turns(around: Pose, count: Int, drawn: Float) = with(scope) {
+        val radius = around.radius + 9 * dp
+        val area = Rect(around.at, radius)
+        val gap = if (count == 1) 0f else 14f
+        val part = 360f / count
+        fun arc(index: Int, share: Float, alpha: Float) = drawArc(
+            inks.ink, -90 + index * part + gap / 2, (part - gap) * share, false, area.topLeft, area.size, alpha, Stroke(4.5f * dp, cap = StrokeCap.Round),
+        )
+        for (index in 0 until count) {
+            arc(index, 1f, 0.18f)
+            (drawn - index).coerceIn(0f, 1f).let { if (it > 0f) arc(index, it, 1f) }
+        }
     }
 
     private fun print(print: Print, now: Int) = with(scope) {

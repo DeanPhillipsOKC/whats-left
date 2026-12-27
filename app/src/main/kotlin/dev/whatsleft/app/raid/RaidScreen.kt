@@ -21,7 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -29,10 +31,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import dev.whatsleft.app.R
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RaidStatus
+import kotlin.math.ceil
 import kotlinx.coroutines.delay
 
 /** Height of a line of text, as a share of the size of its letters. */
@@ -61,7 +66,7 @@ internal const val LOW = 3
 @Composable
 fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onNewRun: () -> Unit, onOpenLog: () -> Unit) {
     val show = play(game)
-    // Everything but the map waits for the motion to end, and a tap ends it.
+    // The words and buttons wait for the motion to end, and a tap ends it. The meters follow it.
     val shown = if (show.busy) show.before else game
     val view = shown.view
     val summary = shown.summary
@@ -69,14 +74,14 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
         Modifier.fillMaxSize().background(colorResource(R.color.paper)).tapFinishes(show).safeDrawingPadding().padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Status(view)
+        Status(view, show)
         FloorPlan(game.view.plan, game.traces, game.motion, show::now, Modifier.fillMaxWidth().height(MAP))
         News(if (shown.opening == null && !show.busy) game.news else emptyList())
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomStart) {
             if (shown.opening != null) {
                 Opening(shown.opening, onGoIn)
             } else if (view.status == RaidStatus.ACTIVE) {
-                Actions(shown, onChoose, onOpenLog)
+                CompositionLocalProvider(LocalShow provides show) { Actions(shown, onChoose, onOpenLog) }
             } else if (view.next != null) {
                 Between(view.building, view.next, onChoose)
             } else if (summary != null) {
@@ -88,9 +93,16 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
 
 /** All in pictures, with the same in words for a screen reader. */
 @Composable
-private fun Status(view: RaidView) {
+private fun Status(before: RaidView, show: Show) {
     val ink = colorResource(R.color.ink)
     val danger = colorResource(R.color.danger)
+    // These only change a few times during a motion, and not on every frame.
+    val motion = show.motion.takeIf { show.busy }
+    val damage by remember(motion) { derivedStateOf { motion?.damageTaken(show.now) ?: 0 } }
+    val turns by remember(motion) { derivedStateOf { motion?.turnsOver(show.now) ?: 0 } }
+    val view = before.copy(
+        turn = before.turn + turns, moreDeadIn = (before.moreDeadIn - turns).coerceAtLeast(0), health = before.health.copy(value = before.health.value - damage),
+    )
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth().height(22.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Words("${view.building} ${view.place.words()}", size = 18, bold = true)
@@ -123,7 +135,7 @@ private fun MoreDead(view: RaidView) {
 @Composable
 private fun Dots(count: Int, color: Color) {
     val (dot, gap) = 6.dp to 2.5.dp
-    Canvas(Modifier.size((dot + gap) * count - gap, dot)) {
+    Canvas(Modifier.size(((dot + gap) * count - gap).coerceAtLeast(0.dp), dot)) {
         repeat(count) { drawCircle(color, size.height / 2, Offset(size.height / 2 + it * (dot + gap).toPx(), size.height / 2)) }
     }
 }
@@ -360,24 +372,51 @@ private fun Badge(label: String, color: Color) {
 
 @Composable
 private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null, onClick: () -> Unit) {
-    Column(
+    val show = LocalShow.current
+    val motion = show?.motion?.takeIf { show.pressed == choice.action }
+    // While it fills with ink, the words under the ink turn light.
+    val (paper, ink) = colorResource(R.color.paper) to colorResource(R.color.ink)
+    Box(
         modifier
             .heightIn(min = 48.dp)
             .inkBox(choice.name, fill = colorResource(R.color.paper_lit))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        verticalArrangement = Arrangement.Center,
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Words(choice.name + choice.chance?.let { " $it%" }.orEmpty(), size = 16, bold = true, lines = 1)
-        Cost(choice, to)
-        choice.effect?.let { Words(it, size = 12, bold = true) }
+        ChoiceWords(choice, to, ink)
+        if (motion != null) {
+            Box(Modifier.matchParentSize().clearAndSetSemantics {}.fillsInStrokes(motion, show::now, ink), contentAlignment = Alignment.CenterStart) {
+                ChoiceWords(choice, to, paper)
+            }
+        }
+    }
+}
+
+/** One brush stroke for each turn, from left to right. Only what the ink has reached is drawn. */
+private fun Modifier.fillsInStrokes(motion: Motion, now: () -> Int, ink: Color) = drawWithContent {
+    val drawn = motion.drawn(now())
+    val wide = size.width / motion.strokes.size
+    clipRect(right = wide * drawn) {
+        for (index in 0 until ceil(drawn).toInt()) {
+            val stroke = Rect(Offset(index * wide, 0f), Size(wide, size.height)).deflate(1.5f * density)
+            shape(Hand(index).shake(stroke.corners(), 1.2f * density, 9 * density, closed = true), ink)
+        }
+        this@drawWithContent.drawContent()
+    }
+}
+
+@Composable
+private fun ChoiceWords(choice: Choice, to: String?, color: Color) {
+    Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+        Words(choice.name + choice.chance?.let { " $it%" }.orEmpty(), size = 16, bold = true, lines = 1, color = color)
+        Cost(choice, to, color)
+        choice.effect?.let { Words(it, size = 12, bold = true, color = color) }
     }
 }
 
 /** Where it leads, and what it takes: a dot for each turn, the noise, and stamina. */
 @Composable
-private fun Cost(choice: Choice, to: String?) {
-    val ink = colorResource(R.color.ink)
+private fun Cost(choice: Choice, to: String?, color: Color) {
     val damage = choice.damage?.let { "$it damage" }
     val words = listOfNotNull(
         to,
@@ -391,19 +430,19 @@ private fun Cost(choice: Choice, to: String?) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        to?.let { Words(it, size = 12) }
-        if (choice.turns == 0) Words("no time", size = 12) else Dots(choice.turns, ink)
-        if (choice.noise > 0) Amount(Icons.sound, "+${choice.noise}") else Words("silent", size = 12)
-        if (choice.stamina > 0) Amount(Icons.bolt, "−${choice.stamina}")
-        damage?.let { Words(it, size = 12) }
+        to?.let { Words(it, size = 12, color = color) }
+        if (choice.turns == 0) Words("no time", size = 12, color = color) else Dots(choice.turns, color)
+        if (choice.noise > 0) Amount(Icons.sound, "+${choice.noise}", color) else Words("silent", size = 12, color = color)
+        if (choice.stamina > 0) Amount(Icons.bolt, "−${choice.stamina}", color)
+        damage?.let { Words(it, size = 12, color = color) }
     }
 }
 
 @Composable
-private fun Amount(icon: Icon, amount: String) {
+private fun Amount(icon: Icon, amount: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Picture(icon, 13.dp, colorResource(R.color.ink))
-        Words(amount, size = 12)
+        Picture(icon, 13.dp, color)
+        Words(amount, size = 12, color = color)
     }
 }
 

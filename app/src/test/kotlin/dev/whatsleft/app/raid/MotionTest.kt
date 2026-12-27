@@ -3,6 +3,7 @@ package dev.whatsleft.app.raid
 import androidx.compose.ui.geometry.Size
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.RandomStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -106,6 +107,49 @@ class MotionTest {
                 last = next
             }
         }
+    }
+
+    @Test
+    fun `there is one stroke for each turn`() {
+        val lengths = mutableSetOf<Int>()
+        for (one in played) {
+            val motion = one.after.motion ?: continue
+            assertEquals(one.after.view.turn - one.before.view.turn, motion.strokes.size, "${one.action}")
+            assertTrue(motion.strokes.zipWithNext().all { (first, second) -> first.end <= second.start } && motion.strokes.last().end <= motion.busy)
+            assertEquals(motion.strokes.size, motion.turnsOver(motion.busy))
+            lengths += motion.strokes.size
+        }
+        assertTrue(lengths.containsAll(listOf(1, 2, 3)))
+    }
+
+    /** What comes in on turn 2 shows after stroke 2 and before stroke 3, and hits come one at a time. */
+    @Test
+    fun `whatever happens partway shows on its own turn`() {
+        var partway = 0
+        var pairs = 0
+        for (one in played) {
+            val motion = one.after.motion ?: continue
+            for (beat in motion.beats) {
+                val turn = beat.turn ?: continue
+                assertTrue(beat.at >= motion.strokes[turn].end, "$beat is too early in $motion")
+                motion.strokes.getOrNull(turn + 1)?.let {
+                    assertTrue(beat.at <= it.start, "$beat is too late in $motion")
+                    partway++
+                }
+            }
+            val hits = motion.beats.filter { it.event is GameEvent.SurvivorHurt }.map { it.at }
+            assertTrue(hits.zipWithNext().all { (first, second) -> second - first >= Ms.HIT })
+            if (hits.size > 1) pairs++
+            assertEquals(one.before.view.health.value - motion.damageTaken(motion.busy) + motion.beats.sumOf { (it.event as? GameEvent.SurvivorRestored)?.health ?: 0 }, one.after.view.health.value)
+        }
+        assertTrue(partway > 50 && pairs > 10, "$partway partway and $pairs pairs of hits")
+    }
+
+    @Test
+    fun `loot comes last`() {
+        val found = played.mapNotNull { it.after.motion }.filter { motion -> motion.beats.any { it.event is GameEvent.ItemFound } }
+        assertTrue(found.size > 20)
+        for (motion in found) assertTrue(motion.beats.dropWhile { it.event !is GameEvent.ItemFound }.all { it.event is GameEvent.ItemFound })
     }
 
     @Test

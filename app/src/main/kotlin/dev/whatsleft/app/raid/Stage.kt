@@ -2,6 +2,7 @@ package dev.whatsleft.app.raid
 
 import androidx.compose.ui.geometry.Offset
 import dev.whatsleft.model.Area
+import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.WallSpot
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -33,14 +34,15 @@ internal class Stage(
     )
     private val dead: List<DeadTrack>
 
-    /** When the survivor is through the door, so that the plan becomes that of the room behind it. */
-    val crossing: Int = motion?.survivor?.firstOrNull()?.let { survivorTrack.timeAt(leg = 0, corner = 1) } ?: motion?.busy ?: 0
+    /** When the plan becomes how it is after the action. On a walk, that is when the survivor is through the door. */
+    val crossing: Int = if (motion == null) 0 else motion.changes ?: survivorTrack.timeAt(leg = 0, corner = 1)
 
-    val prints: List<Print> = survivorTrack.prints()
+    /** Nobody leaves a trail while they search a room. */
+    val prints: List<Print> = if (motion?.changes == null) survivorTrack.prints() else emptyList()
 
     /** The last moment at which anything still changes. */
     val length: Int = if (motion == null) 0 else maxOf(
-        motion.busy,
+        maxOf(motion.busy, motion.beats.maxOfOrNull { it.at + Ms.DIE } ?: 0),
         if (motion.opened == null) 0 else crossing + Ms.SOAK,
         if (prints.isEmpty()) 0 else prints.last().time + Ms.PRINT,
     )
@@ -49,8 +51,10 @@ internal class Stage(
         val old = before.dead.associateBy { it.enemy.id }
         val new = after.dead.associateBy { it.enemy.id }
         dead = if (motion == null) {
-            new.values.map { DeadTrack(it.enemy, after.pose(it).let { pose -> Track(pose, pose, emptyList(), shifts = false) }, null, null) }
+            new.values.map { DeadTrack(it.enemy, null, 0, after.pose(it).let { pose -> Track(pose, pose, emptyList(), shifts = false) }, null, null, FADE) }
         } else {
+            val died = motion.beats.mapNotNull { beat -> (beat.event as? GameEvent.EnemyDied)?.let { it.enemy to beat.at + Ms.DIE } }.toMap()
+            val woke = motion.beats.mapNotNull { beat -> (beat.event as? GameEvent.EnemyWoke)?.let { it.enemy to beat.at + Ms.CROSS } }.toMap()
             (old.keys + new.keys + motion.dead.keys).mapNotNull { id ->
                 val legs = motion.dead[id].orEmpty()
                 val from = old[id]
@@ -59,10 +63,13 @@ internal class Stage(
                 val pose = after.pose(known)
                 DeadTrack(
                     known.enemy,
+                    // Asleep until something wakes it, and not from the start.
+                    from?.enemy?.takeIf { id in woke }, woke[id] ?: 0,
                     Track(from?.let(before::pose) ?: pose, to?.let(after::pose) ?: pose, legs, shifts = from != null && to != null),
                     // One in a room just entered comes into view with that room.
                     appears = if (from != null) null else legs.firstOrNull()?.start ?: crossing,
-                    leaves = if (to != null) null else legs.lastOrNull()?.end ?: crossing,
+                    leaves = if (to != null) null else died[id] ?: legs.lastOrNull()?.end ?: crossing,
+                    fades = if (id in died) Ms.DIE else FADE,
                 )
             }
         }
@@ -86,10 +93,12 @@ internal class Stage(
         return if (before.here == after.here) listOf(after.here to 1f) else listOf(before.here to 1 - here.second, here)
     }
 
-    private inner class DeadTrack(val enemy: PlanEnemy, val track: Track, val appears: Int?, val leaves: Int?) {
+    private inner class DeadTrack(
+        val enemy: PlanEnemy, val asleep: PlanEnemy?, val wakes: Int, val track: Track, val appears: Int?, val leaves: Int?, val fades: Int,
+    ) {
         fun at(now: Int): DeadPose? {
-            val shown = (if (appears == null) 1f else share(now, appears, FADE)) * if (leaves == null) 1f else 1 - share(now, leaves - FADE, FADE)
-            return if (shown <= 0f) null else DeadPose(enemy, track.at(now).copy(alpha = shown))
+            val shown = (if (appears == null) 1f else share(now, appears, FADE)) * if (leaves == null) 1f else 1 - share(now, leaves - fades, fades)
+            return if (shown <= 0f) null else DeadPose(if (asleep != null && now < wakes) asleep else enemy, track.at(now).copy(alpha = shown))
         }
     }
 
@@ -108,7 +117,7 @@ internal class Stage(
                 return Pose(between(from.at, to.at, moved), radius, turn(from.angle, to.angle, moved), 1f)
             }
             val (at, angle) = line.at(now)
-            val rest = if (line === lines.last()) share(now, line.leg.end - Ms.TURN, Ms.TURN) else 0f
+            val rest = if (line === lines.last() && line.leg.path.last() == Point.End) share(now, line.leg.end - Ms.TURN, Ms.TURN) else 0f
             return Pose(at, radius, turn(angle, to.angle, rest), 1f)
         }
 
@@ -121,6 +130,7 @@ internal class Stage(
             Point.End -> to
             is Point.Door -> after.middle(spot) + spot.inward() * ((if (inside) 1 else -1) * after.square * 0.2f)
             is Point.Middle -> after.screen(room).center
+            is Point.Near -> after.besideFurniture.let { it[number % it.size] }
             is Point.Part -> between(this.from.place(from, to), this.to.place(from, to), share)
         }
     }
@@ -161,8 +171,6 @@ internal class Stage(
         const val FADE = 120
         const val SHIFT = 200
         const val PRINT_GAP = 11
-
-        fun share(now: Int, start: Int, length: Int) = ((now.toLong() - start).toFloat() / length).coerceIn(0f, 1f)
 
         fun mix(from: Float, to: Float, share: Float) = from + (to - from) * share
 
