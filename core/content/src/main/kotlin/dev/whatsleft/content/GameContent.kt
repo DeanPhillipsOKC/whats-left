@@ -49,11 +49,30 @@ data class BuildingType(
     val smallestSide: Int,
     /** The room behind the front door. */
     val entry: RoomTypeId,
+    /** The entry is as wide as the building, so every other room is behind it. */
+    val entryFillsFront: Boolean,
     /** One of each, besides the entry. */
     val always: List<RoomTypeId>,
     /** Fills whatever rooms are left. Each entry is used at most once. */
     val sometimes: List<RoomChance>,
+    /** One for each type of room above. */
+    val layout: List<RoomLayout>,
     val chances: BuildingChances,
+)
+
+/** Where one type of room goes in a building. */
+@Serializable
+data class RoomLayout(
+    val room: RoomTypeId,
+    /**
+     * The room has a door from one of these, on the way in from the front door. No door ever joins two rooms
+     * unless one of them opens off the other. Empty for the entry.
+     */
+    val opensOff: List<RoomTypeId>,
+    /** The shortest and longest a wall of this room can be. */
+    val sides: Span,
+    /** The building's back door can be here. */
+    val backDoor: Boolean = false,
 )
 
 @Serializable
@@ -61,7 +80,7 @@ data class RoomChance(val room: RoomTypeId, val weight: Int)
 
 @Serializable
 data class BuildingChances(
-    /** For each pair of neighboring rooms that does not need a door between them. */
+    /** For each pair of neighbors that may share a door, but does not need one. */
     val extraDoorPercent: Int,
     /** For each of those extra doors, so a braced door never cuts off a room. */
     val bracedPercent: Int,

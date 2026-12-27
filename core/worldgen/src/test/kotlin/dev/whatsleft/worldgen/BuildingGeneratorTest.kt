@@ -103,6 +103,88 @@ class BuildingGeneratorTest {
         }
     }
 
+    private fun Building.insideDoors() = passages.filterIsInstance<Door>().filter { it.to != null }
+
+    private fun Building.typeOf(room: RoomId) = rooms.first { it.id == room }.type.value.removePrefix("room.")
+
+    /** How many doors each room is from the front one, whatever state they are in. */
+    private fun Building.doorsFromEntry(): Map<RoomId, Int> {
+        val depth = mutableMapOf(entry() to 0)
+        val queue = ArrayDeque(depth.keys)
+        while (queue.isNotEmpty()) {
+            val room = queue.removeFirst()
+            for (door in insideDoors().filter { it.from == room || it.to == room }) {
+                val other = if (door.from == room) checkNotNull(door.to) else door.from
+                if (other !in depth) {
+                    depth[other] = depth.getValue(room) + 1
+                    queue += other
+                }
+            }
+        }
+        return depth
+    }
+
+    @Test
+    fun `rooms open off the ones the content says`() = forEveryBuilding { building, name ->
+        val rules = content.buildings.getValue(building.type).layout.associateBy { it.room }
+        val typeOf = building.rooms.associate { it.id to it.type }
+        fun opensOff(room: RoomId, other: RoomId) =
+            typeOf.getValue(other) in rules.getValue(typeOf.getValue(room)).opensOff
+
+        val doors = building.insideDoors().map { it.from to checkNotNull(it.to) }
+        for ((a, b) in doors) assertTrue(opensOff(a, b) || opensOff(b, a), "$a to $b in $name")
+        // Following only doors in the direction the rules give still leads everywhere.
+        val reached = mutableSetOf(building.entry())
+        do {
+            val before = reached.size
+            for ((a, b) in doors) {
+                if (a in reached && opensOff(b, a)) reached += b
+                if (b in reached && opensOff(a, b)) reached += a
+            }
+        } while (reached.size > before)
+        assertEquals(typeOf.keys, reached, name)
+    }
+
+    @Test
+    fun `room sizes, the front and the back door follow the content`() = forEveryBuilding { building, name ->
+        val type = content.buildings.getValue(building.type)
+        val rules = type.layout.associateBy { it.room }
+        for (room in building.rooms) {
+            val sides = rules.getValue(room.type).sides
+            assertTrue(minOf(room.area.width, room.area.height) >= sides.min, "${room.type} in $name")
+            assertTrue(maxOf(room.area.width, room.area.height) <= sides.max, "${room.type} in $name")
+        }
+        val bottom = building.rooms.maxOf { it.area.y + it.area.height }
+        val front = building.rooms.filter { it.area.y + it.area.height == bottom }.map { it.id }
+        assertTrue(building.entry() in front, name)
+        if (type.entryFillsFront) assertEquals(listOf(building.entry()), front, name)
+        for (door in building.passages.filter { it is Door && it.to == null && it.id != building.frontDoor }) {
+            val room = building.rooms.first { it.id == door.from }
+            assertTrue(rules.getValue(room.type).backDoor, name)
+            assertTrue(door.spot.side != Side.BOTTOM, name)
+        }
+    }
+
+    /** Spelled out here as well, so a slip in the content does not go unnoticed. */
+    @Test
+    fun `a house and the stores make sense`() = forEveryBuilding { building, name ->
+        val nextToEntry = building.insideDoors().filter { it.from == building.entry() || it.to == building.entry() }
+            .map { building.typeOf(if (it.from == building.entry()) checkNotNull(it.to) else it.from) }
+        val depth = building.doorsFromEntry()
+        if (building.type.value == "building.house") {
+            assertTrue("living_room" in nextToEntry, name)
+            for (room in building.rooms.filter { building.typeOf(it.id) in setOf("bedroom", "bathroom") }) {
+                assertTrue(depth.getValue(room.id) >= 2, "${room.type} in $name")
+            }
+        } else {
+            val shop = building.rooms.first { it.id == building.entry() }
+            assertEquals("room.shop_floor", shop.type.value, name)
+            assertEquals(building.rooms.maxOf { it.area.x + it.area.width }, shop.area.width, name)
+            assertTrue("break_room" !in nextToEntry, name)
+        }
+        if (building.type.value == "building.pharmacy") assertTrue("pharmacy_counter" in nextToEntry, name)
+    }
+
     @Test
     fun `the same seed gives the same building`() {
         for (type in content.buildings.keys) {
@@ -137,9 +219,10 @@ class BuildingGeneratorTest {
 
     @Test
     fun `a building takes under 200 ms`() {
-        val type = content.buildings.keys.first()
-        val slowest = (1L..1_000L).maxOf { seed -> measureTime { build(type, seed) } }
-        assertTrue(slowest < 200.milliseconds, "The slowest took $slowest")
+        for (type in content.buildings.keys) {
+            val slowest = (1L..1_000L).maxOf { seed -> measureTime { build(type, seed) } }
+            assertTrue(slowest < 200.milliseconds, "The slowest ${type.value} took $slowest")
+        }
     }
 
     private fun Area.squares() = (x..<x + width).flatMap { x -> (y..<y + height).map { x to it } }

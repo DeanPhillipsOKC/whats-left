@@ -154,6 +154,7 @@ internal fun validateBuildings(buildings: List<BuildingType>, rooms: List<RoomTy
                     range("weight", it.weight, 1..100)
                 }
             }
+            layout(building, roomIds)
             at("chances") {
                 val chances = building.chances
                 range("extraDoorPercent", chances.extraDoorPercent, 0..100)
@@ -164,6 +165,41 @@ internal fun validateBuildings(buildings: List<BuildingType>, rooms: List<RoomTy
             }
         }
     }.problems
+
+/** Checks that every room has a rule, and that following the rules always leads back to the entry. */
+private fun Checker.layout(building: BuildingType, roomIds: Set<RoomTypeId>) {
+    val seen = mutableSetOf<RoomTypeId>()
+    at("layout") {
+        each(building.layout) { rule ->
+            if (rule.room !in roomIds) problem("room", "no room has the id \"${rule.room.value}\"")
+            if (!seen.add(rule.room)) problem("room", "duplicate id \"${rule.room.value}\"")
+            at("opensOff") {
+                rule.opensOff.forEachIndexed { index, id ->
+                    if (id !in roomIds) problem("[$index]", "no room has the id \"${id.value}\"")
+                }
+            }
+            if (rule.room == building.entry && rule.opensOff.isNotEmpty()) problem("opensOff", "must be empty for the entry")
+            span("sides", rule.sides, building.smallestSide.coerceIn(1, 5)..FOOTPRINT.last)
+        }
+    }
+    val rules = building.layout.associateBy { it.room }
+    val used = (building.always + building.sometimes.map { it.room } + building.entry).toSet()
+    val missing = used.filter { it in roomIds && it !in rules }
+    for (id in missing) problem("layout", "has no rule for \"${id.value}\"")
+    if (missing.isNotEmpty() || !roomIds.containsAll(used)) return
+
+    // Only rooms that are in every building of this type can be relied on to open off.
+    val placed = mutableSetOf(building.entry)
+    while (placed.addAll(building.always.filter { id -> rules.getValue(id).opensOff.any { it in placed } })) Unit
+    for (id in used - building.entry) {
+        if (rules.getValue(id).opensOff.none { it in placed }) {
+            problem("layout", "\"${id.value}\" does not open off a room that every ${building.name} has")
+        }
+    }
+    if (building.chances.backDoorPercent > 0 && building.always.none { rules.getValue(it).backDoor }) {
+        problem("chances.backDoorPercent", "is above 0, but no room in always can have the back door")
+    }
+}
 
 private const val MOST_ROOMS = 20
 private const val MOST_THREATS = 20

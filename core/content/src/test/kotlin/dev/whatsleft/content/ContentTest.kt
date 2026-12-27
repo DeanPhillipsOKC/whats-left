@@ -180,6 +180,30 @@ class ContentTest {
     }
 
     @Test
+    fun `bad layouts are named`() {
+        fun afterHouse(old: String, new: String) = problemsAfter("buildings.json", old, new)
+        val kitchen = "{ \"room\": \"room.kitchen\", \"opensOff\""
+        assertOnly(afterHouse(kitchen, kitchen.replace("kitchen", "scullery")).filter { "layout[" in it.field },
+            "buildings.json", "[0].layout[2].room", "no room has the id \"room.scullery\"")
+        assertOnly(afterHouse(kitchen, kitchen.replace("kitchen", "living_room")).filter { "layout[" in it.field },
+            "buildings.json", "[0].layout[2].room", "duplicate id \"room.living_room\"")
+        assertOnly(afterHouse(kitchen, kitchen.replace("kitchen", "workshop")),
+            "buildings.json", "[0].layout", "has no rule for \"room.kitchen\"")
+        assertOnly(afterHouse("\"opensOff\": [\"room.kitchen\"]", "\"opensOff\": [\"room.scullery\", \"room.kitchen\"]"),
+            "buildings.json", "[0].layout[6].opensOff[0]", "no room has the id \"room.scullery\"")
+        // Not every house has an office.
+        assertOnly(afterHouse("\"opensOff\": [\"room.kitchen\"]", "\"opensOff\": [\"room.office\"]"),
+            "buildings.json", "[0].layout", "\"room.storeroom\" does not open off a room that every House has")
+        assertOnly(afterHouse("\"opensOff\": []", "\"opensOff\": [\"room.kitchen\"]"),
+            "buildings.json", "[0].layout[0].opensOff", "must be empty for the entry")
+        val noBackDoors = files.getValue("buildings.json").replace(", \"backDoor\": true", "")
+        assertEquals(
+            List(3) { "[$it].chances.backDoorPercent" },
+            problemsIn(mapOf("buildings.json" to noBackDoors)).map { it.field },
+        )
+    }
+
+    @Test
     fun `the dead need a room to start in`() {
         val noThreats = files.getValue("rooms.json").replace(Regex(""""threatWeights": \{[^}]*}"""), NO_THREATS)
         val problems = problemsIn(mapOf("rooms.json" to noThreats))

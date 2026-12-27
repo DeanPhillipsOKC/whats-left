@@ -1,7 +1,7 @@
 # 0009: Floor plans
 
 Date: 2026-12-26
-Status: Accepted
+Status: Accepted. 0015 replaces how rooms, doors and the back door are placed.
 
 **Context.** W-06 generates buildings. The design asks for rooms that can all be reached and keys that are never behind their own door. It does not say what a floor plan looks like, which buildings exist, or how locks are placed.
 

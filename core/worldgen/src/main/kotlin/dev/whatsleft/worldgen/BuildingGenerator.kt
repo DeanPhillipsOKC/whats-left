@@ -30,15 +30,13 @@ class BuildingGenerator(private val content: GameContent) {
         val city = random.city
 
         val outside = footprint(building, city)
-        val areas = splitIntoRooms(outside, city.pick(building.rooms), building.smallestSide, city)
-        // The front door is at the bottom of the map, nearest the player's thumb.
-        val entry = city.pick(areas.indices.filter { areas[it].isOnEdge(outside, Side.BOTTOM) })
-        val types = roomTypes(building, areas.size, entry, city)
+        val types = roomTypes(building, city.pick(building.rooms), city)
+        val areas = placeRooms(building, types, outside, city)
 
-        val doors = lock(insideDoors(areas, entry, building, city), types, entry, building, city)
-        val exits = exits(areas, outside, entry, building, city)
+        val doors = lock(insideDoors(areas, types, building, city), types, building, city)
+        val exits = exits(areas, types, outside, building, city)
         val passages = (exits + doors).mapIndexed { index, make -> make(PassageId(index)) }
-        val keys = placeKeys(passages.filterIsInstance<Door>(), entry, city)
+        val keys = placeKeys(passages.filterIsInstance<Door>(), city)
 
         return Building(
             id = id,
@@ -52,7 +50,8 @@ class BuildingGenerator(private val content: GameContent) {
         )
     }
 
-    private fun roomTypes(building: BuildingType, count: Int, entry: Int, random: RandomStream): List<RoomType> {
+    /** The entry comes first. */
+    private fun roomTypes(building: BuildingType, count: Int, random: RandomStream): List<RoomType> {
         val others = building.always.toMutableList<RoomTypeId>()
         val sometimes = building.sometimes.toMutableList()
         while (others.size < count - 1) {
@@ -60,17 +59,15 @@ class BuildingGenerator(private val content: GameContent) {
             sometimes -= choice
             others += choice.room
         }
-        val types = random.shuffled(others).toMutableList()
-        types.add(entry, building.entry)
-        return types.map(content.rooms::getValue)
+        return (listOf(building.entry) + others).map(content.rooms::getValue)
     }
 
     /** Keys go only where the survivor can walk without opening any shut door, so none is ever behind its own. */
-    private fun placeKeys(doors: List<Door>, entry: Int, random: RandomStream): Map<Int, List<ItemStack>> {
+    private fun placeKeys(doors: List<Door>, random: RandomStream): Map<Int, List<ItemStack>> {
         val open = doors.filter { it.state == DoorState.UNLOCKED }.mapNotNull { door ->
             door.to?.let { door.from.value to it.value }
         }
-        val reachable = mutableListOf(entry)
+        val reachable = mutableListOf(ENTRY)
         var next = 0
         while (next < reachable.size) {
             val room = reachable[next++]
@@ -88,6 +85,9 @@ class BuildingGenerator(private val content: GameContent) {
             .map { (item, count) -> ItemStack(item, count) }
 }
 
+/** The entry is always the first room. */
+private const val ENTRY = 0
+
 /** A passage waiting for its number. */
 private typealias NewPassage = (PassageId) -> Passage
 
@@ -99,22 +99,31 @@ private data class InsideDoor(
     val key: ItemTypeId? = null,
 )
 
-/** Grows outward from the entry until every room has a door, then adds a few more so there are loops. */
+/**
+ * Grows outward from the entry until every room has a door from one it opens off, then adds a few more so there
+ * are loops.
+ */
 private fun insideDoors(
     areas: List<Area>,
-    entry: Int,
+    types: List<RoomType>,
     building: BuildingType,
     random: RandomStream,
 ): List<InsideDoor> {
+    fun opensOff(room: Int, other: Int) = types[other].id in building.layoutOf(types[room].id).opensOff
     val possible = areas.indices.flatMap { from ->
-        (from + 1..areas.lastIndex).mapNotNull { to ->
+        (from + 1..areas.lastIndex).filter { opensOff(it, from) || opensOff(from, it) }.mapNotNull { to ->
             areas[from].wallTo(areas[to]).takeIf { it.isNotEmpty() }?.let { InsideDoor(from, to, random.pick(it)) }
         }
     }
-    val connected = mutableSetOf(entry)
+    val connected = mutableSetOf(ENTRY)
     val needed = mutableListOf<InsideDoor>()
     while (connected.size < areas.size) {
-        val door = random.pick(possible.filter { (it.from in connected) != (it.to in connected) })
+        val door = random.pick(
+            possible.filter {
+                (it.from in connected && it.to !in connected && opensOff(it.to, it.from)) ||
+                    (it.to in connected && it.from !in connected && opensOff(it.from, it.to))
+            },
+        )
         needed += door
         connected += setOf(door.from, door.to)
     }
@@ -128,13 +137,12 @@ private fun insideDoors(
 private fun lock(
     doors: List<InsideDoor>,
     types: List<RoomType>,
-    entry: Int,
     building: BuildingType,
     random: RandomStream,
 ): List<NewPassage> {
     var result = doors
     val locked = mutableSetOf<Int>()
-    for ((key, rooms) in types.indices.filter { it != entry }.groupBy { types[it].key }) {
+    for ((key, rooms) in types.indices.filter { it != ENTRY }.groupBy { types[it].key }) {
         if (key == null || !random.chance(building.chances.lockedPercent)) continue
         val room = random.pick(rooms)
         // A door between two locked rooms would need two keys.
@@ -150,11 +158,11 @@ private fun lock(
     }
 }
 
-/** The front door comes first. Then perhaps a back door at the top, and windows wherever there is wall left. */
+/** The front door comes first. Then perhaps a back door, and windows wherever there is wall left. */
 private fun exits(
     areas: List<Area>,
+    types: List<RoomType>,
     outside: Area,
-    entry: Int,
     building: BuildingType,
     random: RandomStream,
 ): List<NewPassage> {
@@ -164,9 +172,17 @@ private fun exits(
         return { id -> Door(id, RoomId(room), null, DoorState.UNLOCKED, key = null, spot) }
     }
     return buildList {
-        add(door(entry, Side.BOTTOM))
+        add(door(ENTRY, Side.BOTTOM))
         if (random.chance(building.chances.backDoorPercent)) {
-            add(door(random.pick(areas.indices.filter { areas[it].isOnEdge(outside, Side.TOP) }), Side.TOP))
+            val rooms = areas.indices.filter { building.layoutOf(types[it].id).backDoor }
+            // At the back if it can be, and otherwise on a side. With neither, there is no back door.
+            val spots = listOf(listOf(Side.TOP), listOf(Side.LEFT, Side.RIGHT)).map { sides ->
+                rooms.flatMap { room -> sides.filter { areas[room].isOnEdge(outside, it) }.map { room to it } }
+            }
+            spots.firstOrNull { it.isNotEmpty() }?.let { choices ->
+                val (room, side) = random.pick(choices)
+                add(door(room, side))
+            }
         }
         areas.forEachIndexed { room, area ->
             for (side in Side.entries.filter { area.isOnEdge(outside, it) }) {
@@ -178,13 +194,6 @@ private fun exits(
             }
         }
     }
-}
-
-private fun Area.isOnEdge(outside: Area, side: Side): Boolean = when (side) {
-    Side.TOP -> y == outside.y
-    Side.BOTTOM -> y + height == outside.y + outside.height
-    Side.LEFT -> x == outside.x
-    Side.RIGHT -> x + width == outside.x + outside.width
 }
 
 private fun List<Pair<Int, Int>>.neighborsOf(room: Int): List<Int> =

@@ -8,6 +8,7 @@
     "threats": { "min": 1, "max": 3 },
     "smallestSide": 2,
     "entry": "room.entry_hall",
+    "entryFillsFront": false,
     "always": ["room.living_room", "room.kitchen", "room.bedroom", "room.bathroom"],
     "sometimes": [
       { "room": "room.bedroom", "weight": 3 },
@@ -15,8 +16,17 @@
       { "room": "room.storeroom", "weight": 2 },
       { "room": "room.bathroom", "weight": 1 }
     ],
+    "layout": [
+      { "room": "room.entry_hall", "opensOff": [], "sides": { "min": 2, "max": 3 } },
+      { "room": "room.living_room", "opensOff": ["room.entry_hall"], "sides": { "min": 3, "max": 6 }, "backDoor": true },
+      { "room": "room.kitchen", "opensOff": ["room.living_room", "room.entry_hall"], "sides": { "min": 2, "max": 4 }, "backDoor": true },
+      { "room": "room.bedroom", "opensOff": ["room.living_room"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.bathroom", "opensOff": ["room.living_room", "room.bedroom"], "sides": { "min": 2, "max": 3 } },
+      { "room": "room.office", "opensOff": ["room.living_room", "room.entry_hall"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.storeroom", "opensOff": ["room.kitchen"], "sides": { "min": 2, "max": 3 } }
+    ],
     "chances": {
-      "extraDoorPercent": 25,
+      "extraDoorPercent": 75,
       "bracedPercent": 30,
       "lockedPercent": 60,
       "windowPercent": 40,
@@ -32,14 +42,24 @@
     "threats": { "min": 2, "max": 4 },
     "smallestSide": 2,
     "entry": "room.shop_floor",
+    "entryFillsFront": true,
     "always": ["room.pharmacy_counter", "room.storeroom", "room.stairwell"],
     "sometimes": [
       { "room": "room.office", "weight": 3 },
       { "room": "room.break_room", "weight": 3 },
       { "room": "room.bathroom", "weight": 2 }
     ],
+    "layout": [
+      { "room": "room.shop_floor", "opensOff": [], "sides": { "min": 3, "max": 8 } },
+      { "room": "room.pharmacy_counter", "opensOff": ["room.shop_floor"], "sides": { "min": 2, "max": 5 } },
+      { "room": "room.storeroom", "opensOff": ["room.shop_floor", "room.pharmacy_counter"], "sides": { "min": 2, "max": 5 }, "backDoor": true },
+      { "room": "room.stairwell", "opensOff": ["room.shop_floor", "room.storeroom"], "sides": { "min": 2, "max": 4 }, "backDoor": true },
+      { "room": "room.office", "opensOff": ["room.pharmacy_counter", "room.storeroom"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.break_room", "opensOff": ["room.storeroom", "room.pharmacy_counter"], "sides": { "min": 2, "max": 4 }, "backDoor": true },
+      { "room": "room.bathroom", "opensOff": ["room.shop_floor", "room.break_room"], "sides": { "min": 2, "max": 3 } }
+    ],
     "chances": {
-      "extraDoorPercent": 25,
+      "extraDoorPercent": 75,
       "bracedPercent": 40,
       "lockedPercent": 60,
       "windowPercent": 25,
@@ -55,6 +75,7 @@
     "threats": { "min": 2, "max": 3 },
     "smallestSide": 2,
     "entry": "room.shop_floor",
+    "entryFillsFront": true,
     "always": ["room.workshop", "room.storeroom"],
     "sometimes": [
       { "room": "room.office", "weight": 3 },
@@ -62,8 +83,17 @@
       { "room": "room.bathroom", "weight": 2 },
       { "room": "room.stairwell", "weight": 1 }
     ],
+    "layout": [
+      { "room": "room.shop_floor", "opensOff": [], "sides": { "min": 3, "max": 8 } },
+      { "room": "room.workshop", "opensOff": ["room.shop_floor", "room.storeroom"], "sides": { "min": 3, "max": 5 }, "backDoor": true },
+      { "room": "room.storeroom", "opensOff": ["room.shop_floor", "room.workshop"], "sides": { "min": 2, "max": 5 }, "backDoor": true },
+      { "room": "room.office", "opensOff": ["room.shop_floor", "room.workshop"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.break_room", "opensOff": ["room.workshop", "room.storeroom"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.bathroom", "opensOff": ["room.shop_floor", "room.break_room"], "sides": { "min": 2, "max": 3 } },
+      { "room": "room.stairwell", "opensOff": ["room.shop_floor", "room.storeroom"], "sides": { "min": 2, "max": 4 }, "backDoor": true }
+    ],
     "chances": {
-      "extraDoorPercent": 25,
+      "extraDoorPercent": 75,
       "bracedPercent": 40,
       "lockedPercent": 60,
       "windowPercent": 25,
