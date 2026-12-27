@@ -7,8 +7,10 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RaidStatus
+import kotlinx.serialization.Serializable
 
 /** What has to be counted while a run goes on, because the state only holds what is true now. */
+@Serializable
 data class Tally(
     val peakNoise: Int = 0,
     val damage: Int = 0,

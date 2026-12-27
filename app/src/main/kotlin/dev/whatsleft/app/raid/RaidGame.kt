@@ -10,6 +10,7 @@ import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
+import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.worldgen.RaidGenerator
 
@@ -33,6 +34,8 @@ class RaidGame private constructor(
     val traces: Traces,
     /** How the last action looked, or null when nothing moved. The moment itself is the same without it. */
     val motion: Motion?,
+    /** For saving. Only the first moment in a building has one. */
+    val door: Door? = null,
 ) {
     /** The whole run, or null while it goes on. */
     val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, best, content) else null
@@ -43,7 +46,20 @@ class RaidGame private constructor(
     /** A line for the raid log, or null while the run goes on. */
     val record: String? get() = summary?.let { "${it.record} · seed $seed" }
 
-    fun goIn() = if (opening == null) this else RaidGame(content, engine, view, snapshot, story, opening = null, news, seed, tally, best, traces, motion = null)
+    /** The same for the same moment only. */
+    internal val mark: String
+        get() = with(snapshot) { "${state.turn} ${state.raid.room.value} ${state.survivor.health} ${state.survivor.stamina} ${state.raid.noise} ${random.loot} ${random.combat} ${random.stories} ${opening != null}" }
+
+    fun goIn() = if (opening == null) this else changed(opening = null)
+
+    /** The same moment, once everything has stopped moving. */
+    internal fun still() = changed()
+
+    /** The same moment, with [line] in front of the news. */
+    internal fun saying(line: String) = RaidGame(content, engine, view, snapshot, story, opening, listOf(line) + news, seed, tally, best, traces, motion = null, door)
+
+    private fun changed(opening: String? = this.opening) =
+        RaidGame(content, engine, view, snapshot, story, opening, news, seed, tally, best, traces, motion = null)
 
     /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
     fun after(action: GameAction): RaidGame {
@@ -61,27 +77,39 @@ class RaidGame private constructor(
         val news = describe(state, step, content) + listOfNotNull(noticed)
         // The room's own line comes last, so it never pushes out something that matters more.
         val line = if (active && (firstVisit || news.isEmpty())) story.rooms.getValue(raid.room) else null
+        val moment = Snapshot(step.state, random.positions())
+        val tally = tally.after(state, step)
+        if (entered) return at(doorOf(seed, best, moment, story, news + listOfNotNull(line), tally), content)
         val next = raidView(step.state, engine, content)
         return RaidGame(
-            content, engine, next, Snapshot(step.state, random.positions()), story, if (entered) story.opening else null,
-            news + listOfNotNull(line), seed, tally.after(state, step), best,
+            content, engine, next, moment, story, opening = null,
+            news + listOfNotNull(line), seed, tally, best,
             traces.after(state, step, view.plan, next.plan), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step, content::nameOf),
         )
     }
 
     companion object {
         fun start(content: GameContent, seed: Long, best: Int = 0): RaidGame {
-            val generator = RaidGenerator(content)
-            val start = generator.startRun(seed)
+            val start = RaidGenerator(content).startRun(seed)
             val random = RandomStreams(start.random)
             val teller = StoryTeller(content)
             val raid = start.state.raid
             val story = teller.tell(raid.building, random.stories)
             val news = listOfNotNull(teller.notice(raid, random), story.rooms.getValue(raid.room))
-            val engine = Engine(content, generator)
+            return at(doorOf(seed, best, Snapshot(start.state, random.positions()), story, news, Tally()), content)
+        }
+
+        private fun doorOf(seed: Long, best: Int, snapshot: Snapshot, story: BuildingStory, news: List<String>, tally: Tally) =
+            Door(seed, best, snapshot, story.opening, story.rooms.mapKeys { it.key.value }, news, tally)
+
+        /** At the door of a building, with nothing done in it yet. */
+        internal fun at(door: Door, content: GameContent): RaidGame {
+            val engine = Engine(content, RaidGenerator(content))
+            val building = door.snapshot.state.raid.building
+            val story = BuildingStory(door.opening, door.rooms.mapKeys { RoomId(it.key) })
             return RaidGame(
-                content, engine, raidView(start.state, engine, content), Snapshot(start.state, random.positions()), story, story.opening, news, seed, Tally(), best,
-                Traces(raid.building.passages.first { it.id == raid.building.frontDoor }.spot), motion = null,
+                content, engine, raidView(door.snapshot.state, engine, content), door.snapshot, story, door.opening, door.news, door.seed, door.tally, door.best,
+                Traces(building.passages.first { it.id == building.frontDoor }.spot), motion = null, door,
             )
         }
 

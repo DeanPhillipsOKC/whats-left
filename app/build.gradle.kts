@@ -1,5 +1,6 @@
 plugins {
     id("whatsleft.android-app")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // Gradle fetches and caches the Android that the screen pictures are drawn with, so the tests need no network.

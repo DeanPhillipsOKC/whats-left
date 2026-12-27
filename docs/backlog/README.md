@@ -19,14 +19,14 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 1 | [W-12](items/W-12.md) Choose what to carry when the pack is full | build | Done | 2 | 3 |
 | 2 | [W-24](items/W-24.md) Crafting during a raid | build | Done | 4 | 5 |
 | 3 | [W-46](items/W-46.md) A run that goes on until you die | build | Done | 4 | 5 |
-| 4 | [W-47](items/W-47.md) Pick up where you left off | build | Todo | 2 | 4 |
+| 4 | [W-47](items/W-47.md) Pick up where you left off | build | Done | 2 | 4 |
 | 5 | [W-15](items/W-15.md) Let the bots see what the player sees | build | Todo | 1 | 2 |
 | 6 | [W-48](items/W-48.md) Fairer fights | build | Todo, waits for W-15 | 3 | 5 |
 | 7 | [W-49](items/W-49.md) Strike first | build | Todo, waits for W-48 | 3 | 5 |
 | 8 | [W-50](items/W-50.md) Get better at it | build | Todo, waits for W-49 | 3 | 5 |
 | 9 | [W-22](items/W-22.md) More uses for stamina | build | Todo | 2 | 4 |
 | 10 | [W-23](items/W-23.md) Armor | build | Todo, waits for W-22 | 2 | 4 |
-| 11 | [W-51](items/W-51.md) Short playtest of the deeper game | playtest | Todo, waits for W-22, W-23, W-47, W-48, W-49, W-50 | 1 | 5 |
+| 11 | [W-51](items/W-51.md) Short playtest of the deeper game | playtest | Todo, waits for W-22, W-23, W-48, W-49, W-50 | 1 | 5 |
 
 ## Later
 
@@ -35,4 +35,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-38 done, 1 dropped.
+39 done, 1 dropped.

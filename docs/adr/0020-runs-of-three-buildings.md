@@ -14,7 +14,7 @@ Status: Partly replaced by [0034](0034-a-run-until-you-die.md)
 - The whole pack carries over, keys too. A key opens that kind of room in any building.
 
 **Decision: the app.**
-- The raid log gets one line for each run, and nothing until it ends. If Android closes the app halfway, the run is not logged.
+- The raid log gets one line for each run, and nothing until it ends. (Changed by [0035](0035-saving-a-run.md): the run is saved.) If Android closes the app halfway, the run is not logged.
 - Every story of the run is picked at the start. The next one is read after choosing to go on.
 
 **Decision: the bots.** A bot goes on unless it would turn around at the door: its health is at or below the share at which it leaves, or its pack is full. It does not count the first aid it carries, so it stops a little too often.
