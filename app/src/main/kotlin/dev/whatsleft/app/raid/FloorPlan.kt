@@ -221,7 +221,7 @@ private class Cast(
         for (index in old until stains.size) if (wet[index] > 0f) stains[index].let { (stain, at) -> scope.stain(stain, at, layout.square, wet[index]) }
         for (print in stage.prints) print(print, now)
         val dead = stage.dead(now)
-        for ((enemy, pose) in dead) scope.deadFigure(pose, enemy.awake, inks)
+        for ((enemy, pose) in dead) scope.deadFigure(pose, enemy)
         night(sky, survivor.at, soaked, now)
         for ((dread, share) in stage.dread(now)) edge(dread, share)
         for ((ripple, at) in stage.ripples(now)) ripple(ripple, at, now)
@@ -235,8 +235,8 @@ private class Cast(
             choice(survivor.at)
         }
         val fallen = stage.night(now)
-        scope.survivorFigure(survivor.copy(alpha = survivor.alpha * (1 - fallen)), inks)
-        scope.fallenFigure(survivor.copy(alpha = survivor.alpha * fallen), inks)
+        scope.survivorFigure(survivor.copy(alpha = survivor.alpha * (1 - fallen)), layout.outfit)
+        scope.fallenFigure(survivor.copy(alpha = survivor.alpha * fallen), layout.outfit)
         if (motion != null && motion.working && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
         if (still) for (letter in layout.letters) badge(letter.label, letter.at, layout.letterRadius, if (chosen == Pick.Way(letter.way)) Look.lamp else Look.paper, Look.ink)
         for ((enemy, pose) in dead) number(enemy, pose)

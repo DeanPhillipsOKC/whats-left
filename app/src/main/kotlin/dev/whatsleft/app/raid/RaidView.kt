@@ -86,6 +86,8 @@ private const val LATER = 100
 
 internal const val UNSEEN = "Unseen room"
 
+private val OUTFITS = mapOf("item.leather_jacket" to Outfit.JACKET, "item.police_vest" to Outfit.VEST, "item.board_armor" to Outfit.BOARDS)
+
 /** With this many turns left or fewer, more of the dead are close. */
 internal const val CLOSE = 3
 
@@ -132,6 +134,8 @@ data class PlanView(
     val weak: Boolean = false,
     val dread: Dread = Dread.CALM,
     val fate: Fate = Fate.INSIDE,
+    /** What the survivor has on. */
+    val outfit: Outfit = Outfit.COAT,
 )
 
 /** Where the survivor is. Once out they are not drawn, and once dead they lie in the dark. */
@@ -166,7 +170,7 @@ enum class WayLook(val title: String) {
 }
 
 /** [heading] is the door or window it goes through next, if it is about to. */
-data class PlanEnemy(val id: EnemyId, val label: String, val room: Area, val awake: Boolean, val heading: WallSpot?)
+data class PlanEnemy(val id: EnemyId, val label: String, val room: Area, val awake: Boolean, val heading: WallSpot?, val kind: EnemyKind)
 
 /** One of the dead, a way out of the room, or the room itself, with what can be done about it. */
 data class Subject(
@@ -421,6 +425,7 @@ private class RaidViewBuilder(
                     rooms.getValue(enemy.room).area,
                     enemy.awake,
                     raid.building.passages.firstOrNull { it.id == heading }?.spot,
+                    enemy.kind,
                 )
             },
             alarms = if (raid.status == RaidStatus.ACTIVE) alarms() else emptyList(),
@@ -430,6 +435,7 @@ private class RaidViewBuilder(
                 RaidStatus.LEFT, RaidStatus.STARVED -> Fate.OUT
                 RaidStatus.DIED -> Fate.DEAD
             },
+            outfit = state.survivor.worn.firstNotNullOfOrNull { OUTFITS[it.value] } ?: Outfit.COAT,
             weak = state.survivor.health <= LOW,
             dread = when {
                 raid.noise >= rules.noise.swarm.at -> Dread.SWARM

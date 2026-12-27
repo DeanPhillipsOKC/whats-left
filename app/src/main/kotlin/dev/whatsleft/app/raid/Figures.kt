@@ -3,6 +3,7 @@ package dev.whatsleft.app.raid
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
@@ -10,101 +11,173 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import dev.whatsleft.model.EnemyKind
 import kotlin.math.PI
 
-/** People seen from above, facing right before they are turned. The numbers are in units of a thirteenth of their radius. */
-private const val UNITS = 13f
+/** People seen from above, facing right before they are turned. The numbers are in units of a fourteenth of their radius. */
+private const val UNITS = 14f
 
-internal fun DrawScope.survivorFigure(pose: Pose, inks: Inks) = figure(pose, inks) {
-    fun arms(color: Color, width: Float) = limbs(
-        color, width, curve(1f, 8.5f, 7f, 9f, 9 + pose.reach, 4f), curve(1f, -8.5f, 5f, -9f, 7f, -5f),
-    )
-    body(inks.ink, inks.paper, ::arms)
-    dot(Offset(1.5f, 0f), 5.3f, inks.paper, inks.ink, 2f)
-    // The lamp is in the right hand.
-    dot(Offset(10 + pose.reach, 4f), 2.4f, inks.lamp, inks.ink, 1.2f)
-}
+private val EDGE = rgb(0x17181D)
+private val SKIN = rgb(0xD9A982)
+private val COAT = rgb(0x4A6480)
+private val SLEEVE = rgb(0x3F556E)
+private val HAIR = rgb(0x4B3120)
+private val BLOODY = rgb(0x8E1F12)
 
-/** Those awake are filled in, with a thin rim that stands out on the lamp. Those asleep are only an outline, lying down. */
-internal fun DrawScope.deadFigure(pose: Pose, awake: Boolean, inks: Inks) = figure(pose, inks) {
-    if (awake) {
-        fun arms(color: Color, width: Float) = limbs(
-            color, width, curve(1f, 8.5f, 9f, 11f, 14 + pose.reach, 5.5f), curve(1f, -8.5f, 8f, -9f, 11 + pose.reach, -7.5f),
-        )
-        body(inks.danger, inks.paper, ::arms)
-        dot(Offset(1.5f, 0f), 5.3f, inks.danger, inks.paper, 1.6f)
-    } else {
-        lying(inks.danger, inks.paper)
+/** Torn clothes, a different color for each of the dead in a row. */
+private val RAGS = listOf(0x8A4A40, 0x76805F, 0x8B6A86, 0x6F8294).map(::rgb)
+
+/** What shows of the armor that somebody wears. */
+enum class Outfit { COAT, JACKET, VEST, BOARDS }
+
+/** In a coat, with a backpack, and the lamp in the right hand. */
+internal fun DrawScope.survivorFigure(pose: Pose, outfit: Outfit = Outfit.COAT) = figure(pose) {
+    val sleeve = if (outfit == Outfit.JACKET) rgb(0x54341F) else SLEEVE
+    arm(-11f, 8f, -15f, 13f, -8f, sleeve, SKIN)
+    arm(11f, 8f, 14f, 14 + pose.reach, 9f, sleeve, SKIN)
+    oval(-9f, 0f, 7.5f, 9.5f, rgb(0x8A6238))
+    for (y in listOf(-3f, 3f)) drawLine(EDGE, Offset(-13f, y), Offset(-5f, y), 1.8f)
+    oval(0f, 0f, 8.5f, 14.5f, if (outfit == Outfit.JACKET) rgb(0x6E4528) else COAT)
+    when (outfit) {
+        Outfit.COAT -> {}
+        // A collar and two seams.
+        Outfit.JACKET -> for (y in listOf(-10f, 10f)) drawLine(rgb(0xA0704A), Offset(-3f, y), Offset(5f, y * 0.9f), 1.8f, StrokeCap.Round)
+        Outfit.VEST -> {
+            plate(Rect(-6.5f, -10f, 7f, 10f), rgb(0x23272F))
+            drawRect(Color.White, Offset(-4.6f, -8f), Size(2.6f, 16f))
+        }
+        Outfit.BOARDS -> for (y in listOf(-12.5f, -7f, 2.4f, 8f)) plate(Rect(-7.5f, y, 8f, y + 4.8f), rgb(0xC49A66))
     }
+    oval(1.5f, 0f, 7.5f, 7.5f, HAIR)
+    drawCircle(rgb(0x64452E), 3.5f, Offset(-0.5f, -2f))
+    val lamp = Offset(17 + pose.reach, 8f)
+    drawCircle(Brush.radialGradient(listOf(Color(0xCCFFC65A), Color(0x00FFC65A)), lamp, 13f), 13f, lamp)
+    drawCircle(rgb(0xFFE3A0), 4f, lamp)
+    drawCircle(EDGE, 4f, lamp, style = Stroke(1.5f))
 }
 
-/** The survivor, after the last hit. Filled in and without a light. */
-internal fun DrawScope.fallenFigure(pose: Pose, inks: Inks) = figure(pose, inks) { lying(inks.paper, inks.ink) }
-
-private fun DrawScope.lying(line: Color, fill: Color) {
-    val limbs = Path().apply {
-        for ((from, to) in LYING) {
-            moveTo(from.x, from.y)
-            lineTo(to.x, to.y)
+/** Every kind has a shape of its own, because in the dark there is little color. */
+internal fun DrawScope.deadFigure(pose: Pose, enemy: PlanEnemy) = figure(pose) {
+    val number = enemy.id.value
+    val rags = RAGS[number % RAGS.size]
+    val side = if (number % 2 == 0) 1f else -1f
+    val out = pose.reach
+    when {
+        !enemy.awake -> curledUp(rags)
+        // Lean, bent forward, with long steps.
+        enemy.kind == EnemyKind.RUNNER -> {
+            leg(-5f, 5f * side, -21f, 6f * side)
+            leg(-3f, -4f * side, -11f, -10f * side)
+            arm(-7f, 13f, -9f, 23 + out, -4f, rags, ROT, 5f)
+            arm(7f, 13f, 9f, 20 + out, 5f, rags, ROT, 5f)
+            oval(0f, 0f, 10f, 8.5f, rags)
+            blood(-3f, 3f)
+            head(9f, 0f, 6f)
+        }
+        // The blanket it slept under still hangs on it.
+        enemy.kind == EnemyKind.SLEEPER -> {
+            val blanket = Path().apply {
+                moveTo(2f, -13f); lineTo(-13f, -17f); lineTo(-20f, -8f); lineTo(-16f, 0f); lineTo(-21f, 9f); lineTo(-12f, 17f); lineTo(2f, 13f); close()
+            }
+            drawPath(blanket, rgb(0xB9B4A2))
+            drawPath(blanket, EDGE, style = Stroke(1.8f))
+            for (y in listOf(-8f, 1f, 9f)) drawLine(rgb(0x8D8876), Offset(-15f, y), Offset(-3f, y * 0.8f), 1.6f)
+            arm(-9f, 9f, -11f, 15 + out, -4f, PALE, PALE)
+            arm(9f, 7f, 14f, 12 + out, 10f, PALE, PALE)
+            oval(0f, 0f, 6.5f, 11.5f, PALE)
+            head(3f, 1.5f * side, 6.5f)
+        }
+        // Wide, with both arms out.
+        else -> {
+            arm(-11f, 10f, -18f, 20 + out, -8f, rags, ROT, 7.5f)
+            arm(11f, 9f, 17f, 18 + out, 7f, rags, ROT, 7.5f)
+            oval(0f, 0f, 9.5f, 16f, rags)
+            blood(3f, 7f)
+            blood(-3f, -8f)
+            head(3f, 1.5f * side, 7f)
         }
     }
-    limbs(line, 5.6f, limbs)
-    limbs(fill, 2.6f, limbs)
-    drawOval(fill, BODY, BODY_SIZE)
-    drawOval(line, BODY, BODY_SIZE, style = Stroke(1.7f))
-    dot(Offset(6f, 0f), 5f, fill, line, 1.7f)
 }
 
-private val BODY = Offset(-5.4f, -10.5f)
-private val BODY_SIZE = Size(10.8f, 21f)
+private val ROT = rgb(0xC3CC9E)
+private val PALE = rgb(0xAEB59B)
+
+/** On its side with the knees drawn up. */
+private fun DrawScope.curledUp(rags: Color) {
+    leg(-7f, 5f, 6f, 10f, 7f)
+    leg(6f, 10f, -4f, 13f, 6f)
+    oval(-3f, 0f, 9f, 11.5f, rags)
+    arm(-6f, 9f, -9f, 12f, 1f, rags, ROT)
+    head(7f, -6f, 6f)
+}
+
+/** The survivor, after the last hit. The lamp lies beside them, and is out. */
+internal fun DrawScope.fallenFigure(pose: Pose, outfit: Outfit = Outfit.COAT) = figure(pose) {
+    for ((from, to) in LYING) leg(from.x, from.y, to.x, to.y)
+    oval(-9f, 1f, 6f, 8.5f, rgb(0x8A6238))
+    oval(0f, 0f, 8f, 13f, if (outfit == Outfit.JACKET) rgb(0x6E4528) else COAT)
+    oval(8f, 1f, 6.5f, 6.5f, HAIR)
+    oval(16f, 11f, 3.4f, 3.4f, rgb(0x5D5A50))
+}
 
 /** Arms and legs of somebody lying down. */
 private val LYING = listOf(
-    Offset(-5f, 4f) to Offset(-17f, 7f), Offset(-5f, -4f) to Offset(-18f, -3f),
-    Offset(2f, 9f) to Offset(10f, 12f), Offset(1f, -9f) to Offset(-4f, -15f),
+    Offset(-5f, 4f) to Offset(-19f, 8f), Offset(-5f, -4f) to Offset(-20f, -4f), Offset(2f, 9f) to Offset(12f, 13f), Offset(1f, -9f) to Offset(-4f, -17f),
 )
 
-private fun DrawScope.figure(pose: Pose, inks: Inks, draw: DrawScope.() -> Unit) {
+private fun DrawScope.figure(pose: Pose, draw: DrawScope.() -> Unit) {
     if (pose.alpha <= 0f) return
     val scale = pose.radius / UNITS
-    val degrees = pose.angle * 180 / PI.toFloat()
     // The shadow falls the same way whichever way they face.
-    for ((shift, drawn) in listOf<Pair<Offset, DrawScope.() -> Unit>>(
-        Offset(2.5f, 3f) * scale to { drawOval(inks.tone, Offset(-8f, -13f), Size(16f, 26f), alpha = 0.28f * pose.alpha) },
-        Offset.Zero to { if (pose.alpha == 1f) draw() else faded(pose.alpha, draw) },
-    )) {
-        withTransform({
-            translate(pose.at.x + shift.x, pose.at.y + shift.y)
-            rotate(degrees, Offset.Zero)
-            scale(scale, scale, Offset.Zero)
-        }) { drawn() }
-    }
+    withTransform({
+        translate(pose.at.x + 2.5f * scale, pose.at.y + 5f * scale)
+        scale(scale, scale, Offset.Zero)
+    }) { drawOval(Color(0xFF08080C), Offset(-17f, -14f), Size(34f, 28f), alpha = 0.42f * pose.alpha) }
+    withTransform({
+        translate(pose.at.x, pose.at.y)
+        rotate(pose.angle * 180 / PI.toFloat(), Offset.Zero)
+        scale(scale, scale, Offset.Zero)
+    }) { if (pose.alpha == 1f) draw() else faded(pose.alpha, draw) }
 }
 
 /** As one picture, so that what lies underneath does not show through. */
 private fun DrawScope.faded(alpha: Float, draw: DrawScope.() -> Unit) {
     val canvas = drawContext.canvas
-    canvas.saveLayer(Rect(Offset.Zero, 26f), Paint().apply { this.alpha = alpha })
+    canvas.saveLayer(Rect(Offset.Zero, 32f), Paint().apply { this.alpha = alpha })
     draw()
     canvas.restore()
 }
 
-private fun DrawScope.body(color: Color, rim: Color, arms: (Color, Float) -> Unit) {
-    arms(rim, 7f)
-    drawOval(rim, BODY, BODY_SIZE, style = Stroke(2.6f))
-    arms(color, 4.4f)
-    drawOval(color, BODY, BODY_SIZE)
+private fun DrawScope.oval(x: Float, y: Float, wide: Float, high: Float, fill: Color, edge: Float = 1.8f) {
+    drawOval(fill, Offset(x - wide, y - high), Size(2 * wide, 2 * high))
+    drawOval(EDGE, Offset(x - wide, y - high), Size(2 * wide, 2 * high), style = Stroke(edge))
 }
 
-private fun DrawScope.dot(at: Offset, radius: Float, fill: Color, edge: Color, width: Float) {
-    drawCircle(fill, radius, at)
-    drawCircle(edge, radius, at, style = Stroke(width))
+private fun DrawScope.plate(area: Rect, fill: Color) {
+    drawRect(fill, area.topLeft, area.size)
+    drawRect(EDGE, area.topLeft, area.size, style = Stroke(1.4f))
 }
 
-private fun curve(fromX: Float, fromY: Float, byX: Float, byY: Float, toX: Float, toY: Float) = Path().apply {
-    moveTo(fromX, fromY)
-    quadraticTo(byX, byY, toX, toY)
+/** From the shoulder at [y], past an elbow, to a hand. */
+private fun DrawScope.arm(y: Float, elbowX: Float, elbowY: Float, handX: Float, handY: Float, sleeve: Color, hand: Color, width: Float = 6.5f) {
+    val path = Path().apply {
+        moveTo(0f, y)
+        quadraticTo(elbowX, elbowY, handX, handY)
+    }
+    drawPath(path, EDGE, style = Stroke(width + 3, cap = StrokeCap.Round))
+    drawPath(path, sleeve, style = Stroke(width, cap = StrokeCap.Round))
+    oval(handX + 1, handY, 3.6f, 3.2f, hand, 1.5f)
 }
 
-private fun DrawScope.limbs(color: Color, width: Float, vararg paths: Path) =
-    paths.forEach { drawPath(it, color, style = Stroke(width, cap = StrokeCap.Round)) }
+private fun DrawScope.leg(x: Float, y: Float, toX: Float, toY: Float, width: Float = 5f) {
+    drawLine(EDGE, Offset(x, y), Offset(toX, toY), width + 3, StrokeCap.Round)
+    drawLine(rgb(0x4A463D), Offset(x, y), Offset(toX, toY), width, StrokeCap.Round)
+}
+
+private fun DrawScope.head(x: Float, y: Float, radius: Float) {
+    oval(x, y, radius, radius, ROT)
+    drawOval(rgb(0x3B3A30), Offset(x - radius * 1.1f, y - radius * 0.8f), Size(radius * 1.25f, radius * 1.6f))
+    drawCircle(BLOODY, radius * 0.24f, Offset(x + radius * 0.7f, y))
+}
+
+private fun DrawScope.blood(x: Float, y: Float) = drawOval(BLOODY, Offset(x - 3, y - 2.2f), Size(6f, 4.4f))

@@ -8,6 +8,18 @@ import android.os.Looper
 import android.os.VibratorManager
 import android.view.WindowInsets
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.LayoutDirection
+import dev.whatsleft.model.Area
+import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.EnemyKind
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -273,6 +285,41 @@ class ScreensTest {
         val game = firstMoment { it.view.fighting && it.view.ways.any { way -> way.offer?.left?.choice != null && way.offer?.right?.choice != null } }
         val way = game.view.ways.first { it.offer?.left?.choice != null && it.offer?.right?.choice != null }
         picture("way-out-in-a-fight", before = { chip("${way.title}, ${way.label}").performClick() }) { Raid(game) }
+    }
+
+    private fun one(draw: DrawScope.(Pose) -> Unit) = draw
+
+    private val everybody = Outfit.entries.map { outfit -> one { survivorFigure(it, outfit) } } +
+        (EnemyKind.entries.map { it to true } + (EnemyKind.SLEEPER to false)).map { (kind, awake) -> one { deadFigure(it, PlanEnemy(EnemyId(1), "1", Area(0, 0, 1, 1), awake, null, kind)) } }
+
+    /** Everybody there is, large and as small as they get. */
+    @Test
+    fun people() = picture("people") {
+        Canvas(Modifier.fillMaxSize().background(rgb(0xCBC6B6))) {
+            everybody.forEachIndexed { index, draw ->
+                val row = 70 + index / 2 * 100f
+                val left = if (index % 2 == 0) 0f else 210f
+                for ((x, radius) in listOf(60f to 36f, 130f to 18f, 175f to 6f)) draw(Pose(Offset(left + x, row) * density, radius * density, -0.5f, 1f))
+            }
+        }
+    }
+
+    @Test
+    fun `the survivor and every kind of the dead can be told apart without color, as small as they get`() {
+        val side = 36
+        val grays = everybody.drop(Outfit.entries.size - 1).map { draw ->
+            val picture = ImageBitmap(side, side)
+            CanvasDrawScope().draw(Density(2f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(picture), androidx.compose.ui.geometry.Size(side.toFloat(), side.toFloat())) {
+                drawRect(rgb(0xCBC6B6))
+                draw(Pose(Offset(18f, 18f), 12f, 0f, 1f))
+            }
+            val pixels = IntArray(side * side).also { picture.asAndroidBitmap().getPixels(it, 0, side, 0, 0, side, side) }
+            pixels.map { ((it shr 16 and 255) * 3 + (it shr 8 and 255) * 6 + (it and 255)) / 10 }
+        }
+        for (one in grays.indices) for (other in one + 1 until grays.size) {
+            val different = grays[one].zip(grays[other]).count { (a, b) -> kotlin.math.abs(a - b) > 40 }
+            assertTrue("$one and $other differ in $different pixels", different > 45)
+        }
     }
 
     private fun openPack() = compose.onNode(hasText("Pack ", substring = true) and isSelectable()).performClick()

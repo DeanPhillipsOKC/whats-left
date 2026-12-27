@@ -54,6 +54,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
     val weak get() = plan.weak
     val dread get() = plan.dread
     val fate get() = plan.fate
+    val outfit get() = plan.outfit
     val whole get() = building
 
     /** In the corner of the room, where nobody stands. */
