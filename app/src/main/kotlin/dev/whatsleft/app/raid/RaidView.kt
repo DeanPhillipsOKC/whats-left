@@ -300,8 +300,8 @@ private class RaidViewBuilder(
             EnemyMove.Wait -> "Cannot reach you"
             is EnemyMove.Recover -> "Off balance for ${turns(move.inTurns)}"
             is EnemyMove.Hit -> when (val free = move.inTurns - 1) {
-                0 -> "Hits you for ${move.damage} this turn"
-                else -> "$free free ${if (free == 1) "turn" else "turns"}, then hits you for ${move.damage}"
+                0 -> "About to hit you for ${move.damage}"
+                else -> "$free free ${if (free == 1) "turn" else "turns"}, then it hits for ${move.damage}"
             }
             is EnemyMove.Walk -> when (move.to) {
                 raid.room -> "Comes in here in ${turns(move.inTurns)}"
@@ -312,7 +312,7 @@ private class RaidViewBuilder(
         return Subject(
             label = enemyLabels.getValue(id),
             title = "${enemy.kind.title}$where",
-            detail = "$next · ${enemy.health} health",
+            detail = "$next · has ${enemy.health} health",
             urgent = move is EnemyMove.Hit && move.inTurns == 1,
             choices = choices.filter { it.action.target() == id },
         )

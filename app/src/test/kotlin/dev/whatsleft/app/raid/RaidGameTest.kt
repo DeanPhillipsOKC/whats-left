@@ -273,7 +273,7 @@ class RaidGameTest {
     @Test
     fun `an enemy's next hit tells a free turn from none`() {
         val view = raidView(raidWith(dead(waits = 2), dead(waits = 1)), engine, content)
-        assertEquals(listOf("1 free turn, then hits you for 2 · 3 health", "Hits you for 2 this turn · 3 health"), view.subjects.map { it.detail })
+        assertEquals(listOf("1 free turn, then it hits for 2 · has 3 health", "About to hit you for 2 · has 3 health"), view.subjects.map { it.detail })
         assertEquals(listOf(false, true), view.subjects.map { it.urgent })
     }
 
