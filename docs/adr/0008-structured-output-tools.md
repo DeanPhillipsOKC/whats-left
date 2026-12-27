@@ -7,4 +7,4 @@ Status: Accepted
 
 **Decision.** Dean approved both on 2026-12-26. For now only `:tools:probe` uses them, on the design's `EncounterDraft` type. `:platform:nano` can use the same version catalog entries when it gets code.
 
-**Consequences.** Both run only while building, so neither ships in the app. The KSP version has to keep up with Kotlin upgrades. The speed and quality of structured replies are still unmeasured; that is W-13.
+**Consequences.** Both run only while building, so neither ships in the app. The KSP version has to keep up with Kotlin upgrades. W-13 measured the speed and format of structured replies.
