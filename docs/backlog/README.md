@@ -4,13 +4,7 @@
 
 ## Waiting on Dean
 
-- **[W-28](items/W-28.md) Second playtest** (5 minutes to install, then five runs over several days)
-  1. On the phone, signed in to GitHub, open [the build with crafting](https://github.com/DeanPhillipsOKC/whats-left/actions/runs/52117818235). Under Artifacts, download `whats-left-debug-apk` and unzip it. It is there until 2027-03-27.
-  2. Open `app-debug.apk` and install it over the old app. If Android refuses, stop and say so. Do not uninstall, because that deletes the raid log.
-  3. Whenever a newer build is linked here, install it if you like. Runs on any build count, including those already played.
-  4. Play five runs over several days, only when you feel like it. If you don't feel like it, that is an answer too.
-  5. Let two or three other people play a run each. Watch, say nothing, and note where they get stuck.
-  6. Tap Log, then Share, and send the log with your answers:
+Nothing right now.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -25,7 +19,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 1 | [W-33](items/W-33.md) Pictures of every screen in the repo | build | Done | 2 | 4 |
 | 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Done | 3 | 4 |
 | 3 | [W-34](items/W-34.md) Five new building types | build | Done | 4 | 4 |
-| 4 | [W-28](items/W-28.md) Second playtest | playtest | Needs Dean | 1 | 5 |
+| 4 | [W-28](items/W-28.md) Second playtest | playtest | Dropped | 1 | 5 |
 | 5 | [W-38](items/W-38.md) The dot walks | build | Done | 4 | 5 |
 | 6 | [W-39](items/W-39.md) Map first, words second | build | Done | 3 | 5 |
 | 7 | [W-40](items/W-40.md) Waiting shows its turns | build | Done | 2 | 4 |
@@ -48,4 +42,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-37 done, 0 dropped.
+37 done, 1 dropped.
