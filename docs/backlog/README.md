@@ -4,7 +4,13 @@
 
 ## Waiting on Dean
 
-Nothing right now.
+- **[W-28](items/W-28.md) Second playtest** (5 minutes to install, then five runs over several days)
+  1. On the phone, signed in to GitHub, open [the W-34 build](https://github.com/DeanPhillipsOKC/whats-left/actions/runs/52091377865). Under Artifacts, download `whats-left-debug-apk` and unzip it. It is there until 2027-03-27.
+  2. Open `app-debug.apk` and install it over the old app. If Android refuses, stop and say so. Do not uninstall, because that deletes the raid log.
+  3. Stay on this build for all five runs, even if newer ones appear.
+  4. Play five runs over several days, only when you feel like it. If you don't feel like it, that is an answer too.
+  5. Let two or three other people play a run each. Watch, say nothing, and note where they get stuck.
+  6. Tap Log, then Share, and send the log with your answers:
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -19,7 +25,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 1 | [W-33](items/W-33.md) Pictures of every screen in the repo | build | Done | 2 | 4 |
 | 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Done | 3 | 4 |
 | 3 | [W-34](items/W-34.md) Five new building types | build | Done | 4 | 4 |
-| 4 | [W-28](items/W-28.md) Second playtest | playtest | Todo | 1 | 5 |
+| 4 | [W-28](items/W-28.md) Second playtest | playtest | Needs Dean | 1 | 5 |
 | 5 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Todo | 3 | 3 |
 | 6 | [W-30](items/W-30.md) Understand a typed action | poc | Todo | 2 | 4 |
 | 7 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Todo | 2 | 5 |
