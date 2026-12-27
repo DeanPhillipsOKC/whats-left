@@ -2,6 +2,7 @@ package dev.whatsleft.worldgen
 
 import dev.whatsleft.content.BuildingType
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.RoomType
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.Building
@@ -25,7 +26,8 @@ import dev.whatsleft.model.Window
 
 /** Builds one-story buildings. The plan and its keys come from the city stream, and other items from the loot stream. */
 class BuildingGenerator(private val content: GameContent) {
-    fun generate(id: BuildingId, type: BuildingTypeId, random: RandomStreams): Building {
+    /** Every room that can hold anything gets [moreFinds] besides its usual number. */
+    fun generate(id: BuildingId, type: BuildingTypeId, random: RandomStreams, moreFinds: Int = 0): Building {
         val building = content.buildings.getValue(type)
         val city = random.city
 
@@ -37,17 +39,22 @@ class BuildingGenerator(private val content: GameContent) {
         val exits = exits(areas, types, outside, building, city)
         val passages = (exits + doors).mapIndexed { index, make -> make(PassageId(index)) }
         val keys = placeKeys(passages.filterIsInstance<Door>(), city)
-        val finds = types.map { findsIn(it, random.loot) }
+        val finds = types.map { findsIn(it, moreFinds, random.loot) }
         val weapon = random.loot.pickWeighted(building.earlyWeapon) { it.weight }.item
         val weaponRoom = random.loot.pick(listOf(ENTRY) + openDoors(passages).neighborsOf(ENTRY))
         val parts = if (random.loot.chance(building.chances.recipePercent)) recipeParts(openRooms(passages.filterIsInstance<Door>()), random.loot) else emptyMap()
+        // Going on without a meal costs health, so there always is one. It is behind no locked door, and
+        // in the first room only when every other room is shut off.
+        val meal = random.loot.pick(content.items.values.filter { ItemTag.FOOD in it.tags }).id
+        val mealRoom = random.loot.pick(openRooms(passages.filterIsInstance<Door>()))
 
         return Building(
             id = id,
             type = type,
             rooms = areas.mapIndexed { index, area ->
                 val early = if (index == weaponRoom) listOf(weapon) else emptyList()
-                val loot = keys[index].orEmpty() + stacksOf(finds[index] + early + parts[index].orEmpty())
+                val food = if (index == mealRoom) listOf(meal) else emptyList()
+                val loot = keys[index].orEmpty() + stacksOf(finds[index] + early + food + parts[index].orEmpty())
                 Room(RoomId(index), types[index].id, seen = false, SearchState.UNTOUCHED, loot, floor = emptyList(), area)
             },
             passages = passages,
@@ -89,8 +96,8 @@ class BuildingGenerator(private val content: GameContent) {
             .groupBy({ random.pick(spots) }, { ItemStack(it, 1) })
     }
 
-    private fun findsIn(type: RoomType, random: RandomStream): List<ItemTypeId> =
-        List(random.pick(type.finds)) { random.pickWeighted(type.loot) { it.weight }.item }
+    private fun findsIn(type: RoomType, more: Int, random: RandomStream): List<ItemTypeId> =
+        List(random.pick(type.finds) + if (type.finds.max > 0) more else 0) { random.pickWeighted(type.loot) { it.weight }.item }
 
     /**
      * Everything one recipe needs, all in one room, as if someone had been about to make it. Parts that lie apart hardly

@@ -12,23 +12,25 @@ data class GameState(
     val raid: Raid,
     val run: Run,
 ) {
-    /** Out of one building, with the choice of going on to the next. */
+    /** Out of one building, with a choice of where to go next. */
     val isBetweenBuildings: Boolean
-        get() = raid.status == RaidStatus.LEFT && run.ahead.isNotEmpty() && !run.stopped
+        get() = raid.status == RaidStatus.LEFT
 
-    /** Nothing more can happen. */
-    val isOver: Boolean get() = raid.status != RaidStatus.ACTIVE && !isBetweenBuildings
+    /** The survivor is dead, and nothing more can happen. */
+    val isOver: Boolean get() = raid.status == RaidStatus.DIED || raid.status == RaidStatus.STARVED
 }
 
-/** The other buildings in the row that [GameState.raid] is part of. */
+/** The other buildings of the run that [GameState.raid] is part of. It goes on until the survivor dies. */
 @Serializable
 data class Run(
+    /** Every later building comes from this, so nothing done in one changes the next. */
+    val seed: Long,
     /** The kinds of building already left for the next one, in order. */
     val behind: List<BuildingTypeId>,
-    /** Each one ready to start, so nothing done in one building changes the next. */
+    /** The buildings that were searched well enough to count, up to the last one left. This is the score. */
+    val score: Int,
+    /** Where the survivor can go after this one. Each is ready to start, and only one is ever entered. */
     val ahead: List<Raid>,
-    /** The survivor chose not to go on. */
-    val stopped: Boolean,
 )
 
 @Serializable
@@ -68,6 +70,8 @@ data class ItemStack(val item: ItemTypeId, val count: Int) {
 @Serializable
 data class Raid(
     val building: Building,
+    /** Holds more of the dead than usual, and more to find. */
+    val risky: Boolean,
     /** The room the survivor is in, or was last in once the raid is over. */
     val room: RoomId,
     val noise: Int,
@@ -82,7 +86,9 @@ data class Raid(
     /** Everything rigged to make noise, whether it still has to go off, is loud now, or is over. */
     val lures: List<Lure>,
     val status: RaidStatus,
-)
+) {
+    val roomsSearched: Int get() = building.rooms.count { it.search != SearchState.UNTOUCHED }
+}
 
 /** Loud from turn [from] until just before turn [until]. It adds [noise] to the building once, when it goes off. */
 @Serializable
@@ -110,6 +116,9 @@ enum class RaidStatus {
     @SerialName("active") ACTIVE,
     @SerialName("left") LEFT,
     @SerialName("died") DIED,
+
+    /** Got out alive, and died of hunger on the way to the next building. */
+    @SerialName("starved") STARVED,
 }
 
 @Serializable
@@ -223,4 +232,10 @@ enum class EnemyKind {
     @SerialName("shambler") SHAMBLER,
     @SerialName("sleeper") SLEEPER,
     @SerialName("runner") RUNNER,
+}
+
+/** Makes the buildings a survivor can go to next. The same [Run] and place always give the same ones. */
+fun interface NextBuildings {
+    /** What to choose from after the building of this [type], which is number [place] of the [run]. */
+    fun after(run: Run, place: Int, type: BuildingTypeId): List<Raid>
 }

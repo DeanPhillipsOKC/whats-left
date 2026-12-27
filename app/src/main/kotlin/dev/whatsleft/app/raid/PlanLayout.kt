@@ -170,7 +170,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
         }
 
         val inRoom = namesInside(room, inside, letters, sideways = count == 0).toList()
-        for (radius in RADII.dropLast(2)) {
+        for (radius in if (hasNoMargin(room)) RADII else RADII.dropLast(2)) {
             for (name in inRoom) {
                 val spots = stand(count, radius * dp, inside, room.here, name.area) ?: continue
                 val crossed = dead.zip(spots.takeLast(dead.size)).any { (enemy, at) ->
@@ -199,12 +199,16 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
         return false
     }
 
+    /** Beside a wide building there is no space for this name, so it has to go inside whatever it takes. */
+    private fun hasNoMargin(room: PlanRoom) = measure.of(room.name.replaceFirst(' ', '\n'), 13, room.here).width > building.left - 12 * dp
+
     /** From the best place for the name to the worst: large before small, one line before two, and high up before low. */
     private fun namesInside(room: PlanRoom, inside: Rect, letters: List<Rect>, sideways: Boolean): Sequence<NameSpot> = sequence {
         val broken = room.name.replaceFirst(' ', '\n')
         val ways = listOf(room.name to 14, room.name to 13, room.name to 12, broken to 13, broken to 12).distinct() +
             // A pointer to a room in the middle runs through its neighbor, so there small letters are better.
-            if (room.area.x > 0 && room.area.x + room.area.width < plan.width) listOf(room.name to 11, room.name to 10) else emptyList()
+            (if (room.area.x > 0 && room.area.x + room.area.width < plan.width) listOf(room.name to 11, room.name to 10) else emptyList()) +
+            (if (hasNoMargin(room)) listOf(broken to 11, broken to 10, broken to 9) else emptyList())
         for ((text, size) in ways) {
             val needs = measure.of(text, size, room.here)
             if (needs.width > inside.width || needs.height > inside.height) continue

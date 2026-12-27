@@ -1,20 +1,42 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemTag
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.NextBuildings
+import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.Survivor
 
-internal val runActions: List<GameAction> = listOf(GameAction.GoOn, GameAction.Stop)
+internal fun runActions(state: GameState): List<GameAction> = state.run.ahead.map { GameAction.GoOn(it.building.id) }
 
-/** The survivor is carried over as they are. Everything about the last building stays behind. */
-internal fun Draft.goOn() {
-    val next = state.run.ahead.first().copy(startedAt = state.turn)
+/** The food that restores the least stamina goes first, because the rest is worth more during a raid. */
+internal fun GameContent.mealOf(survivor: Survivor): ItemTypeId? =
+    survivor.pack.map { items.getValue(it.item) }.filter { ItemTag.FOOD in it.tags }
+        .minWithOrNull(compareBy({ it.use?.stamina ?: 0 }, { it.id.value }))?.id
+
+/** The survivor is carried over, and everything about the last building stays behind. Hunger can kill on the way. */
+internal fun Draft.goOn(action: GameAction.GoOn, content: GameContent, buildings: NextBuildings) {
+    eat(content)
+    if (state.survivor.health == 0) return changeRaid { it.copy(status = RaidStatus.STARVED) }
+    val next = state.run.ahead.first { it.building.id == action.building }.copy(startedAt = state.turn)
     val left = raid.building.type
     changeRaid { next }
-    changeRun { it.copy(behind = it.behind + left, ahead = it.ahead.drop(1)) }
+    changeRun { it.copy(behind = it.behind + left) }
+    changeRun { it.copy(ahead = buildings.after(it, place = it.behind.size + 1, next.building.type)) }
     record(GameEvent.BuildingEntered(next.building.id))
 }
 
-internal fun Draft.stop() {
-    changeRun { it.copy(stopped = true) }
-    record(GameEvent.RunStopped)
+private fun Draft.eat(content: GameContent) {
+    val rules = content.rules.run
+    val meal = content.mealOf(state.survivor)
+    if (meal == null) {
+        val damage = minOf(rules.hungryDamage, state.survivor.health)
+        changeSurvivor { it.copy(health = it.health - damage) }
+        return record(GameEvent.SurvivorWentHungry(damage))
+    }
+    takeOneFromPack(meal)
+    restore(rules.mealHealth, rules.mealStamina, content.rules.survivor)
 }

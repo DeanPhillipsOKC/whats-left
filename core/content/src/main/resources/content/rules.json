@@ -1,6 +1,11 @@
 {
   "time": { "minutesPerTurn": 5, "daylightTurns": 168, "crossBlockTurns": 4 },
-  "run": { "buildings": 3 },
+  "run": {
+    "roomsToCount": 2,
+    "moreDeadEvery": 3, "mostMoreDead": 6,
+    "risky": { "moreDead": 2, "moreFinds": 1 },
+    "mealHealth": 3, "mealStamina": 5, "hungryDamage": 3
+  },
   "noise": {
     "max": 100,
     "fallsBy": 1,

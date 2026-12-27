@@ -34,39 +34,39 @@ data class Tally(
 /** How a run ended, and all that came of it. */
 data class RunSummary(val title: String, val lines: List<String>, /** The same on one line. */ val record: String)
 
-internal fun summaryOf(state: GameState, tally: Tally, content: GameContent): RunSummary {
+internal fun searched(buildings: Int) = "$buildings ${if (buildings == 1) "building" else "buildings"} searched"
+
+internal fun summaryOf(state: GameState, tally: Tally, best: Int, content: GameContent): RunSummary {
     val raid = state.raid
     val died = raid.status == RaidStatus.DIED
     val number = state.run.behind.size + 1
-    val total = number + state.run.ahead.size
+    val score = state.run.score
     val buildings = (state.run.behind + raid.building.type).joinToString { content.buildings.getValue(it).name }
     val room = content.rooms.getValue(raid.building.rooms.first { it.id == raid.room }.type).name
     fun names(stacks: List<ItemStack>) = stacks.joinToString { content.nameOf(it) }.ifEmpty { "nothing" }
     val found = names(tally.found.map { (item, count) -> ItemStack(item, count) })
     val pack = names(state.survivor.pack)
     return RunSummary(
-        title = when {
-            died -> "You died in the $room, in building $number of $total."
-            state.run.stopped -> "You stopped after $number of $total buildings."
-            else -> "You got through all $total buildings."
-        },
+        title = if (died) "You died in the $room, in building $number." else "You starved after building $number.",
         lines = listOf(
+            "${searched(score)}${when {
+                score > best -> ", your best yet."
+                best > 0 -> ". Your best is $best."
+                else -> "."
+            }}",
             "$buildings. ${turns(state.turn)}, peak noise ${tally.peakNoise}, ${tally.damage} damage taken.",
             "You found: $found.",
-            "${if (died) "Still in your pack" else "You carried out"}: $pack.",
+            "Still in your pack: $pack.",
         ),
         record = listOf(
             buildings,
-            when {
-                died -> "died in the $room to a ${tally.lastHitBy}, building $number of $total"
-                state.run.stopped -> "stopped after $number of $total"
-                else -> "got through all $total"
-            },
+            if (died) "died in the $room to a ${tally.lastHitBy}, building $number" else "starved after building $number",
+            "score $score",
             turns(state.turn),
             "peak noise ${tally.peakNoise}",
             "damage ${tally.damage}",
             "found $found",
-            "${if (died) "still had" else "carried out"} $pack",
+            "still had $pack",
         ).joinToString(" · "),
     )
 }

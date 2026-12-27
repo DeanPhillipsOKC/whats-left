@@ -41,6 +41,7 @@ class SavedGameTest {
             ),
             frontDoor = PassageId(0),
         ),
+        risky = true,
         room = RoomId(1),
         noise = 31,
         startedAt = 5,
@@ -60,7 +61,7 @@ class SavedGameTest {
             pack = listOf(ItemStack(bandage, 2), ItemStack(knife, 1), ItemStack(gloves, 1)), inHand = knife, worn = setOf(gloves),
         ),
         raid = raid,
-        run = Run(behind = listOf(BuildingTypeId("building.pharmacy")), ahead = listOf(raid.copy(noise = 0)), stopped = false),
+        run = Run(seed = 7, behind = listOf(BuildingTypeId("building.pharmacy")), score = 1, ahead = listOf(raid.copy(noise = 0))),
     )
 
     private val actions = listOf(
@@ -81,8 +82,7 @@ class SavedGameTest {
         GameAction.TakeItem(bandage),
         GameAction.Craft(boardUp, PassageId(1)),
         GameAction.TakeDownBoards(PassageId(1)),
-        GameAction.GoOn,
-        GameAction.Stop,
+        GameAction.GoOn(BuildingId(4)),
     )
 
     private val events = listOf(
@@ -120,7 +120,7 @@ class SavedGameTest {
         GameEvent.SurvivorDied(SurvivorId(1), RoomId(1)),
         GameEvent.SurvivorLeft(PassageId(0)),
         GameEvent.BuildingEntered(BuildingId(4)),
-        GameEvent.RunStopped,
+        GameEvent.SurvivorWentHungry(3),
     )
 
     private inline fun <reified T> roundTrip(value: T): T =

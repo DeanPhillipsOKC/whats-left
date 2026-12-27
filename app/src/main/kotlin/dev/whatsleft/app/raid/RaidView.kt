@@ -36,8 +36,8 @@ import dev.whatsleft.model.Window
  */
 data class RaidView(
     val building: String,
-    /** Which building of the run this is, and how many there are. */
-    val place: Meter,
+    /** Which building of the run this is, from 1. */
+    val place: Int,
     val turn: Int,
     /** Turns until more of the dead come in, however quiet it is. */
     val moreDeadIn: Int,
@@ -77,8 +77,19 @@ internal const val CLOSE = 3
 
 private const val NOT_IN_A_FIGHT = "Not in a fight: one of the dead is in your way"
 
-/** What is known of the next building, and the choice of going on or stopping. */
-data class NextView(val building: String, val choices: List<Choice>)
+/** Out of one building: how it went, and what comes next. */
+data class NextView(
+    /** Whether the building just left was searched well enough. */
+    val counted: Boolean,
+    val score: Int,
+    val meal: String,
+    /** Going on means losing health, or worse. */
+    val hungry: Boolean,
+    val places: List<NextPlace>,
+)
+
+/** One building to go to next, with what is known about it from outside. */
+data class NextPlace(val building: String, val detail: String, val risky: Boolean, val choice: Choice)
 
 /** [raised] while something worn adds to it. */
 data class StatView(val name: String, val value: Int, val raised: Boolean)
@@ -205,7 +216,7 @@ private class RaidViewBuilder(
 
     fun build() = RaidView(
         building = content.buildings.getValue(raid.building.type).name,
-        place = (state.run.behind.size + 1).let { Meter(it, it + state.run.ahead.size) },
+        place = state.run.behind.size + 1,
         turn = state.turn,
         moreDeadIn = (coming.map { it.turn } + engine.nextWanderer(state)).min() - state.turn,
         health = Meter(state.survivor.health, rules.survivor.health),
@@ -237,13 +248,34 @@ private class RaidViewBuilder(
             )
         },
         floorItems = if (raid.status == RaidStatus.ACTIVE) floorItems() else emptyList(),
-        next = if (!state.isBetweenBuildings) {
-            null
-        } else {
-            NextView(content.buildings.getValue(state.run.ahead.first().building.type).name, choices)
-        },
+        next = if (state.isBetweenBuildings) next() else null,
         status = raid.status,
     )
+
+    private fun next(): NextView {
+        val meal = engine.meal(state)
+        val run = rules.run
+        return NextView(
+            counted = raid.roomsSearched >= run.roomsToCount,
+            score = state.run.score,
+            meal = when {
+                meal != null -> "On the way you eat: ${content.items.getValue(meal).name}. ${givesBack(run.mealHealth, run.mealStamina)}."
+                state.survivor.health > run.hungryDamage -> "You have no food. Going on hungry costs ${run.hungryDamage} health."
+                else -> "You have no food, and you are too weak to go on without it."
+            },
+            hungry = meal == null,
+            places = state.run.ahead.map { ahead ->
+                val type = content.buildings.getValue(ahead.building.type)
+                val more = run.moreDead(state.run.behind.size + 2, ahead.risky)
+                NextPlace(
+                    type.name,
+                    "${type.threats.min + more} to ${type.threats.max + more} dead, ${if (ahead.risky) "more" else "the usual"} to find",
+                    ahead.risky,
+                    choices.first { it.action == GameAction.GoOn(ahead.building.id) },
+                )
+            },
+        )
+    }
 
     private fun floorItems() = floor.map { stack ->
         val take = choices.filter { it.action == GameAction.TakeItem(stack.item) }
@@ -335,7 +367,7 @@ private class RaidViewBuilder(
             alarms = if (raid.status == RaidStatus.ACTIVE) alarms() else emptyList(),
             fate = when (raid.status) {
                 RaidStatus.ACTIVE -> Fate.INSIDE
-                RaidStatus.LEFT -> Fate.OUT
+                RaidStatus.LEFT, RaidStatus.STARVED -> Fate.OUT
                 RaidStatus.DIED -> Fate.DEAD
             },
             weak = state.survivor.health <= LOW,
@@ -494,6 +526,11 @@ private class RaidViewBuilder(
             1 -> "wakes the sleeper"
             else -> "wakes $woken sleepers"
         }
+        // What the player would regret not knowing.
+        is GameAction.Leave -> listOfNotNull(
+            if (raid.roomsSearched < rules.run.roomsToCount) "won't count" else null,
+            if (engine.meal(state) == null) "no food" else null,
+        ).joinToString(" · ").ifEmpty { null }
         is GameAction.TakeDownBoards -> {
             val boards = (raid.building.passages.first { it.id == action.door } as Door).boards
             "holds ${if (boards == 1) "1 more hit" else "$boards more hits"}"
@@ -541,8 +578,7 @@ private val GameAction.title: String
         is GameAction.TakeItem -> "Take"
         is GameAction.Craft -> "Make"
         is GameAction.TakeDownBoards -> "Take down"
-        GameAction.GoOn -> "Go on"
-        GameAction.Stop -> "Stop here"
+        is GameAction.GoOn -> "Go on"
     }
 
 /** The item in the pack that this is about. */

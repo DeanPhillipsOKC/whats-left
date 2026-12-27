@@ -13,12 +13,11 @@ import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.worldgen.RaidGenerator
 
 enum class Ending {
-    /** Got out of the last building. */
-    FINISHED,
-
-    /** Got out of an earlier one and did not go on. */
-    STOPPED,
+    /** Killed by the dead. */
     DIED,
+
+    /** Got out of a building, and had nothing to eat on the way to the next. */
+    STARVED,
 
     /** The run was still going, but nothing was legal. Always a bug in the rules. */
     STUCK,
@@ -30,6 +29,8 @@ enum class Ending {
 /** What happened in one building of a run. */
 data class RaidResult(
     val building: BuildingTypeId,
+    /** Whether it was the risky one of the two to choose from. */
+    val risky: Boolean,
     val died: Boolean,
     val turns: Int,
     val peakNoise: Int,
@@ -46,14 +47,16 @@ data class RunResult(
     val ending: Ending,
     /** One for each building entered, in order. */
     val raids: List<RaidResult>,
-    /** Items in the pack at the end, not counting keys. 0 for the dead. */
-    val carriedOut: Int,
+    /** The buildings that counted. */
+    val score: Int,
+    /** How many buildings the survivor went on from without a meal, whether or not that killed. */
+    val wentHungry: Int,
     /** Names of the recipes that could be made at some moment, whether or not they were. */
     val couldMake: Set<String>,
 )
 
 class Simulator(private val content: GameContent) {
-    private val engine = Engine(content)
+    private val engine = Engine(content, RaidGenerator(content))
     private val generator = RaidGenerator(content)
 
     /** One run for each seed. */
@@ -73,22 +76,23 @@ class Simulator(private val content: GameContent) {
         }
         val couldMake = mutableSetOf<String>()
         var actions = 0
+        var wentHungry = 0
         var ending: Ending? = null
         while (ending == null) {
             val view = View(state, engine)
             couldMake += view.legal.filterIsInstance<GameAction.Craft>().map { content.recipes.getValue(it.recipe).name }
             ending = when {
                 state.raid.status == RaidStatus.DIED -> Ending.DIED
-                state.run.stopped -> Ending.STOPPED
-                state.isOver -> Ending.FINISHED
+                state.raid.status == RaidStatus.STARVED -> Ending.STARVED
                 view.legal.isEmpty() -> Ending.STUCK
                 actions == MOST_ACTIONS -> Ending.NEVER_ENDED
                 else -> null
             }
             if (ending == null) {
                 val action = player.choose(view)
-                if (action == GameAction.GoOn) finishRaid()
                 val step = engine.reduce(state, action, random)
+                if (step.events.any { it is GameEvent.BuildingEntered }) finishRaid()
+                wentHungry += step.events.count { it is GameEvent.SurvivorWentHungry }
                 state = step.state
                 actions++
                 peakNoise = maxOf(peakNoise, state.raid.noise)
@@ -96,12 +100,12 @@ class Simulator(private val content: GameContent) {
             }
         }
         finishRaid()
-        val gotOut = ending == Ending.FINISHED || ending == Ending.STOPPED
-        return RunResult(seed, ending, raids, carriedOut = if (gotOut) countLoot(state.survivor.pack) else 0, couldMake)
+        return RunResult(seed, ending, raids, state.run.score, wentHungry, couldMake)
     }
 
     private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>) = RaidResult(
         state.raid.building.type,
+        risky = state.raid.risky,
         died = state.raid.status == RaidStatus.DIED,
         turns = state.turn - state.raid.startedAt,
         peakNoise,
@@ -114,6 +118,6 @@ class Simulator(private val content: GameContent) {
         items.filter { ItemTag.KEY !in content.items.getValue(it.item).tags }.sumOf { it.count }
 
     companion object {
-        const val MOST_ACTIONS = 2_000
+        const val MOST_ACTIONS = 10_000
     }
 }

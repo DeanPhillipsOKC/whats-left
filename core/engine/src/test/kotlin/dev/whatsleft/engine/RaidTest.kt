@@ -12,7 +12,12 @@ import dev.whatsleft.model.*
 abstract class RaidTest {
     protected val content = loadContent()
     protected val rules = content.rules
-    protected val engine = Engine(content)
+    /** The same two each time, only with new numbers. */
+    protected val engine = Engine(content) { _, place, _ -> listOf(building(2 * place, "pharmacy"), building(2 * place + 1, "clinic", risky = true)) }
+
+    protected fun building(id: Int, type: String, risky: Boolean = false): Raid = start().raid.let {
+        it.copy(building = it.building.copy(BuildingId(id), BuildingTypeId("building.$type")), risky = risky)
+    }
 
     protected val officeKey = ItemTypeId("item.office_key")
     protected val beans = ItemTypeId("item.canned_beans")
@@ -66,6 +71,7 @@ abstract class RaidTest {
                 ),
                 frontDoor = frontDoor,
             ),
+            risky = false,
             room = RoomId(room),
             noise = noise,
             startedAt = 0,
@@ -75,7 +81,7 @@ abstract class RaidTest {
             lures = lures,
             status = RaidStatus.ACTIVE,
         ),
-        run = Run(behind = emptyList(), ahead = ahead, stopped = false),
+        run = Run(seed = 1, behind = emptyList(), score = 0, ahead = ahead),
     )
 
     protected fun GameState.after(action: GameAction, seed: Long = 1) =

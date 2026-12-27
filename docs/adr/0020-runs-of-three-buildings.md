@@ -1,7 +1,7 @@
 # 0020: Runs of three buildings
 
 Date: 2026-12-27
-Status: Accepted
+Status: Partly replaced by [0034](0034-a-run-until-you-die.md)
 
 **Context.** W-27 links three buildings into one run. The survivor carries over, noise starts again, and between buildings the player goes on or stops. ADR 0018 left open whether the clock that brings in the dead starts again too.
 

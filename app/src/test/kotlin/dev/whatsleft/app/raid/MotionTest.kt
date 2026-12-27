@@ -29,7 +29,7 @@ class MotionTest {
             buildList {
                 while (game.summary == null && size < 120) {
                     val view = game.view
-                    val all = (view.subjects + view.ways + view.packItems).flatMap { it.choices } + view.next?.choices.orEmpty()
+                    val all = (view.subjects + view.ways + view.packItems).flatMap { it.choices } + view.next?.places.orEmpty().map { it.choice }
                     val choices = all.filter { it.action !is GameAction.Leave }.ifEmpty { all }
                     val action = choices[dice.nextInt(choices.size)].action
                     val next = game.after(action)
@@ -96,7 +96,7 @@ class MotionTest {
 
     @Test
     fun `the heart is heard once, when health gets low`() {
-        for (one in played.filter { it.after.view.health.value > 0 }) {
+        for (one in played.filter { it.after.view.health.value > 0 && it.after.view.place == it.before.view.place }) {
             val low = one.before.view.health.value > LOW && one.after.view.health.value in 1..LOW
             val beats = one.after.motion?.let { soundsOf(it, one.after.view.noiseMarks) }.orEmpty().count { it.moment == Moment.WEAK }
             assertEquals(if (low) 1 else 0, beats)

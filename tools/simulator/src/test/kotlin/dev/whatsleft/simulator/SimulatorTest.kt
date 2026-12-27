@@ -28,9 +28,23 @@ class SimulatorTest {
             assertEquals(10_000, results.size)
             assertEquals(emptyList(), results.filter { it.isBroken }, style.name)
             assertEquals(content.buildings.keys, results.flatMap { it.raids }.map { it.building }.toSet())
-            // Each bot sometimes gets to the end, sometimes stops early and sometimes dies.
-            assertEquals(setOf(Ending.FINISHED, Ending.STOPPED, Ending.DIED), results.map { it.ending }.toSet(), style.name)
+            assertEquals(setOf(Ending.DIED, Ending.STARVED), results.map { it.ending }.toSet(), style.name)
         }
+    }
+
+    private fun List<RunResult>.averageScore() = map { it.score }.average()
+
+    @Test
+    fun `careful play gets the furthest, and staying near the front door gets nowhere`() {
+        val (careful, greedy, reckless) = Style.entries.map { runs.getValue(it).averageScore() }
+        val straightOut = Player { view -> view.ahead.keys.firstOrNull() ?: view.legal.last { it is GameAction.Leave } }
+        val firstRoom = Player { view ->
+            view.ahead.keys.firstOrNull() ?: GameAction.Search(SearchCare.CAREFUL).takeIf { it in view.legal && view.search(view.here) == SearchState.UNTOUCHED }
+                ?: view.legal.first { it is GameAction.Leave || it is GameAction.SlipPast }
+        }
+        val (walker, peeker) = listOf(straightOut, firstRoom).map { player -> (1L..2_000L).map { simulator.play(it, player) }.averageScore() }
+        assertTrue(careful > greedy && greedy > 2 * reckless, "careful $careful, greedy $greedy, reckless $reckless")
+        assertTrue(peeker < greedy && walker < greedy, "walker $walker, peeker $peeker")
     }
 
     /** The limits were set in W-34, before the newer types were made. */
@@ -38,7 +52,8 @@ class SimulatorTest {
     fun `no type of building is far deadlier or richer than the first three`() {
         val first = listOf("house", "pharmacy", "hardware_store").map { BuildingTypeId("building.$it") }
         for ((style, results) in runs) {
-            val raids = results.flatMap { it.raids }.groupBy { it.building }
+            // Only first buildings, because bots reach the later ones with wounds that say nothing about the type.
+            val raids = results.map { it.raids.first() }.groupBy { it.building }
             fun check(what: String, highest: (Double) -> Double, value: (List<RaidResult>) -> Double) {
                 val measured = raids.mapValues { value(it.value) }
                 val known = first.map(measured::getValue)
@@ -62,7 +77,7 @@ class SimulatorTest {
             val dice = RandomStream(seed)
             val result = simulator.play(seed) { view ->
                 // Leaving at once would hide the later states, so it stays until nothing else is left.
-                val staying = view.legal.filter { it !is GameAction.Leave && it != GameAction.Stop }.ifEmpty { view.legal }
+                val staying = view.legal.filter { it !is GameAction.Leave }.ifEmpty { view.legal }
                 staying[dice.nextInt(staying.size)].also { used += it::class.simpleName!!; (it as? GameAction.Craft)?.let { craft -> made += craft.recipe } }
             }
             assertTrue(result.ending != Ending.STUCK, "Stuck in building ${result.raids.size} from seed $seed")
@@ -79,7 +94,7 @@ class SimulatorTest {
 
     @Test
     fun `a bot never uses what a player could not see`() {
-        val engine = Engine(content)
+        val engine = Engine(content, RaidGenerator(content))
         for (style in Style.entries) LongStream.rangeClosed(1, 600).parallel().forEach { seed ->
             val start = RaidGenerator(content).startRun(seed)
             val random = RandomStreams(start.random)
@@ -106,33 +121,33 @@ class SimulatorTest {
         )
         return copy(
             raid = raid.copy(building = building, enemies = raid.enemies.filter { it.room == raid.room }),
-            // The survivor knows that something is ahead, but not what is inside.
-            run = run.copy(ahead = run.ahead.map { raid }),
+            // The survivor knows where to go next and how risky it is, but not what is inside.
+            run = run.copy(ahead = run.ahead.map { raid.copy(building = raid.building.copy(it.building.id), risky = it.risky) }),
         )
     }
 
     @Test
     fun `the report shows how far each bot gets, and each building on its own`() {
         fun raid(turns: Int, noise: Int, found: Int, died: Boolean = false, building: String = "house") =
-            RaidResult(BuildingTypeId("building.$building"), died, turns, noise, found, foundForStamina = 1, foundWithNoUse = 0)
+            RaidResult(BuildingTypeId("building.$building"), risky = false, died, turns, noise, found, foundForStamina = 1, foundWithNoUse = 0)
         val text = report(
             mapOf(
                 Style.CAREFUL to listOf(
-                    RunResult(5, Ending.FINISHED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), carriedOut = 6, setOf("Board up")),
-                    RunResult(6, Ending.DIED, listOf(raid(30, 40, 2, died = true)), carriedOut = 0, emptySet()),
+                    RunResult(5, Ending.STARVED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), score = 2, wentHungry = 2, setOf("Board up")),
+                    RunResult(6, Ending.DIED, listOf(raid(30, 40, 2, died = true)), score = 0, wentHungry = 0, emptySet()),
                 ),
                 Style.GREEDY to listOf(
-                    RunResult(5, Ending.STOPPED, listOf(raid(5, 6, 7)), carriedOut = 7, emptySet()),
-                    RunResult(7, Ending.STUCK, listOf(raid(9, 9, 9), raid(3, 3, 3, building = "shop")), carriedOut = 0, emptySet()),
+                    RunResult(5, Ending.DIED, listOf(raid(5, 6, 7)), score = 1, wentHungry = 1, emptySet()),
+                    RunResult(7, Ending.STUCK, listOf(raid(9, 9, 9), raid(3, 3, 3, building = "shop")), score = 0, wentHungry = 0, emptySet()),
                 ),
             ),
         ) { it.value.removePrefix("building.") }
 
         val rows = text.lines().map { it.trim().split(Regex(" {2,}")) }
-        assertContains(rows, listOf("Whole runs", "Entered 2", "Finished", "Stopped", "Died", "Turns", "Loot found", "Carried out", "Could board up"))
-        assertContains(rows, listOf("Careful", "50.0%", "50.0%", "0.0%", "50.0%", "30.0 (30-30)", "4.0 (2-2)", "3.0 (0-0)", "50.0%"))
+        assertContains(rows, listOf("Whole runs", "Entered 2", "Entered", "Score", "Best score", "Starved", "Went hungry", "Turns", "Loot found", "Could board up"))
+        assertContains(rows, listOf("Careful", "50.0%", "1.5 (1-1)", "1.0 (0-0)", "2", "50.0%", "1.00", "30.0 (30-30)", "4.0 (2-2)", "50.0%"))
         assertContains(rows, listOf("Building 2", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet"))
-        // The house is also the first building of both runs.
+        // The house is also the first building of both runs. The other table is for the usual ones, not the risky ones.
         assertEquals(2, rows.count { it == listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00") })
         assertEquals(2, rows.count { it == listOf("Greedy", "1", "0.0%", "3.0 (3-3)", "3.0 (3-3)", "3.0 (3-3)", "1.00", "0.00") })
         assertContains(text, "PROBLEM: runs that went wrong: 1")

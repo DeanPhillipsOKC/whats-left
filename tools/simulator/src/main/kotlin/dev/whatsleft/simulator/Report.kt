@@ -5,14 +5,19 @@ import java.util.Locale
 
 private val RAID_HEADINGS = listOf("Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet")
 
-/** The results as text: how far the runs got, then each building in the row, and then each type of building. */
+/** Few runs get further than this, so later buildings have no table of their own. */
+private const val PLACES = 8
+
+/** The results as text: how far the runs got, then the first buildings of a run, and then each type of building. */
 fun report(results: Map<Style, List<RunResult>>, nameOf: (BuildingTypeId) -> String): String = buildString {
     appendLine("${number(results.values.maxOf { it.size })} runs by each bot, on the same seeds")
     appendLine("Averages, with the middle 80% in brackets. Loot is items, not counting keys.")
-    appendLine("Those who died carried out 0.")
     appendRuns(results)
-    for (place in 0..<results.values.flatten().maxOf { it.raids.size }) {
+    for (place in 0..<minOf(PLACES, results.values.flatten().maxOf { it.raids.size })) {
         appendRaids("Building ${place + 1}", results) { index, _ -> index == place }
+    }
+    for (risky in listOf(false, true)) {
+        appendRaids(if (risky) "Risky" else "Usual", results) { _, raid -> raid.risky == risky }
     }
     for (type in results.values.flatten().flatMap { it.raids }.map { it.building }.distinct().sortedBy(nameOf)) {
         appendRaids(nameOf(type), results) { _, raid -> raid.building == type }
@@ -34,19 +39,20 @@ val RunResult.isBroken: Boolean get() = ending == Ending.STUCK || ending == Endi
 val RunResult.turns: Int get() = raids.sumOf { it.turns }
 
 private fun StringBuilder.appendRuns(results: Map<Style, List<RunResult>>) {
-    val most = results.values.flatten().maxOf { it.raids.size }
+    val most = minOf(PLACES, results.values.flatten().maxOf { it.raids.size })
     val recipes = results.values.flatten().flatMap { it.couldMake }.distinct().sorted()
-    val headings = (2..most).map { "Entered $it" } + listOf("Finished", "Stopped", "Died", "Turns", "Loot found", "Carried out") +
+    val headings = (2..most).map { "Entered $it" } + listOf("Entered", "Score", "Best score", "Starved", "Went hungry", "Turns", "Loot found") +
         recipes.map { "Could ${it.lowercase()}" }
     appendTable(listOf("Whole runs") + headings, results) { runs ->
         fun share(matches: (RunResult) -> Boolean) = percent(runs.count(matches), runs.size)
         (2..most).map { place -> share { it.raids.size >= place } } + listOf(
-            share { it.ending == Ending.FINISHED },
-            share { it.ending == Ending.STOPPED },
-            share { it.ending == Ending.DIED },
+            spread(runs.map { it.raids.size }),
+            spread(runs.map { it.score }),
+            number(runs.maxOf { it.score }),
+            share { it.ending == Ending.STARVED },
+            average(runs.map { it.wentHungry }),
             spread(runs.map { it.turns }),
             spread(runs.map { run -> run.raids.sumOf { it.found } }),
-            spread(runs.map { it.carriedOut }),
         ) + recipes.map { recipe -> share { recipe in it.couldMake } }
     }
 }

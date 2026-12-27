@@ -155,7 +155,7 @@ open class ScreensTest {
 
     @Test
     fun pack() {
-        val game = firstMoment { !it.view.fighting && it.view.packItems.size >= 5 }
+        val game = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 5 }
         picture("pack", before = { compose.onNodeWithText("Open pack", substring = true).performClick() }) { Raid(game) }
     }
 
@@ -168,7 +168,7 @@ open class ScreensTest {
 
     @Test
     fun `the pack stays open while it is sorted out, and closes for anything else`() {
-        val start = firstMoment { !it.view.fighting && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } }
+        val start = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 2 && it.view.plan.enemies.isEmpty() && it.view.moreDeadIn > 5 && it.view.floorItems.isEmpty() && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } }
         var game by mutableStateOf(start)
         show { RaidScreen(game, onGoIn = {}, onChoose = { game = game.after(it.action) }, onNewRun = {}, onOpenMore = {}) }
         compose.onNodeWithText("Open pack", substring = true).performClick()
@@ -195,7 +195,7 @@ open class ScreensTest {
 
     @Test
     fun runOver() {
-        val game = firstMoment { it.summary != null && it.view.status != RaidStatus.DIED && it.view.place == Meter(3, 3) }
+        val game = firstMoment { it.summary != null && it.view.status == RaidStatus.STARVED && it.score >= 2 }
         picture("run-over") { Raid(game) }
     }
 
@@ -450,7 +450,7 @@ open class ScreensTest {
         return generateSequence(RaidGame.start(content, seed).goIn()) { game ->
             val view = game.view
             val choices = (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices }.filter { drops || it.action !is GameAction.DropItem } +
-                view.next?.choices.orEmpty()
+                view.next?.places.orEmpty().map { it.choice }
             if (choices.isEmpty()) null else game.after(choices[dice.nextInt(choices.size)].action).goIn()
         }
     }

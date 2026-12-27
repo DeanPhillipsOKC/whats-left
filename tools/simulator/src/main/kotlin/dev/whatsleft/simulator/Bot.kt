@@ -1,6 +1,7 @@
 package dev.whatsleft.simulator
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.Door
@@ -27,7 +28,9 @@ enum class Style(
     val breaksWindowsToLeave: Boolean,
     /** Saves shoves and shots for an enemy that is about to hit. Without this it shoots or strikes every turn. */
     val guards: Boolean,
-    /** Heads out once health is at or below this share of the maximum. */
+    /** Picks the risky building of the two when its health is above this share of the maximum. */
+    val takesRisksAbovePercent: Int,
+    /** Heads out once health is at or below this share of the maximum, or at one hit less than it came in with. */
     val leavesAtHealthPercent: Int,
     /** Heads out when this many of the dead are awake in the room. */
     val leavesAtAwake: Int,
@@ -38,21 +41,21 @@ enum class Style(
     CAREFUL(
         Pace.SNEAK, SearchCare.CAREFUL, Sleepers.LEAVE_ALONE,
         forcesDoors = false, breaksWindowsToLeave = false, guards = true,
-        leavesAtHealthPercent = 60, leavesAtAwake = 2, leavesAtNoise = { it.wakeSleepers.at },
+        takesRisksAbovePercent = 100, leavesAtHealthPercent = 60, leavesAtAwake = 2, leavesAtNoise = { it.wakeSleepers.at },
     ),
 
     /** Wants everything in the building. Fights sensibly for it, and stays until a swarm is on its way. */
     GREEDY(
         Pace.WALK, SearchCare.CAREFUL, Sleepers.ATTACK,
         forcesDoors = true, breaksWindowsToLeave = false, guards = true,
-        leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.swarm.at },
+        takesRisksAbovePercent = 60, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.swarm.at },
     ),
 
     /** Fast and loud. Only leaves when it is nearly dead, full, or out of rooms. */
     RECKLESS(
         Pace.WALK, SearchCare.FAST, Sleepers.IGNORE,
         forcesDoors = true, breaksWindowsToLeave = true, guards = false,
-        leavesAtHealthPercent = 20, leavesAtAwake = Int.MAX_VALUE, leavesAtNoise = { null },
+        takesRisksAbovePercent = 0, leavesAtHealthPercent = 20, leavesAtAwake = Int.MAX_VALUE, leavesAtNoise = { null },
     ),
 }
 
@@ -67,13 +70,19 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
     private var leaving = false
     private val leftAlone = mutableSetOf<RoomId>()
 
+    /** Health at the door of this building, or null before the first look at it. */
+    private var cameInWith: Int? = null
+
     override fun choose(view: View): GameAction {
-        if (GameAction.GoOn in view.legal) {
+        if (view.ahead.isNotEmpty()) {
             leaving = false
             leftAlone.clear()
-            // There is no point in going on only to turn around at the door.
-            return if (isSpent(view)) GameAction.Stop else GameAction.GoOn
+            cameInWith = null
+            val brave = view.survivor.health * 100 > style.takesRisksAbovePercent * content.rules.survivor.health
+            return view.ahead.entries.first { it.value == brave }.key
         }
+        cameInWith = cameInWith ?: view.survivor.health
+        makeRoom(view)?.let { return it }
         val awake = view.deadHere.filter { it.awake }
         if (style.sleepers == Sleepers.LEAVE_ALONE && view.deadHere.any { !it.awake }) leftAlone += view.here
         leaving = leaving || wantsOut(view, awake.size)
@@ -92,14 +101,27 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
         return tooLoud || awake >= style.leavesAtAwake || isSpent(view)
     }
 
-    /** Too hurt to look further, or with no room to carry more. */
+    /**
+     * Too hurt to look further, or with no room to carry more. One who came in hurt still has to look for food, and
+     * turning around at the door would only mean starving, so then it takes a wound to send them out.
+     */
     private fun isSpent(view: View): Boolean {
         val rules = content.rules
-        val slotsUsed = view.survivor.pack.sumOf {
-            it.count * if (content.items.getValue(it.item).heavy) rules.pack.heavyItemSlots else 1
-        }
-        return view.survivor.health * 100 <= style.leavesAtHealthPercent * rules.survivor.health ||
-            slotsUsed >= rules.pack.slots
+        val health = view.survivor.health
+        return (health * 100 <= style.leavesAtHealthPercent * rules.survivor.health && health < checkNotNull(cameInWith)) || isFull(view)
+    }
+
+    private fun isFull(view: View): Boolean = view.survivor.pack.sumOf {
+        it.count * if (content.items.getValue(it.item).heavy) content.rules.pack.heavyItemSlots else 1
+    } >= content.rules.pack.slots
+
+    private fun hasFood(view: View): Boolean = view.survivor.pack.any { ItemTag.FOOD in content.items.getValue(it.item).tags }
+
+    /** A full pack with no food in it means going hungry, so whatever is worth the least is left here. */
+    private fun makeRoom(view: View): GameAction? {
+        if (!isFull(view) || hasFood(view)) return null
+        return view.legal.filterIsInstance<GameAction.DropItem>().filter { it.item != view.survivor.inHand && it.item !in view.survivor.worn }
+            .minWithOrNull(compareBy({ content.items.getValue(it.item).let { item -> (item.use?.health ?: 0) + if (content.worksInARaid(item.id)) 1 else 0 } }, { it.item.value }))
     }
 
     /** Heals once nothing would go to waste, and eats or drinks when too tired to shove. The same for every style. */

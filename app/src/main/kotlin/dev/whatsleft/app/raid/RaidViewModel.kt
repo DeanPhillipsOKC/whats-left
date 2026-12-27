@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.storage.BestScore
 import dev.whatsleft.storage.RaidLog
 import java.io.File
 import java.time.LocalDateTime
@@ -18,6 +19,7 @@ private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 class RaidViewModel(app: Application) : AndroidViewModel(app) {
     private val content = loadContent()
     private val log = RaidLog(File(app.filesDir, "raids.txt"))
+    private val best = BestScore(File(app.filesDir, "best.txt"))
 
     val speaker = PhoneSpeaker(app)
 
@@ -29,6 +31,7 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         // A second tap gives the same game back, so a run is never logged twice.
         if (next === game) return
         game = next
+        if (next.summary != null) best.keep(next.score)
         next.record?.let { log.add("${LocalDateTime.now().format(TIME)} · $it") }
     }
 
@@ -49,5 +52,5 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() = speaker.release()
 
     // Only the seed comes from outside. Everything after it is repeatable.
-    private fun newGame() = RaidGame.start(content, seed = Random.nextLong())
+    private fun newGame() = RaidGame.start(content, seed = Random.nextLong(), best.read())
 }

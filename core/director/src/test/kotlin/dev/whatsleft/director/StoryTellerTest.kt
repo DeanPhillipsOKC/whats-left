@@ -13,7 +13,7 @@ class StoryTellerTest {
     private val content = loadContent()
     private val stories = content.stories
     private val teller = StoryTeller(content)
-    private val engine = Engine(content)
+    private val engine = Engine(content, RaidGenerator(content))
 
     private fun raid(seed: Long, type: BuildingTypeId) = RaidGenerator(content).start(seed, type).state.raid
 

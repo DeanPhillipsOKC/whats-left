@@ -93,11 +93,14 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 
 ### Runs
 
-Until there is a city, a run is three buildings in a row, each of a different type.
+Until there is a city, a run is one building after another until the survivor dies.
 
 - **What carries over:** the pack, what is equipped, health, stamina and stats. Noise starts again at 0, and the turns until one of the dead comes in are counted from the door of each building.
-- **Between buildings:** the survivor sees what kind the next one is, and goes on or stops with what they have. This takes no time. Dying ends the run.
-- **One seed, one run:** all three buildings are made before the first turn, so nothing done in one changes the next.
+- **Between buildings:** the survivor picks a usual building or a risky one, which has more of the dead and more to find. This takes no time.
+- **Food:** going on takes a meal, which gives back 3 health and 5 stamina. Going hungry costs 3 health. Every building has at least one meal.
+- **Harder:** every 3 buildings, one more of the dead is inside.
+- **Score:** a building counts once at least 2 of its rooms were searched and the survivor got out.
+- **One seed:** the same seed and the same choices give the same buildings, whatever happens inside them.
 
 ### The survivor
 
@@ -456,7 +459,7 @@ The plan is in [`docs/backlog/roadmap.md`](backlog/roadmap.md): the phases, whic
 | Milestone | Builds | Done when | Phase now |
 | --- | --- | --- | --- |
 | 0. Phone probe | A tiny app that tests Gemini Nano on Dean’s phone | Model version, token limit, speed, usage limits and airplane mode results are in `docs/m0-results.md` | P1, done |
-| 1. One raid | Engine, one building generator, noise, all enemies except the Former, equipment, runs of three linked buildings, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth | P1, done, with crafting added in P4 |
+| 1. One raid | Engine, one building generator, noise, all enemies except the Former, equipment, runs of linked buildings, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth | P1, done, with crafting added in P4 |
 | 2. City and days | Five districts, travel, home with a stash and workbench, the horde, save and resume, 40 template encounters | Dean plays 10 days in airplane mode and survives a forced app kill mid-raid | P5 |
 | 3. Death and memory | Ledger, facts, Formers, new survivors, journal | A second survivor finds the first one’s body, pack and consequences | P5 |
 | 4. The Director | Nano writer, queue, checks, on-phone test set | 90% of drafts are accepted, and a 10-day run has five true callbacks and no contradictions | Proofs of concept in P2, what gets a "go" in P3, and the rest in P5 |

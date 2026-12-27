@@ -5,38 +5,80 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class RunTest : RaidTest() {
-    private val next = start().raid.let { it.copy(building = it.building.copy(BuildingId(2), BuildingTypeId("building.pharmacy"))) }
-    private val choices = listOf(GameAction.GoOn, GameAction.Stop)
+    private val run = rules.run
+    private val usual = building(2, "pharmacy")
+    private val risky = building(3, "clinic", risky = true)
+    private val goOn = GameAction.GoOn(BuildingId(2))
+    private val jerky = ItemTypeId("item.jerky")
 
-    /** Out of the first of two buildings, late, hurt and loud. */
-    private val between = start(turn = 40, noise = 60, health = 4, stamina = 3, pack = bat, ahead = listOf(next))
-        .after(GameAction.Leave(frontDoor)).state
-
-    @Test
-    fun `between buildings the only choices are going on and stopping`() {
-        assertEquals(true to false, between.isBetweenBuildings to between.isOver)
-        assertEquals(choices, engine.legalActions(between))
-        for (choice in choices) {
-            assertEquals(null, engine.chance(between, choice))
-            assertEquals(0 to 0, engine.cost(between, choice).let { it.turns to it.noise })
-        }
+    /** Out of the first building, late, hurt and loud. */
+    private fun between(health: Int = 4, pack: List<ItemStack> = bat, searched: Int = 0): GameState {
+        val inside = start(turn = 40, noise = 60, health = health, stamina = 3, pack = pack, ahead = listOf(usual, risky))
+        val rooms = inside.raid.building.rooms.mapIndexed { index, room -> if (index < searched) room.copy(search = SearchState.SEARCHED_FAST) else room }
+        return inside.copy(raid = inside.raid.copy(building = inside.raid.building.copy(rooms = rooms))).after(GameAction.Leave(frontDoor)).state
     }
 
     @Test
-    fun `going on carries the survivor over and starts the noise again`() {
-        val step = between.after(GameAction.GoOn)
-        assertEquals(between.survivor, step.state.survivor)
+    fun `between buildings the only choice is where to go, and it takes no time`() {
+        val between = between()
+        assertEquals(true to false, between.isBetweenBuildings to between.isOver)
+        assertEquals(listOf<GameAction>(goOn, GameAction.GoOn(BuildingId(3))), engine.legalActions(between))
+        assertEquals(null, engine.chance(between, goOn))
+        assertEquals(0 to 0, engine.cost(between, goOn).let { it.turns to it.noise })
+    }
+
+    @Test
+    fun `going on carries the survivor over, starts the noise again and has two more ahead`() {
+        val between = between(pack = bat + ItemStack(beans, 1))
+        val step = between.after(GameAction.GoOn(BuildingId(3)))
         assertEquals(between.turn, step.state.turn)
-        assertEquals(next.copy(startedAt = 41), step.state.raid)
-        assertEquals(0, step.state.raid.noise)
-        assertEquals(Run(listOf(BuildingTypeId("building.house")), emptyList(), stopped = false), step.state.run)
-        assertEquals(listOf<GameEvent>(GameEvent.BuildingEntered(BuildingId(2))), step.events)
+        assertEquals(risky.copy(startedAt = 41), step.state.raid)
+        assertEquals(listOf(BuildingTypeId("building.house")), step.state.run.behind)
+        assertEquals(listOf(4, 5), step.state.run.ahead.map { it.building.id.value })
+        assertEquals(bat to bat.single().item, step.state.survivor.let { it.pack to it.inHand })
+        assertEquals(GameEvent.BuildingEntered(BuildingId(3)), step.events.last())
+    }
+
+    @Test
+    fun `a meal on the way gives back health and stamina, and the least useful food goes first`() {
+        val between = between(pack = listOf(ItemStack(beans, 2), ItemStack(jerky, 2)))
+        assertEquals(jerky, engine.meal(between))
+        val step = between.after(goOn)
+        assertEquals(listOf(ItemStack(beans, 2), ItemStack(jerky, 1)), step.state.survivor.pack)
+        assertEquals(4 + run.mealHealth to 3 + run.mealStamina, step.state.survivor.let { it.health to it.stamina })
+        assertEquals(emptyList(), step.all<GameEvent.SurvivorWentHungry>())
+    }
+
+    @Test
+    fun `without food going on costs health`() {
+        val step = between(pack = listOf(ItemStack(jug, 1))).after(goOn)
+        assertEquals(4 - run.hungryDamage to 3, step.state.survivor.let { it.health to it.stamina })
+        assertEquals(listOf(GameEvent.SurvivorWentHungry(run.hungryDamage)), step.all<GameEvent.SurvivorWentHungry>())
+        assertEquals(BuildingId(2), step.state.raid.building.id)
+    }
+
+    @Test
+    fun `hunger can kill, and then the run is over`() {
+        val starved = between(health = run.hungryDamage).after(goOn).state
+        assertEquals(RaidStatus.STARVED to 0, starved.raid.status to starved.survivor.health)
+        assertEquals(true to false, starved.isOver to starved.isBetweenBuildings)
+        assertEquals(BuildingId(1), starved.raid.building.id)
+        assertEquals(emptyList(), engine.legalActions(starved))
+    }
+
+    @Test
+    fun `a building counts once enough rooms were searched, and only for one who got out`() {
+        assertEquals(0, between(searched = run.roomsToCount - 1).run.score)
+        val out = between(searched = run.roomsToCount)
+        assertEquals(1, out.run.score)
+        assertEquals(1, out.after(goOn).state.run.score)
+        assertEquals(1, out.after(goOn).state.after(GameAction.Leave(frontDoor)).state.run.score)
     }
 
     @Test
     fun `the dead drawn by time are counted from the door of each building`() {
         val wanderers = rules.wanderers
-        var state = between.after(GameAction.GoOn).state
+        var state = between().after(goOn).state
         val due = 41 + wanderers.firstAtTurn
         assertEquals(due, engine.nextWanderer(state))
         while (state.turn < due) {
@@ -50,27 +92,11 @@ class RunTest : RaidTest() {
     }
 
     @Test
-    fun `stopping ends the run with everything carried`() {
-        val step = between.after(GameAction.Stop)
-        assertEquals(between.copy(run = between.run.copy(stopped = true)), step.state)
-        assertEquals(listOf<GameEvent>(GameEvent.RunStopped), step.events)
-        assertEquals(true, step.state.isOver)
-        assertEquals(emptyList(), engine.legalActions(step.state))
-    }
-
-    @Test
-    fun `leaving the last building ends the run`() {
-        val out = between.after(GameAction.GoOn).state.after(GameAction.Leave(frontDoor)).state
-        assertEquals(true, out.isOver)
-        assertEquals(emptyList(), engine.legalActions(out))
-    }
-
-    @Test
     fun `dying ends the run, whatever is still ahead`() {
-        val dead = start(health = 1, enemies = listOf(awake(1, room = 0, waits = 1)), ahead = listOf(next))
+        val dead = start(health = 1, enemies = listOf(awake(1, room = 0, waits = 1)), ahead = listOf(usual, risky))
             .after(GameAction.Strike(EnemyId(1))).state
         assertEquals(RaidStatus.DIED, dead.raid.status)
-        assertEquals(true, dead.isOver)
+        assertEquals(true to 0, dead.isOver to dead.run.score)
         assertEquals(emptyList(), engine.legalActions(dead))
     }
 }

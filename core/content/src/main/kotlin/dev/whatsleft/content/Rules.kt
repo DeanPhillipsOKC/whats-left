@@ -25,9 +25,31 @@ data class Rules(
 @Serializable
 data class TimeRules(val minutesPerTurn: Int, val daylightTurns: Int, val crossBlockTurns: Int)
 
-/** A run is this many [buildings] in a row, each of a different type. */
+/**
+ * A building counts for the score once [roomsToCount] of its rooms were searched and the survivor got out alive.
+ *
+ * What makes later buildings of a run harder, and the way from one to the next. One more of the dead is inside after
+ * every [moreDeadEvery] buildings, up to [mostMoreDead]. A meal on the way gives back [mealHealth] and [mealStamina],
+ * and going without costs [hungryDamage] health.
+ */
 @Serializable
-data class RunRules(val buildings: Int)
+data class RunRules(
+    val roomsToCount: Int,
+    val moreDeadEvery: Int,
+    val mostMoreDead: Int,
+    val risky: RiskyRules,
+    val mealHealth: Int,
+    val mealStamina: Int,
+    val hungryDamage: Int,
+) {
+    /** The dead inside building number [place] of the run, besides the usual ones for its type. */
+    fun moreDead(place: Int, isRisky: Boolean): Int =
+        ((place - 1) / moreDeadEvery).coerceAtMost(mostMoreDead) + if (isRisky) risky.moreDead else 0
+}
+
+/** One of the two buildings to choose from has [moreDead] inside, and [moreFinds] in each room that holds anything. */
+@Serializable
+data class RiskyRules(val moreDead: Int, val moreFinds: Int)
 
 /**
  * What staying costs, however quiet the survivor is. One of the dead comes in on [firstAtTurn] and then once every

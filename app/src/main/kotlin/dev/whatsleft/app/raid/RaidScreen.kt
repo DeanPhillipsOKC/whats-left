@@ -99,7 +99,7 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
             } else if (view.status == RaidStatus.ACTIVE) {
                 CompositionLocalProvider(LocalShow provides show) { Actions(shown, onChoose, onOpenMore, onPackPlaced = { pack = it }) }
             } else if (view.next != null) {
-                Between(view.building, view.next, onChoose)
+                Between(view.next, onChoose)
             } else if (summary != null) {
                 RunOver(summary, onNewRun, onOpenMore)
             }
@@ -138,7 +138,7 @@ private fun Status(before: RaidView, show: Show) {
     )
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth().height(22.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Words("${view.building} ${view.place.words()}", size = 18, bold = true)
+            Words("${view.place}. ${view.building}", size = 18, bold = true)
             if (view.status == RaidStatus.ACTIVE) MoreDead(view)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
@@ -550,16 +550,23 @@ internal fun PlainButton(text: String, modifier: Modifier, enabled: Boolean = tr
 
 /** Out of one building, before the next. */
 @Composable
-private fun Between(left: String, next: NextView, onChoose: (Choice) -> Unit) {
+private fun Between(next: NextView, onChoose: (Choice) -> Unit) {
     val ready = readyToTap()
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Words("You got out.", size = 22, bold = true)
-        Words("Behind you: $left. Next door: ${next.building}.", size = 18)
-        Words("Going on keeps your pack and your wounds, and starts the noise again at 0. Dying in there ends the run.")
-        // Going on is where the main button always is. Stopping cannot be taken back, so it looks different.
-        val (goOn, stop) = next.choices.partition { it.action == GameAction.GoOn }
-        for (choice in stop) PlainButton(choice.name, Modifier.fillMaxWidth(), ready) { onChoose(choice) }
-        for (choice in goOn) BigButton("${choice.name}: ${next.building}", ready) { onChoose(choice) }
+        Words("${if (next.counted) "That one counts." else "You searched too little of it to count."} ${searched(next.score)} so far.", size = 16)
+        Words(next.meal, size = 16, bold = next.hungry, color = if (next.hungry) colorResource(R.color.danger) else null)
+        Words("Where to?", size = 16)
+        for (place in next.places) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).inkBox("Next ${place.risky}")
+                    .clickable(enabled = ready, role = Role.Button) { onChoose(place.choice) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                Arrangement.spacedBy(3.dp),
+            ) {
+                Words(if (place.risky) "${place.building}, risky" else place.building, size = 18, bold = true)
+                Words(place.detail)
+            }
+        }
     }
 }
 
@@ -567,7 +574,7 @@ private fun Between(left: String, next: NextView, onChoose: (Choice) -> Unit) {
 private fun RunOver(summary: RunSummary, onNewRun: () -> Unit, onOpenMore: () -> Unit) {
     val ready = readyToTap()
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Three buildings can fill a long list, and it must not push the buttons out.
+        // A long run fills a long list, and it must not push the buttons out.
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),

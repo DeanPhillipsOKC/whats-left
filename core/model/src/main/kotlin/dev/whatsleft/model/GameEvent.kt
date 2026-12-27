@@ -154,7 +154,8 @@ sealed interface GameEvent {
     @SerialName("building_entered")
     data class BuildingEntered(val building: BuildingId) : GameEvent
 
+    /** There was nothing to eat on the way to the next building. */
     @Serializable
-    @SerialName("run_stopped")
-    data object RunStopped : GameEvent
+    @SerialName("survivor_went_hungry")
+    data class SurvivorWentHungry(val damage: Int) : GameEvent
 }

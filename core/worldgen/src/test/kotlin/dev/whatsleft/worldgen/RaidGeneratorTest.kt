@@ -1,7 +1,9 @@
 package dev.whatsleft.worldgen
 
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.model.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,7 +20,7 @@ private val starts: List<Pair<GameState, String>> by lazy {
 }
 
 class RaidGeneratorTest {
-    private val engine = Engine(content)
+    private val engine = Engine(content, RaidGenerator(content))
 
     private fun forEveryRaid(check: (state: GameState, name: String) -> Unit) =
         starts.parallelStream().forEach { (state, name) -> check(state, name) }
@@ -94,25 +96,53 @@ class RaidGeneratorTest {
     }
 
     @Test
-    fun `a run is three different buildings, all ready from the start`() {
-        val orders = (1L..2_000L).map { seed ->
+    fun `there are always two other kinds of building ahead, one of them risky`() {
+        val seen = List(2) { mutableSetOf<BuildingTypeId>() }
+        for (seed in 1L..500L) {
             val (state, random) = generator.startRun(seed)
             assertEquals(state to random, generator.startRun(seed).let { it.state to it.random })
-            val raids = listOf(state.raid) + state.run.ahead
-            assertEquals(content.rules.run.buildings, raids.size)
-            assertEquals(raids.size, raids.map { it.building.type }.toSet().size, "seed $seed")
-            assertEquals(listOf(1, 2, 3), raids.map { it.building.id.value })
-            for (raid in raids) {
-                assertEquals(raid.entry(), raid.room)
-                assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id })
-                assertEquals(0 to RaidStatus.ACTIVE, raid.noise to raid.status)
-                assertTrue(raid.enemies.isNotEmpty() && raid.enemies.none { it.room == raid.room })
+            var last = state.raid
+            var ahead = state.run.ahead
+            val ids = mutableListOf(last.building.id)
+            for (place in 1..4) {
+                assertEquals(listOf(false, true), ahead.map { it.risky })
+                assertEquals(3, (ahead + last).map { it.building.type }.toSet().size, "seed $seed")
+                for ((raid, types) in ahead.zip(seen)) {
+                    types += raid.building.type
+                    assertEquals(raid.entry(), raid.room)
+                    assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id })
+                    assertEquals(0 to RaidStatus.ACTIVE, raid.noise to raid.status)
+                    assertTrue(raid.enemies.none { it.room == raid.room })
+                    val usual = content.buildings.getValue(raid.building.type).threats
+                    val more = content.rules.run.moreDead(place + 1, raid.risky)
+                    assertTrue(raid.enemies.size in usual.min + more..usual.max + more)
+                }
+                ids += ahead.map { it.building.id }
+                last = ahead[(seed % 2).toInt()]
+                ahead = generator.after(state.run, place + 1, last.building.type)
             }
-            raids.map { it.building.type }
+            assertEquals(ids.size, ids.toSet().size)
         }
-        // Every type turns up in every place.
-        for (place in 0..<content.rules.run.buildings) {
-            assertEquals(content.buildings.keys, orders.map { it[place] }.toSet(), "place $place")
+        for (types in seen) assertEquals(content.buildings.keys, types)
+    }
+
+    @Test
+    fun `later buildings hold more of the dead, up to a limit, and risky ones more still`() {
+        val run = content.rules.run
+        val places = 1..(run.moreDeadEvery * (run.mostMoreDead + 3))
+        val more = places.map { run.moreDead(it, isRisky = false) }
+        assertEquals(0 to run.mostMoreDead, more.first() to more.last())
+        assertEquals(more.sorted(), more)
+        for (place in places) assertEquals(run.risky.moreDead, run.moreDead(place, isRisky = true) - run.moreDead(place, isRisky = false))
+    }
+
+    @Test
+    fun `every building has a meal that no locked door is in front of, and it is only in the first room when that is shut in`() {
+        for (type in content.buildings.keys) for (seed in 1L..500L) {
+            val raid = generator.start(seed, type).state.raid
+            val open = distancesFrom(raid.room, raid.building) { it is Door && it.state == DoorState.UNLOCKED }
+            val meals = raid.building.rooms.filter { room -> room.loot.any { ItemTag.FOOD in content.items.getValue(it.item).tags } }
+            assertTrue(meals.any { it.id in open && (it.id != raid.room || open.size == 1) }, "${type.value}, seed $seed")
         }
     }
 
@@ -127,8 +157,8 @@ class RaidGeneratorTest {
                 val actions = engine.legalActions(state).let { all -> all.filter { it !is GameAction.Leave }.ifEmpty { all } }
                 val next = engine.reduce(state, actions[dice.nextInt(actions.size)], random).state
                 if (next.raid.building.id != state.raid.building.id) {
-                    assertEquals(state.run.ahead.first(), next.raid.copy(startedAt = 0))
-                    assertEquals(state.survivor, next.survivor)
+                    assertTrue(next.raid.copy(startedAt = 0) in state.run.ahead)
+                    assertEquals(generator.after(start.state.run, next.run.behind.size + 1, next.raid.building.type), next.run.ahead)
                 }
                 state = next
             }

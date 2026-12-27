@@ -26,6 +26,10 @@ class View(private val state: GameState, private val engine: Engine) {
 
     val deadHere: List<Enemy> = state.raid.enemies.filter { it.room == here }
 
+    /** Where to go next, with whether each is the risky one. Empty inside a building. */
+    val ahead: Map<GameAction, Boolean> =
+        if (state.isBetweenBuildings) state.run.ahead.associate { GameAction.GoOn(it.building.id) to it.risky } else emptyMap()
+
     /** The dead who will land a hit on the next turn unless something is done about it. */
     val aboutToHit: List<Enemy> = engine.nextMoves(state).let { moves ->
         deadHere.filter { enemy -> (moves[enemy.id] as? EnemyMove.Hit)?.inTurns == 1 }

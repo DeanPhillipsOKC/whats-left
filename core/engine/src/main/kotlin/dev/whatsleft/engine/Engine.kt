@@ -26,6 +26,7 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.NextBuildings
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
@@ -34,11 +35,11 @@ import dev.whatsleft.model.Stats
 /** What one action led to. [events] are in the order they happened. */
 data class Step(val state: GameState, val events: List<GameEvent>)
 
-/** The rules of the game, using the numbers in [content]. It holds no state of its own. */
-class Engine(private val content: GameContent) {
-    /** Everything the survivor can do now. Between buildings, that is going on or stopping. Empty once the run is over. */
+/** The rules of the game, using the numbers in [content]. It holds no state of its own. [buildings] makes what comes next. */
+class Engine(private val content: GameContent, private val buildings: NextBuildings) {
+    /** Everything the survivor can do now. Between buildings, that is choosing the next one. Empty once the run is over. */
     fun legalActions(state: GameState): List<GameAction> = when {
-        state.isBetweenBuildings -> runActions
+        state.isBetweenBuildings -> runActions(state)
         state.isOver -> emptyList()
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
         else -> movementActions(state, content.rules) + searchActions(state) + combatActions(state, content) +
@@ -58,6 +59,9 @@ class Engine(private val content: GameContent) {
         is GameAction.Shoot -> content.attackWith(state.survivor.inHand, state.survivor).damage
         else -> null
     }
+
+    /** What the survivor will eat on the way to the next building, or null when that means going hungry. */
+    fun meal(state: GameState): ItemTypeId? = content.mealOf(state.survivor)
 
     /** The survivor's stats with everything worn. */
     fun stats(state: GameState): Stats = content.statsOf(state.survivor)
@@ -95,8 +99,8 @@ class Engine(private val content: GameContent) {
             is GameAction.TakeItem -> costs.take
             is GameAction.Craft -> content.recipes.getValue(action.recipe).let { ActionCost(it.turns, it.noise) }
             is GameAction.TakeDownBoards -> costs.takeDownBoards
-            // The buildings stand in a row, and the noise and the clock of the next one start fresh.
-            GameAction.GoOn, GameAction.Stop -> ActionCost(turns = 0, noise = 0)
+            // The noise and the clock of the next building start fresh.
+            is GameAction.GoOn -> ActionCost(turns = 0, noise = 0)
         }
         return content.quietened(usual, survivor)
     }
@@ -162,8 +166,7 @@ class Engine(private val content: GameContent) {
             is GameAction.TakeItem -> take(action.item, content)
             is GameAction.Craft -> craft(action, content)
             is GameAction.TakeDownBoards -> takeDownBoards(action)
-            GameAction.GoOn -> goOn()
-            GameAction.Stop -> stop()
+            is GameAction.GoOn -> goOn(action, content, buildings)
         }
     }
 }

@@ -80,15 +80,10 @@ sealed interface GameAction {
     @SerialName("take_down_boards")
     data class TakeDownBoards(val door: PassageId) : GameAction
 
-    /** Goes into the next building of the run. */
+    /** Eats, and goes into one of the buildings ahead. */
     @Serializable
     @SerialName("go_on")
-    data object GoOn : GameAction
-
-    /** Ends the run between two buildings, with everything carried so far. */
-    @Serializable
-    @SerialName("stop")
-    data object Stop : GameAction
+    data class GoOn(val building: BuildingId) : GameAction
 }
 
 @Serializable

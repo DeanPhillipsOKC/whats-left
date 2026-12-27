@@ -180,6 +180,8 @@ internal fun validateBuildings(
     items: List<ItemType>,
 ): List<ContentProblem> =
     Checker(BUILDINGS_FILE).apply {
+        // After each building there are two others to choose from.
+        if (buildings.size < 3) problem("", "there are ${buildings.size} types, expected 3 or more")
         val roomIds = rooms.map { it.id }.toSet()
         val threatRooms = rooms.filter { it.threatWeights.shambler + it.threatWeights.sleeper > 0 }.map { it.id }.toSet()
         val seen = mutableSetOf<String>()
@@ -373,11 +375,8 @@ private const val MOST_ROOMS = 20
 private const val MOST_THREATS = 20
 private val FOOTPRINT = 2..30
 
-/**
- * The ranges catch typing slips and impossible values. They leave plenty of room for tuning.
- * [buildingTypes] is how many there are, or null when that file could not be read.
- */
-internal fun validateRules(rules: Rules, buildingTypes: Int?): List<ContentProblem> = Checker(RULES_FILE).apply {
+/** The ranges catch typing slips and impossible values. They leave plenty of room for tuning. */
+internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_FILE).apply {
     val turns = 1..20
     val percent = 0..100
     val health = 1..100
@@ -393,8 +392,20 @@ internal fun validateRules(rules: Rules, buildingTypes: Int?): List<ContentProbl
         range("daylightTurns", time.daylightTurns, 1..1440)
         range("crossBlockTurns", time.crossBlockTurns, 1..time.daylightTurns.coerceIn(1, 1440))
     }
-    // No type comes twice in a run.
-    at("run") { range("buildings", rules.run.buildings, 1..(buildingTypes ?: 100).coerceAtLeast(1)) }
+    at("run") {
+        val run = rules.run
+        range("roomsToCount", run.roomsToCount, 1..5)
+        range("moreDeadEvery", run.moreDeadEvery, 1..20)
+        range("mostMoreDead", run.mostMoreDead, 0..20)
+        at("risky") {
+            range("moreDead", run.risky.moreDead, 1..10)
+            range("moreFinds", run.risky.moreFinds, 1..5)
+        }
+        range("mealHealth", run.mealHealth, 0..rules.survivor.health.coerceIn(1, 100))
+        range("mealStamina", run.mealStamina, 0..staminaMax)
+        // Without this, walking in and out of front doors would go on for ever.
+        range("hungryDamage", run.hungryDamage, 1..rules.survivor.health.coerceIn(1, 100))
+    }
     at("noise") {
         val noise = rules.noise
         range("max", noise.max, 3..1000)

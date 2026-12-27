@@ -101,11 +101,15 @@ class BuildingGeneratorTest {
         val early = type.earlyWeapon.map { it.item }
         var extra = 0
         var sets = 0
+        var meals = 0
         for (room in building.rooms) {
             val roomType = content.rooms.getValue(room.type)
             val finds = room.loot.filterNot { isKey(it.item) }
             assertEquals(finds.size, finds.map { it.item }.toSet().size, name)
-            val unusual = finds.map { it.item } - (roomType.loot.map { it.item } + early).toSet()
+            val odd = finds.map { it.item } - (roomType.loot.map { it.item } + early).toSet()
+            // A meal lies somewhere in every building, also where there usually is none.
+            meals += odd.count { ItemTag.FOOD in content.items.getValue(it).tags }
+            val unusual = odd.filter { ItemTag.FOOD !in content.items.getValue(it).tags }
             if (unusual.isNotEmpty()) {
                 // Everything for one recipe lies together, and in the entry only if every door from there is shut.
                 val shutIn = building.insideDoors().none { it.state == DoorState.UNLOCKED && (it.from == room.id || it.to == room.id) }
@@ -116,9 +120,9 @@ class BuildingGeneratorTest {
             assertTrue(count >= roomType.finds.min, name)
             extra += (count - roomType.finds.max).coerceAtLeast(0)
         }
-        // Only the early weapon and what one recipe needs come on top.
+        // Only the early weapon, the meal and what one recipe needs come on top.
         val largestSet = content.recipes.values.maxOf { recipe -> recipe.uses.sumOf { it.count } + 1 }
-        assertTrue(sets <= 1 && extra <= 1 + largestSet, name)
+        assertTrue(sets <= 1 && meals <= 1 && extra <= 2 + largestSet, name)
     }
 
     private fun Recipe.needs() = uses.map { it.item } + tools

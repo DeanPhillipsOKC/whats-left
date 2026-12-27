@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 
 class RaidGameTest {
     private val content = loadContent()
-    private val engine = Engine(content)
+    private val engine = Engine(content, RaidGenerator(content))
 
     /** Random runs, which start in every building type. [check] sees each moment of them. */
     private fun forEveryMoment(runs: Long = 600, check: (state: GameState, view: RaidView) -> Unit) {
@@ -35,7 +35,7 @@ class RaidGameTest {
         }
     }
 
-    private fun RaidView.choices() = (subjects + ways + packItems + floorItems).flatMap { it.choices } + next?.choices.orEmpty()
+    private fun RaidView.choices() = (subjects + ways + packItems + floorItems).flatMap { it.choices } + next?.places.orEmpty().map { it.choice }
 
     /** Plays a run by tapping any button. [check] sees each step. */
     private fun playToTheEnd(seed: Long, check: (before: RaidGame, now: RaidGame) -> Unit = { _, _ -> }): RaidGame {
@@ -55,7 +55,7 @@ class RaidGameTest {
             assertTrue(game.view.choices().isEmpty())
             game.summary!!.title.substringBefore(" in the ").substringBefore(" after ")
         }
-        assertEquals(setOf("You died", "You stopped", "You got through all 3 buildings."), ends.toSet())
+        assertEquals(setOf("You died", "You starved"), ends.toSet())
     }
 
     @Test
@@ -73,19 +73,17 @@ class RaidGameTest {
                     ?.groupValues?.get(1)?.toInt() ?: 0
             }
             val record = checkNotNull(end.record)
-            val place = "${buildings.size} of 3"
             val ending = when {
                 end.view.status == RaidStatus.DIED -> "died in the "
-                buildings.size == 3 -> "got through all 3 · ${turns(end.view.turn)} · "
-                else -> "stopped after $place · ${turns(end.view.turn)} · "
+                else -> "starved after building ${buildings.size} · score ${end.score} · ${turns(end.view.turn)} · "
             }
             assertTrue(record.startsWith("${buildings.joinToString()} · $ending"), record)
-            if (end.view.status == RaidStatus.DIED) assertContains(record, ", building $place · ")
+            if (end.view.status == RaidStatus.DIED) assertContains(record, ", building ${buildings.size} · score ${end.score} · ")
             assertContains(record, " · peak noise $peak · damage $damage · found ")
             assertTrue(record.endsWith(" · seed $seed"), record)
             endings += ending.substringBefore(" ")
         }
-        assertEquals(setOf("died", "got", "stopped"), endings)
+        assertEquals(setOf("died", "starved"), endings)
     }
 
     @Test
@@ -95,37 +93,52 @@ class RaidGameTest {
         val over = state.copy(
             turn = 41,
             survivor = state.survivor.copy(pack = listOf(bandages)),
-            raid = state.run.ahead.first().copy(status = RaidStatus.LEFT),
-            run = Run(listOf(state.raid.building.type), state.run.ahead.drop(1), stopped = true),
+            raid = state.run.ahead.first().copy(status = RaidStatus.STARVED),
+            run = state.run.copy(behind = listOf(state.raid.building.type), score = 2),
         )
         fun found(item: String, count: Int) =
             Step(state, listOf(GameEvent.ItemFound(RoomId(0), ItemStack(ItemTypeId("item.$item"), count))))
         val tally = Tally().after(state, found("bandage", 1)).after(state, found("jerky", 1)).after(state, found("bandage", 2))
-        val summary = summaryOf(over, tally, content)
+        val summary = summaryOf(over, tally, best = 1, content)
         val names = listOf(state.raid, state.run.ahead.first()).joinToString { content.buildings.getValue(it.building.type).name }
-        assertEquals("You stopped after 2 of 3 buildings.", summary.title)
+        assertEquals("You starved after building 2.", summary.title)
         assertEquals(
-            listOf("$names. 41 turns, peak noise 0, 0 damage taken.", "You found: Bandage ×3, Jerky.", "You carried out: Bandage ×3."),
+            listOf("2 buildings searched, your best yet.", "$names. 41 turns, peak noise 0, 0 damage taken.", "You found: Bandage ×3, Jerky.", "Still in your pack: Bandage ×3."),
             summary.lines,
         )
     }
 
     @Test
-    fun `between buildings the next kind is shown, and going on opens with its story`() {
+    fun `the end says how the score compares with the best one`() {
+        val over = RaidGenerator(content).startRun(1).state.let { it.copy(raid = it.raid.copy(status = RaidStatus.DIED), run = it.run.copy(score = 1)) }
+        assertEquals("1 building searched, your best yet.", summaryOf(over, Tally(), best = 0, content).lines.first())
+        assertEquals("1 building searched. Your best is 1.", summaryOf(over, Tally(), best = 1, content).lines.first())
+        assertEquals("1 building searched. Your best is 4.", summaryOf(over, Tally(), best = 4, content).lines.first())
+    }
+
+    @Test
+    fun `between buildings the player sees two places and what going on costs, and going on opens with its story`() {
         for (seed in 1L..200L) {
             var game = RaidGame.start(content, seed)
-            val kinds = RaidGenerator(content).startRun(seed).state.run.ahead.map { it.building.type }
-            for ((index, kind) in kinds.withIndex()) {
+            for (place in 1..2) {
                 assertEquals(null, game.view.next)
-                assertEquals(Meter(index + 1, 3), game.view.place)
-                val out = game.after(game.view.choices().first { it.action is GameAction.Leave }.action)
-                assertEquals(content.buildings.getValue(kind).name, out.view.next?.building)
-                assertEquals(listOf("Go on", "Stop here"), out.view.choices().map { it.name })
+                assertEquals(place, game.view.place)
+                val leave = game.view.choices().first { it.action is GameAction.Leave }
+                assertEquals("won't count · no food", leave.effect)
+                val out = game.after(leave.action)
+                val next = out.view.next!!
+                assertEquals(false to 0, next.counted to next.score)
+                assertTrue(next.hungry && "costs ${content.rules.run.hungryDamage} health" in next.meal, next.meal)
+                assertEquals(listOf(false, true), next.places.map { it.risky })
                 assertEquals(null, out.record)
-                assertTrue(out.after(GameAction.Stop).summary != null)
-                game = out.after(GameAction.GoOn)
-                assertContains(content.stories.buildings.filter { it.building == kind }.map { it.opening }, game.opening)
+                val chosen = next.places[(seed % 2).toInt()]
+                game = out.after(chosen.choice.action)
+                assertEquals(chosen.building, game.view.building)
+                val type = content.buildings.values.first { it.name == chosen.building }
+                assertContains(content.stories.buildings.filter { it.building == type.id }.map { it.opening }, game.opening)
                 assertEquals(0, game.view.noise.value)
+                assertEquals(10 - place * content.rules.run.hungryDamage, game.view.health.value)
+                assertTrue(game.news.any { "hungry" in it })
             }
         }
     }
@@ -157,7 +170,7 @@ class RaidGameTest {
                 building = state.raid.building.copy(
                     rooms = rooms.map {
                         val bare = it.copy(loot = emptyList(), floor = if (it.id == state.raid.room) it.floor else emptyList())
-                        if (it.seen) bare else bare.copy(type = RoomTypeId("room.kitchen"), search = SearchState.SEARCHED_FAST)
+                        if (it.seen) bare else bare.copy(type = RoomTypeId("room.kitchen"))
                     },
                 ),
             ),
@@ -252,7 +265,7 @@ class RaidGameTest {
                     arrows++
                 }
                 if (view.plan.alarms.isEmpty() && view.moreDeadIn <= CLOSE) hidden++
-                val choice = (view.subjects + view.ways).flatMap { it.choices }.firstOrNull() ?: view.next!!.choices.first()
+                val choice = (view.subjects + view.ways).flatMap { it.choices }.firstOrNull() ?: view.next!!.places.first().choice
                 game = game.after(choice.action).goIn()
             }
         }
