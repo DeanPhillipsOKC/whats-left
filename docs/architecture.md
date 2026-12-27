@@ -85,6 +85,7 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 - **Body:** 10 health and 10 stamina. Shoving, sprinting and forcing doors cost 2 stamina. A night at home restores stamina.
 - **Supplies:** 1 food and 1 water each dawn. Missing either cuts maximum stamina by 2 until fixed.
 - **Pack:** 12 slots. Heavy items take 2.
+- **Using items:** during a raid, first aid restores health, and food and drink restore stamina. Each takes turns, and none can be used while an enemy is in the way.
 - **Traits:** two per survivor, drawn from a preset list. There is no experience grind; progress lives in the home and the city.
 - **Bites:** a bite starts a six-step clock that advances each dawn. Medicine turns it back 2 steps. At step 6 the survivor turns, so a bitten player gets to choose how to spend the days left.
 

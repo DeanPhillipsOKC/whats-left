@@ -1,6 +1,8 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemTag
+import dev.whatsleft.content.ItemType
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.model.Area
@@ -39,6 +41,8 @@ data class RaidView(
     val plan: PlanView,
     /** Everything that can be acted on, or is worth watching. */
     val subjects: List<Subject>,
+    /** Everything carried, with what it is for. */
+    val packItems: List<Subject>,
     val status: RaidStatus,
 )
 
@@ -130,6 +134,15 @@ private class RaidViewBuilder(
         warning = warning(),
         plan = plan(),
         subjects = if (raid.status == RaidStatus.ACTIVE) subjects() else emptyList(),
+        packItems = state.survivor.pack.map { stack ->
+            Subject(
+                label = null,
+                title = content.nameOf(stack),
+                detail = purposeOf(content.items.getValue(stack.item)),
+                urgent = false,
+                choices = choices.filter { it.action == GameAction.UseItem(stack.item) },
+            )
+        },
         status = raid.status,
     )
 
@@ -228,6 +241,23 @@ private class RaidViewBuilder(
         return Subject(wayLabels.getValue(way.id), to, kind, urgent = false, choices.filter { it.action.way() == way.id }, isWay = true)
     }
 
+    private fun purposeOf(item: ItemType): String {
+        val use = item.use
+        val unarmed = rules.combat.strikeUnarmed
+        val armed = rules.combat.strikeArmed
+        return when {
+            use != null -> givesBack(use.health, use.stamina)
+            ItemTag.MELEE in item.tags ->
+                "Strikes hit ${armed.chance}% for ${armed.damage}, not ${unarmed.chance}% for ${unarmed.damage}"
+            item.ammo != null -> "Fires ${content.items.getValue(item.ammo!!).name.lowercase()}"
+            ItemTag.AMMO in item.tags ->
+                "For the ${content.items.values.filter { it.ammo == item.id }.joinToString { it.name.lowercase() }}"
+            ItemTag.KEY in item.tags ->
+                "Opens the ${content.rooms.values.filter { it.key == item.id }.joinToString { it.name.lowercase() }}"
+            else -> "Nothing to do with it here yet"
+        }
+    }
+
     private fun choice(action: GameAction): Choice {
         val cost = engine.cost(action)
         return Choice(action, action.title, engine.chance(state, action), cost.turns, cost.noise, engine.staminaCost(action))
@@ -258,6 +288,7 @@ private val GameAction.title: String
         is GameAction.Shove -> "Shove"
         is GameAction.Shoot -> "Shoot"
         is GameAction.SlipPast -> "Slip past"
+        is GameAction.UseItem -> "Use"
     }
 
 private fun GameAction.target(): EnemyId? = when (this) {

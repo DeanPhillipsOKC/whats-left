@@ -33,7 +33,7 @@ class RaidGameTest {
         }
     }
 
-    private fun RaidView.choices() = subjects.flatMap { it.choices }
+    private fun RaidView.choices() = (subjects + packItems).flatMap { it.choices }
 
     @Test
     fun `a whole raid can be played from the buttons alone`() {
@@ -91,6 +91,12 @@ class RaidGameTest {
             assertEquals(view.plan.enemies.size, shown.size)
             assertTrue(shown.all { it.detail != null })
         }
+    }
+
+    @Test
+    fun `the pack lists everything carried and says what it is for`() = forEveryMoment { state, view ->
+        assertEquals(state.survivor.pack.size, view.packItems.size)
+        assertTrue(view.packItems.all { it.detail.isNotBlank() })
     }
 
     @Test

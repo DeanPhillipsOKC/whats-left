@@ -34,7 +34,8 @@ class Engine(private val content: GameContent) {
     fun legalActions(state: GameState): List<GameAction> = when {
         state.raid.status != RaidStatus.ACTIVE -> emptyList()
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content)
-        else -> movementActions(state, content.rules) + searchActions(state) + combatActions(state, content)
+        else -> movementActions(state, content.rules) + searchActions(state) + combatActions(state, content) +
+            itemActions(state, content)
     }
 
     /** The chance of a legal [action] working, as a percentage. Null means it always works. */
@@ -60,6 +61,8 @@ class Engine(private val content: GameContent) {
             is GameAction.Shove -> costs.shove
             is GameAction.Shoot -> costs.shoot
             is GameAction.SlipPast -> costs.slipPast
+            is GameAction.UseItem ->
+                checkNotNull(content.items.getValue(action.item).use).let { ActionCost(it.turns, it.noise) }
         }
     }
 
@@ -102,6 +105,7 @@ class Engine(private val content: GameContent) {
             is GameAction.Shove -> shove(action, content, random.combat)
             is GameAction.Shoot -> shoot(action, content, random.combat)
             is GameAction.SlipPast -> slipPast(action, content, random.combat)
+            is GameAction.UseItem -> useItem(action, content)
         }
     }
 }

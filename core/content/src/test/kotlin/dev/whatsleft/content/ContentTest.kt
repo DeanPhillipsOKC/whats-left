@@ -77,7 +77,7 @@ class ContentTest {
     @Test
     fun `every number has a range`() {
         var checked = 0
-        for (file in listOf("rules.json", "rooms.json", "buildings.json")) {
+        for (file in files.keys) {
             val root = Json.parseToJsonElement(files.getValue(file))
             for (path in numberPaths(root)) {
                 val field = path.joinToString("") { if (it is Int) "[$it]" else ".$it" }.removePrefix(".")
@@ -130,6 +130,12 @@ class ContentTest {
         assertOnly(withPistol(pistol.replace("gun", "tool")), "items.json", "[17].ammo", "only for guns")
         assertOnly(withPistol(pistol.replace("pistol_rounds", "rope")), "items.json", "[17].ammo", "no ammo has the id \"item.rope\"")
     }
+
+    @Test
+    fun `using an item must do something`() = assertOnly(
+        problemsAfter("items.json", "\"stamina\": 4", "\"stamina\": 0"),
+        "items.json", "[0].use", "gives back nothing",
+    )
 
     @Test
     fun `a shove must outlast its own turns`() = assertOnly(

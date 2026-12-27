@@ -2,7 +2,7 @@
 
 Take the unblocked `Todo` item with the highest value divided by effort. Effort and value run from 1 to 5. Status is `Todo`, `Doing`, `Needs Dean` or `Done`.
 
-Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has played the raid.
+Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 gets written once the raid is fun.
 
 | ID | Item | Effort | Value | Blocked by | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -16,11 +16,17 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 | W-08 | Simulator | 3 | 4 | W-06, W-07, W-14 | Done |
 | W-09 | Rough raid screen | 4 | 5 | W-05, W-06, W-07, W-14 | Done |
 | W-10 | Ink style study | 2 | 4 | W-09 | Todo |
-| W-11 | Raid playtest and tuning | 2 | 5 | W-07, W-08, W-09 | Todo |
+| W-11 | Raid playtest and tuning | 2 | 5 | W-07, W-08, W-09, W-16, W-17, W-18 | Todo |
 | W-12 | Choose what to carry when the pack is full | 2 | 3 | W-05 | Todo |
 | W-13 | Try structured output on the phone | 2 | 3 | W-02 | Todo |
 | W-14 | Start a raid in a new building | 2 | 5 | W-06, W-07 | Done |
 | W-15 | Let the bots see what the player sees | 1 | 2 | W-08, W-09 | Todo |
+| W-16 | Use items during a raid | 2 | 5 | W-09 | Done |
+| W-17 | Floor plans that make sense | 2 | 5 | W-06 | Todo |
+| W-18 | Stats and equipment | 3 | 5 | W-16 | Todo |
+| W-19 | Streets between buildings | 5 | 4 | W-11 | Todo |
+| W-20 | What you see, hear and smell | 2 | 4 | W-09, W-17 | Todo |
+| W-21 | AI stories for buildings | 4 | 4 | W-13, W-20 | Todo |
 
 ## Done when
 
@@ -93,3 +99,33 @@ Covers milestones 0 and 1 only. Milestone 2 items get written after Dean has pla
 ### W-15 Let the bots see what the player sees
 - Bots know about the dead in every room seen so far, as the raid screen shows them, and still nothing about unseen rooms.
 - The first results in `docs/adr/0012-simulator-bots.md` are updated if they change.
+
+### W-16 Use items during a raid
+- Bandages, painkillers and first aid kits heal, and food and drink restore stamina, using numbers from content.
+- The open pack says what every item is for, and each use is one tap.
+
+### W-17 Floor plans that make sense
+- Room positions follow how real buildings work. In a house, the entry opens into the living room, and bedrooms and the bathroom are farther in. Stores get rules of their own.
+- The rules live in content, and hold across 10,000 seeds for each building type.
+- The checks from W-06 still pass: every room can be reached, and no key is locked behind its own door.
+
+### W-18 Stats and equipment
+- The survivor has Strength (hit damage), Aim (hit chance) and Stealth (less noise), shown on the raid screen.
+- Weapons differ in damage, odds and noise, and the player chooses which one is in hand. Some gear can be worn to raise a stat.
+- The odds, damage and noise shown on each button include stats and equipment.
+- `docs/architecture.md` describes stats next to traits.
+
+### W-19 Streets between buildings
+- One street with a few buildings to enter, keeping the same pack, health and stamina throughout.
+- Waits until Dean says the raid is fun. Forests and other outdoor places come later.
+
+### W-20 What you see, hear and smell
+- Each building has a short story: who was here and what happened. Entering a new room gives one or two sentences that fit the room, its state and that story.
+- All of it is hand-written templates in content, picked with the stories stream, so it works offline with AI off and the same seed gives the same words.
+- The text never promises an item, an enemy or an exit that is not there.
+
+### W-21 AI stories for buildings
+- Gemini Nano writes the building's story and the room lines that W-20 writes from templates. This brings a small part of milestone 4 forward.
+- The player never waits: a template is used when the AI is late, fails or is off. A story is saved with the raid once accepted, and never changes.
+- Drafts pass the checks in `docs/architecture.md` that apply: no digits, length, blocked words, and nothing that contradicts the room.
+- `Needs Dean`: he reads ten stories on the phone and says whether they beat the templates.

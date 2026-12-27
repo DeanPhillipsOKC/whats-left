@@ -56,10 +56,10 @@ fun RaidScreen(game: RaidGame, onChoose: (Choice) -> Unit, onNewRaid: () -> Unit
         FloorPlan(view.plan, Modifier.fillMaxWidth().weight(1f).padding(vertical = 4.dp))
         News(game.news)
         // Always the same height, so the map never moves or changes size during a raid.
-        Box(Modifier.fillMaxWidth().height(400.dp), contentAlignment = Alignment.BottomStart) {
+        Box(Modifier.fillMaxWidth().height(450.dp), contentAlignment = Alignment.BottomStart) {
             if (view.status == RaidStatus.ACTIVE) {
                 // A new list starts at its top, where the dead are.
-                key(game) { Subjects(view.subjects, onChoose) }
+                key(game) { Actions(view, onChoose) }
             } else {
                 RaidOver(view, onNewRaid)
             }
@@ -112,11 +112,51 @@ private fun News(news: List<String>) {
     }
 }
 
+/** The list of actions or the open pack, with the button that switches between them always in the same place. */
+@Composable
+private fun Actions(view: RaidView, onChoose: (Choice) -> Unit) {
+    var packOpen by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomStart) {
+            key(packOpen) { if (packOpen) Pack(view.packItems, onChoose) else Subjects(view.subjects, onChoose) }
+        }
+        val usable = view.packItems.count { it.choices.isNotEmpty() }
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).border(1.dp, colorResource(R.color.ink))
+                .clickable(role = Role.Button) { packOpen = !packOpen },
+            contentAlignment = Alignment.Center,
+        ) {
+            val ready = if (usable > 0) ", $usable to use now" else ""
+            Words(if (packOpen) "Close pack" else "Open pack (${view.packSlots.words()}$ready)", bold = true)
+        }
+    }
+}
+
+@Composable
+private fun Pack(items: List<Subject>, onChoose: (Choice) -> Unit) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (items.isEmpty()) Words("Nothing in the pack yet")
+        for (item in items) {
+            Row(
+                Modifier.heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Column(Modifier.weight(1.3f)) {
+                    Words(item.title, bold = true)
+                    Words(item.detail, size = 12)
+                }
+                item.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f)) { onChoose(choice) } }
+            }
+        }
+    }
+}
+
 /** Short lists sit at the bottom, near the thumb. Long ones scroll. */
 @Composable
 private fun Subjects(subjects: List<Subject>, onChoose: (Choice) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         for (subject in subjects) if (subject.isWay) WayRow(subject, onChoose) else SubjectRow(subject, onChoose)
@@ -175,7 +215,8 @@ private fun ChoiceButton(choice: Choice, modifier: Modifier, onClick: () -> Unit
     ) {
         Words(choice.name + choice.chance?.let { " $it%" }.orEmpty(), size = 16, bold = true, lines = 1)
         val stamina = if (choice.stamina > 0) " · −${choice.stamina} stamina" else ""
-        Words("${turns(choice.turns)} · +${choice.noise} noise$stamina", size = 12)
+        val noise = if (choice.noise > 0) "+${choice.noise} noise" else "silent"
+        Words("${turns(choice.turns)} · $noise$stamina", size = 12)
     }
 }
 

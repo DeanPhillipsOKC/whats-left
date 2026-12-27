@@ -73,6 +73,7 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
         leaving = leaving || wantsOut(view, awake.size)
         if (!leaving) {
             if (awake.isNotEmpty()) return fight(view, awake)
+            useItem(view)?.let { return it }
             explore(view)?.let { return it }
             leaving = true
         }
@@ -89,6 +90,16 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
             view.survivor.health * 100 <= style.leavesAtHealthPercent * rules.survivor.health ||
             awake >= style.leavesAtAwake ||
             slotsUsed >= rules.pack.slots
+    }
+
+    /** Heals once nothing would go to waste, and eats or drinks when too tired to shove. The same for every style. */
+    private fun useItem(view: View): GameAction? {
+        val rules = content.rules
+        val missing = rules.survivor.health - view.survivor.health
+        return view.legal.filterIsInstance<GameAction.UseItem>().firstOrNull {
+            val use = checkNotNull(content.items.getValue(it.item).use)
+            use.health in 1..missing || (use.stamina > 0 && view.survivor.stamina < rules.staminaCosts.shove)
+        }
     }
 
     private fun fight(view: View, awake: List<Enemy>): GameAction {

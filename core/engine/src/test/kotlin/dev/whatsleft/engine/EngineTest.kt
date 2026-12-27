@@ -126,6 +126,40 @@ class EngineTest : RaidTest() {
     }
 
     @Test
+    fun `using an item gives back what it says, up to the limit, and uses one up`() {
+        val bandage = ItemTypeId("item.bandage")
+        val pack = listOf(ItemStack(bandage, 2), ItemStack(beans, 1), ItemStack(officeKey, 1))
+        val use = checkNotNull(content.items.getValue(bandage).use)
+        val hurt = start(health = 10 - use.health - 1, pack = pack)
+        val once = hurt.after(GameAction.UseItem(bandage))
+        assertEquals(9, once.state.survivor.health)
+        assertEquals(use.turns, once.state.turn)
+        assertEquals(listOf(ItemStack(bandage, 1)) + pack.drop(1), once.state.survivor.pack)
+        assertEquals(listOf(GameEvent.SurvivorRestored(use.health, 0)), once.all<GameEvent.SurvivorRestored>())
+
+        val twice = once.state.after(GameAction.UseItem(bandage))
+        assertEquals(10, twice.state.survivor.health)
+        assertEquals(pack.drop(1), twice.state.survivor.pack)
+        assertEquals(listOf(GameEvent.SurvivorRestored(1, 0)), twice.all<GameEvent.SurvivorRestored>())
+
+        val fed = start(stamina = 1, pack = pack).after(GameAction.UseItem(beans)).state.survivor
+        assertEquals(1 + checkNotNull(content.items.getValue(beans).use).stamina, fed.stamina)
+    }
+
+    @Test
+    fun `an item is only offered when it helps and nothing is in the way`() {
+        val pack = listOf(ItemStack(ItemTypeId("item.bandage"), 1), ItemStack(beans, 1), ItemStack(officeKey, 1))
+        fun uses(state: GameState) = engine.legalActions(state).filterIsInstance<GameAction.UseItem>().map { it.item }
+        assertEquals(emptyList(), uses(start(pack = pack)))
+        assertEquals(listOf(pack[0].item), uses(start(health = 5, pack = pack)))
+        assertEquals(listOf(beans), uses(start(stamina = 5, pack = pack)))
+
+        assertEquals(emptyList(), uses(start(health = 5, pack = pack, enemies = listOf(awake(1, room = 0)))))
+        val shoved = awake(1, room = 0).copy(staggered = true)
+        assertEquals(listOf(pack[0].item), uses(start(health = 5, pack = pack, enemies = listOf(shoved))))
+    }
+
+    @Test
     fun `searching wakes a sleeper in the room and no other`() {
         val after = start(enemies = listOf(sleeper(1, room = 0), sleeper(2, room = 1)))
             .after(GameAction.Search(SearchCare.CAREFUL))

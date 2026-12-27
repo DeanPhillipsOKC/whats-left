@@ -70,6 +70,11 @@ sealed interface GameEvent {
     @SerialName("odds_rolled")
     data class OddsRolled(val action: GameAction, val chance: Int, val success: Boolean) : GameEvent
 
+    /** What an item gave back, after the limits. */
+    @Serializable
+    @SerialName("survivor_restored")
+    data class SurvivorRestored(val health: Int, val stamina: Int) : GameEvent
+
     /** Fired or otherwise gone from the pack. */
     @Serializable
     @SerialName("item_used")

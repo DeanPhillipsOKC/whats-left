@@ -62,6 +62,7 @@ class SavedGameTest {
         GameAction.Shove(EnemyId(0)),
         GameAction.Shoot(EnemyId(0)),
         GameAction.SlipPast(PassageId(3)),
+        GameAction.UseItem(bandage),
     )
 
     private val events = listOf(
@@ -81,6 +82,7 @@ class SavedGameTest {
         GameEvent.EnemyMoved(EnemyId(1), RoomId(2), RoomId(1)),
         GameEvent.OddsRolled(GameAction.Strike(EnemyId(1)), chance = 70, success = true),
         GameEvent.ItemUsed(bandage),
+        GameEvent.SurvivorRestored(health = 2, stamina = 0),
         GameEvent.EnemyStaggered(EnemyId(1)),
         GameEvent.EnemyRecovered(EnemyId(1)),
         GameEvent.EnemyHurt(EnemyId(1), 2),

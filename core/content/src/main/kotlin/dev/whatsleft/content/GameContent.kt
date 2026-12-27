@@ -84,7 +84,13 @@ data class ItemType(
     val heavy: Boolean,
     /** What a gun fires. Every gun has one, and nothing else does. */
     val ammo: ItemTypeId? = null,
+    /** What using one up during a raid does, or null when it cannot be used up that way. */
+    val use: ItemUse? = null,
 )
+
+/** Gives back [health] and [stamina], up to the survivor's limits. */
+@Serializable
+data class ItemUse(val turns: Int, val noise: Int, val health: Int, val stamina: Int)
 
 /** What an item counts as. Rules and effect presets ask for a tag, not for one exact item. */
 @Serializable

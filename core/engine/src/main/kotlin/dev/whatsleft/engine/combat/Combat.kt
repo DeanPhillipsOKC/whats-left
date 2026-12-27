@@ -7,6 +7,7 @@ import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.movement.goThrough
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.passage
+import dev.whatsleft.engine.takeOneFromPack
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
@@ -48,7 +49,7 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
                 .coerceIn(combat.slipPast.lowestChance, combat.slipPast.chance)
         }
         is GameAction.Move, is GameAction.Search, is GameAction.UnlockDoor, is GameAction.ForceDoor,
-        is GameAction.BreakWindow, is GameAction.Leave,
+        is GameAction.BreakWindow, is GameAction.Leave, is GameAction.UseItem,
         -> null
     }
 }
@@ -60,14 +61,7 @@ internal fun Draft.strike(action: GameAction.Strike, content: GameContent, rando
 internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random: RandomStream) {
     val ammo = checkNotNull(content.loadedAmmo(state.survivor))
     attack(action, action.enemy, content.rules.combat.shoot, content, random)
-    changeSurvivor { survivor ->
-        survivor.copy(
-            pack = survivor.pack.mapNotNull {
-                if (it.item != ammo) it else if (it.count > 1) it.copy(count = it.count - 1) else null
-            },
-        )
-    }
-    record(GameEvent.ItemUsed(ammo))
+    takeOneFromPack(ammo)
 }
 
 private fun Draft.attack(

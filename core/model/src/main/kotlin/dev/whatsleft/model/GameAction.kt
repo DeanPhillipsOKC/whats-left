@@ -46,6 +46,11 @@ sealed interface GameAction {
     @Serializable
     @SerialName("slip_past")
     data class SlipPast(val through: PassageId) : GameAction
+
+    /** Eats, drinks or applies one from the pack. */
+    @Serializable
+    @SerialName("use_item")
+    data class UseItem(val item: ItemTypeId) : GameAction
 }
 
 @Serializable

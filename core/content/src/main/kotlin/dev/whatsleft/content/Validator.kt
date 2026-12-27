@@ -62,6 +62,15 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
         } else if (items.none { it.id == item.ammo && ItemTag.AMMO in it.tags }) {
             problem("ammo", "no ammo has the id \"${item.ammo.value}\"")
         }
+        item.use?.let { use ->
+            at("use") {
+                range("turns", use.turns, 1..20)
+                range("noise", use.noise, 0..100)
+                range("health", use.health, 0..100)
+                range("stamina", use.stamina, 0..100)
+            }
+            if (use.health == 0 && use.stamina == 0) problem("use", "gives back nothing")
+        }
     }
 }.problems
 

@@ -13,6 +13,11 @@ import dev.whatsleft.model.ItemStack
 
 internal fun turns(count: Int) = if (count == 1) "1 turn" else "$count turns"
 
+internal fun givesBack(health: Int, stamina: Int): String = listOfNotNull(
+    if (health > 0) "+$health health" else null,
+    if (stamina > 0) "+$stamina stamina" else null,
+).joinToString()
+
 internal fun GameContent.nameOf(stack: ItemStack): String =
     items.getValue(stack.item).name + if (stack.count > 1) " ×${stack.count}" else ""
 
@@ -57,6 +62,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 is GameAction.SlipPast -> if (event.success) "You slip past." else "You cannot get past."
                 else -> null
             }
+            is GameEvent.SurvivorRestored -> "That helps: ${givesBack(event.health, event.stamina)}."
             is GameEvent.EnemyDied -> "The ${name(event.enemy)} goes down."
             is GameEvent.EnemyWoke -> if (rooms[event.enemy] in seen) "The ${name(event.enemy)} wakes." else null
             is GameEvent.EnemyMoved -> if (event.to == after.room) "A ${name(event.enemy)} comes in." else null
