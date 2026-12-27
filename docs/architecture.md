@@ -9,7 +9,7 @@ This is a turn-based prototype of a game Dean would like to see in real time, wi
 **Settled for the prototype**
 
 - **Turn-based**, playable with one thumb.
-- **Drawn in code** as a survivor’s hand-inked field map. Buildings open as floor plans, and only the rooms you can see are inked in.
+- **Drawn in code** as a survivor’s hand-inked field map, in the Wash style from `docs/ink-study`: a wet brush and thinned ink, with a lamp lighting the room you are in. Buildings open as floor plans, and only the rooms you can see are inked in.
 
 **Still open, with the default this doc assumes**
 
