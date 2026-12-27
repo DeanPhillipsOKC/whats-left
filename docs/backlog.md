@@ -85,7 +85,10 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 - An installable build starts a new random raid in one tap and keeps a log of each raid.
 - `Needs Dean`: he plays five raids. If he does not want a sixth, tune noise, search times and room counts, then repeat.
 
-Dean's notes after playing the W-18 build, 2026-12-27. He has not said yet whether he wants another raid:
+Dean's result after playing the W-18 build, 2026-12-27: he found it fun and addictive, and wanted a sixth raid despite its shortcomings. The raid log is still to be built.
+
+His notes:
+- It needs prose (W-20, W-21) and visuals (W-10). The concept is fun.
 - Combat seems hard, though maybe because he does not run enough before he has better weapons and armor.
 - Too many things restore stamina, and there is not enough to spend it on. Part of that may be how incomplete the game is.
 - He pictures a turn-based Project Zomboid: lots of advanced crafting and uses for things, without needing good hand-eye coordination.
