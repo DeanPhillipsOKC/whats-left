@@ -41,11 +41,11 @@ Order decides what comes next. Effort and value only explain it. You may reorder
 
 - Each answers one question. The pass mark is written before any code, and does not change afterwards.
 - One session to build, and at most one retry. Rough is fine.
-- The code goes in `:tools:probe`. `:app` and `:core` never depend on it.
-- All of them sit behind one "Run everything" button in the probe app, with one "Copy all results" button. What runs by itself comes first, and what needs Dean's hands comes last.
+- Any code goes in `:tools:probe`. `:app` and `:core` never depend on it.
+- Those that need code but no AI sit behind one "Run everything" button in the probe app, with one "Copy all results" button. What runs by itself comes first, and what needs Dean's hands comes last.
 - It ends as `Needs Dean`, because only his phone can run it. If another proof is already waiting, extend its steps and use the same "For Dean" text in both, so the board shows one job.
 - A measured pass mark decides by itself: a pass is a "go", and a miss after the retry is a "drop". Ask Dean for a verdict only where the pass mark is a matter of taste.
-- Those that need AI use Claude Haiku 5.5, within the limits in `docs/adr/0025-haiku-for-the-proofs.md`. Read it before building one. Dean has to approve each one before it is built: show him the number of calls and the cost of a run, and leave out whatever is not critical. While you wait, go on with the next item that needs no approval.
+- Those that need AI use Claude Haiku 5.5, within the limits in `docs/adr/0025-haiku-for-the-proofs.md`. Read it before building one. They are not built as tests. Write a manual procedure in `docs/manual-ai-checks.md` instead, with as few messages as will answer the question (`docs/adr/0029-ai-checks-by-hand.md`).
 - Only "go" creates build items, and those are written fresh. Proof of concept code is never promoted into the game.
 
 ## Add

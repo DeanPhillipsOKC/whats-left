@@ -8,7 +8,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.UnknownHostException
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -227,6 +229,12 @@ class HaikuCheckTest {
 
     private fun ask(address: String, onFirstText: () -> Unit = {}) =
         HaikuModel(KEY, address).use { runBlocking { it.reply(request, onFirstText) } }
+
+    /** See ADR 0029. */
+    @Test
+    fun `no test can reach the paid AI`() {
+        assertFailsWith<UnknownHostException> { InetAddress.getByName("api.anthropic.com") }
+    }
 
     @Test
     fun `the real client asks for Haiku without thinking, in the format, and reads the stream`() {

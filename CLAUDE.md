@@ -40,7 +40,7 @@ Record these in an ADR or the item's outcome, and carry on:
 ## Stop only for
 
 - Spending money, publishing the app, or sending anything off Dean's phone.
-- Building any test that calls a paid AI. Ask Dean first, each time, with what it tests, why that is critical, how many calls it makes and what one run costs. Test only what is critical, with as few calls as will answer the question. Ordinary tests use a fake model and cost nothing. The limits are in `docs/adr/0025-haiku-for-the-proofs.md`.
+- Any call to a paid AI. The build, the tests and GitHub never make one; they use a fake model. AI ideas are checked by hand with `docs/manual-ai-checks.md`. Run a one-off check only when Dean asks for that one, and first tell him how many calls it makes and what it costs. See `docs/adr/0029-ai-checks-by-hand.md`.
 - Deleting his data, such as the raid log, or anything git can't undo.
 - Switching to a game engine.
 

@@ -6,7 +6,13 @@ plugins {
 android {
     namespace = "dev.whatsleft.probe"
     defaultConfig.applicationId = "dev.whatsleft.probe"
-    testOptions.unitTests.all { it.useJUnitPlatform() }
+    testOptions.unitTests.all {
+        it.useJUnitPlatform()
+        // The tests can find no server except this computer, so a build can never call a paid AI. See ADR 0029.
+        val hosts = layout.projectDirectory.file("src/test/only-this-computer.hosts")
+        it.inputs.file(hosts).withPathSensitivity(PathSensitivity.NONE)
+        it.systemProperty("jdk.net.hosts.file", hosts.asFile.path)
+    }
 }
 
 // Dean only ever installs the debug app, and a release one takes long to build because of the Anthropic library.
