@@ -1,0 +1,603 @@
+{
+ "from": {
+  "M": "https://raw.githubusercontent.com/facebookincubator/Meta-open-sound/a35af6ccc89efbb119778d41d12db03ecafb3889/",
+  "F": "https://raw.githubusercontent.com/Robj1925/free-sfx-library/813cc8a0956de622a273504a2d173e1462894e3b/"
+ },
+ "moments": [
+  {
+   "id": "step",
+   "name": "Footsteps",
+   "when": "You walk",
+   "use": [
+    {
+     "name": "Shoes on wood",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/FEETHmn_ShoeWoodWalk_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FEETHmn_ShoeWoodWalk_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FEETHmn_ShoeWoodWalk_OS_03.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FEETHmn_ShoeWoodWalk_OS_04.ogg"
+     ]
+    },
+    {
+     "name": "Boots on boards",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_000.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_001.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_002.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_003.ogg"
+     ]
+    },
+    {
+     "name": "Hard floor",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_000.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_001.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_002.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_concrete_003.ogg"
+     ]
+    },
+    {
+     "name": "Old floor",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/100-cc0-sfx-2/sfx100v2_footstep_wood_01.ogg",
+      "F:sounds/lavender-cc0-sounds/100-cc0-sfx-2/sfx100v2_footstep_wood_02.ogg",
+      "F:sounds/lavender-cc0-sounds/100-cc0-sfx-2/sfx100v2_footstep_wood_03.ogg",
+      "F:sounds/lavender-cc0-sounds/100-cc0-sfx-2/sfx100v2_footstep_wood_04.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "soft",
+   "name": "Sneaking",
+   "when": "You sneak",
+   "use": [
+    {
+     "name": "Clothes brushing",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/CLOTHMvmt_ClothingMovement_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/CLOTHMvmt_ClothingMovement_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/CLOTHMvmt_ClothingMovement_OS_03.ogg",
+      "M:corpora/oculus-audio-pack/ogg/CLOTHMvmt_ClothingMovement_OS_04.ogg"
+     ]
+    },
+    {
+     "name": "Socks on carpet",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_carpet_000.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_carpet_001.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_carpet_003.ogg"
+     ]
+    },
+    {
+     "name": "Soft cloth",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth1.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth2.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth3.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth4.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rustle",
+   "name": "Searching",
+   "when": "Once per turn while you search",
+   "use": [
+    {
+     "name": "Opening drawers",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/DRWRWood_DrawerOpen_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/DRWRWood_DrawerClose_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/DRWRWood_DrawerOpen_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/DRWRWood_DrawerClose_OS_02.ogg"
+     ]
+    },
+    {
+     "name": "Rummaging in a toolbox",
+     "oculus": false,
+     "files": [
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 1.wav", "start": 0.35, "length": 0.95},
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 1.wav", "start": 2.85, "length": 0.95},
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 1.wav", "start": 4.35, "length": 0.95},
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 2.wav", "start": 1, "length": 0.95},
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 2.wav", "start": 2.5, "length": 0.95},
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 2.wav", "start": 4.5, "length": 0.95}
+     ]
+    },
+    {
+     "name": "Digging in a bag",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/OBJBag_KnapsackNylonOpen_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/OBJBag_KnapsackLeatherOpen_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/OBJBag_KnapsackNylonClose_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/OBJBag_KnapsackLeatherClose_OS_01.ogg"
+     ]
+    },
+    {
+     "name": "Rummaging in a cabinet",
+     "oculus": false,
+     "files": [
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 4.wav", "start": 0.15, "length": 0.95},
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 4.wav", "start": 2.65, "length": 0.95},
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 4.wav", "start": 4.05, "length": 0.95},
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 3.wav", "start": 2.15, "length": 0.95},
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 3.wav", "start": 5.3, "length": 0.95},
+      {"file": "F:sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/Rummage 3.wav", "start": 8.45, "length": 0.95}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "slam",
+   "name": "Forcing a door",
+   "when": "A locked door breaks open",
+   "use": [
+    {
+     "name": "Wood breaking",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_breaking_01.ogg",
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_breaking_02.ogg"
+     ]
+    },
+    {
+     "name": "Splintering",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_wood_breaking_01.ogg",
+      "F:sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_wood_breaking_02.ogg",
+      "F:sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_wood_breaking_03.ogg",
+      "F:sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_wood_breaking_04.ogg"
+     ]
+    },
+    {
+     "name": "Heavy slam",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_slam_01.ogg",
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_slam_02.ogg",
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_slam_03.ogg",
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_slam_04.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "glass",
+   "name": "Breaking a window",
+   "when": "Not in the mockup yet",
+   "use": [
+    {
+     "name": "Window pane",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/GLASBrk_WindowPaneSmallBreak_OS_01.ogg"
+     ]
+    },
+    {
+     "name": "Sharp smash",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_01.ogg",
+      "F:sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_03.ogg",
+      "F:sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_04.ogg"
+     ]
+    },
+    {
+     "name": "Bigger smash",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_06.ogg",
+      "F:sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_02.ogg",
+      "F:sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_05.ogg"
+     ]
+    },
+    {
+     "name": "Bottle smash",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/GLASBrk_GlassBottleBreak_OS_01.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "key",
+   "name": "Unlocking",
+   "when": "You use a key",
+   "use": [
+    {
+     "name": "Key turns",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/MECHLock_DoorUnlockKey_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/MECHLock_DoorUnlockKey_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/MECHLock_DoorUnlockKey_OS_03.ogg"
+     ]
+    },
+    {
+     "name": "Lock clicks",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/lock_open_01.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "groan",
+   "name": "A zombie shows up",
+   "when": "It comes in or finds you",
+   "use": [
+    {
+     "name": "Man groaning",
+     "oculus": true,
+     "files": [
+      {"file": "M:corpora/oculus-audio-pack/ogg/VOXMale_GroanCreepy_OS_01.ogg", "start": 0, "length": 2.6},
+      {"file": "M:corpora/oculus-audio-pack/ogg/VOXMale_GroanCreepy_OS_01.ogg", "start": 2.6, "length": 2.6}
+     ]
+    },
+    {
+     "name": "Woman groaning",
+     "oculus": true,
+     "files": [
+      {"file": "M:corpora/oculus-audio-pack/ogg/VOXFem_GroanCreepy_OS_01.ogg", "start": 0, "length": 2.05},
+      {"file": "M:corpora/oculus-audio-pack/ogg/VOXFem_GroanCreepy_OS_01.ogg", "start": 2, "length": 2.05}
+     ]
+    },
+    {
+     "name": "Inhuman moan",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/MMRetroArcadeSoundsPack1_0_5/Vocal/ogg/InhumanMoan2.ogg",
+      "F:sounds/lavender-cc0-sounds/MMRetroArcadeSoundsPack1_0_5/Vocal/ogg/InhumanMoan.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "scrape",
+   "name": "A zombie moves",
+   "when": "Dragging toward you",
+   "use": [
+    {
+     "name": "Heavy dragging",
+     "oculus": true,
+     "files": [
+      {"file": "M:corpora/oculus-audio-pack/ogg/WOODFric_LargeWoodMetalDrag_OS_01.ogg", "start": 0, "length": 0.9},
+      {"file": "M:corpora/oculus-audio-pack/ogg/WOODFric_LargeWoodMetalDrag_OS_01.ogg", "start": 0.95, "length": 0.9},
+      {"file": "M:corpora/oculus-audio-pack/ogg/WOODFric_LargeWoodMetalDrag_OS_01.ogg", "start": 1.9, "length": 0.9}
+     ]
+    },
+    {
+     "name": "Creaking floor",
+     "oculus": true,
+     "files": [
+      {"file": "M:corpora/oculus-audio-pack/ogg/WOODFric_CreaksCreepy_OS_01.ogg", "start": 0.2, "length": 1.1},
+      {"file": "M:corpora/oculus-audio-pack/ogg/WOODFric_CreaksCreepy_OS_01.ogg", "start": 1.85, "length": 1.1},
+      {"file": "M:corpora/oculus-audio-pack/ogg/WOODFric_CreaksCreepy_OS_02.ogg", "start": 0.1, "length": 1.1},
+      {"file": "M:corpora/oculus-audio-pack/ogg/WOODFric_CreaksCreepy_OS_02.ogg", "start": 1.2, "length": 1.1}
+     ]
+    },
+    {
+     "name": "Low grunts",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-sfx-2/grunt_06.ogg",
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-sfx-2/grunt_07.ogg",
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-sfx-2/grunt_08.ogg",
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-sfx-2/grunt_09.ogg"
+     ]
+    },
+    {
+     "name": "Squeaky board",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_squeak_01.ogg",
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/wood_squeak_02.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "thump",
+   "name": "You hit it",
+   "when": "Your strike lands",
+   "use": [
+    {
+     "name": "Hard punch",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_PunchHarder_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_PunchHarder_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_PunchHarder_OS_03.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_PunchHarder_OS_04.ogg"
+     ]
+    },
+    {
+     "name": "Heavy blow",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_heavy_000.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_heavy_001.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_heavy_002.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_heavy_003.ogg"
+     ]
+    },
+    {
+     "name": "Skull crack",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/GOREBone_SkullCracking_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/GOREBone_SkullCracking_OS_02.ogg"
+     ]
+    },
+    {
+     "name": "Kick",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_Kick_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_Kick_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_Kick_OS_03.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_Kick_OS_04.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "whoosh",
+   "name": "You miss",
+   "when": "Your strike misses",
+   "use": [
+    {
+     "name": "Quick whoosh",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/WHSH_WhooshSmall_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/WHSH_WhooshSmall_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/WHSH_WhooshSmall_OS_03.ogg"
+     ]
+    },
+    {
+     "name": "Bigger whoosh",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/WHSH_WhooshMedium_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/WHSH_WhooshMedium_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/WHSH_WhooshMedium_OS_03.ogg"
+     ]
+    },
+    {
+     "name": "Swish",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/SWSH_Swoosh_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/SWSH_Swoosh_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/SWSH_Swoosh_OS_03.ogg",
+      "M:corpora/oculus-audio-pack/ogg/SWSH_Swoosh_OS_04.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "shove",
+   "name": "You shove it",
+   "when": "It staggers back",
+   "use": [
+    {
+     "name": "Body shove",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_PunchRegular_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_PunchRegular_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_PunchRegular_OS_03.ogg",
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_PunchRegular_OS_04.ogg"
+     ]
+    },
+    {
+     "name": "Medium thud",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_medium_000.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_medium_001.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_medium_002.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_medium_003.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "down",
+   "name": "A zombie goes down",
+   "when": "You kill it",
+   "use": [
+    {
+     "name": "Bones breaking",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/GOREBone_BonesBreaking_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/GOREBone_BonesBreaking_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/GOREBone_BonesBreaking_OS_03.ogg"
+     ]
+    },
+    {
+     "name": "Wet squish",
+     "oculus": true,
+     "files": [
+      {"file": "M:corpora/oculus-audio-pack/ogg/GORESqsh_BloodSquishSlimy_OS_01.ogg", "start": 0, "length": 1.4},
+      {"file": "M:corpora/oculus-audio-pack/ogg/GORESqsh_BloodSquishSlimy_OS_02.ogg", "start": 0, "length": 1.4},
+      {"file": "M:corpora/oculus-audio-pack/ogg/GORESqsh_BloodSquishSlimy_OS_03.ogg", "start": 0, "length": 1.4},
+      {"file": "M:corpora/oculus-audio-pack/ogg/GORESqsh_BloodSquishSlimy_OS_04.ogg", "start": 0, "length": 1.4}
+     ]
+    },
+    {
+     "name": "Creature dies",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-sfx-2/die_01.ogg",
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-sfx-2/die_02.ogg",
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-sfx-2/die_03.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hurt",
+   "name": "You get hit",
+   "when": "A zombie hurts you",
+   "use": [
+    {
+     "name": "Hardest punch",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/FGHTImpt_PunchHardest_OS_01.ogg"
+     ]
+    },
+    {
+     "name": "Man in pain",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/VOXMale_Male01Hurt_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/VOXMale_Male01Hurt_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/VOXMale_Male01Hurt_OS_03.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "drum",
+   "name": "Noise gets dangerous",
+   "when": "Crossing 30, 70 and 90",
+   "use": [
+    {
+     "name": "Horror hits",
+     "oculus": true,
+     "files": [
+      {"file": "M:corpora/oculus-audio-pack/ogg/DSGNImpt_ImpactCreepyReverb_OS_01.ogg", "start": 0, "length": 2.6},
+      {"file": "M:corpora/oculus-audio-pack/ogg/DSGNImpt_ImpactCreepyReverb_OS_02.ogg", "start": 0, "length": 2.6},
+      {"file": "M:corpora/oculus-audio-pack/ogg/DSGNImpt_ImpactCreepyReverb_OS_03.ogg", "start": 0, "length": 2.6}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "loot",
+   "name": "You find something",
+   "when": "Loot goes in your pack",
+   "use": [
+    {
+     "name": "Bag closes",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/OBJBag_KnapsackLeatherClose_OS_01.ogg"
+     ]
+    },
+    {
+     "name": "Leather handling",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/handleSmallLeather.ogg",
+      "F:sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/handleSmallLeather2.ogg"
+     ]
+    },
+    {
+     "name": "Can on a shelf",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/METLImpt_CanDrop_OS_01.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gun",
+   "name": "Gunshot",
+   "when": "Not in the mockup yet",
+   "use": [
+    {
+     "name": "Bang 1",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/25-CC0-bang-sfx/shot_01.ogg"
+     ]
+    },
+    {
+     "name": "Bang 2",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/25-CC0-bang-sfx/shot_02.ogg"
+     ]
+    },
+    {
+     "name": "Shot with a tail",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/100-CC0-SFX/shot_01.ogg",
+      "F:sounds/lavender-cc0-sounds/100-CC0-SFX/shot_02.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "heart",
+   "name": "Low health",
+   "when": "Once, when you drop to 3",
+   "use": []
+  },
+  {
+   "id": "air",
+   "name": "You get out",
+   "when": "You reach the street",
+   "use": [
+    {
+     "name": "Front door shuts",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/DOORWood_FrontDoorClose_OS_01.ogg"
+     ]
+    },
+    {
+     "name": "Front door opens",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/DOORWood_FrontDoorOpen_OS_01.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "out",
+   "name": "You die",
+   "when": "The lamp goes out",
+   "use": [
+    {
+     "name": "Man dying",
+     "oculus": true,
+     "files": [
+      "M:corpora/oculus-audio-pack/ogg/VOXMale_Male01Death_OS_01.ogg",
+      "M:corpora/oculus-audio-pack/ogg/VOXMale_Male01Death_OS_02.ogg",
+      "M:corpora/oculus-audio-pack/ogg/VOXMale_Male01Death_OS_03.ogg"
+     ]
+    },
+    {
+     "name": "Sad piano",
+     "oculus": true,
+     "files": [
+      {"file": "M:corpora/oculus-audio-pack/ogg/MUSCStngr_LossPiano_OS_01.ogg", "start": 0, "length": 3.6}
+     ]
+    }
+   ]
+  }
+ ]
+}

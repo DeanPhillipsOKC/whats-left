@@ -26,11 +26,18 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Done | 3 | 4 |
 | 3 | [W-34](items/W-34.md) Five new building types | build | Done | 4 | 4 |
 | 4 | [W-28](items/W-28.md) Second playtest | playtest | Needs Dean | 1 | 5 |
-| 5 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Done | 3 | 3 |
-| 6 | [W-30](items/W-30.md) Understand a typed action | poc | Done | 2 | 4 |
-| 7 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Done | 2 | 5 |
-| 8 | [W-21](items/W-21.md) Can AI invent a building worth raiding | poc | Done | 3 | 4 |
-| 9 | [W-32](items/W-32.md) Journal page from a raid | poc | Done | 2 | 3 |
+| 5 | [W-38](items/W-38.md) The dot walks | build | Todo | 4 | 5 |
+| 6 | [W-39](items/W-39.md) Map first, words second | build | Todo, waits for W-38 | 3 | 5 |
+| 7 | [W-40](items/W-40.md) Waiting shows its turns | build | Todo, waits for W-39 | 2 | 4 |
+| 8 | [W-41](items/W-41.md) Hits and noise land | build | Todo, waits for W-40 | 3 | 5 |
+| 9 | [W-42](items/W-42.md) Sound | build | Todo, waits for W-41 | 3 | 4 |
+| 10 | [W-43](items/W-43.md) One enemy at a time | build | Todo, waits for W-39 | 3 | 4 |
+| 11 | [W-44](items/W-44.md) Finding, escaping, dying | build | Todo, waits for W-41 | 2 | 3 |
+| 12 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Done | 3 | 3 |
+| 13 | [W-30](items/W-30.md) Understand a typed action | poc | Done | 2 | 4 |
+| 14 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Done | 2 | 5 |
+| 15 | [W-21](items/W-21.md) Can AI invent a building worth raiding | poc | Done | 3 | 4 |
+| 16 | [W-32](items/W-32.md) Journal page from a raid | poc | Done | 2 | 3 |
 
 ## Later
 
