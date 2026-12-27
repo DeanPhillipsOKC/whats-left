@@ -39,7 +39,7 @@ Record these in an ADR or the item's outcome, and carry on:
 
 ## Stop only for
 
-- Spending money, publishing the app, or sending anything off Dean's phone.
+- Spending money, publishing the app, or sending anything off Dean's phone. He has approved one exception: the proofs of concept may use Anthropic's API from the probe app, within the limits in `docs/adr/0025-haiku-for-the-proofs.md`.
 - Deleting his data, such as the raid log, or anything git can't undo.
 - Switching to a game engine.
 

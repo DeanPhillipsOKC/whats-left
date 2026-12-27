@@ -201,6 +201,8 @@ The player never waits on the model. The Director fills a queue while the app is
 
 ### The model
 
+The proofs of concept in P2 use Claude Haiku 5.5 instead, from the probe app only ([ADR 0025](adr/0025-haiku-for-the-proofs.md)). Which model the game itself gets is decided after them. Until then, what follows is the older plan.
+
 Use Gemini Nano through Google’s ML Kit Prompt API. What that means as of December 2026:
 
 - **Supported:** Google [lists the Pixel 10 Pro XL](https://developers.google.com/ml-kit/genai) under Gemini Nano 4, though the version can vary with system updates.
