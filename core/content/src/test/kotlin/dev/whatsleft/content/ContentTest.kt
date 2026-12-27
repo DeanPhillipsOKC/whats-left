@@ -36,9 +36,9 @@ class ContentTest {
     @Test
     fun `the shipped content loads`() {
         val content = loadContent()
-        assertEquals(12, content.rooms.size)
-        assertEquals(33, content.items.size)
-        assertEquals(3, content.buildings.size)
+        assertEquals(26, content.rooms.size)
+        assertEquals(34, content.items.size)
+        assertEquals(8, content.buildings.size)
     }
 
     @Test
@@ -169,9 +169,9 @@ class ContentTest {
         fun withKnife(tag: String) = problemsAfter("items.json", "\"name\": \"Kitchen knife\", \"tags\": [\"melee\"]", "\"name\": \"Kitchen knife\", \"tags\": [\"$tag\"]")
         assertOnly(withKnife("tool").filter { it.file == "items.json" }, "items.json", "[12].attack", "only for weapons")
         assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"melee\"]"), "items.json", "[21].attack", "is missing")
-        assertOnly(problemsAfter("items.json", "[\"clothing\"]", "[\"tool\"]"), "items.json", "[30].wear", "only for clothing")
+        assertOnly(problemsAfter("items.json", "[\"clothing\"]", "[\"tool\"]"), "items.json", "[31].wear", "only for clothing")
         assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"clothing\"]"), "items.json", "[21].wear", "is missing")
-        assertOnly(problemsAfter("items.json", "\"strength\": 1", "\"strength\": 0"), "items.json", "[30].wear", "raises nothing")
+        assertOnly(problemsAfter("items.json", "\"strength\": 1", "\"strength\": 0"), "items.json", "[31].wear", "raises nothing")
     }
 
     /** The engine takes the first weapon found in hand without asking. */
@@ -229,8 +229,8 @@ class ContentTest {
 
     @Test
     fun `a run cannot have more buildings than there are types`() = assertOnly(
-        problemsAfter("rules.json", "\"run\": { \"buildings\": 3 }", "\"run\": { \"buildings\": 4 }"),
-        "rules.json", "run.buildings", "4 is out of range, expected 1 to 3",
+        problemsAfter("rules.json", "\"run\": { \"buildings\": 3 }", "\"run\": { \"buildings\": 9 }"),
+        "rules.json", "run.buildings", "9 is out of range, expected 1 to 8",
     )
 
     @Test
@@ -281,7 +281,7 @@ class ContentTest {
             "buildings.json", "[0].layout[0].opensOff", "must be empty for the entry")
         val noBackDoors = files.getValue("buildings.json").replace(", \"backDoor\": true", "")
         assertEquals(
-            List(3) { "[$it].chances.backDoorPercent" },
+            List(8) { "[$it].chances.backDoorPercent" },
             problemsIn(mapOf("buildings.json" to noBackDoors)).map { it.field },
         )
     }
@@ -290,7 +290,7 @@ class ContentTest {
     fun `the dead need a room to start in`() {
         val noThreats = files.getValue("rooms.json").replace(Regex(""""threatWeights": \{[^}]*}"""), NO_THREATS)
         val problems = problemsIn(mapOf("rooms.json" to noThreats))
-        assertEquals(List(3) { "buildings.json" to "[$it].threats.max" }, problems.map { it.file to it.field })
+        assertEquals(List(8) { "buildings.json" to "[$it].threats.max" }, problems.map { it.file to it.field })
 
         // An empty building needs nowhere for them.
         val empty = files.getValue("buildings.json").replace(Regex(""""threats": \{[^}]*}"""), """"threats": { "min": 0, "max": 0 }""")

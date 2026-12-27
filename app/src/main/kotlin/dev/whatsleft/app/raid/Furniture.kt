@@ -38,6 +38,14 @@ private val sofa = box(1.6f, 0.65f, line(0.1f, 0.2f, 1.5f, 0.2f))
 private val bed = box(1.0f, 1.5f, line(0.12f, 0.4f, 0.88f, 0.4f))
 private val tub = box(1.3f, 0.6f, line(0.2f, 0.3f, 1.05f, 0.3f))
 private val desk = Piece(1.3f, 0.95f, listOf(block(0f, 0f, 1.3f, 0.5f), Shape.Round(Offset(0.65f, 0.75f), 0.18f)))
+private val couch = box(1.3f, 0.6f, line(0.35f, 0.05f, 0.35f, 0.55f))
+private val chairs = box(1.7f, 0.4f, line(0.42f, 0.05f, 0.42f, 0.35f), line(0.85f, 0.05f, 0.85f, 0.35f), line(1.28f, 0.05f, 1.28f, 0.35f))
+private val schoolDesks = box(1.5f, 0.45f, line(0.5f, 0.05f, 0.5f, 0.4f), line(1.0f, 0.05f, 1.0f, 0.4f))
+private val bunk = box(1.5f, 0.6f, line(0.35f, 0.05f, 0.35f, 0.55f))
+private val booth = Piece(1.5f, 0.9f, listOf(block(0f, 0f, 0.35f, 0.9f), block(0.45f, 0.1f, 0.6f, 0.7f), block(1.15f, 0f, 0.35f, 0.9f)))
+private val pews = Piece(2.6f, 2.5f, List(4) { block(0f, it * 0.7f, 1.15f, 0.35f) } + List(4) { block(1.45f, it * 0.7f, 1.15f, 0.35f) }, center = true)
+private val altar = box(1.4f, 0.5f, line(0.7f, 0.1f, 0.7f, 0.4f), line(0.55f, 0.2f, 0.85f, 0.2f))
+private val bars = Piece(1.6f, 0.9f, listOf(block(0f, 0f, 1.6f, 0.4f)) + List(6) { line(0.05f + it * 0.3f, 0.45f, 0.05f + it * 0.3f, 0.9f) })
 private val stairs = Piece(0.95f, 0.85f, List(5) { line(0f, 0.08f + it * 0.18f, 0.95f, 0.08f + it * 0.18f) })
 private val table = Piece(
     1.7f,
@@ -65,6 +73,20 @@ private val furniture: Map<String, List<Piece>> = mapOf(
     "room.shop_floor" to listOf(shelves, shelves, shelves, counter, shelves, shelves),
     "room.pharmacy_counter" to listOf(counter, shelves, shortShelves, shortShelves),
     "room.workshop" to listOf(counter, box(0.5f, 0.9f), crate, shortShelves),
+    "room.dining_room" to listOf(booth, booth, counter, table, booth),
+    "room.waiting_room" to listOf(chairs, desk, chairs, round(0.2f)),
+    "room.hallway" to listOf(box(1.1f, 0.3f), box(0.8f, 0.3f), round(0.17f)),
+    "room.exam_room" to listOf(couch, sink, round(0.16f), shortShelves),
+    "room.ward" to listOf(bed, bed, bed, bed, box(0.35f, 0.35f)),
+    "room.classroom" to listOf(schoolDesks, desk, schoolDesks, schoolDesks, shortShelves),
+    "room.gym" to listOf(box(1.2f, 0.7f, line(0.6f, 0.05f, 0.6f, 0.65f)), chairs, crate, chairs),
+    "room.front_desk" to listOf(counter, chairs, desk, chairs),
+    "room.squad_room" to listOf(desk, desk, shortShelves, desk),
+    "room.cells" to listOf(bars, bars, bunk),
+    "room.evidence_room" to listOf(shelves, crate, shelves, shortShelves),
+    "room.nave" to listOf(pews, chairs, chairs, round(0.2f), round(0.2f)),
+    "room.chapel" to listOf(altar, chairs, round(0.17f)),
+    "room.vestry" to listOf(box(1.2f, 0.45f, line(0.6f, 0.05f, 0.6f, 0.4f)), box(0.6f, 0.4f), round(0.17f)),
 )
 
 /** Furniture against the walls, clear of every door and window. Measured in squares of the whole plan. */

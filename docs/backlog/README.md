@@ -18,8 +18,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | --- | --- | --- | --- | --- | --- |
 | 1 | [W-33](items/W-33.md) Pictures of every screen in the repo | build | Done | 2 | 4 |
 | 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Done | 3 | 4 |
-| 3 | [W-34](items/W-34.md) Five new building types | build | Todo | 4 | 4 |
-| 4 | [W-28](items/W-28.md) Second playtest | playtest | Todo, waits for W-34 | 1 | 5 |
+| 3 | [W-34](items/W-34.md) Five new building types | build | Done | 4 | 4 |
+| 4 | [W-28](items/W-28.md) Second playtest | playtest | Todo | 1 | 5 |
 | 5 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Todo | 3 | 3 |
 | 6 | [W-30](items/W-30.md) Understand a typed action | poc | Todo | 2 | 4 |
 | 7 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Todo | 2 | 5 |
@@ -34,4 +34,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-21 done, 0 dropped.
+22 done, 0 dropped.

@@ -111,6 +111,90 @@
       "Outlines on the wall show where everything used to hang.",
       "Sawdust covers the floor, with a trail swept through it.",
       "A half-mended chair is clamped to the bench."
+    ],
+    "room.dining_room": [
+      "Every booth has a menu propped up and a fork laid straight.",
+      "A row of stools faces the counter. One has been bolted back on crooked.",
+      "The pie case is lined with old newspaper, folded to fit.",
+      "Somebody has turned all the chairs up onto the tables but one."
+    ],
+    "room.waiting_room": [
+      "Magazines are fanned out on a low table, years out of date.",
+      "A ticket machine still offers the next number.",
+      "Plastic chairs have been pushed together into rows, then into beds.",
+      "A fish tank has dried to a crust of colored gravel."
+    ],
+    "room.hallway": [
+      "Scuffed lines on the floor show which side to walk on.",
+      "A noticeboard is layered with paper, the newest pinned at an angle.",
+      "A wheeled cart has been left across the middle, its brake on.",
+      "Handprints run along the wall at one height, all the way down."
+    ],
+    "room.exam_room": [
+      "The paper on the couch is torn off halfway, mid-patient.",
+      "An eye chart hangs on the wall. The bottom row has been scratched out.",
+      "A stool on wheels has rolled to the center of the floor.",
+      "A child's height is marked on the wall in pen, along with a star."
+    ],
+    "room.ward": [
+      "The curtains between the beds are drawn, all but the last.",
+      "Charts hang at the foot of each bed. The final entries are only initials.",
+      "Beds have been pushed together in twos, their wheels tied with sheets.",
+      "A vase stands beside every bed, each with the same brown stems."
+    ],
+    "room.classroom": [
+      "The date on the chalkboard has been rewritten until the chalk gave out.",
+      "Small desks are stacked against the wall like a fort.",
+      "Paper planets hang from the ceiling, turning a little.",
+      "A list of class rules is on the wall. Someone has added to it in red."
+    ],
+    "room.gym": [
+      "Cots stand in lines between the painted markings.",
+      "The scoreboard is stuck on a tie.",
+      "Crash mats are heaped in a corner, with a hollow in the middle.",
+      "A banner wishes the team luck for a game in the spring."
+    ],
+    "room.front_desk": [
+      "Forms are stacked on the counter, each with the same first line filled in.",
+      "The bell on the counter has been wrapped in a sock.",
+      "Missing posters cover the wall, then cover each other.",
+      "A chain of plastic chairs is bolted to the floor, facing the glass."
+    ],
+    "room.squad_room": [
+      "Desks are pushed end to end, with a gap left for one person to squeeze by.",
+      "Whiteboard notes cover a case that was never finished. String joins the faces.",
+      "Coffee has dried to a ring in every cup.",
+      "A coat hangs on the back of each chair but the last."
+    ],
+    "room.cells": [
+      "Bars run floor to ceiling, rubbed bright at the height of a hand.",
+      "A bunk has been unbolted from the wall and stood on end.",
+      "Lines of a song are scratched into the paint, each in a new hand.",
+      "A tin plate lies upside down in the corridor between the bars."
+    ],
+    "room.evidence_room": [
+      "Paper bags line the shelves, each with a number and a name.",
+      "A log is chained to the wall. The last few lines are unsigned.",
+      "A wire cage divides the floor in half, its padlock cut.",
+      "A birthday present sits on a shelf, tagged and never opened."
+    ],
+    "room.nave": [
+      "Hymn books are laid out along the pews, all at the same page.",
+      "Pews have been dragged into a ring, facing outward.",
+      "Candle wax has run down the steps and set there.",
+      "Colored light falls across the floor in broken squares."
+    ],
+    "room.chapel": [
+      "A kneeler is worn through to the wood on one side.",
+      "Photographs lean along the rail, some with ribbons.",
+      "A plaster saint has lost both hands. They sit at its feet.",
+      "Folded notes fill a wooden box to the brim."
+    ],
+    "room.vestry": [
+      "Robes hang in order of size, down to a child's.",
+      "A cupboard stands open on a stack of brass plates, polished not long ago.",
+      "Names and dates fill a tall book. The last pages are all one hand.",
+      "A mirror by the wall has a comb tucked in its frame."
     ]
   },
   "buildings": [
@@ -255,6 +339,246 @@
         "room.storeroom": ["Blankets hang from the shelves to make small rooms, each just wide enough to lie in."],
         "room.break_room": ["The wall is covered in guesses about who everyone used to be."],
         "room.bathroom": ["A list of turns hangs by the sink. Everyone signed it with a drawing."]
+      }
+    },
+    {
+      "id": "story.diner_regulars",
+      "building": "building.diner",
+      "opening": "Six regulars kept coming for breakfast after the roads closed. The cook opened at dawn every morning, because they would be there.",
+      "rooms": {
+        "room.dining_room": ["Six mugs hang on hooks behind the counter, each with a name in red enamel."],
+        "room.kitchen": ["Six orders are clipped above the grill. They are the same six, day after day."],
+        "room.storeroom": ["A shelf is divided by strips of paper into breakfasts. There are not many strips."],
+        "room.bathroom": ["A sign says the plumbing is resting, and so should you."],
+        "room.office": ["An unpaid tab is framed on the wall, with a heart drawn beside the total."]
+      }
+    },
+    {
+      "id": "story.diner_bus",
+      "building": "building.diner",
+      "opening": "A coach broke down outside and forty strangers moved in. The driver kept promising them another bus.",
+      "rooms": {
+        "room.dining_room": ["Suitcases are lined up by the wall in the order people got off."],
+        "room.kitchen": ["A seating plan is taped by the stove, with meal times for each row."],
+        "room.storeroom": ["Coats have been laid out as bedding, sleeves tucked under."],
+        "room.break_room": ["A driver's cap sits on the table beside a page of apologies, all unfinished."],
+        "room.office": ["A timetable covers the desk. Somebody has written in new arrivals by hand."]
+      }
+    },
+    {
+      "id": "story.diner_wedding",
+      "building": "building.diner",
+      "opening": "A couple held their wedding here because it was the only place still open. The cook married them himself.",
+      "rooms": {
+        "room.dining_room": ["Napkins folded into swans sit on every table, gone gray at the folds."],
+        "room.kitchen": ["A cake tin holds a tower of pancakes, long since turned to stone."],
+        "room.storeroom": ["Rice is scattered over the floor, and swept into a heart."],
+        "room.bathroom": ["A veil hangs over the mirror, pinned up with great care."],
+        "room.break_room": ["A guest book lies open. All the names are in one of two hands."]
+      }
+    },
+    {
+      "id": "story.diner_signal",
+      "building": "building.diner",
+      "opening": "The night waitress left the neon sign on so her sister could find the place. She was told more than once to turn it off.",
+      "rooms": {
+        "room.dining_room": ["One booth is made up as a bed, facing the road."],
+        "room.kitchen": ["A fuse box hangs open, with every switch but one forced down."],
+        "room.storeroom": ["Spent bulbs are packed in egg cartons, sorted by color."],
+        "room.office": ["A page of the rota is covered in one name, written smaller each time."],
+        "room.break_room": ["An argument is written out on the wall, back and forth. She had the last word."]
+      }
+    },
+    {
+      "id": "story.clinic_triage",
+      "building": "building.clinic",
+      "opening": "The staff sorted people by the color of a ribbon. On the fifth day they ran out of green.",
+      "rooms": {
+        "room.waiting_room": ["Ribbons lie all over the floor, most of them red."],
+        "room.hallway": ["Three colored lines run along the wall. The green one has been painted over."],
+        "room.exam_room": ["A spool stands on the couch with a last twist of ribbon on it."],
+        "room.storeroom": ["Shelves are marked by color. One shelf has been taken down."],
+        "room.ward": ["Each bed has a ribbon on its rail. Some have been changed, and changed again."]
+      }
+    },
+    {
+      "id": "story.clinic_doctor",
+      "building": "building.clinic",
+      "opening": "Doctor Reyes was bitten early and told no one. She worked four more days, and wrote it all down for whoever came next.",
+      "rooms": {
+        "room.waiting_room": ["A notice says the doctor will be with you shortly. The word shortly is underlined."],
+        "room.hallway": ["A line of tidy handwriting runs the length of the wall, about fever and time."],
+        "room.exam_room": ["Straps have been fixed to the couch, on the side where a doctor could reach them."],
+        "room.storeroom": ["A white coat is folded on the shelf, one sleeve cut away."],
+        "room.office": ["A letter on the desk begins with the words: do not be polite to me."]
+      }
+    },
+    {
+      "id": "story.clinic_births",
+      "building": "building.clinic",
+      "opening": "Two babies were born here in the same night, after the power went. The midwife walked them both out in a laundry cart.",
+      "rooms": {
+        "room.waiting_room": ["Two names are chalked on the wall, very large, with the hour beside them."],
+        "room.hallway": ["Thin wheel tracks run down the middle of the floor, side by side."],
+        "room.exam_room": ["Lamps have been set in a circle around the couch, all burned dry."],
+        "room.storeroom": ["Sheets have been cut into neat small squares and stacked."],
+        "room.ward": ["A drawer has been lined with a blanket and set on a chair."]
+      }
+    },
+    {
+      "id": "story.clinic_line",
+      "building": "building.clinic",
+      "opening": "People heard there was a vaccine and queued around the block. The receptionist never had the heart to say it was a rumor.",
+      "rooms": {
+        "room.waiting_room": ["The counter has been worn pale where people leaned to ask."],
+        "room.hallway": ["Numbers are pinned along the wall, far past what the place could hold."],
+        "room.exam_room": ["A row of tiny plasters is stuck along the shelf, ready to go."],
+        "room.storeroom": ["A box is marked VACCINE in pen, with a question mark added later."],
+        "room.bathroom": ["A speech is written on the mirror, crossed out and begun again."]
+      }
+    },
+    {
+      "id": "story.school_teacher",
+      "building": "building.school",
+      "opening": "Miss Adeyemi stayed with the children whose parents were late. She kept teaching so that they would not count the days.",
+      "rooms": {
+        "room.hallway": ["Small coats hang from low hooks, each under a drawing of its owner."],
+        "room.classroom": ["The chalkboard says: today we will learn about spring."],
+        "room.gym": ["Hopscotch squares are chalked across the floor, over and over."],
+        "room.storeroom": ["Paper chains fill a box to the top, a link for each morning."],
+        "room.office": ["Permission slips are stacked on the desk, signed by the children themselves."]
+      }
+    },
+    {
+      "id": "story.school_shelter",
+      "building": "building.school",
+      "opening": "The town was told to gather here and wait for trucks. They made a list of who would go first, and then they fought over it.",
+      "rooms": {
+        "room.hallway": ["The list is still on the wall. Whole columns have been torn away."],
+        "room.classroom": ["Family names are taped to the desks, in blocks, like streets."],
+        "room.gym": ["Chalk lines divide the floor into plots, each a few steps wide."],
+        "room.storeroom": ["A single child's mitten is pinned to the shelf with a note: found."],
+        "room.break_room": ["A gavel lies on the table, split along the handle."]
+      }
+    },
+    {
+      "id": "story.school_play",
+      "building": "building.school",
+      "opening": "The older class was putting on a play the week it started. They went ahead with it, for whoever was left to watch.",
+      "rooms": {
+        "room.hallway": ["Posters for the play line the wall, with the date changed by hand."],
+        "room.classroom": ["Cardboard crowns lie in a row, each painted a different gold."],
+        "room.gym": ["A stage of tables stands at the far end, hung with bed sheets."],
+        "room.storeroom": ["A forest of painted trees leans against the shelves."],
+        "room.bathroom": ["Greasepaint smears the sink in gold and green."]
+      }
+    },
+    {
+      "id": "story.school_caretaker",
+      "building": "building.school",
+      "opening": "The caretaker lived here in secret long before all this. When the others fled, he finally moved his chair out into the open.",
+      "rooms": {
+        "room.hallway": ["An armchair sits in the middle of the floor, beside a standard lamp."],
+        "room.classroom": ["The desks have been waxed, and a slip of paper asks you not to lean on them."],
+        "room.gym": ["The floor shines, except for one track worn dull by slow laps."],
+        "room.storeroom": ["A camp bed is folded behind the shelves, with a photo at the head."],
+        "room.office": ["A staff file lies open. Under address, someone wrote: here."]
+      }
+    },
+    {
+      "id": "story.police_oath",
+      "building": "building.police_station",
+      "opening": "Four officers promised to hold this place until they were relieved. Every evening one of them signed for the next shift.",
+      "rooms": {
+        "room.front_desk": ["A shift book lies open. The same four names go around and around, then three."],
+        "room.squad_room": ["Four badges are lined up on the desk, squared to the edge."],
+        "room.cells": ["The bunks are made with tight corners, for people who chose to sleep here."],
+        "room.evidence_room": ["Four envelopes stand on a shelf, sealed and addressed to families."],
+        "room.break_room": ["A chore chart hangs on the wall. The fourth column is blacked out."]
+      }
+    },
+    {
+      "id": "story.police_prisoner",
+      "building": "building.police_station",
+      "opening": "They had one man in custody when the town fell, and argued about whether to let him go. In the end he ran the place.",
+      "rooms": {
+        "room.front_desk": ["A new sign is taped to the counter: please wait to be served, it is only me."],
+        "room.squad_room": ["A set of handcuffs is being used as a bookend."],
+        "room.cells": ["A rug and a reading lamp have been moved in behind the bars."],
+        "room.evidence_room": ["One bag has been opened and signed for, very neatly, by its owner."],
+        "room.bathroom": ["A uniform shirt hangs drying. It is far too small for a grown man."]
+      }
+    },
+    {
+      "id": "story.police_calls",
+      "building": "building.police_station",
+      "opening": "The dispatcher answered the phones until the lines died. She wrote down each address, even when there was no one left to send.",
+      "rooms": {
+        "room.front_desk": ["Slips of paper cover the glass, each with a street and a time."],
+        "room.squad_room": ["Pins fill a map of the town until there is no paper to be seen."],
+        "room.cells": ["A mattress has been dragged as far from the phones as it would go."],
+        "room.evidence_room": ["Recordings are stacked by date. The last is labeled: my mother."],
+        "room.break_room": ["A headset is buried in a plant pot, with only the cord showing."]
+      }
+    },
+    {
+      "id": "story.police_amnesty",
+      "building": "building.police_station",
+      "opening": "The sergeant offered to forgive any crime in return for help on the barricades. More people came than he knew what to do with.",
+      "rooms": {
+        "room.front_desk": ["A stack of signed confessions sits on the counter, some of them clearly invented."],
+        "room.squad_room": ["Pardons are pinned up in rows, each stamped a little crooked."],
+        "room.cells": ["Thank-you notes are scratched into the paint, with dates."],
+        "room.evidence_room": ["Old case files have been tied in bundles and marked FORGIVEN."],
+        "room.storeroom": ["Sandbags made from evidence sacks are piled to shoulder height."]
+      }
+    },
+    {
+      "id": "story.church_bells",
+      "building": "building.church",
+      "opening": "Father Anselm rang the bells each hour to guide people in. It took him two days to understand what else was following them.",
+      "rooms": {
+        "room.nave": ["The bell pull has been cut off high up, out of anybody's reach."],
+        "room.vestry": ["A page of the parish book says only: I called them here."],
+        "room.chapel": ["A candle has been burned for every hour of two days. They stand in ranks."],
+        "room.stairwell": ["The steps to the tower are packed with pews, end to end."],
+        "room.office": ["A sermon on the desk stops after the word shepherd."]
+      }
+    },
+    {
+      "id": "story.church_choir",
+      "building": "building.church",
+      "opening": "The choir met to practice and could not get home. They went on singing in whispers, a little softer every week.",
+      "rooms": {
+        "room.nave": ["Chairs stand in a half circle, close enough to touch."],
+        "room.vestry": ["Sheet music is pinned to the robes. Every loud passage is crossed out."],
+        "room.chapel": ["A hymn has been copied onto the wall without its words."],
+        "room.storeroom": ["The organ pipes have been taken down and wrapped in cloth."],
+        "room.kitchen": ["A row of cups stands by the stove, each with a dried slice of lemon."]
+      }
+    },
+    {
+      "id": "story.church_names",
+      "building": "building.church",
+      "opening": "A widow began writing the names of the lost along the wall. Strangers walked here from three towns away to add theirs.",
+      "rooms": {
+        "room.nave": ["Names cover the walls as high as a person on a chair can reach."],
+        "room.vestry": ["Pencils are sorted by length in a brass plate, most down to stubs."],
+        "room.chapel": ["One name fills a wall by itself, in letters as tall as a child."],
+        "room.office": ["A ledger lists towns, with a tick for each. Some ticks were made in a hurry."],
+        "room.storeroom": ["Paint tins are stacked beside a ladder. The wall behind is primed white."]
+      }
+    },
+    {
+      "id": "story.church_feast",
+      "building": "building.church",
+      "opening": "The parish shared one last supper and voted to stay together, whatever came. They set a place for everyone, even the ones outside.",
+      "rooms": {
+        "room.nave": ["A long table runs down the aisle under a cloth sewn from altar linen."],
+        "room.vestry": ["Place cards are drying on a line, lettered with care."],
+        "room.chapel": ["Chairs have been taken from here, and an apology left on the rail."],
+        "room.kitchen": ["A pot big enough to bathe in stands on the stove, scrubbed clean."],
+        "room.office": ["The vote is recorded on one sheet. Every line says stay."]
       }
     }
   ]

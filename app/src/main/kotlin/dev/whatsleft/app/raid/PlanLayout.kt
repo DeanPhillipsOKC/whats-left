@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.Side
 import dev.whatsleft.model.WallSpot
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -70,12 +71,21 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
             val inward = if (way.labelInside) way.spot.inward() else way.spot.inward() * -1f
             val door = middle(way.spot) + inward * (letterRadius + 3 * dp)
             // Two doors in one corner: the second letter slides along its own wall.
+            fun isFree(at: Offset) = placed.none { (it.at - at).getDistance() < 2 * letterRadius + dp }
             val free = (0..60).asSequence().map { if (it % 2 == 0) it / 2 else -(it + 1) / 2 }
                 .map { (door + inward.sideways() * (it * dp)).within(here) }
-                .firstOrNull { at -> placed.none { (it.at - at).getDistance() < 2 * letterRadius + dp } }
-            placed += LetterSpot(label, free ?: door)
+                .firstOrNull(::isFree)
+            // With doors on every side of a small room, it goes as near to its own as it can.
+            placed += LetterSpot(label, free ?: spotsIn(here).filter(::isFree).minByOrNull { (it - door).getDistanceSquared() } ?: door)
         }
         return placed
+    }
+
+    private fun spotsIn(area: Rect): List<Offset> = buildList {
+        val steps = 2 * dp
+        for (row in 0..(area.height / steps).toInt()) for (column in 0..(area.width / steps).toInt()) {
+            add(area.topLeft + Offset(column * steps, row * steps))
+        }
     }
 
     /** Places everybody in the room, and its name if that fits too. False when the name has to go outside. */
@@ -93,7 +103,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
         val inRoom = namesInside(room, inside, letters, sideways = count == 0).toList()
         for (radius in listOf(8f, 7f)) {
             for (name in inRoom) {
-                val spots = stand(count, radius * dp, inside, letters + name.area) ?: continue
+                val spots = stand(count, radius * dp, inside, room.here, name.area) ?: continue
                 val crossed = dead.zip(spots.takeLast(dead.size)).any { (enemy, at) ->
                     enemy.heading != null && crosses(at, middle(enemy.heading), name.area)
                 }
@@ -104,7 +114,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
             }
         }
         for (radius in listOf(8f, 7f, 6f, 5f)) {
-            val spots = stand(count, radius * dp, inside, letters) ?: continue
+            val spots = stand(count, radius * dp, inside, room.here, name = null) ?: continue
             settle(spots, radius * dp)
             return false
         }
@@ -174,16 +184,18 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
     }
 
     /** The survivor and the dead stand in a row below the name if they can, and otherwise wherever there is space. */
-    private fun stand(count: Int, radius: Float, inside: Rect, taken: List<Rect>): List<Offset>? {
+    private fun stand(count: Int, radius: Float, inside: Rect, here: Boolean, name: Rect?): List<Offset>? {
         if (count == 0) return emptyList()
         val space = 2 * radius + dp
         val floor = inside.deflate(radius)
         if (floor.width < 0 || floor.height < 0) return null
-        val free = inside.width * inside.height - taken.sumOf { (it.width * it.height).toDouble() }
-        if (free < count * space * space * 0.8) return null
+        val letters = if (here) letters.map { it.at } else emptyList()
+        val free = inside.width * inside.height - (name?.run { width * height } ?: 0f) - letters.size * PI * letterRadius * letterRadius
+        if (free < count * space * space * 0.7) return null
 
-        fun isFree(at: Offset) = taken.none { (at - at.within(it)).getDistance() < radius + dp }
-        val step = 2 * dp
+        fun isFree(at: Offset) = (name == null || (at - at.within(name)).getDistance() >= radius + dp) &&
+            letters.none { (at - it).getDistance() < radius + letterRadius + dp / 2 }
+        val step = dp
         val grid = buildList {
             for (row in 0..(floor.height / step).toInt()) for (column in 0..(floor.width / step).toInt()) {
                 val at = floor.topLeft + Offset(column * step, row * step)

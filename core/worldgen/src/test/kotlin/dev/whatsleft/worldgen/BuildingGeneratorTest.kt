@@ -17,9 +17,9 @@ class BuildingGeneratorTest {
     private fun build(type: BuildingTypeId, seed: Long, random: RandomStreams = RandomStreams.fromSeed(seed)) =
         generator.generate(BuildingId(1), type, random)
 
-    /** Every type of building for each of 10,000 seeds. */
+    /** Every type of building for each of 10,000 seeds. The types are checked at the same time. */
     private fun forEveryBuilding(check: (building: Building, name: String) -> Unit) {
-        for (type in content.buildings.keys) {
+        content.buildings.keys.parallelStream().forEach { type ->
             for (seed in 1L..10_000L) check(build(type, seed), "${type.value} from seed $seed")
         }
     }
@@ -170,6 +170,9 @@ class BuildingGeneratorTest {
         val rules = type.layout.associateBy { it.room }
         for (room in building.rooms) {
             val sides = rules.getValue(room.type).sides
+            rules.getValue(room.type).mostAcross?.let {
+                assertTrue(minOf(room.area.width, room.area.height) <= it, "${room.type} in $name")
+            }
             assertTrue(minOf(room.area.width, room.area.height) >= sides.min, "${room.type} in $name")
             assertTrue(maxOf(room.area.width, room.area.height) <= sides.max, "${room.type} in $name")
         }
@@ -186,22 +189,55 @@ class BuildingGeneratorTest {
 
     /** Spelled out here as well, so a slip in the content does not go unnoticed. */
     @Test
-    fun `a house and the stores make sense`() = forEveryBuilding { building, name ->
+    fun `every type of building makes sense`() = forEveryBuilding { building, name ->
         val nextToEntry = building.insideDoors().filter { it.from == building.entry() || it.to == building.entry() }
             .map { building.typeOf(if (it.from == building.entry()) checkNotNull(it.to) else it.from) }
         val depth = building.doorsFromEntry()
-        if (building.type.value == "building.house") {
-            assertTrue("living_room" in nextToEntry, name)
-            for (room in building.rooms.filter { building.typeOf(it.id) in setOf("bedroom", "bathroom") }) {
-                assertTrue(depth.getValue(room.id) >= 2, "${room.type} in $name")
+        val fillsFront = building.rooms.first { it.id == building.entry() }.area.width ==
+            building.rooms.maxOf { it.area.x + it.area.width }
+        when (building.type.value) {
+            "building.house" -> {
+                assertTrue("living_room" in nextToEntry, name)
+                for (room in building.rooms.filter { building.typeOf(it.id) in setOf("bedroom", "bathroom") }) {
+                    assertTrue(depth.getValue(room.id) >= 2, "${room.type} in $name")
+                }
             }
-        } else {
-            val shop = building.rooms.first { it.id == building.entry() }
-            assertEquals("room.shop_floor", shop.type.value, name)
-            assertEquals(building.rooms.maxOf { it.area.x + it.area.width }, shop.area.width, name)
-            assertTrue("break_room" !in nextToEntry, name)
+            "building.pharmacy", "building.hardware_store" -> {
+                assertEquals("shop_floor", building.typeOf(building.entry()), name)
+                assertTrue(fillsFront, name)
+                assertTrue("break_room" !in nextToEntry, name)
+                if (building.type.value == "building.pharmacy") assertTrue("pharmacy_counter" in nextToEntry, name)
+            }
+            "building.diner" -> {
+                assertTrue(fillsFront, name)
+                assertTrue("kitchen" in nextToEntry, name)
+                assertTrue("storeroom" !in nextToEntry && "break_room" !in nextToEntry, name)
+            }
+            "building.clinic" -> {
+                assertTrue("hallway" in nextToEntry, name)
+                // Patients are only seen past the hallway.
+                assertTrue(nextToEntry.none { it == "exam_room" || it == "ward" || it == "storeroom" }, name)
+            }
+            "building.school" -> {
+                // Every classroom has its own door to the hallway.
+                assertEquals(building.rooms.count { building.typeOf(it.id) == "classroom" }, nextToEntry.count { it == "classroom" }, name)
+                assertTrue("gym" in nextToEntry, name)
+            }
+            "building.police_station" -> {
+                assertTrue(fillsFront, name)
+                assertTrue("squad_room" in nextToEntry, name)
+                for (room in building.rooms.filter { building.typeOf(it.id) in setOf("cells", "evidence_room") }) {
+                    assertTrue(depth.getValue(room.id) >= 2, "${room.type} in $name")
+                }
+            }
+            "building.church" -> {
+                assertTrue(fillsFront, name)
+                assertTrue("vestry" in nextToEntry && "chapel" in nextToEntry, name)
+                val nave = building.rooms.first { it.id == building.entry() }.area
+                assertTrue(building.rooms.all { it.area.width * it.area.height <= nave.width * nave.height }, name)
+            }
+            else -> error("Say here what makes sense in ${building.type.value}")
         }
-        if (building.type.value == "building.pharmacy") assertTrue("pharmacy_counter" in nextToEntry, name)
     }
 
     @Test

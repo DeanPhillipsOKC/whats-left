@@ -170,5 +170,206 @@
       { "item": "item.work_gloves", "weight": 3 },
       { "item": "item.headlamp", "weight": 2 }
     ]
+  },
+  {
+    "id": "room.dining_room",
+    "name": "Dining room",
+    "threatWeights": { "shambler": 3, "sleeper": 1 },
+    "finds": { "min": 1, "max": 3 },
+    "loot": [
+      { "item": "item.crackers", "weight": 2 },
+      { "item": "item.sports_drink", "weight": 1 },
+      { "item": "item.water_bottle", "weight": 2 },
+      { "item": "item.canned_peaches", "weight": 1 },
+      { "item": "item.kitchen_knife", "weight": 1 },
+      { "item": "item.painkillers", "weight": 3 },
+      { "item": "item.bandage", "weight": 2 },
+      { "item": "item.running_shoes", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.waiting_room",
+    "name": "Waiting room",
+    "threatWeights": { "shambler": 3, "sleeper": 1 },
+    "finds": { "min": 1, "max": 2 },
+    "loot": [
+      { "item": "item.painkillers", "weight": 3 },
+      { "item": "item.bandage", "weight": 2 },
+      { "item": "item.water_bottle", "weight": 2 },
+      { "item": "item.crackers", "weight": 1 },
+      { "item": "item.running_shoes", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.hallway",
+    "name": "Hallway",
+    "threatWeights": { "shambler": 3, "sleeper": 1 },
+    "finds": { "min": 1, "max": 2 },
+    "loot": [
+      { "item": "item.bandage", "weight": 2 },
+      { "item": "item.water_bottle", "weight": 2 },
+      { "item": "item.crackers", "weight": 1 },
+      { "item": "item.running_shoes", "weight": 2 },
+      { "item": "item.headlamp", "weight": 1 },
+      { "item": "item.painkillers", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.exam_room",
+    "name": "Exam room",
+    "threatWeights": { "shambler": 1, "sleeper": 2 },
+    "finds": { "min": 0, "max": 2 },
+    "loot": [
+      { "item": "item.bandage", "weight": 4 },
+      { "item": "item.painkillers", "weight": 3 },
+      { "item": "item.antiseptic", "weight": 1 },
+      { "item": "item.first_aid_kit", "weight": 1 },
+      { "item": "item.work_gloves", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.ward",
+    "name": "Ward",
+    "threatWeights": { "shambler": 1, "sleeper": 4 },
+    "finds": { "min": 1, "max": 2 },
+    "loot": [
+      { "item": "item.painkillers", "weight": 3 },
+      { "item": "item.bandage", "weight": 3 },
+      { "item": "item.antibiotics", "weight": 1 },
+      { "item": "item.water_bottle", "weight": 1 },
+      { "item": "item.running_shoes", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.classroom",
+    "name": "Classroom",
+    "threatWeights": { "shambler": 2, "sleeper": 2 },
+    "finds": { "min": 1, "max": 2 },
+    "loot": [
+      { "item": "item.crackers", "weight": 2 },
+      { "item": "item.water_bottle", "weight": 2 },
+      { "item": "item.duct_tape", "weight": 1 },
+      { "item": "item.painkillers", "weight": 1 },
+      { "item": "item.running_shoes", "weight": 1 },
+      { "item": "item.headlamp", "weight": 1 },
+      { "item": "item.bandage", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.gym",
+    "name": "Gym",
+    "threatWeights": { "shambler": 3, "sleeper": 2 },
+    "finds": { "min": 2, "max": 3 },
+    "loot": [
+      { "item": "item.baseball_bat", "weight": 2 },
+      { "item": "item.sports_drink", "weight": 2 },
+      { "item": "item.running_shoes", "weight": 3 },
+      { "item": "item.rope", "weight": 1 },
+      { "item": "item.bandage", "weight": 2 },
+      { "item": "item.first_aid_kit", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.front_desk",
+    "name": "Front desk",
+    "threatWeights": { "shambler": 3, "sleeper": 1 },
+    "finds": { "min": 1, "max": 2 },
+    "loot": [
+      { "item": "item.water_bottle", "weight": 1 },
+      { "item": "item.crackers", "weight": 1 },
+      { "item": "item.pistol_rounds", "weight": 2 },
+      { "item": "item.headlamp", "weight": 2 },
+      { "item": "item.bandage", "weight": 2 },
+      { "item": "item.painkillers", "weight": 2 }
+    ]
+  },
+  {
+    "id": "room.squad_room",
+    "name": "Squad room",
+    "threatWeights": { "shambler": 3, "sleeper": 1 },
+    "finds": { "min": 0, "max": 2 },
+    "loot": [
+      { "item": "item.pistol_rounds", "weight": 2 },
+      { "item": "item.crackers", "weight": 1 },
+      { "item": "item.water_bottle", "weight": 2 },
+      { "item": "item.bandage", "weight": 2 },
+      { "item": "item.painkillers", "weight": 2 },
+      { "item": "item.headlamp", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.cells",
+    "name": "Cells",
+    "threatWeights": { "shambler": 2, "sleeper": 3 },
+    "finds": { "min": 0, "max": 2 },
+    "loot": [
+      { "item": "item.water_bottle", "weight": 2 },
+      { "item": "item.crackers", "weight": 2 },
+      { "item": "item.painkillers", "weight": 2 },
+      { "item": "item.running_shoes", "weight": 1 },
+      { "item": "item.bandage", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.evidence_room",
+    "name": "Evidence room",
+    "key": "item.evidence_key",
+    "threatWeights": { "shambler": 1, "sleeper": 2 },
+    "finds": { "min": 1, "max": 3 },
+    "loot": [
+      { "item": "item.pistol", "weight": 2 },
+      { "item": "item.pistol_rounds", "weight": 3 },
+      { "item": "item.shotgun_shells", "weight": 1 },
+      { "item": "item.crowbar", "weight": 1 },
+      { "item": "item.baseball_bat", "weight": 1 },
+      { "item": "item.kitchen_knife", "weight": 1 },
+      { "item": "item.flashlight", "weight": 1 },
+      { "item": "item.duct_tape", "weight": 1 },
+      { "item": "item.jerky", "weight": 1 },
+      { "item": "item.work_gloves", "weight": 2 }
+    ]
+  },
+  {
+    "id": "room.nave",
+    "name": "Nave",
+    "threatWeights": { "shambler": 3, "sleeper": 1 },
+    "finds": { "min": 1, "max": 3 },
+    "loot": [
+      { "item": "item.water_bottle", "weight": 2 },
+      { "item": "item.crackers", "weight": 2 },
+      { "item": "item.painkillers", "weight": 2 },
+      { "item": "item.bandage", "weight": 2 },
+      { "item": "item.canned_beans", "weight": 1 },
+      { "item": "item.running_shoes", "weight": 1 },
+      { "item": "item.headlamp", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.chapel",
+    "name": "Chapel",
+    "threatWeights": { "shambler": 1, "sleeper": 3 },
+    "finds": { "min": 0, "max": 2 },
+    "loot": [
+      { "item": "item.bandage", "weight": 2 },
+      { "item": "item.painkillers", "weight": 2 },
+      { "item": "item.water_bottle", "weight": 1 },
+      { "item": "item.canned_peaches", "weight": 1 },
+      { "item": "item.headlamp", "weight": 1 }
+    ]
+  },
+  {
+    "id": "room.vestry",
+    "name": "Vestry",
+    "threatWeights": { "shambler": 1, "sleeper": 2 },
+    "finds": { "min": 1, "max": 2 },
+    "loot": [
+      { "item": "item.work_gloves", "weight": 2 },
+      { "item": "item.running_shoes", "weight": 1 },
+      { "item": "item.bandage", "weight": 2 },
+      { "item": "item.first_aid_kit", "weight": 1 },
+      { "item": "item.flashlight", "weight": 1 },
+      { "item": "item.crackers", "weight": 1 },
+      { "item": "item.pistol_rounds", "weight": 1 }
+    ]
   }
 ]

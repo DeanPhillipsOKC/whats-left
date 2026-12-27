@@ -111,5 +111,198 @@
       "windowPercent": 25,
       "backDoorPercent": 70
     }
+  },
+  {
+    "id": "building.diner",
+    "name": "Diner",
+    "width": { "min": 7, "max": 8 },
+    "height": { "min": 7, "max": 8 },
+    "rooms": { "min": 4, "max": 6 },
+    "threats": { "min": 1, "max": 3 },
+    "smallestSide": 2,
+    "entry": "room.dining_room",
+    "entryFillsFront": true,
+    "always": ["room.kitchen", "room.storeroom"],
+    "sometimes": [
+      { "room": "room.bathroom", "weight": 3 },
+      { "room": "room.office", "weight": 2 },
+      { "room": "room.break_room", "weight": 2 }
+    ],
+    "layout": [
+      { "room": "room.dining_room", "opensOff": [], "sides": { "min": 3, "max": 8 } },
+      { "room": "room.kitchen", "opensOff": ["room.dining_room"], "sides": { "min": 2, "max": 5 }, "backDoor": true },
+      { "room": "room.storeroom", "opensOff": ["room.kitchen"], "sides": { "min": 2, "max": 4 }, "backDoor": true },
+      { "room": "room.bathroom", "opensOff": ["room.dining_room"], "sides": { "min": 2, "max": 3 } },
+      { "room": "room.office", "opensOff": ["room.kitchen", "room.dining_room"], "sides": { "min": 2, "max": 3 } },
+      { "room": "room.break_room", "opensOff": ["room.kitchen", "room.storeroom"], "sides": { "min": 2, "max": 4 } }
+    ],
+    "earlyWeapon": [
+      { "item": "item.kitchen_knife", "weight": 3 },
+      { "item": "item.baseball_bat", "weight": 1 }
+    ],
+    "chances": {
+      "extraDoorPercent": 75,
+      "bracedPercent": 30,
+      "lockedPercent": 60,
+      "windowPercent": 35,
+      "backDoorPercent": 70
+    }
+  },
+  {
+    "id": "building.clinic",
+    "name": "Clinic",
+    "width": { "min": 8, "max": 9 },
+    "height": { "min": 8, "max": 8 },
+    "rooms": { "min": 6, "max": 8 },
+    "threats": { "min": 2, "max": 4 },
+    "smallestSide": 2,
+    "entry": "room.waiting_room",
+    "entryFillsFront": false,
+    "always": ["room.hallway", "room.exam_room", "room.storeroom"],
+    "sometimes": [
+      { "room": "room.exam_room", "weight": 3 },
+      { "room": "room.ward", "weight": 3 },
+      { "room": "room.office", "weight": 2 },
+      { "room": "room.bathroom", "weight": 2 },
+      { "room": "room.break_room", "weight": 1 }
+    ],
+    "layout": [
+      { "room": "room.waiting_room", "opensOff": [], "sides": { "min": 3, "max": 6 } },
+      { "room": "room.hallway", "opensOff": ["room.waiting_room"], "sides": { "min": 2, "max": 9 }, "mostAcross": 3, "backDoor": true },
+      { "room": "room.exam_room", "opensOff": ["room.hallway"], "sides": { "min": 2, "max": 5 } },
+      { "room": "room.storeroom", "opensOff": ["room.hallway"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.ward", "opensOff": ["room.hallway"], "sides": { "min": 3, "max": 5 }, "backDoor": true },
+      { "room": "room.office", "opensOff": ["room.waiting_room", "room.hallway"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.bathroom", "opensOff": ["room.waiting_room", "room.hallway"], "sides": { "min": 2, "max": 3 } },
+      { "room": "room.break_room", "opensOff": ["room.hallway"], "sides": { "min": 2, "max": 4 }, "backDoor": true }
+    ],
+    "earlyWeapon": [
+      { "item": "item.kitchen_knife", "weight": 2 },
+      { "item": "item.baseball_bat", "weight": 1 }
+    ],
+    "chances": {
+      "extraDoorPercent": 75,
+      "bracedPercent": 40,
+      "lockedPercent": 60,
+      "windowPercent": 30,
+      "backDoorPercent": 70
+    }
+  },
+  {
+    "id": "building.school",
+    "name": "School",
+    "width": { "min": 10, "max": 11 },
+    "height": { "min": 8, "max": 9 },
+    "rooms": { "min": 6, "max": 7 },
+    "threats": { "min": 2, "max": 3 },
+    "smallestSide": 2,
+    "entry": "room.hallway",
+    "entryFillsFront": false,
+    "always": ["room.classroom", "room.gym", "room.storeroom"],
+    "sometimes": [
+      { "room": "room.classroom", "weight": 4 },
+      { "room": "room.office", "weight": 3 },
+      { "room": "room.bathroom", "weight": 2 },
+      { "room": "room.break_room", "weight": 2 },
+      { "room": "room.stairwell", "weight": 1 }
+    ],
+    "layout": [
+      { "room": "room.hallway", "opensOff": [], "sides": { "min": 2, "max": 11 }, "mostAcross": 3 },
+      { "room": "room.classroom", "opensOff": ["room.hallway"], "sides": { "min": 3, "max": 5 } },
+      { "room": "room.gym", "opensOff": ["room.hallway"], "sides": { "min": 3, "max": 7 }, "backDoor": true },
+      { "room": "room.storeroom", "opensOff": ["room.gym", "room.hallway", "room.classroom"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.office", "opensOff": ["room.hallway"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.bathroom", "opensOff": ["room.hallway"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.break_room", "opensOff": ["room.hallway", "room.office"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.stairwell", "opensOff": ["room.hallway"], "sides": { "min": 2, "max": 4 }, "backDoor": true }
+    ],
+    "earlyWeapon": [
+      { "item": "item.baseball_bat", "weight": 2 },
+      { "item": "item.kitchen_knife", "weight": 1 }
+    ],
+    "chances": {
+      "extraDoorPercent": 75,
+      "bracedPercent": 40,
+      "lockedPercent": 60,
+      "windowPercent": 40,
+      "backDoorPercent": 70
+    }
+  },
+  {
+    "id": "building.police_station",
+    "name": "Police station",
+    "width": { "min": 7, "max": 8 },
+    "height": { "min": 8, "max": 9 },
+    "rooms": { "min": 5, "max": 7 },
+    "threats": { "min": 2, "max": 3 },
+    "smallestSide": 2,
+    "entry": "room.front_desk",
+    "entryFillsFront": true,
+    "always": ["room.squad_room", "room.cells", "room.evidence_room"],
+    "sometimes": [
+      { "room": "room.break_room", "weight": 3 },
+      { "room": "room.office", "weight": 2 },
+      { "room": "room.bathroom", "weight": 2 },
+      { "room": "room.storeroom", "weight": 1 }
+    ],
+    "layout": [
+      { "room": "room.front_desk", "opensOff": [], "sides": { "min": 2, "max": 9 } },
+      { "room": "room.squad_room", "opensOff": ["room.front_desk"], "sides": { "min": 3, "max": 6 } },
+      { "room": "room.cells", "opensOff": ["room.squad_room"], "sides": { "min": 2, "max": 5 }, "backDoor": true },
+      { "room": "room.evidence_room", "opensOff": ["room.squad_room"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.break_room", "opensOff": ["room.squad_room"], "sides": { "min": 2, "max": 4 }, "backDoor": true },
+      { "room": "room.office", "opensOff": ["room.squad_room"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.bathroom", "opensOff": ["room.squad_room", "room.front_desk", "room.break_room"], "sides": { "min": 2, "max": 3 } },
+      { "room": "room.storeroom", "opensOff": ["room.squad_room", "room.break_room"], "sides": { "min": 2, "max": 4 }, "backDoor": true }
+    ],
+    "earlyWeapon": [
+      { "item": "item.baseball_bat", "weight": 2 },
+      { "item": "item.crowbar", "weight": 1 }
+    ],
+    "chances": {
+      "extraDoorPercent": 75,
+      "bracedPercent": 40,
+      "lockedPercent": 60,
+      "windowPercent": 20,
+      "backDoorPercent": 70
+    }
+  },
+  {
+    "id": "building.church",
+    "name": "Church",
+    "width": { "min": 7, "max": 8 },
+    "height": { "min": 9, "max": 10 },
+    "rooms": { "min": 4, "max": 6 },
+    "threats": { "min": 1, "max": 3 },
+    "smallestSide": 2,
+    "entry": "room.nave",
+    "entryFillsFront": true,
+    "always": ["room.vestry", "room.chapel"],
+    "sometimes": [
+      { "room": "room.office", "weight": 3 },
+      { "room": "room.storeroom", "weight": 3 },
+      { "room": "room.kitchen", "weight": 2 },
+      { "room": "room.stairwell", "weight": 2 }
+    ],
+    "layout": [
+      { "room": "room.nave", "opensOff": [], "sides": { "min": 4, "max": 8 } },
+      { "room": "room.vestry", "opensOff": ["room.nave"], "sides": { "min": 2, "max": 4 }, "backDoor": true },
+      { "room": "room.chapel", "opensOff": ["room.nave"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.office", "opensOff": ["room.vestry"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.storeroom", "opensOff": ["room.vestry", "room.nave"], "sides": { "min": 2, "max": 4 }, "backDoor": true },
+      { "room": "room.kitchen", "opensOff": ["room.nave", "room.vestry"], "sides": { "min": 2, "max": 4 }, "backDoor": true },
+      { "room": "room.stairwell", "opensOff": ["room.nave"], "sides": { "min": 2, "max": 4 } }
+    ],
+    "earlyWeapon": [
+      { "item": "item.kitchen_knife", "weight": 1 },
+      { "item": "item.hammer", "weight": 1 }
+    ],
+    "chances": {
+      "extraDoorPercent": 75,
+      "bracedPercent": 35,
+      "lockedPercent": 60,
+      "windowPercent": 35,
+      "backDoorPercent": 60
+    }
   }
 ]

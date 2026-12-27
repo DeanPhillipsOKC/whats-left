@@ -46,6 +46,7 @@
   { "id": "item.office_key", "name": "Office key", "tags": ["key"], "heavy": false },
   { "id": "item.storeroom_key", "name": "Storeroom key", "tags": ["key"], "heavy": false },
   { "id": "item.stairwell_key", "name": "Stairwell key", "tags": ["key"], "heavy": false },
+  { "id": "item.evidence_key", "name": "Evidence key", "tags": ["key"], "heavy": false },
   { "id": "item.work_gloves", "name": "Work gloves", "tags": ["clothing"], "heavy": false,
     "wear": { "strength": 1, "aim": 0, "stealth": 0 } },
   { "id": "item.headlamp", "name": "Headlamp", "tags": ["clothing"], "heavy": false,

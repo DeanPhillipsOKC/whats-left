@@ -75,6 +75,8 @@ data class RoomLayout(
     val opensOff: List<RoomTypeId>,
     /** The shortest and longest a wall of this room can be. */
     val sides: Span,
+    /** The shorter wall is at most this long, so that a hallway stays narrow. Null when any shape will do. */
+    val mostAcross: Int? = null,
     /** The building's back door can be here. */
     val backDoor: Boolean = false,
 )

@@ -13,9 +13,9 @@ class RaidGeneratorTest {
     private val generator = RaidGenerator(content)
     private val engine = Engine(content)
 
-    /** Every type of building for each of 10,000 seeds. */
+    /** Every type of building for each of 10,000 seeds. The types are checked at the same time. */
     private fun forEveryRaid(check: (state: GameState, name: String) -> Unit) {
-        for (type in content.buildings.keys) {
+        content.buildings.keys.parallelStream().forEach { type ->
             for (seed in 1L..10_000L) check(generator.start(seed, type).state, "${type.value} from seed $seed")
         }
     }
@@ -107,8 +107,10 @@ class RaidGeneratorTest {
             }
             raids.map { it.building.type }
         }
-        // Every order turns up.
-        assertEquals(6, orders.toSet().size)
+        // Every type turns up in every place.
+        for (place in 0..<content.rules.run.buildings) {
+            assertEquals(content.buildings.keys, orders.map { it[place] }.toSet(), "place $place")
+        }
     }
 
     @Test

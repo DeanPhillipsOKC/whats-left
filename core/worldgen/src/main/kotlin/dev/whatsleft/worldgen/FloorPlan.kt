@@ -57,8 +57,12 @@ private fun fit(
     val order = random.shuffled(areas)
     val placed = mutableMapOf<Int, Area>()
 
-    fun fits(room: Int, area: Area) = area !in placed.values &&
-        minOf(area.width, area.height) >= rules[room].sides.min && maxOf(area.width, area.height) <= rules[room].sides.max
+    fun fits(room: Int, area: Area): Boolean {
+        val (shorter, longer) = minOf(area.width, area.height) to maxOf(area.width, area.height)
+        val rule = rules[room]
+        return area !in placed.values && shorter >= rule.sides.min && longer <= rule.sides.max &&
+            shorter <= (rule.mostAcross ?: shorter)
+    }
 
     fun placeRest(): Boolean {
         if (placed.size == types.size) return true

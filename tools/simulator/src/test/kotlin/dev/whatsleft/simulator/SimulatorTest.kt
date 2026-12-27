@@ -13,15 +13,39 @@ class SimulatorTest {
     private val content = loadContent()
     private val simulator = Simulator(content)
 
+    /** 10,000 runs by each bot, played once for all tests. The bots play at the same time. */
+    private val runs: Map<Style, List<RunResult>> by lazy {
+        Style.entries.parallelStream().map { it to simulator.play(it, 1L..10_000L) }.toList().toMap()
+    }
+
     @Test
     fun `every bot finishes 10,000 runs and always has a legal action`() {
-        for (style in Style.entries) {
-            val results = simulator.play(style, 1L..10_000L)
+        for ((style, results) in runs) {
             assertEquals(10_000, results.size)
             assertEquals(emptyList(), results.filter { it.isBroken }, style.name)
             assertEquals(content.buildings.keys, results.flatMap { it.raids }.map { it.building }.toSet())
             // Each bot sometimes gets to the end, sometimes stops early and sometimes dies.
             assertEquals(setOf(Ending.FINISHED, Ending.STOPPED, Ending.DIED), results.map { it.ending }.toSet(), style.name)
+        }
+    }
+
+    /** The limits were set in W-34, before the newer types were made. */
+    @Test
+    fun `no type of building is far deadlier or richer than the first three`() {
+        val first = listOf("house", "pharmacy", "hardware_store").map { BuildingTypeId("building.$it") }
+        for ((style, results) in runs) {
+            val raids = results.flatMap { it.raids }.groupBy { it.building }
+            fun check(what: String, highest: (Double) -> Double, value: (List<RaidResult>) -> Double) {
+                val measured = raids.mapValues { value(it.value) }
+                val known = first.map(measured::getValue)
+                // Careful bots die too rarely for a lower limit to mean anything.
+                val lowest = if (what == "deaths" && style == Style.CAREFUL) 0.0 else 0.75 * known.min()
+                for ((type, amount) in measured) {
+                    assertTrue(amount in lowest..highest(known.max()), "$style, ${type.value}: $what $amount, others $known")
+                }
+            }
+            check("deaths", { if (style == Style.CAREFUL) it + 1 else 1.25 * it }) { all -> 100.0 * all.count { it.died } / all.size }
+            check("loot", { 1.25 * it }) { all -> all.map { it.found }.average() }
         }
     }
 

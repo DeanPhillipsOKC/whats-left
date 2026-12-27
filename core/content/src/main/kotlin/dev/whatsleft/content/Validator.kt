@@ -227,6 +227,7 @@ private fun Checker.layout(building: BuildingType, roomIds: Set<RoomTypeId>) {
             }
             if (rule.room == building.entry && rule.opensOff.isNotEmpty()) problem("opensOff", "must be empty for the entry")
             span("sides", rule.sides, building.smallestSide.coerceIn(1, 5)..FOOTPRINT.last)
+            rule.mostAcross?.let { range("mostAcross", it, rule.sides.min.coerceIn(FOOTPRINT)..FOOTPRINT.last) }
         }
     }
     val rules = building.layout.associateBy { it.room }
