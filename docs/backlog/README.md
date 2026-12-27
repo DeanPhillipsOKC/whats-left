@@ -5,9 +5,9 @@
 ## Waiting on Dean
 
 - **[W-28](items/W-28.md) Second playtest** (5 minutes to install, then five runs over several days)
-  1. On the phone, signed in to GitHub, open [the build with the clearer hit warning](https://github.com/DeanPhillipsOKC/whats-left/actions/runs/52095547356). Under Artifacts, download `whats-left-debug-apk` and unzip it. It is there until 2027-03-27.
+  1. On the phone, signed in to GitHub, open [the build with crafting](https://github.com/DeanPhillipsOKC/whats-left/actions/runs/52117818235). Under Artifacts, download `whats-left-debug-apk` and unzip it. It is there until 2027-03-27.
   2. Open `app-debug.apk` and install it over the old app. If Android refuses, stop and say so. Do not uninstall, because that deletes the raid log.
-  3. Stay on this build for the rest of the five runs, even if newer ones appear. Runs already played on the W-34 build count, because only words changed.
+  3. Whenever a newer build is linked here, install it if you like. Runs on any build count, including those already played.
   4. Play five runs over several days, only when you feel like it. If you don't feel like it, that is an answer too.
   5. Let two or three other people play a run each. Watch, say nothing, and note where they get stuck.
   6. Tap Log, then Share, and send the log with your answers:

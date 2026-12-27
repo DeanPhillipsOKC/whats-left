@@ -17,4 +17,4 @@ Status: Accepted. Changes parts of 0021.
 - W-30, W-31 and W-21 no longer wait for W-13. All the proofs can be built first, and Dean runs them in one go. The price is that some of that work is wasted if W-13 shows the phone cannot keep up.
 - Dean checks the tap speed of W-29 during W-28 and not before it, so the playtest can start at once.
 
-**Consequences.** P4 work can change the game while Dean is playtesting, so he stays on one build for all of W-28.
+**Consequences.** P4 work can change the game while Dean is playtesting, so he stays on one build for all of W-28. (Changed 2026-12-27: he plays the newest build, because he does not want to wait for new features.)

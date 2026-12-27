@@ -455,7 +455,7 @@ The plan is in [`docs/backlog/roadmap.md`](backlog/roadmap.md): the phases, whic
 | Milestone | Builds | Done when | Phase now |
 | --- | --- | --- | --- |
 | 0. Phone probe | A tiny app that tests Gemini Nano on Dean’s phone | Model version, token limit, speed, usage limits and airplane mode results are in `docs/m0-results.md` | P1, done |
-| 1. One raid | Engine, one building generator, noise, all enemies except the Former, equipment, runs of three linked buildings, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth | P1, done, except crafting, which is in P4 |
+| 1. One raid | Engine, one building generator, noise, all enemies except the Former, equipment, runs of three linked buildings, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth | P1, done, with crafting added in P4 |
 | 2. City and days | Five districts, travel, home with a stash and workbench, the horde, save and resume, 40 template encounters | Dean plays 10 days in airplane mode and survives a forced app kill mid-raid | P5 |
 | 3. Death and memory | Ledger, facts, Formers, new survivors, journal | A second survivor finds the first one’s body, pack and consequences | P5 |
 | 4. The Director | Nano writer, queue, checks, on-phone test set | 90% of drafts are accepted, and a 10-day run has five true callbacks and no contradictions | Proofs of concept in P2, what gets a "go" in P3, and the rest in P5 |
