@@ -22,6 +22,18 @@ import dev.whatsleft.model.Window
 /** What a bot does about a sleeper in a room it wants to search. Searching wakes it. */
 enum class Sleepers { LEAVE_ALONE, ATTACK, IGNORE }
 
+/** What a bot goes into a building for. All of them open the prize when they are in the room with it. */
+enum class Goal {
+    /** Every room worth searching. */
+    EVERYTHING,
+
+    /** As few rooms as make the building count. */
+    TWO_ROOMS,
+
+    /** The shortest way to the prize, and out again. */
+    PRIZE,
+}
+
 /** How a bot plays. These describe players, not the game, so they are here and not in the content. */
 enum class Style(
     /** Used until it decides to leave. Every bot walks on the way out. */
@@ -40,6 +52,7 @@ enum class Style(
     val leavesAtAwake: Int,
     /** Heads out once noise reaches this, or never for null. Tied to the thresholds, so it follows any tuning. */
     val leavesAtNoise: (NoiseRules) -> Int?,
+    val goal: Goal = Goal.EVERYTHING,
 ) {
     /** Quiet and thorough, and gone at the first sign of trouble. */
     CAREFUL(
@@ -60,6 +73,20 @@ enum class Style(
         Pace.WALK, SearchCare.FAST, Sleepers.IGNORE,
         forcesDoors = true, breaksWindowsToLeave = true, guards = false,
         takesRisksAbovePercent = 0, leavesAtHealthPercent = 20, leavesAtAwake = Int.MAX_VALUE, leavesAtNoise = { null },
+    ),
+
+    /** Out again as soon as the building counts. */
+    QUICK(
+        Pace.SNEAK, SearchCare.CAREFUL, Sleepers.ATTACK,
+        forcesDoors = true, breaksWindowsToLeave = false, guards = true,
+        takesRisksAbovePercent = 100, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.drawGroup.at }, goal = Goal.TWO_ROOMS,
+    ),
+
+    /** The same as [QUICK] in every other way, so that the two can be compared. */
+    PRIZE(
+        Pace.SNEAK, SearchCare.CAREFUL, Sleepers.ATTACK,
+        forcesDoors = true, breaksWindowsToLeave = false, guards = true,
+        takesRisksAbovePercent = 100, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.drawGroup.at }, goal = Goal.PRIZE,
     ),
 }
 
@@ -96,6 +123,8 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
             if (awake.isNotEmpty()) return fight(view, awake)
             equip(view)?.let { return it }
             useItem(view)?.let { return it }
+            GameAction.OpenPrize.takeIf { it in view.legal }?.let { return it }
+            if (style.goal == Goal.PRIZE) headForPrize(view)?.let { return it }
             explore(view)?.let { return it }
             leaving = true
         }
@@ -104,7 +133,27 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
 
     private fun wantsOut(view: View, awake: Int): Boolean {
         val tooLoud = style.leavesAtNoise(content.rules.noise)?.let { view.noise >= it } ?: false
-        return tooLoud || awake >= style.leavesAtAwake || isSpent(view)
+        return tooLoud || isDone(view) || awake >= style.leavesAtAwake || isSpent(view)
+    }
+
+    private fun isDone(view: View) = when (style.goal) {
+        Goal.EVERYTHING -> false
+        Goal.TWO_ROOMS -> view.roomsSearched >= content.rules.run.roomsToCount
+        Goal.PRIZE -> view.hasPrize
+    }
+
+    /** Searches what is on the way, and then takes the door nearest to where the prize is said to be. */
+    private fun headForPrize(view: View): GameAction? {
+        if (worthSearching(view, view.here)) return null
+        view.prizeRoom?.takeIf { it in view.distances }?.let { return go(view, view.firstStepTo(it), style.pace) }
+        val ways = view.passages.filter { it.to != null }.mapNotNull { way ->
+            val (near, far) = listOf(way.from, way.to!!).let { if (it[0] in view.distances) it[0] to it[1] else it[1] to it[0] }
+            if (near !in view.distances || (view.isSeen(far) && far != view.prizeRoom)) return@mapNotNull null
+            val open = if (way.isOpen()) GameAction.Move(way.id, style.pace) else (way as? Door)?.let { unlock(view, it) ?: force(view, it) }
+            open?.let { Triple(way, near, it) }
+        }
+        val (_, near, open) = ways.minWithOrNull(compareBy({ view.awayFromPrize(it.first) + view.distances.getValue(it.second) }, { it.first.id.value })) ?: return null
+        return if (near == view.here) open else go(view, view.firstStepTo(near), style.pace)
     }
 
     /**

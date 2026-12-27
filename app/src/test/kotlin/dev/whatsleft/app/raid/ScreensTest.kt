@@ -131,6 +131,8 @@ class ScreensTest {
     /** Scrolls to it if it is in a list that scrolls. */
     private fun chip(words: String) = compose.onNode(hasContentDescription(words, substring = true) and isSelectable()).also { runCatching { it.performScrollTo() } }
 
+    private fun Subject.said() = if (pick == Pick.Here) "This room, " else listOfNotNull(title, label).joinToString(postfix = ", ")
+
     @Test
     fun fightFull() = picture("fight-full") { Raid(crowd) }
 
@@ -140,7 +142,7 @@ class ScreensTest {
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val least = 48 * compose.density.density
         for (chip in crowd.view.chips) {
-            val node = chip("${chip.title}, ${chip.label}")
+            val node = chip(chip.said())
             node.assertIsDisplayed().performClick()
             val offer = chip.offer!!
             for (deed in offer.deeds.filter { it.choice != null && it != offer.shot }) button(deed.words).assertIsDisplayed()
@@ -218,7 +220,7 @@ class ScreensTest {
                 compose.runOnUiThread { game = moment.still() }
                 compose.waitForIdle()
                 for (chip in moment.view.chips) if (moment.view.next == null && moment.summary == null) {
-                    chip(if (chip.pick == Pick.Here) "This room, " else "${chip.title}, ${chip.label}, ").performClick()
+                    chip(chip.said()).performClick()
                 }
             }
             compose.waitForIdle()
@@ -362,7 +364,7 @@ class ScreensTest {
 
     @Test
     fun `the pack stays open while it is sorted out, and closes for anything else`() {
-        val start = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 2 && it.view.plan.enemies.isEmpty() && it.view.moreDeadIn > 5 && it.view.floorItems.isEmpty() && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } }
+        val start = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 2 && it.view.plan.enemies.isEmpty() && it.view.moreDeadIn > 5 && it.view.floorItems.isEmpty() && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } && it.view.packItems.all { item -> item.tag == null && item.count == 1 } }
         var game by mutableStateOf(start)
         show { RaidScreen(game, onGoIn = {}, onChoose = { game = game.after(it.action) }, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}) }
         openPack()
@@ -381,6 +383,13 @@ class ScreensTest {
     fun between() {
         val game = firstMoment { it.view.next?.places?.isNotEmpty() == true && it.view.packItems.size >= 2 }
         picture("between") { Raid(game) }
+    }
+
+    /** The prize is in this room, and the big button opens it. */
+    @Test
+    fun prize() {
+        val game = firstMoment { it.view.prize?.choices?.isNotEmpty() == true && !it.view.fighting && it.view.plan.rooms.size >= 4 && it.view.moreDeadIn > 5 }
+        picture("prize") { Raid(game) }
     }
 
     @Test

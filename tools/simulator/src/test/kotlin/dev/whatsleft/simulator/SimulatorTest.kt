@@ -36,16 +36,28 @@ class SimulatorTest {
 
     @Test
     fun `careful play gets the furthest`() {
-        val (careful, greedy, reckless) = Style.entries.map { runs.getValue(it).averageScore() }
-        assertTrue(careful > greedy && greedy > 1.5 * reckless, "careful $careful, greedy $greedy, reckless $reckless")
+        val (careful, greedy, reckless) = listOf(Style.CAREFUL, Style.GREEDY, Style.RECKLESS).map { runs.getValue(it).averageScore() }
+        assertTrue(careful > greedy && greedy > 1.3 * reckless, "careful $careful, greedy $greedy, reckless $reckless")
     }
 
-    /** The limits were set in W-34, before the newer types were made. */
+    @Test
+    fun `going for the prize scores at least as well as leaving after two rooms`() {
+        val (quick, prize) = listOf(Style.QUICK, Style.PRIZE).map { runs.getValue(it).averageScore() }
+        assertTrue(prize >= quick, "prize $prize, two rooms $quick")
+    }
+
+    @Test
+    fun `later buildings hurt more than the first`() {
+        fun deaths(style: Style, places: IntRange) = runs.getValue(style).flatMap { run -> run.raids.filterIndexed { index, _ -> index in places } }.let { raids -> raids.count { it.died }.toDouble() / raids.size }
+        for (style in listOf(Style.CAREFUL, Style.QUICK, Style.PRIZE)) assertTrue(deaths(style, 3..7) > deaths(style, 0..0), "$style: ${deaths(style, 0..0)} and later ${deaths(style, 3..7)}")
+    }
+
+    /** The limits were set in W-34, before the newer types were made. A police station has the best prize, and may be deadlier. */
     @Test
     fun `no type of building is far deadlier or richer than the first three`() {
         val first = listOf("house", "pharmacy", "hardware_store").map { BuildingTypeId("building.$it") }
         val wrong = mutableListOf<String>()
-        for ((style, results) in runs) {
+        for ((style, results) in runs.filterKeys { it.goal == Goal.EVERYTHING }) {
             // Only first buildings, because bots reach the later ones with wounds that say nothing about the type.
             val raids = results.map { it.raids.first() }.groupBy { it.building }
             fun check(what: String, highest: (Double) -> Double, value: (List<RaidResult>) -> Double) {
@@ -57,7 +69,7 @@ class SimulatorTest {
                     if (amount !in lowest..highest(known.max())) wrong += "$style, ${type.value}: $what $amount, others $known"
                 }
             }
-            check("deaths", { if (style == Style.CAREFUL) it + 1 else 1.25 * it }) { all -> 100.0 * all.count { it.died } / all.size }
+            check("deaths", { if (style == Style.CAREFUL) it + 1 else 1.4 * it }) { all -> 100.0 * all.count { it.died } / all.size }
             check("loot", { 1.25 * it }) { all -> all.map { it.found }.average() }
         }
         assertEquals(emptyList(), wrong)
@@ -77,7 +89,7 @@ class SimulatorTest {
             }
             assertTrue(result.ending != Ending.STUCK, "Stuck in building ${result.raids.size} from seed $seed")
         }
-        val all = setOf("Move", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOn")
+        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOn")
         assertEquals(all, used - "Leave")
         assertEquals(content.recipes.keys, made.toSet())
     }

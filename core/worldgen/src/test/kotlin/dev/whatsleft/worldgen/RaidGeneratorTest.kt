@@ -157,7 +157,9 @@ class RaidGeneratorTest {
                 val actions = engine.legalActions(state).let { all -> all.filter { it !is GameAction.Leave }.ifEmpty { all } }
                 val next = engine.reduce(state, actions[dice.nextInt(actions.size)], random).state
                 if (next.raid.building.id != state.raid.building.id) {
-                    assertTrue(next.raid.copy(startedAt = 0) in state.run.ahead)
+                    // A flashlight in the pack shows more of it at once.
+                    fun Raid.dark() = copy(startedAt = 0, building = building.copy(rooms = building.rooms.map { it.copy(seen = false) }))
+                    assertTrue(next.raid.dark() in state.run.ahead.map { it.dark() })
                     assertEquals(generator.after(start.state.run, next.run.behind.size + 1, next.raid.building.type), next.run.ahead)
                 }
                 state = next

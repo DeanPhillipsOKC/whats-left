@@ -35,7 +35,7 @@ class ContentTest {
 
     @Test
     fun `a skill has to do something, and there are enough to choose from`() {
-        assertOnly(problemsAfter("skills.json", "\"most\": 3, \"health\": 2", "\"most\": 3"), "skills.json", "[3].most", "does nothing")
+        assertOnly(problemsAfter("skills.json", "\"most\": 3, \"health\": 3", "\"most\": 3"), "skills.json", "[3].most", "does nothing")
         assertOnly(problemsAfter("skills.json", "skill.tough", "skill.strong_arms"), "skills.json", "[3].id", "duplicate id")
         assertOnly(problemsIn(mapOf("skills.json" to "[]")), "skills.json", "", "fewer than the 3 to offer")
     }
@@ -330,7 +330,7 @@ class ContentTest {
     @Test
     fun `everything there is to find does something`() {
         val content = loadContent()
-        val found = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
+        val found = (content.rooms.values.flatMap { room -> room.loot.map { it.item } } + content.buildings.values.flatMap { type -> type.prize.holds.map { it.item } }).toSet()
         assertEquals(emptyList(), found.filter { !content.worksInARaid(it) })
     }
 

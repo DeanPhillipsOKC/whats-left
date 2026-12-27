@@ -58,7 +58,7 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
             val alone = combat.slipPast.chance + content.skill(state.survivor) { slipPast }
             (alone - extra * combat.slipPast.lessPerExtraEnemy).coerceIn(combat.slipPast.lowestChance, alone.coerceAtMost(100))
         }
-        is GameAction.Move, is GameAction.Search, is GameAction.UnlockDoor, is GameAction.ForceDoor,
+        is GameAction.Move, is GameAction.Search, is GameAction.OpenPrize, is GameAction.UnlockDoor, is GameAction.ForceDoor,
         is GameAction.BreakWindow, is GameAction.Leave, is GameAction.UseItem,
         is GameAction.HoldItem, is GameAction.WearItem, is GameAction.TakeOffItem, is GameAction.DropItem, is GameAction.TakeItem,
         is GameAction.Craft, is GameAction.TakeDownBoards,

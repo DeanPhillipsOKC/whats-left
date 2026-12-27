@@ -70,6 +70,7 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Walk to the next room | 1 | 3 |
 | Search carefully | 3 | 2 |
 | Search fast (finds half) | 1 | 8 |
+| Open the prize | 1 | 2 |
 | Unlock a door with its key | 1 | 1 |
 | Pick a lock with a screwdriver | 3 | 2 |
 | Leave the building | 1 | 3 |
@@ -100,8 +101,10 @@ Until there is a city, a run is one building after another until the survivor di
 - **What carries over:** the pack, what is equipped, health, stamina and stats. Noise starts again at 0, and the turns until one of the dead comes in are counted from the door of each building.
 - **Between buildings:** the survivor picks a usual building or a risky one, which has more of the dead and more to find. This takes no time.
 - **Food:** going on takes a meal, which gives back 3 health and 5 stamina. Going hungry costs up to 3 health, but never the last one, so a run always ends in a room. Every building has at least one meal.
-- **Harder:** every 3 buildings, one more of the dead is inside.
-- **Score:** a building counts once at least 2 of its rooms were searched and the survivor got out.
+- **Harder:** every 2 buildings, one more of the dead is inside, up to 6 more.
+- **The prize:** every building has one named prize, such as a safe or a gun locker, in the room of its kind with the most doors between it and the way in. The player is told what it is, and which ninth of the building it is in, before going in. Opening it gives everything in it.
+- **Score:** a building counts 1 once the survivor got out with at least 2 of its rooms searched, or with the prize opened. In a risky building the prize makes it count 2.
+- **Learning:** only the prize teaches a skill, one for each.
 - **One seed:** the same seed and the same choices give the same buildings, whatever happens inside them.
 
 ### The survivor

@@ -50,9 +50,9 @@ data class RunRules(
         ((place - 1) / moreDeadEvery).coerceAtMost(mostMoreDead) + if (isRisky) risky.moreDead else 0
 }
 
-/** One of the two buildings to choose from has [moreDead] inside, and [moreFinds] in each room that holds anything. */
+/** One of the two buildings to choose from has [moreDead] inside, and [moreFinds] in each room that holds anything. With its prize it counts [prizeCounts] times. */
 @Serializable
-data class RiskyRules(val moreDead: Int, val moreFinds: Int)
+data class RiskyRules(val moreDead: Int, val moreFinds: Int, val prizeCounts: Int)
 
 /**
  * What staying costs, however quiet the survivor is. One of the dead comes in on [firstAtTurn] and then once every
@@ -103,6 +103,7 @@ data class ActionRules(
     val walk: ActionCost,
     val searchCarefully: SearchCost,
     val searchFast: SearchCost,
+    val openPrize: ActionCost,
     val unlockDoor: ActionCost,
     /** Without the key, and with something to pick it. */
     val pickLock: ActionCost,

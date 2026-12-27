@@ -40,7 +40,7 @@ private const val TOGETHER = 100
 /** What there is to hear in a motion, in order. It comes from what the player sees move, so it never tells more. */
 fun soundsOf(motion: Motion, marks: List<NoiseMark>): List<Cue> {
     val cues = buildList {
-        if (motion.action is GameAction.Search || motion.action is GameAction.Craft || motion.action is GameAction.TakeDownBoards) {
+        if (motion.action is GameAction.Search || motion.action is GameAction.OpenPrize || motion.action is GameAction.Craft || motion.action is GameAction.TakeDownBoards) {
             for (stroke in motion.strokes) add(Cue(motion.digs.firstOrNull { it.start in stroke.start..stroke.end }?.start ?: stroke.start, Moment.SEARCH))
         }
         for (leg in motion.survivor.filter { leg -> leg.length >= Ms.SNEAK }) {

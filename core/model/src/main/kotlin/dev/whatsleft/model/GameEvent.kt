@@ -24,6 +24,10 @@ sealed interface GameEvent {
     data class RoomSearched(val room: RoomId, val care: SearchCare) : GameEvent
 
     @Serializable
+    @SerialName("prize_opened")
+    data class PrizeOpened(val room: RoomId) : GameEvent
+
+    @Serializable
     @SerialName("item_found")
     data class ItemFound(val room: RoomId, val found: ItemStack) : GameEvent
 

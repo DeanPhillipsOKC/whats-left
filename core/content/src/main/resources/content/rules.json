@@ -3,7 +3,7 @@
   "run": {
     "roomsToCount": 2, "lessonsOffered": 3,
     "moreDeadEvery": 2, "mostMoreDead": 6,
-    "risky": { "moreDead": 2, "moreFinds": 1 },
+    "risky": { "moreDead": 1, "moreFinds": 1, "prizeCounts": 2 },
     "mealHealth": 3, "mealStamina": 5, "hungryDamage": 3
   },
   "noise": {
@@ -21,6 +21,7 @@
     "walk": { "turns": 1, "noise": 3 },
     "searchCarefully": { "turns": 3, "noise": 2, "findsPercent": 100 },
     "searchFast": { "turns": 1, "noise": 8, "findsPercent": 50 },
+    "openPrize": { "turns": 1, "noise": 2 },
     "unlockDoor": { "turns": 1, "noise": 1 },
     "pickLock": { "turns": 3, "noise": 2 },
     "forceDoor": { "turns": 1, "noise": 20 },

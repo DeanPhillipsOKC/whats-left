@@ -91,7 +91,7 @@ fun FloorPlan(
     val sky = rememberGraphicsLayer().let { layer -> remember(layer) { Canvas(layer) } }
     Spacer(
         modifier.pointerInput(Unit) { detectTapGestures { at -> drawn[0]?.pickAt(at)?.let(picked) } }.graphicsLayer().semantics { contentDescription = when (plan.fate) {
-        Fate.INSIDE -> "Floor plan. You are in the $here."
+        Fate.INSIDE -> "Floor plan. You are in the $here." + plan.marks.joinToString("") { " ${it.name}: ${it.where}." }
         Fate.OUT -> "Floor plan. You got out."
         Fate.DEAD -> "Floor plan. You lie in the $here, in the dark."
     } }.drawWithCache {
@@ -229,6 +229,7 @@ private class Cast(
         (if (now < stage.crossing) layoutBefore else layout).run {
             names.forEach(::name)
             alarms.forEach(::alarm)
+            marks.forEach { mark(it, letterRadius) }
         }
         if (still) {
             layout.dead.forEach(::heading)
@@ -330,6 +331,17 @@ private class Cast(
         val corner = at - Offset(side, side) / 2f
         drawCircle(Look.lamp, side * 0.62f, at, 0.9f, Stroke(2 * dp))
         drawImage(image, dstOffset = IntOffset(corner.x.toInt(), corner.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), filterQuality = FilterQuality.High)
+    }
+
+    /** Yellow, because it is worth finding. A broken ring means that nobody has seen it yet. */
+    private fun mark(spot: MarkSpot, radius: Float) = with(scope) {
+        val side = radius * 1.7f
+        val corner = spot.at - Offset(side, side) / 2f
+        val alpha = if (spot.sure) 1f else 0.8f
+        drawCircle(Brush.radialGradient(listOf(Look.lamp.copy(alpha = 0.4f * alpha), Color.Transparent), spot.at, radius * 2), radius * 2, spot.at)
+        drawCircle(Look.night, radius * 1.05f, spot.at, alpha)
+        drawImage(album[spot.mark.picture], dstOffset = IntOffset(corner.x.toInt(), corner.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), alpha = alpha, filterQuality = FilterQuality.High)
+        drawCircle(Look.lamp, radius * 1.05f, spot.at, style = Stroke((if (chosen == spot.mark.pick) 3.5f else 2f) * dp, pathEffect = if (spot.sure) null else PathEffect.dashPathEffect(floatArrayOf(4 * dp, 4 * dp))))
     }
 
     private fun name(name: NameSpot) = with(scope) {

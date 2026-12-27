@@ -70,6 +70,7 @@ abstract class RaidTest {
                     Window(window, RoomId(4), null, broken = false, spot),
                 ),
                 frontDoor = frontDoor,
+                prize = Prize(RoomId(3), listOf(ItemStack(ItemTypeId("item.shotgun"), 1), ItemStack(ItemTypeId("item.shotgun_shells"), 4))),
             ),
             risky = false,
             room = RoomId(room),
@@ -81,7 +82,7 @@ abstract class RaidTest {
             lures = lures,
             status = RaidStatus.ACTIVE,
         ),
-        run = Run(seed = 1, behind = emptyList(), score = 0, ahead = ahead),
+        run = Run(seed = 1, behind = emptyList(), score = 0, prizes = 0, ahead = ahead),
     )
 
     protected fun GameState.after(action: GameAction, seed: Long = 1) =

@@ -29,6 +29,11 @@
       { "item": "item.kitchen_knife", "weight": 2 },
       { "item": "item.baseball_bat", "weight": 1 }
     ],
+    "prize": {
+      "name": "Safe",
+      "rooms": ["room.bedroom", "room.office"],
+      "holds": [{ "item": "item.pistol", "count": 1 }, { "item": "item.pistol_rounds", "count": 4 }, { "item": "item.jerky", "count": 2 }]
+    },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 30,
@@ -67,6 +72,11 @@
       { "item": "item.kitchen_knife", "weight": 2 },
       { "item": "item.baseball_bat", "weight": 1 }
     ],
+    "prize": {
+      "name": "Medicine cabinet",
+      "rooms": ["room.pharmacy_counter", "room.storeroom", "room.office"],
+      "holds": [{ "item": "item.first_aid_kit", "count": 1 }, { "item": "item.bandage", "count": 2 }, { "item": "item.antiseptic", "count": 1 }, { "item": "item.crackers", "count": 2 }]
+    },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 40,
@@ -106,6 +116,11 @@
       { "item": "item.hammer", "weight": 2 },
       { "item": "item.kitchen_knife", "weight": 1 }
     ],
+    "prize": {
+      "name": "Tool chest",
+      "rooms": ["room.workshop", "room.storeroom"],
+      "holds": [{ "item": "item.fire_axe", "count": 1 }, { "item": "item.work_gloves", "count": 1 }, { "item": "item.board_armor", "count": 1 }, { "item": "item.jerky", "count": 2 }]
+    },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 40,
@@ -143,6 +158,11 @@
       { "item": "item.kitchen_knife", "weight": 3 },
       { "item": "item.baseball_bat", "weight": 1 }
     ],
+    "prize": {
+      "name": "Pantry",
+      "rooms": ["room.storeroom", "room.kitchen"],
+      "holds": [{ "item": "item.canned_beans", "count": 3 }, { "item": "item.canned_peaches", "count": 1 }, { "item": "item.sports_drink", "count": 2 }]
+    },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 30,
@@ -184,6 +204,11 @@
       { "item": "item.kitchen_knife", "weight": 2 },
       { "item": "item.baseball_bat", "weight": 1 }
     ],
+    "prize": {
+      "name": "Drug cabinet",
+      "rooms": ["room.exam_room", "room.ward", "room.storeroom"],
+      "holds": [{ "item": "item.first_aid_kit", "count": 2 }, { "item": "item.painkillers", "count": 2 }, { "item": "item.crackers", "count": 2 }]
+    },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 40,
@@ -225,6 +250,11 @@
       { "item": "item.baseball_bat", "weight": 2 },
       { "item": "item.kitchen_knife", "weight": 1 }
     ],
+    "prize": {
+      "name": "Nurse’s locker",
+      "rooms": ["room.storeroom", "room.office", "room.classroom"],
+      "holds": [{ "item": "item.first_aid_kit", "count": 1 }, { "item": "item.bandage", "count": 3 }, { "item": "item.antiseptic", "count": 1 }, { "item": "item.crackers", "count": 2 }]
+    },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 40,
@@ -265,6 +295,11 @@
       { "item": "item.baseball_bat", "weight": 2 },
       { "item": "item.crowbar", "weight": 1 }
     ],
+    "prize": {
+      "name": "Gun locker",
+      "rooms": ["room.evidence_room", "room.squad_room"],
+      "holds": [{ "item": "item.shotgun", "count": 1 }, { "item": "item.shotgun_shells", "count": 4 }, { "item": "item.jerky", "count": 2 }]
+    },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 40,
@@ -304,6 +339,11 @@
       { "item": "item.kitchen_knife", "weight": 1 },
       { "item": "item.hammer", "weight": 1 }
     ],
+    "prize": {
+      "name": "Relief crate",
+      "rooms": ["room.chapel", "room.vestry", "room.storeroom"],
+      "holds": [{ "item": "item.canned_beans", "count": 2 }, { "item": "item.first_aid_kit", "count": 1 }, { "item": "item.leather_jacket", "count": 1 }]
+    },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 35,

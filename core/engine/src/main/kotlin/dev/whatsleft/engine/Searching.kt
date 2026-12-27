@@ -2,6 +2,7 @@ package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionRules
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.RunRules
 import dev.whatsleft.content.SearchCost
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyKind
@@ -36,27 +37,51 @@ internal fun Draft.search(action: GameAction.Search, content: GameContent, rando
     val waking = raid.sleepersHere()
     wakeSleepers { it in waking }
 
-    var pack = state.survivor.pack
     val hidden = mutableListOf<ItemStack>()
-    var floor = raid.room(here).floor
     for (stack in raid.room(here).loot) {
         val found = (1..stack.count).count { random.nextInt(100) < findsPercent }
-        val taken = found.coerceAtMost(content.slotsFree(state.survivor.copy(pack = pack)) / content.slotsFor(stack.item))
-        if (taken > 0) {
-            val takenStack = stack.copy(count = taken)
-            pack = pack.plusStack(takenStack)
-            record(GameEvent.ItemFound(here, takenStack))
-        }
-        if (found > taken) {
-            val leftStack = stack.copy(count = found - taken)
-            floor = floor.plusStack(leftStack)
-            record(GameEvent.ItemLeftBehind(here, leftStack))
-        }
+        if (found > 0) find(stack.copy(count = found), content)
         if (stack.count > found) hidden += stack.copy(count = stack.count - found)
     }
-    changeSurvivor { it.copy(pack = pack) }
-    changeRoom(here) { it.copy(search = searched, loot = hidden, floor = floor) }
+    changeRoom(here) { it.copy(search = searched, loot = hidden) }
     fillEmptyHands(content)
+}
+
+/** Puts it in the pack, and on the floor of this room as far as there is no space. */
+private fun Draft.find(stack: ItemStack, content: GameContent) {
+    val here = raid.room
+    val taken = stack.count.coerceAtMost(content.slotsFree(state.survivor) / content.slotsFor(stack.item))
+    if (taken > 0) {
+        val takenStack = stack.copy(count = taken)
+        changeSurvivor { it.copy(pack = it.pack.plusStack(takenStack)) }
+        record(GameEvent.ItemFound(here, takenStack))
+    }
+    if (stack.count > taken) {
+        val leftStack = stack.copy(count = stack.count - taken)
+        changeRoom(here) { it.copy(floor = it.floor.plusStack(leftStack)) }
+        record(GameEvent.ItemLeftBehind(here, leftStack))
+    }
+}
+
+internal fun prizeActions(state: GameState): List<GameAction> =
+    if (state.raid.building.prize.let { it.room == state.raid.room && !it.opened }) listOf(GameAction.OpenPrize) else emptyList()
+
+/** Everything in it is found for certain. It wakes whoever sleeps in the room, as a search does. */
+internal fun Draft.openPrize(content: GameContent) {
+    val prize = raid.building.prize
+    changeRaid { it.copy(building = it.building.copy(prize = prize.copy(holds = emptyList(), opened = true))) }
+    record(GameEvent.PrizeOpened(prize.room))
+    val waking = raid.sleepersHere()
+    wakeSleepers { it in waking }
+    prize.holds.forEach { find(it, content) }
+    fillEmptyHands(content)
+}
+
+/** What leaving now adds to the score. */
+internal fun Raid.worth(rules: RunRules): Int = when {
+    building.prize.opened -> if (risky) rules.risky.prizeCounts else 1
+    roomsSearched >= rules.roomsToCount -> 1
+    else -> 0
 }
 
 internal fun ActionRules.of(care: SearchCare): SearchCost = when (care) {

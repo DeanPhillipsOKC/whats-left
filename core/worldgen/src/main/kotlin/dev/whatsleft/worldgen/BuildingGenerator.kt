@@ -14,6 +14,7 @@ import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.Prize
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.Room
@@ -59,7 +60,24 @@ class BuildingGenerator(private val content: GameContent) {
             },
             passages = passages,
             frontDoor = PassageId(0),
+            prize = Prize(farthest(types.indices.filter { types[it].id in building.prize.rooms && it != ENTRY }, passages, random.loot), building.prize.holds.map { ItemStack(it.item, it.count) }),
         )
+    }
+
+    /** The one of these [rooms] with the most doors between it and the way in, whether or not they are locked. */
+    private fun farthest(rooms: List<Int>, passages: List<Passage>, random: RandomStream): RoomId {
+        val doors = passages.filterIsInstance<Door>().mapNotNull { door -> door.to?.let { door.from.value to it.value } }
+        val away = mutableMapOf(ENTRY to 0)
+        val next = ArrayDeque(listOf(ENTRY))
+        while (next.isNotEmpty()) {
+            val room = next.removeFirst()
+            for (other in doors.neighborsOf(room)) if (other !in away) {
+                away[other] = away.getValue(room) + 1
+                next += other
+            }
+        }
+        val most = rooms.maxOf(away::getValue)
+        return RoomId(random.pick(rooms.filter { away[it] == most }))
     }
 
     /** The entry comes first. */

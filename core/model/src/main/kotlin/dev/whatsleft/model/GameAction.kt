@@ -14,6 +14,11 @@ sealed interface GameAction {
     @SerialName("search")
     data class Search(val care: SearchCare) : GameAction
 
+    /** Takes everything out of the prize of this building. */
+    @Serializable
+    @SerialName("open_prize")
+    data object OpenPrize : GameAction
+
     @Serializable
     @SerialName("unlock_door")
     data class UnlockDoor(val door: PassageId) : GameAction

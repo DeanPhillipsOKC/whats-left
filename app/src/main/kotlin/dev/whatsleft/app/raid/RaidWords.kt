@@ -96,8 +96,8 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
 
     val lines = step.events.mapNotNull { event ->
         when (event) {
-            is GameEvent.RoomSearched -> listOfNotNull(
-                if (found.isEmpty() && left.isEmpty()) "You find nothing." else null,
+            is GameEvent.RoomSearched, is GameEvent.PrizeOpened -> listOfNotNull(
+                if (event is GameEvent.PrizeOpened) "${content.buildings.getValue(after.building.type).prize.name}: open." else if (found.isEmpty() && left.isEmpty()) "You find nothing." else null,
                 if (found.isEmpty()) null else "You find ${found.joinToString()}.",
                 if (left.isEmpty()) null else "No room in the pack for ${left.joinToString()}.",
             ).joinToString(" ")

@@ -13,6 +13,7 @@ import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Survivor
+import kotlin.math.hypot
 
 /**
  * What a player could know: the rooms seen so far, with their doors and windows and the dead in them.
@@ -49,6 +50,24 @@ class View(private val state: GameState, private val engine: Engine) {
     /** Every door and window of the rooms seen so far. */
     val passages: List<Passage> =
         state.raid.building.passages.filter { it.from in seenRooms || it.to in seenRooms }.sortedBy { it.id.value }
+
+    /** How many rooms have been searched, well or badly. */
+    val roomsSearched: Int = seenRooms.values.count { it.search != SearchState.UNTOUCHED }
+
+    val hasPrize: Boolean = state.raid.building.prize.opened
+
+    /** The room with the prize, once it has been seen. */
+    val prizeRoom: RoomId? = state.raid.building.prize.room.takeIf { it in seenRooms }
+
+    /** How far this door or window is from where the prize is said to be, in squares. */
+    fun awayFromPrize(passage: Passage): Double {
+        val areas = state.raid.building.rooms.map { it.area }
+        val rough = engine.roughSpot(state.raid.building)
+        return hypot(
+            passage.spot.x + 0.5 - (rough.column + 0.5) * areas.maxOf { it.x + it.width } / 3,
+            passage.spot.y + 0.5 - (rough.row + 0.5) * areas.maxOf { it.y + it.height } / 3,
+        )
+    }
 
     fun isSeen(room: RoomId): Boolean = room in seenRooms
 

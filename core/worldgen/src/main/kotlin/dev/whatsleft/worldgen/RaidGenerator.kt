@@ -34,7 +34,7 @@ class RaidGenerator(private val content: GameContent) : NextBuildings {
     fun start(seed: Long, type: BuildingTypeId): Snapshot = start(seed, type, RandomStreams.fromSeed(seed))
 
     private fun start(seed: Long, type: BuildingTypeId, random: RandomStreams): Snapshot {
-        val run = Run(seed, behind = emptyList(), score = 0, ahead = emptyList())
+        val run = Run(seed, behind = emptyList(), score = 0, prizes = 0, ahead = emptyList())
         val rules = content.rules.survivor
         val state = GameState(
             turn = 0,

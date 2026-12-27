@@ -73,7 +73,15 @@ data class BuildingType(
     val chances: BuildingChances,
     /** One of these melee weapons is in the entry, or in a room with an open door to it. */
     val earlyWeapon: List<LootChance>,
+    val prize: PrizeType,
 )
+
+/** What a building is worth going into. It is in one of these [rooms], as far from the way in as any of them can be. */
+@Serializable
+data class PrizeType(val name: String, val rooms: List<RoomTypeId>, val holds: List<PrizePart>)
+
+@Serializable
+data class PrizePart(val item: ItemTypeId, val count: Int)
 
 /** Where one type of room goes in a building. */
 @Serializable

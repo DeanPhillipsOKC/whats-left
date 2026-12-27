@@ -40,6 +40,7 @@ class SavedGameTest {
                 Window(PassageId(4), RoomId(2), null, broken = false, spots[4]),
             ),
             frontDoor = PassageId(0),
+            prize = Prize(RoomId(2), listOf(ItemStack(bandage, 2))),
         ),
         risky = true,
         room = RoomId(1),
@@ -61,12 +62,13 @@ class SavedGameTest {
             pack = listOf(ItemStack(bandage, 2), ItemStack(knife, 1), ItemStack(gloves, 1)), inHand = knife, worn = setOf(gloves),
         ),
         raid = raid,
-        run = Run(seed = 7, behind = listOf(BuildingTypeId("building.pharmacy")), score = 1, ahead = listOf(raid.copy(noise = 0))),
+        run = Run(seed = 7, behind = listOf(BuildingTypeId("building.pharmacy")), score = 1, prizes = 1, ahead = listOf(raid.copy(noise = 0))),
     )
 
     private val actions = listOf(
         GameAction.Move(PassageId(1), Pace.SNEAK),
         GameAction.Search(SearchCare.CAREFUL),
+        GameAction.OpenPrize,
         GameAction.UnlockDoor(PassageId(2)),
         GameAction.ForceDoor(PassageId(2)),
         GameAction.BreakWindow(PassageId(4)),
@@ -93,6 +95,7 @@ class SavedGameTest {
         GameEvent.SurvivorMoved(RoomId(0), RoomId(1), PassageId(1)),
         GameEvent.RoomSeen(RoomId(1)),
         GameEvent.RoomSearched(RoomId(1), SearchCare.FAST),
+        GameEvent.PrizeOpened(RoomId(2)),
         GameEvent.ItemFound(RoomId(1), ItemStack(bandage, 1)),
         GameEvent.ItemLeftBehind(RoomId(1), ItemStack(bandage, 1)),
         GameEvent.ItemDropped(RoomId(1), bandage),

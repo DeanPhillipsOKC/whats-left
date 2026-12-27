@@ -194,7 +194,7 @@ private fun ColumnScope.Quiet(game: RaidGame, option: Int, ready: Boolean, onGoI
         lesson != null -> lesson.name to ""
         place != null -> place.building to if (place.risky) "Risky" else ""
         game.summary != null -> "The end" to ""
-        else -> view.building to "Building ${view.place}"
+        else -> view.building to (view.prize?.let { "${it.title}: ${it.detail}" } ?: "")
     }
     Head(name, line, warning = place?.risky == true)
     if (game.opening != null) Middle {} else Spacer(Modifier.height(BREAK))

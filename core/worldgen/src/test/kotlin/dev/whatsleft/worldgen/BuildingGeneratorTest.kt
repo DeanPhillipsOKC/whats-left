@@ -89,6 +89,18 @@ class BuildingGeneratorTest {
     }
 
     @Test
+    fun `the prize is in the farthest room it can be in`() = forEveryBuilding { building, name ->
+        val type = content.buildings.getValue(building.type).prize
+        val away = mutableMapOf(building.entry() to 0)
+        val doors = building.insideDoors().flatMap { listOf(it.from to it.to!!, it.to!! to it.from) }
+        while (away.size < building.rooms.size) away += doors.filter { it.first in away && it.second !in away }.map { it.second to away.getValue(it.first) + 1 }
+        val rooms = building.rooms.filter { it.type in type.rooms && it.id != building.entry() }.map { it.id }
+        assertTrue(building.prize.room in rooms && away.getValue(building.prize.room) == rooms.maxOf(away::getValue), name)
+        assertEquals(type.holds.map { it.item to it.count }, building.prize.holds.map { it.item to it.count })
+        assertEquals(false, building.prize.opened)
+    }
+
+    @Test
     fun `rooms and loot follow the content`() = forEveryBuilding { building, name ->
         val type = content.buildings.getValue(building.type)
         assertEquals(type.entry, building.rooms.first { it.id == building.entry() }.type, name)

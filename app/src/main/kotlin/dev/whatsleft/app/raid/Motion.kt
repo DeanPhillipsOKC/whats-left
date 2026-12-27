@@ -234,7 +234,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
 
     /** Nobody turns their back on the dead. So with them in the room, a search happens on the spot. */
     private var alone = before.raid.enemies.none { it.room == before.raid.room }
-    private val finds = ArrayDeque(if (action is GameAction.Search) events.filterIsInstance<GameEvent.ItemFound>() else emptyList())
+    private val finds = ArrayDeque(if (action is GameAction.Search || action is GameAction.OpenPrize) events.filterIsInstance<GameEvent.ItemFound>() else emptyList())
 
     /** The turn that is passing. */
     private var turn: Int? = null
@@ -323,7 +323,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
 
     /** Anything that takes a while in one place, and has its result at the end. */
     private val working = when (action) {
-        is GameAction.Search, is GameAction.Craft, is GameAction.TakeDownBoards, is GameAction.UseItem,
+        is GameAction.Search, is GameAction.OpenPrize, is GameAction.Craft, is GameAction.TakeDownBoards, is GameAction.UseItem,
         is GameAction.HoldItem, is GameAction.WearItem, is GameAction.TakeOffItem, is GameAction.TakeItem,
         -> true
         else -> false
@@ -457,7 +457,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
 
     /** The floor plan looks different after it. */
     private fun GameEvent.redraws() = when (this) {
-        is GameEvent.RoomSearched, is GameEvent.DoorChanged, is GameEvent.WindowBroken, is GameEvent.Crafted, is GameEvent.BoardsTakenDown -> true
+        is GameEvent.RoomSearched, is GameEvent.PrizeOpened, is GameEvent.DoorChanged, is GameEvent.WindowBroken, is GameEvent.Crafted, is GameEvent.BoardsTakenDown -> true
         is GameEvent.BoardsStruck -> left == 0
         else -> false
     }

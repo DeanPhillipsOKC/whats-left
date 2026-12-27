@@ -65,7 +65,7 @@ internal fun Between(next: NextView, chosen: Int, onPick: (Int) -> Unit) = Night
         Words("You got out.", Modifier.alignByBaseline(), size = 26, bold = true, color = Look.paper)
         Words("Score ${next.score}", Modifier.alignByBaseline(), size = 20, bold = true, color = Look.lamp)
     }
-    Words("${if (next.counted) "That one counts." else "Too little searched to count."} Where to next?", size = 17, color = DIM)
+    Words("${if (next.worth > 1) "That one counts double." else if (next.worth == 1) "That one counts." else "That one doesn’t count."}", size = 17, color = DIM)
     next.places.forEachIndexed { index, place -> PlaceCard(place, index == chosen, Modifier.weight(1f)) { onPick(index) } }
 }
 
@@ -78,7 +78,10 @@ private fun PlaceCard(place: NextPlace, picked: Boolean, modifier: Modifier, onP
                 .padding(start = 16.dp, end = 16.dp, top = 30.dp, bottom = 11.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
-            Words(place.building, Modifier.weight(1f), size = 23, bold = true, color = Look.paper, lines = 1, least = 14)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Words(place.building, size = 23, bold = true, color = Look.paper, lines = 1, least = 14)
+                Words(if (place.risky) "${place.prize}, counts double" else place.prize, size = 16, color = Look.lamp, lines = 1, least = 11)
+            }
             Fact(R.drawable.icon_dead, if (place.dead.first == place.dead.last) "${place.dead.first}" else "${place.dead.first}–${place.dead.last}")
             Fact(R.drawable.icon_loot, if (place.risky) "more" else "usual")
         }
@@ -112,7 +115,7 @@ internal fun RunOver(summary: RunSummary) = Night {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Words("${summary.score}", size = 88, bold = true, color = Look.lamp, lines = 1)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Words(if (summary.score == 1) "building searched" else "buildings searched", size = 19, color = Look.paper)
+            Words(if (summary.score == 1) "point" else "points", size = 19, color = Look.paper)
             if (summary.best.isNotEmpty()) Words(summary.best, size = 17, color = DIM)
         }
     }

@@ -42,16 +42,18 @@ class PlanLayoutTest {
             val packed = plan.isPacked()
             val people = layout.dead.map { it.at to it.radius } + layout.survivor
             val letters = layout.letters.map { it.at to layout.letterRadius }
+            val marks = layout.marks.map { it.at to layout.letterRadius }
             val numbers = layout.dead.map { it.number to layout.numberRadius }
             buildList {
-                if (layout.dead.size != plan.enemies.size) add("something is missing")
-                for ((what, circles) in listOf("people and letters" to people + letters, "badges" to letters + numbers)) {
+                if (layout.dead.size != plan.enemies.size || layout.marks.size != plan.marks.size) add("something is missing")
+                for (mark in layout.marks) if (plan.rooms.any { room -> room.area != mark.mark.room && layout.screen(room.area).contains(mark.at) }) add("${mark.mark.name} is in the wrong room")
+                for ((what, circles) in listOf("people, letters and marks" to people + letters + marks, "badges" to letters + marks + numbers)) {
                     for ((index, one) in circles.withIndex()) for (other in circles.drop(index + 1)) {
                         if (!packed && (one.first - other.first).getDistance() < one.second + other.second - 0.01f) add("two $what overlap")
                     }
                 }
                 for ((index, one) in layout.names.withIndex()) {
-                    if ((people + letters).any { distance(it.first, one.area) < it.second }) add("a circle covers ${one.text}")
+                    if ((people + letters + marks).any { distance(it.first, one.area) < it.second }) add("a circle covers ${one.text}")
                     if (layout.names.drop(index + 1).any { it.area.overlaps(one.area) }) add("two names overlap")
                     if (!layout.screen(one.room.area).run { contains(one.area.topLeft) && contains(one.area.bottomRight) }) add("${one.text} leaves its room")
                 }
@@ -141,7 +143,7 @@ class PlanLayoutTest {
     /** Five circles or more in a room of the smallest size cannot always lie side by side, and neither can ten in the next size. */
     private fun PlanView.isPacked(): Boolean {
         val here = rooms.first { it.here }.area
-        val circles = 1 + enemies.count { it.room == here } + ways.count { it.label != null }
+        val circles = 1 + enemies.count { it.room == here } + ways.count { it.label != null } + marks.count { it.room == here }
         return circles >= mapOf(4 to 5, 6 to 10).getOrDefault(here.width * here.height, Int.MAX_VALUE)
     }
 

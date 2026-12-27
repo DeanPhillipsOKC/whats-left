@@ -1,12 +1,15 @@
 package dev.whatsleft.app.raid
 
+import androidx.compose.ui.geometry.Offset
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.ItemType
 import dev.whatsleft.content.Product
 import dev.whatsleft.content.Span
+import dev.whatsleft.app.R
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.RoughSpot
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.Area
@@ -67,6 +70,8 @@ data class RaidView(
     val packItems: List<Subject>,
     /** What lies on the floor of this room, to take. */
     val floorItems: List<Subject>,
+    /** What this building is known for, until it is opened. */
+    val prize: Subject?,
     /** Only between two buildings. */
     val next: NextView?,
     val status: RaidStatus,
@@ -79,9 +84,17 @@ data class RaidView(
     val chips: List<Subject> get() {
         val (near, far) = subjects.filter { it.foe != null }.partition { it.foe!!.near }
         val room = subjects.filter { it.pick == Pick.Here }
-        return if (fighting) near + ways + far else room + near + ways + far
+        val prize = subjects.filter { it.pick == Pick.Prize }
+        return if (fighting) near + ways + far else prize + room + near + ways + far
     }
 }
+
+/** The front door is at the bottom of the map. */
+internal val RoughSpot.words: String
+    get() {
+        val row = listOf("at the back", "in the middle", "near the front")[row]
+        return row + listOf(", on the left", "", ", on the right")[column]
+    }
 
 /** Whoever does not hit next is less urgent than anybody who does. */
 private const val LATER = 100
@@ -97,8 +110,8 @@ private const val NOT_IN_A_FIGHT = "Not in a fight: one of the dead is in your w
 
 /** Out of one building: how it went, and what comes next. */
 data class NextView(
-    /** Whether the building just left was searched well enough. */
-    val counted: Boolean,
+    /** What the building just left added to the score. */
+    val worth: Int,
     val score: Int,
     val meal: String,
     /** Going on means losing health, or worse. */
@@ -112,7 +125,7 @@ data class NextView(
 data class Lesson(val name: String, val detail: String, val picture: Int, val choice: Choice)
 
 /** One building to go to next, with what is known about it from outside. */
-data class NextPlace(val type: BuildingTypeId, val building: String, val dead: IntRange, val detail: String, val risky: Boolean, val choice: Choice)
+data class NextPlace(val type: BuildingTypeId, val building: String, val dead: IntRange, val detail: String, val risky: Boolean, val prize: String, val choice: Choice)
 
 /** [raised] while something worn adds to it. */
 data class StatView(val name: String, val value: Int, val raised: Boolean)
@@ -138,7 +151,11 @@ data class PlanView(
     val fate: Fate = Fate.INSIDE,
     /** What the survivor has on. */
     val outfit: Outfit = Outfit.COAT,
+    val marks: List<PlanMark> = emptyList(),
 )
+
+/** Something in this building that can be used. In a [room] that has been seen, or else about at [near], in squares, with [where] in words. */
+data class PlanMark(val pick: Pick, val name: String, val picture: Int, val room: Area?, val near: Offset, val where: String)
 
 /** Where the survivor is. Once out they are not drawn, and once dead they lie in the dark. */
 enum class Fate { INSIDE, OUT, DEAD }
@@ -304,6 +321,7 @@ private class RaidViewBuilder(
             )
         },
         floorItems = if (raid.status == RaidStatus.ACTIVE) floorItems() else emptyList(),
+        prize = if (raid.status == RaidStatus.ACTIVE && !raid.building.prize.opened) prize() else null,
         next = if (state.isBetweenBuildings) next() else null,
         status = raid.status,
         unsearched = !fighting && rooms.getValue(raid.room).search == SearchState.UNTOUCHED,
@@ -314,7 +332,7 @@ private class RaidViewBuilder(
         val meal = engine.meal(state)
         val run = rules.run
         return NextView(
-            counted = raid.roomsSearched >= run.roomsToCount,
+            worth = engine.worth(state),
             score = state.run.score,
             meal = when {
                 meal != null -> "Eat ${content.items.getValue(meal).name.lowercase()}: ${givesBack(engine.mealHealth(state), run.mealStamina)}"
@@ -332,8 +350,8 @@ private class RaidViewBuilder(
                 val dead = type.threats.min + more..type.threats.max + more
                 NextPlace(
                     type.id, type.name, dead,
-                    "${dead.first} to ${dead.last} dead, ${if (ahead.risky) "more" else "the usual"} to find",
-                    ahead.risky,
+                    "${type.prize.name}, ${dead.first} to ${dead.last} dead, ${if (ahead.risky) "more to find, and with the prize it counts double" else "the usual to find"}",
+                    ahead.risky, type.prize.name,
                     choices.first { it.action == GameAction.GoOn(ahead.building.id) },
                 )
             },
@@ -444,6 +462,7 @@ private class RaidViewBuilder(
                 RaidStatus.DIED -> Fate.DEAD
             },
             outfit = state.survivor.worn.firstNotNullOfOrNull { OUTFITS[it.value] } ?: Outfit.COAT,
+            marks = marks(areas.maxOf { it.x + it.width }, areas.maxOf { it.y + it.height }),
             weak = state.survivor.health <= LOW,
             dread = when {
                 raid.noise >= rules.noise.swarm.at -> Dread.SWARM
@@ -459,6 +478,7 @@ private class RaidViewBuilder(
             val inHere = choices.filter { it.action is GameAction.Search || (it.action is GameAction.Craft && it.action.door == null) }
             // During a fight only what can be done is worth the space.
             if (!fighting) add(room(inHere))
+            if (!fighting && !raid.building.prize.opened && raid.building.prize.room == raid.room) add(prize())
         }
     }
 
@@ -547,6 +567,26 @@ private class RaidViewBuilder(
         return Subject(null, nameOf(raid.room), detail, urgent = false, choices = inHere, pick = Pick.Here, offer = offers.here(nameOf(raid.room), detail))
     }
 
+    private val prizeType = content.buildings.getValue(raid.building.type).prize
+
+    private fun prize() = Subject(
+        null, prizeType.name, prizeWhere(), urgent = false, choices.filter { it.action == GameAction.OpenPrize },
+        pick = Pick.Prize, offer = offers.prize(prizeType.name, prizeWhere().replaceFirstChar { it.uppercase() }),
+    )
+
+    private fun prizeWhere(): String {
+        val room = raid.building.prize.room
+        return if (room in seen) "in the ${nameOf(room).lowercase()}" else engine.roughSpot(raid.building).words
+    }
+
+    private fun marks(width: Int, height: Int): List<PlanMark> {
+        val prize = raid.building.prize
+        if (prize.opened) return emptyList()
+        val rough = engine.roughSpot(raid.building)
+        val near = Offset((rough.column + 0.5f) * width / 3, (rough.row + 0.5f) * height / 3)
+        return listOf(PlanMark(Pick.Prize, prizeType.name, R.drawable.icon_loot, rooms.getValue(prize.room).area.takeIf { prize.room in seen }, near, prizeWhere()))
+    }
+
     private fun wayOut(way: Passage): Subject {
         val beyond = if (way.from == raid.room) way.to else way.from
         val to = when (beyond) {
@@ -616,7 +656,7 @@ private class RaidViewBuilder(
         }
         // What the player would regret not knowing.
         is GameAction.Leave -> listOfNotNull(
-            if (raid.roomsSearched < rules.run.roomsToCount) "won't count" else null,
+            if (engine.worth(state) == 0) "won't count" else null,
             if (engine.meal(state) == null) "no food" else null,
         ).joinToString(" · ").ifEmpty { null }
         is GameAction.TakeDownBoards -> {
@@ -651,6 +691,7 @@ private val GameAction.title: String
     get() = when (this) {
         is GameAction.Move -> if (pace == Pace.SNEAK) "Sneak" else "Walk"
         is GameAction.Search -> if (care == SearchCare.CAREFUL) "Search carefully" else "Search fast"
+        is GameAction.OpenPrize -> "Open it"
         is GameAction.UnlockDoor -> "Unlock"
         is GameAction.ForceDoor -> "Force it"
         is GameAction.BreakWindow -> "Break it"

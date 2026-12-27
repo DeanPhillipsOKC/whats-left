@@ -269,6 +269,19 @@ internal fun validateBuildings(
                 }
             }
             if (building.earlyWeapon.isEmpty()) problem("earlyWeapon", "is empty")
+            at("prize") {
+                val prize = building.prize
+                name(prize.name)
+                prize.rooms.forEachIndexed { index, id -> room("rooms[$index]", id) }
+                if (prize.rooms.none { it in building.always } || building.entry in prize.rooms) problem("rooms", "needs one that every ${building.name} has, and never the entry")
+                if (prize.holds.isEmpty()) problem("holds", "is empty")
+                at("holds") {
+                    each(prize.holds) { part ->
+                        if (items.none { it.id == part.item }) problem("item", "no item has the id \"${part.item.value}\"")
+                        range("count", part.count, 1..20)
+                    }
+                }
+            }
             at("always") { building.always.forEachIndexed { index, id -> room("[$index]", id) } }
             at("sometimes") {
                 each(building.sometimes) {
@@ -437,6 +450,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         at("risky") {
             range("moreDead", run.risky.moreDead, 1..10)
             range("moreFinds", run.risky.moreFinds, 1..5)
+            range("prizeCounts", run.risky.prizeCounts, 1..10)
         }
         range("mealHealth", run.mealHealth, 0..rules.survivor.health.coerceIn(1, 100))
         range("mealStamina", run.mealStamina, 0..staminaMax)
@@ -494,6 +508,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         cost("walk", actions.walk)
         search("searchCarefully", actions.searchCarefully)
         search("searchFast", actions.searchFast)
+        cost("openPrize", actions.openPrize)
         cost("unlockDoor", actions.unlockDoor)
         cost("pickLock", actions.pickLock)
         cost("forceDoor", actions.forceDoor)

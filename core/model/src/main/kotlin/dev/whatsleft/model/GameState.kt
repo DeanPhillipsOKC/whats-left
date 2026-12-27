@@ -27,8 +27,10 @@ data class Run(
     val seed: Long,
     /** The kinds of building already left for the next one, in order. */
     val behind: List<BuildingTypeId>,
-    /** The buildings that were searched well enough to count, up to the last one left. This is the score. */
+    /** What the buildings left so far were worth. */
     val score: Int,
+    /** How many prizes the survivor got out with. Each teaches something. */
+    val prizes: Int,
     /** Where the survivor can go after this one. Each is ready to start, and only one is ever entered. */
     val ahead: List<Raid>,
 )
@@ -131,7 +133,12 @@ data class Building(
     val passages: List<Passage>,
     /** The way in. A raid starts in the room behind it. */
     val frontDoor: PassageId,
+    val prize: Prize,
 )
+
+/** The one thing a building is known for, far from the way in. [holds] is everything in it until it is [opened]. */
+@Serializable
+data class Prize(val room: RoomId, val holds: List<ItemStack>, val opened: Boolean = false)
 
 /** A rectangle of map squares. [x] grows to the right and [y] grows downwards. */
 @Serializable

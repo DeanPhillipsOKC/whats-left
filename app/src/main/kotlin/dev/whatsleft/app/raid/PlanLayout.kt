@@ -21,6 +21,9 @@ internal fun interface Measure {
 /** The letter of a way. */
 internal data class LetterSpot(val label: String, val at: Offset, val way: PassageId)
 
+/** Something to use. It is [sure] once its room has been seen, and somewhere around there before that. */
+internal data class MarkSpot(val mark: PlanMark, val at: Offset, val sure: Boolean)
+
 /** [number] is the middle of its number. */
 internal data class DeadSpot(val enemy: PlanEnemy, val at: Offset, val radius: Float, val number: Offset = at)
 
@@ -64,6 +67,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
     val here: Area = plan.rooms.first { it.here }.area
 
     val letters: List<LetterSpot> = placeLetters()
+    val marks: List<MarkSpot> = placeMarks()
     val alarms: List<AlarmSpot> = plan.alarms.map(::placeAlarm)
     var survivor: Pair<Offset, Float> = Offset.Zero to 0f
         private set
@@ -88,6 +92,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
     fun pickAt(at: Offset): Pick? {
         val near = dead.map { Pick.Dead(it.enemy.id) to (it.at - at).getDistance() } +
             letters.map { Pick.Way(it.way) to (it.at - at).getDistance() } +
+            marks.map { it.mark.pick to (it.at - at).getDistance() } +
             plan.ways.filter { it.label != null }.map { Pick.Way(it.id) to (middle(it.spot) - at).getDistance() }
         near.minByOrNull { it.second }?.takeIf { it.second < NEAR * dp }?.let { return it.first }
         if (screen(here).contains(at)) return Pick.Here
@@ -111,14 +116,14 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
     /** Beside the figure, to the upper right if possible. Never on a letter or on another number, and on somebody only if there is no other way. */
     private fun placeNumber(of: DeadSpot, placed: List<Offset>): Offset {
         val figures = dead.filter { it.enemy != of.enemy }.map { it.at to it.radius } + (if (of.enemy.room == here) listOf(survivor) else emptyList())
-        val spots = listOf(0.75f, 0.95f, 1.2f, 1.6f, 2.1f).flatMap { far ->
+        val spots = listOf(0.75f, 0.95f, 1.2f, 1.6f, 2.1f, 2.7f, 3.4f).flatMap { far ->
             listOf(-45, -90, -135, 0, 180, 45, 135, 90, -20, -70, -110, -160).map { degrees ->
                 val angle = degrees * PI / 180
                 of.at + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * (of.radius + numberRadius * far)
             }
         }
         return spots.withIndex().minBy { (index, at) ->
-            val badges = placed.count { (it - at).getDistance() < 2 * numberRadius + dp } + letters.count { (it.at - at).getDistance() < letterRadius + numberRadius + dp }
+            val badges = placed.count { (it - at).getDistance() < 2 * numberRadius + dp } + (letters.map { it.at } + marks.map { it.at }).count { (it - at).getDistance() < letterRadius + numberRadius + dp }
             val covered = figures.sumOf { (spot, radius) -> ((radius + numberRadius * 0.7f - (spot - at).getDistance()) / dp).coerceAtLeast(0f).toDouble() }
             val named = names.count { (at - at.within(it.area)).getDistance() < numberRadius }
             badges * 10_000.0 + (if (building.inflate(edge).contains(at)) 0 else 5_000) + covered * 40 + named * 60 + index
@@ -166,6 +171,29 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
                 .firstOrNull(::isFree)
             // With doors on every side of a small room, it goes as near to its own as it can.
             placed += LetterSpot(label, free ?: spotsIn(here).filter(::isFree).minByOrNull { (it - door).getDistanceSquared() } ?: door, way.id)
+        }
+        return placed
+    }
+
+    /** In a corner of its room, away from the doors. Nobody has seen the others, so they are in the dark near where they should be. */
+    private fun placeMarks(): List<MarkSpot> {
+        val placed = mutableListOf<MarkSpot>()
+        for (mark in plan.marks) {
+            val spots = if (mark.room != null) {
+                val inside = screen(mark.room).deflate(letterRadius + RoomArt.THICK * square + 2 * dp)
+                spotsIn(inside).ifEmpty { listOf(inside.center) }
+            } else {
+                (0..<plan.height).flatMap { y -> (0..<plan.width).map { x -> Offset(x + 0.5f, y + 0.5f) } }.filter { at -> plan.rooms.none { it.area.holds(at) } }.map { corner + it * square }
+            }
+            val taken = letters.map { it.at } + placed.map { it.at }
+            val free = spots.filter { at -> taken.none { (it - at).getDistance() < 2 * letterRadius + dp } }.ifEmpty { spots }
+            val at = if (mark.room == null) {
+                free.minByOrNull { (it - corner - mark.near * square).getDistanceSquared() } ?: continue
+            } else {
+                val doors = plan.ways.map { middle(it.spot) }
+                free.maxBy { at -> doors.minOf { (it - at).getDistance() }.coerceAtMost(2.5f * square) - (at - screen(mark.room).center).getDistance() * -0.6f }
+            }
+            placed += MarkSpot(mark, at, sure = mark.room != null)
         }
         return placed
     }
@@ -222,7 +250,8 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
                 }.toList()
             }
         val things = furniture.getValue(room.area)
-        val (clear, over) = spots.partition { spot -> things.none(spot.area::overlaps) }
+        val mine = marks.filter { it.mark.room == room.area }.map { it.at }
+        val (clear, over) = spots.filter { spot -> mine.none { (it - it.within(spot.area)).getDistance() < letterRadius + dp } }.partition { spot -> things.none(spot.area::overlaps) }
         return clear.take(40) + over.take(12)
     }
 
@@ -232,7 +261,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
         val space = 2 * radius + dp
         val floor = inside.deflate(radius)
         if (floor.width < 0 || floor.height < 0) return null
-        val letters = if (room.here) letters.map { it.at } else emptyList()
+        val letters = (if (room.here) letters.map { it.at } else emptyList()) + marks.filter { it.mark.room == room.area }.map { it.at }
         val free = inside.width * inside.height - (name?.run { width * height } ?: 0f) - letters.size * PI * letterRadius * letterRadius
         if (free < count * space * space * 0.7) return null
 

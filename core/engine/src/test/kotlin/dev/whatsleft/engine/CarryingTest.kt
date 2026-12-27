@@ -72,7 +72,7 @@ class CarryingTest : RaidTest() {
 
     /** Everything carried, hidden and lying about, in every room. */
     private fun GameState.everything(): Map<ItemTypeId, Int> =
-        (survivor.pack + raid.building.rooms.flatMap { it.loot + it.floor }).groupBy { it.item }.mapValues { (_, all) -> all.sumOf { it.count } }
+        (survivor.pack + raid.building.rooms.flatMap { it.loot + it.floor } + raid.building.prize.holds).groupBy { it.item }.mapValues { (_, all) -> all.sumOf { it.count } }
 
     @Test
     fun `an item is never lost or in two places`() {

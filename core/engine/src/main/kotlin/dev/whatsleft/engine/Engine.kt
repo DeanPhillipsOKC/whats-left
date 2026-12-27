@@ -29,6 +29,7 @@ import dev.whatsleft.engine.movement.takeDownBoards
 import dev.whatsleft.engine.movement.unlockDoor
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.Building
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
@@ -45,6 +46,9 @@ import dev.whatsleft.model.Stats
 /** What one action led to. [events] are in the order they happened. */
 data class Step(val state: GameState, val events: List<GameEvent>)
 
+/** One ninth of a building seen from above: [column] from left to right and [row] from the back to the front, both from 0 to 2. */
+data class RoughSpot(val column: Int, val row: Int)
+
 /** The rules of the game, using the numbers in [content]. It holds no state of its own. [buildings] makes what comes next. */
 class Engine(private val content: GameContent, private val buildings: NextBuildings) {
     /** Everything the survivor can do now. Between buildings, that is choosing the next one. Empty once the run is over. */
@@ -52,7 +56,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         state.isBetweenBuildings -> runActions(state, content)
         state.isOver -> emptyList()
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
-        else -> movementActions(state, content) + searchActions(state) + combatActions(state, content) +
+        else -> movementActions(state, content) + searchActions(state) + prizeActions(state) + combatActions(state, content) +
             itemActions(state, content) + holdActions(state, content) + wearActions(state, content) +
             carryActions(state, content) + craftActions(state, content)
     }
@@ -116,6 +120,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
                 val quicker = if (action.care == SearchCare.CAREFUL) content.skill(survivor) { quickerSearch } else 0
                 costs.of(action.care).let { ActionCost((it.turns - quicker).coerceAtLeast(1), it.noise) }
             }
+            is GameAction.OpenPrize -> costs.openPrize
             is GameAction.UnlockDoor -> if (hasKey(state, action.door)) costs.unlockDoor else costs.pickLock
             is GameAction.ForceDoor -> costs.forceDoor
             is GameAction.BreakWindow -> costs.breakWindow
@@ -172,6 +177,17 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** What each of this [kind] starts with. */
     fun healthOf(kind: EnemyKind): Int = content.rules.enemies.of(kind).health
 
+    /** What leaving this building now would add to the score. */
+    fun worth(state: GameState): Int = state.raid.worth(content.rules.run)
+
+    /** Where in the building the prize is, as far as it can be known from outside. */
+    fun roughSpot(building: Building): RoughSpot {
+        val area = building.rooms.first { it.id == building.prize.room }.area
+        fun third(middle: Float, whole: Int) = (middle * 3 / whole).toInt().coerceIn(0, 2)
+        val areas = building.rooms.map { it.area }
+        return RoughSpot(third(area.x + area.width / 2f, areas.maxOf { it.x + it.width }), third(area.y + area.height / 2f, areas.maxOf { it.y + it.height }))
+    }
+
     /** How many sleepers any search of this room would wake. */
     fun wokenBySearch(state: GameState): Int = state.raid.sleepersHere().size
 
@@ -205,6 +221,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
                 if (chance != null) sneakUp(chance, content, random.combat)
             }
             is GameAction.Search -> search(action, content, random.loot)
+            is GameAction.OpenPrize -> openPrize(content)
             is GameAction.UnlockDoor -> unlockDoor(action)
             is GameAction.ForceDoor -> forceDoor(action, rules)
             is GameAction.BreakWindow -> breakWindow(action)

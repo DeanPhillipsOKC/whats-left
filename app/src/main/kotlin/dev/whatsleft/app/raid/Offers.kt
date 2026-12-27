@@ -23,6 +23,9 @@ import dev.whatsleft.model.Window
 /** What the player has chosen. The big buttons act on it. Choosing never takes a turn. */
 sealed interface Pick {
     data object Here : Pick
+
+    /** What this building is known for. */
+    data object Prize : Pick
     data class Way(val id: PassageId) : Pick
     data class Dead(val id: EnemyId) : Pick
 
@@ -126,6 +129,16 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
         )
     }
 
+    fun prize(head: String, where: String): Offer {
+        val here = raid.building.prize.room == raid.room
+        val sleepers = if (here) engine.wokenBySearch(state) else 0
+        val line = if (sleepers == 0) "All of it is yours" else if (sleepers == 1) "Wakes the sleeper" else "Wakes $sleepers sleepers"
+        return Offer(
+            head, if (here) "Teaches you something" else where,
+            deed(GameAction.OpenPrize, "Open it", line, blocked = if (!here) "Not in this room" else if (fighting) "Not in a fight" else null, warning = sleepers > 0), null,
+        )
+    }
+
     private fun findsAbout(percent: Int) = if (percent == 50) "Finds about half" else "Finds about $percent%"
 
     fun way(way: Passage, head: String): Offer {
@@ -161,8 +174,9 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
         if (street) {
             val short = tooFew() > 0
             val hungry = engine.meal(state) == null
+            val worth = engine.worth(state)
             val leave = deed(
-                GameAction.Leave(way.id), "Leave", if (short) "Hold: won’t count" else if (hungry) "Hold: no food" else "This one counts",
+                GameAction.Leave(way.id), "Leave", if (short) "Hold: won’t count" else if (hungry) "Hold: no food" else if (worth > 1) "Counts double" else if (raid.building.prize.opened) "With the prize" else "Without the prize",
                 warning = short || hungry, hold = short || hungry,
             )
             return Offer(head, line, null, leave)
@@ -170,7 +184,7 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
         return Offer(head, line, deed(GameAction.Move(way.id, Pace.SNEAK), "Sneak", sneakLine(way, beyond)), deed(GameAction.Move(way.id, Pace.WALK), "Walk", walkLine()))
     }
 
-    private fun tooFew() = (rules.run.roomsToCount - raid.roomsSearched).coerceAtLeast(0)
+    private fun tooFew() = if (engine.worth(state) > 0) 0 else rules.run.roomsToCount - raid.roomsSearched
 
     private fun streetLine(): String = listOfNotNull(
         tooFew().let { if (it == 0) "The way out" else "$it more ${if (it == 1) "room" else "rooms"} to count" },
@@ -290,7 +304,7 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
 }
 
 /**
- * What is chosen when a turn starts: the most urgent of the dead in a fight, else this room if it isn't searched, else
+ * What is chosen when a turn starts: the most urgent of the dead in a fight, else the prize if it is here, else this room if it isn't searched, else
  * the only way on. Otherwise it stays what it was, if that is still there.
  */
 internal fun RaidView.startPick(before: Pick?): Pick {
@@ -299,6 +313,7 @@ internal fun RaidView.startPick(before: Pick?): Pick {
         val soonest = near.minOf { it.foe!!.wait }
         return (near.firstOrNull { it.pick == before && it.foe!!.wait == soonest } ?: near.first { it.foe!!.wait == soonest }).pick
     }
+    if (prize?.choices?.isNotEmpty() == true) return Pick.Prize
     if (unsearched) return Pick.Here
     ways.filter { it.leadsOn }.singleOrNull()?.let { return it.pick }
     return before?.takeIf { it !is Pick.Thing && it !is Pick.Plan && offerFor(it) != null } ?: Pick.Here
@@ -308,5 +323,6 @@ internal fun RaidView.startPick(before: Pick?): Pick {
 internal fun RaidView.offerFor(pick: Pick): Offer? = when (pick) {
     is Pick.Thing -> (if (pick.onFloor) floorItems else packItems).firstOrNull { it.pick == pick }?.offer
     is Pick.Plan -> plans.getOrNull(pick.number)?.offer
+    is Pick.Prize -> prize?.offer
     else -> chips.firstOrNull { it.pick == pick }?.offer
 }

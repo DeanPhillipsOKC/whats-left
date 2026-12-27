@@ -146,6 +146,10 @@ private fun Chip(chip: Subject, chosen: Boolean, tight: Boolean, onPick: () -> U
                     repeat(foe.most) { Spacer(Modifier.size(11.dp, 6.dp).background(front.copy(alpha = if (it < foe.health) 1f else 0.28f), RoundedCornerShape(2.dp))) }
                 }
             }
+            chip.pick == Pick.Prize -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Painted(R.drawable.icon_loot, Modifier.size(26.dp))
+                Words(chip.title.replaceFirst(' ', '\n'), size = 14, color = front, lines = 2, least = 8, wraps = false)
+            }
             chip.pick == Pick.Here -> Words("This room", color = front, lines = 2, least = 11, align = TextAlign.Center)
             tight -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 LetterBadge(chip, chosen, 21.dp)

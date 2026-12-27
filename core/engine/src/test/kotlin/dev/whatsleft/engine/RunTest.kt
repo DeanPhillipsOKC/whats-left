@@ -72,9 +72,36 @@ class RunTest : RaidTest() {
         assertEquals(0, between(searched = run.roomsToCount - 1).run.score)
         val out = between(searched = run.roomsToCount)
         assertEquals(1, out.run.score)
-        val on = out.after(engine.legalActions(out).first()).state.after(goOn).state
+        val on = out.after(goOn).state
         assertEquals(1, on.run.score)
         assertEquals(1, on.after(GameAction.Leave(frontDoor)).state.run.score)
+    }
+
+    @Test
+    fun `the prize holds what it says, teaches something once the survivor is out, and counts double in a risky building`() {
+        for (risky in listOf(false, true)) {
+            val before = start(room = 3, ahead = listOf(usual, this.risky)).let { it.copy(raid = it.raid.copy(risky = risky)) }
+            assertEquals(rules.actions.openPrize, engine.cost(before, GameAction.OpenPrize))
+            val step = before.after(GameAction.OpenPrize)
+            assertEquals(before.raid.building.prize.holds, step.state.survivor.pack)
+            assertEquals(Prize(RoomId(3), emptyList(), opened = true), step.state.raid.building.prize)
+            assertEquals(false, GameAction.OpenPrize in engine.legalActions(step.state))
+            val worth = if (risky) run.risky.prizeCounts else 1
+            assertEquals(worth to 0, engine.worth(step.state) to step.state.run.prizes)
+            val out = step.state.after(GameAction.Move(PassageId(4), Pace.WALK)).state.after(GameAction.Move(hallDoor, Pace.WALK)).state.after(GameAction.Leave(frontDoor)).state
+            assertEquals(worth to 1, out.run.score to out.run.prizes)
+            assertEquals(run.lessonsOffered, engine.legalActions(out).count { it is GameAction.Learn })
+        }
+        assertEquals(false, GameAction.OpenPrize in engine.legalActions(start(room = 1)))
+    }
+
+    @Test
+    fun `what does not fit in the pack stays on the floor beside the prize, and whoever sleeps there wakes`() {
+        val full = start(room = 3, pack = listOf(ItemStack(beans, rules.pack.slots - 2)), enemies = listOf(sleeper(1, 3), sleeper(2, 1)))
+        assertEquals(1, engine.wokenBySearch(full))
+        val step = full.after(GameAction.OpenPrize)
+        assertEquals(listOf(ItemStack(ItemTypeId("item.shotgun_shells"), 4)), step.state.raid.building.rooms[3].floor)
+        assertEquals(listOf(true, false), step.state.raid.enemies.map { it.awake })
     }
 
     @Test

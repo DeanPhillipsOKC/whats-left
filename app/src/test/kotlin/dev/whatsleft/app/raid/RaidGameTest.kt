@@ -98,7 +98,7 @@ class RaidGameTest {
         assertEquals("You died in the $room, in building 2.", summary.title)
         assertEquals(listOf(2, "Your best yet", "A runner got you."), listOf(summary.score, summary.best, summary.killer))
         assertEquals(listOf("Bandage ×3" to 3), summary.carried.map { it.name to it.count })
-        assertEquals("$names · died in the $room to a runner, building 2 · score 2 · 41 turns · peak noise 0 · damage 0 · found Bandage ×3, Jerky · still had Bandage ×3", summary.record)
+        assertEquals("$names · died in the $room to a runner, building 2 · score 2 · prizes 0 · 41 turns · peak noise 0 · damage 0 · found Bandage ×3, Jerky · still had Bandage ×3", summary.record)
     }
 
     @Test
@@ -129,7 +129,7 @@ class RaidGameTest {
                 assertEquals("won't count · no food", leave.effect)
                 val out = game.after(leave.action)
                 val next = out.view.next!!
-                assertEquals(false to 0, next.counted to next.score)
+                assertEquals(false to 0, (next.worth > 0) to next.score)
                 assertTrue(next.hungry && "−${content.rules.run.hungryDamage} health" in next.meal, next.meal)
                 assertEquals(listOf(false, true), next.places.map { it.risky })
                 assertEquals(null, out.record)
@@ -148,7 +148,7 @@ class RaidGameTest {
     @Test
     fun `a building that counted asks what to learn, and only then where to go`() {
         var taught = 0
-        for (seed in 1L..300L) playToTheEnd(seed) { before, now ->
+        for (seed in 1L..1_800L) playToTheEnd(seed) { before, now ->
             val next = before.view.next ?: return@playToTheEnd
             assertEquals(next.lessons.isEmpty(), next.places.isNotEmpty())
             if (next.lessons.isEmpty()) return@playToTheEnd
@@ -534,7 +534,9 @@ class RaidGameTest {
         assertTrue(now.news.isNotEmpty())
         val stories = content.stories
         val lines = (stories.rooms.values + stories.buildings.flatMap { it.rooms.values }).flatten().toSet()
-        if (now.opening != null || now.view.plan.rooms.size > before!!.view.plan.rooms.size) assertContains(lines, now.news.last())
+        // A flashlight can show rooms from here too.
+        val here = now.view.plan.rooms.first { it.here }.area
+        if (now.opening != null || before!!.view.plan.rooms.none { it.area == here }) assertContains(lines, now.news.last())
     }
 
     @Test

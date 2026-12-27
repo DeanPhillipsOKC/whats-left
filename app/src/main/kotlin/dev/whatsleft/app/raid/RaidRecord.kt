@@ -74,6 +74,7 @@ internal fun summaryOf(state: GameState, tally: Tally, best: Int, content: GameC
             buildings,
             "died in the $room to a ${tally.lastHitBy}, building $number",
             "score $score",
+            "prizes ${state.run.prizes}",
             turns(state.turn),
             "peak noise ${tally.peakNoise}",
             "damage ${tally.damage}",
