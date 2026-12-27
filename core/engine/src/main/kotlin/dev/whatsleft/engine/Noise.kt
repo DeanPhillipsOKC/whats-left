@@ -9,6 +9,7 @@ import dev.whatsleft.engine.combat.enemiesAct
 import dev.whatsleft.model.Arrival
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.Raid
@@ -34,10 +35,27 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
         if (raid.status == RaidStatus.ACTIVE) expectWanderer(allRules.wanderers)
     }
 
+    changeNoise(rules.after(raid.noise, before, cost), raid.room, rules)
+}
+
+/** The noise once an action that starts on turn [before] is over. */
+private fun NoiseRules.after(noise: Int, before: Int, cost: ActionCost): Int {
     // Counted on the game's clock, so ten short actions quieten the building as much as one long one.
-    val falls = now / rules.fallsEveryTurns - before / rules.fallsEveryTurns
-    val quieter = (raid.noise - falls * rules.fallsBy).coerceAtLeast(0)
-    changeNoise((quieter + cost.noise).coerceAtMost(rules.max), raid.room, rules)
+    val falls = (before + cost.turns) / fallsEveryTurns - before / fallsEveryTurns
+    return ((noise - falls * fallsBy).coerceAtLeast(0) + cost.noise).coerceAtMost(max)
+}
+
+/** What an action does to the noise. [passes] is the highest mark it sets off, or null for none. */
+data class NoiseAhead(val to: Int, val passes: Int?)
+
+/** The same sums as [spend], without doing anything. */
+internal fun noiseAhead(state: GameState, cost: ActionCost, rules: NoiseRules): NoiseAhead {
+    val lures = state.raid.lures.filter { it.from in state.turn + 1..state.turn + cost.turns }.sortedBy { it.from }
+    val levels = lures.runningFold(state.raid.noise) { noise, lure -> (noise + lure.noise).coerceAtMost(rules.max) }
+    val to = rules.after(levels.last(), state.turn, cost)
+    val marks = listOf(rules.wakeSleepers.at, rules.drawGroup.at, rules.swarm.at)
+    val passed = (levels + to).zipWithNext().flatMap { (from, next) -> marks.filter { it in from + 1..next } }
+    return NoiseAhead(to, passed.maxOrNull())
 }
 
 private fun Draft.goOff(lure: Lure, rules: NoiseRules) {

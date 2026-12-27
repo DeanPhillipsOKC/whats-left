@@ -437,7 +437,7 @@ These are targets to design against. The AI speed and limit rows were measured o
 - **Balance:** simulator bots play careful, greedy and reckless styles. The careful bot’s typical survivor should last 6 to 10 days.
 - **Director:** 50 saved model replies, including broken and contradictory ones, each give the expected accept or reject.
 - **On the phone:** a fixed set of 40 requests reports acceptance rate, speed and repeated phrases after any prompt change.
-- **Screens:** screenshot tests of the map, a floor plan and an encounter, in light and dark.
+- **Screens:** screenshot tests of the map, a floor plan and an encounter.
 
 ### When the AI fails
 

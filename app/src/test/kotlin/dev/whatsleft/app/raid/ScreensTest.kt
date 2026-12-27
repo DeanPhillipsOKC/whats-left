@@ -9,6 +9,16 @@ import android.os.VibratorManager
 import android.view.WindowInsets
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,8 +29,6 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -64,7 +72,7 @@ private const val NAVIGATION_BAR = 24
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 // The shape of a Pixel 10 Pro XL, at two thirds of its pixels to keep the files small.
 @Config(sdk = [36], qualifiers = "w448dp-h997dp-xhdpi")
-open class ScreensTest {
+class ScreensTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
@@ -89,49 +97,140 @@ open class ScreensTest {
     }
 
     /** The most that has to fit: four of the dead within reach, and six ways out to slip or sprint through. */
-    private val crowd by lazy { firstMoment { it.view.sprint != null && it.view.within.size == 4 && it.view.ways.size == 6 } }
+    private val crowd by lazy { firstMoment { it.view.within.size == 4 && it.view.ways.size == 6 } }
 
     /** The dead who can be hit. */
     private val RaidView.within get() = subjects.filter { it.foe != null && it.choices.isNotEmpty() }
+
+    private fun button(name: String) = compose.onNode(hasContentDescription(name, substring = true) and hasTestTag("big"))
+
+    /** Presses one of the big buttons, once it listens again after the last motion. */
+    private fun press(name: String) {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        button(name).performClick()
+    }
+
+    /** Scrolls to it if it is in a list that scrolls. */
+    private fun chip(words: String) = compose.onNode(hasContentDescription(words, substring = true) and isSelectable()).also { runCatching { it.performScrollTo() } }
 
     @Test
     fun fightFull() = picture("fight-full") { Raid(crowd) }
 
     @Test
-    fun `four of the dead and six ways fit, and every target is big enough`() {
+    fun `four of the dead and every way out can be reached, and every target is big enough`() {
         show { Raid(crowd) }
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        val targets = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
-        // The dead, the ways, the pack and More, and at least a strike.
-        assertTrue(targets.size >= 4 + 6 + 2 + 1)
         val least = 48 * compose.density.density
-        for (target in targets) {
-            // What scrolled out of sight would be cut off here.
-            assertTrue("${target.config}", target.boundsInRoot.height >= least - 1 && target.boundsInRoot.width >= least)
-            assertTrue(target.boundsInRoot.bottom <= screen.bottom)
+        for (chip in crowd.view.chips) {
+            val node = chip("${chip.title}, ${chip.label}")
+            node.assertIsDisplayed().performClick()
+            val offer = chip.offer!!
+            for (deed in offer.deeds.filter { it.choice != null && it != offer.shot }) button(deed.words).assertIsDisplayed()
+            for (target in compose.onAllNodes(hasClickAction() and !isSelectable()).fetchSemanticsNodes()) {
+                assertTrue("${target.config}", target.boundsInRoot.height >= least - 1 && target.boundsInRoot.width >= least)
+                assertTrue(target.boundsInRoot.bottom <= screen.bottom)
+            }
         }
     }
 
     @Test
-    fun `the most urgent one is chosen, and a tap chooses another`() {
+    fun `a chip only chooses, and the button acts on the one chosen`() {
         val game = firstMoment { it.view.fighting && it.view.within.size == 3 }
         val chosen = mutableListOf<GameAction>()
-        show { RaidScreen(game, onGoIn = {}, onChoose = { chosen += it.action }, onNewRun = {}, onOpenMore = {}) }
+        show { RaidScreen(game, onGoIn = {}, onChoose = { chosen += it.action }, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}) }
         val urgent = game.view.within.minBy { it.foe!!.wait }
         val other = game.view.within.first { it != urgent }
-        compose.onNodeWithText("Strike", substring = true).performClick()
-        compose.onNode(isSelectable() and hasText(other.label!!)).performClick()
-        compose.onNodeWithText("Strike", substring = true).performClick()
+        button("Strike").performClick()
+        chip("${other.title}, ${other.label}").performClick()
+        assertEquals(1, chosen.size)
+        button("Strike").performClick()
         assertEquals(listOf(urgent, other).map { GameAction.Strike(it.foe!!.id) }, chosen)
     }
 
     @Test
-    fun `one of the dead needs no extra tap`() {
-        val game = firstMoment { it.view.fighting && it.view.within.size == 1 }
-        var hit: GameAction? = null
-        show { RaidScreen(game, onGoIn = {}, onChoose = { hit = it.action }, onNewRun = {}, onOpenMore = {}) }
-        compose.onNodeWithText("Strike", substring = true).performClick()
-        assertEquals(GameAction.Strike(game.view.within.single().foe!!.id), hit)
+    fun `a tap on the map chooses a room, a way or one of the dead, and never takes a turn`() {
+        val game = firstMoment { it.view.fighting && it.view.within.size == 2 && it.view.ways.size >= 2 }
+        var acted = 0
+        show { RaidScreen(game, onGoIn = {}, onChoose = { acted++ }, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}) }
+        // The first tap would only end the motion, and a tap is looked up in what was drawn last.
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onRoot().captureToImage()
+        val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
+        val size = map.fetchSemanticsNode().size
+        val layout = PlanLayout(game.view.plan, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()), compose.density.density) { name, letters, _ ->
+            androidx.compose.ui.geometry.Size(name.length * letters * 1.1f, letters * 2.4f)
+        }
+        for (letter in layout.letters.filter { letter -> game.view.ways.any { it.label == letter.label } }) {
+            map.performTouchInput { click(letter.at) }
+            compose.onNode(isSelected() and hasContentDescription(", ${letter.label}, ", substring = true)).assertExists()
+        }
+        for (dead in layout.dead.filter { it.enemy.room == layout.here }) {
+            map.performTouchInput { click(dead.at) }
+            compose.onNode(isSelected() and hasContentDescription(", ${dead.enemy.label}, ", substring = true)).assertExists()
+        }
+        assertEquals(0, acted)
+    }
+
+    @Test
+    fun `the big buttons always have the same place and size`() {
+        val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 0 } }
+        var game by mutableStateOf(moments.first())
+        show { Raid(game) }
+        val places = moments.flatMap {
+            compose.runOnUiThread { game = it.still() }
+            compose.onAllNodes(hasTestTag("big")).fetchSemanticsNodes().also { assertTrue(it.size <= 2) }.map { node -> node.boundsInRoot }
+        }
+        assertEquals(1, places.map { it.top to it.bottom }.distinct().size)
+        // Two halves, and the one as wide as both.
+        assertTrue("${places.distinct()}", places.map { it.left to it.right }.distinct().size <= 3)
+    }
+
+    @Test
+    fun `no text is cut off, also in large letters`() {
+        val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 4 } }
+        for (scale in listOf(1f, 1.3f)) {
+            val cut = mutableSetOf<String>()
+            var game by mutableStateOf(moments.first())
+            show {
+                CompositionLocalProvider(LocalCutOff provides { cut += it }, LocalDensity provides Density(LocalDensity.current.density, scale)) { Raid(game) }
+            }
+            for (moment in moments) {
+                compose.runOnUiThread { game = moment.still() }
+                compose.waitForIdle()
+                for (chip in moment.view.chips) if (moment.view.next == null && moment.summary == null) {
+                    chip(if (chip.pick == Pick.Here) "This room, " else "${chip.title}, ${chip.label}, ").performClick()
+                }
+            }
+            compose.waitForIdle()
+            assertEquals("At $scale", emptySet<String>(), cut)
+        }
+    }
+
+    @Test
+    fun `leaving takes a longer press while the building won't count, and one tap with a screen reader`() {
+        val game = firstMoment { !it.view.fighting && it.view.ways.any { way -> way.offer?.right?.hold == true } }
+        val way = game.view.ways.first { it.offer?.right?.hold == true }
+        var left = 0
+        show { RaidScreen(game, onGoIn = {}, onChoose = { left++ }, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}) }
+        chip("${way.title}, ${way.label}").performClick()
+        button("Leave").performTouchInput { click() }
+        assertEquals(0, left)
+        button("Leave").performTouchInput { longClick(durationMillis = HOLD + 100) }
+        assertEquals(1, left)
+        button("Leave").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(2, left)
+    }
+
+    @Test
+    fun `with a loaded gun a switch changes the strike to a shot`() {
+        val game = firstMoment { it.view.fighting && it.view.within.any { dead -> dead.offer?.shot != null } }
+        var chosen: GameAction? = null
+        show { RaidScreen(game, onGoIn = {}, onChoose = { chosen = it.action }, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}) }
+        compose.onNodeWithContentDescription("Shoot instead").performClick()
+        button("Shoot").performClick()
+        assertTrue(chosen is GameAction.Shoot)
     }
 
     @Test
@@ -161,37 +260,68 @@ open class ScreensTest {
     }
 
     @Test
+    fun lockedDoor() {
+        val game = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.ways.any { way -> way.offer?.deeds?.count { deed -> deed.choice?.action is GameAction.UnlockDoor || deed.choice?.action is GameAction.ForceDoor } ?: 0 > 0 } }
+        val way = game.view.ways.first { way -> way.offer!!.deeds.any { it.choice?.action is GameAction.UnlockDoor || it.choice?.action is GameAction.ForceDoor } }
+        picture("locked-door", before = { chip("${way.title}, ${way.label}").performClick() }) { Raid(game) }
+    }
+
+    @Test
+    fun wayOutInAFight() {
+        val game = firstMoment { it.view.fighting && it.view.ways.any { way -> way.offer?.left?.choice != null && way.offer?.right?.choice != null } }
+        val way = game.view.ways.first { it.offer?.left?.choice != null && it.offer?.right?.choice != null }
+        picture("way-out-in-a-fight", before = { chip("${way.title}, ${way.label}").performClick() }) { Raid(game) }
+    }
+
+    private fun openPack() = compose.onNode(hasText("Pack ", substring = true) and isSelectable()).performClick()
+
+    @Test
     fun pack() {
         val game = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 5 }
-        picture("pack", before = { compose.onNodeWithText("Open pack", substring = true).performClick() }) { Raid(game) }
+        picture("pack", before = ::openPack) { Raid(game) }
     }
 
     @Test
     fun armor() {
         val game = firstMoment { game -> game.view.status == RaidStatus.ACTIVE && game.view.packItems.any { item -> item.choices.any { it.action is GameAction.TakeOffItem } } }
-        picture("armor", before = { compose.onNodeWithText("Open pack", substring = true).performClick() }) { Raid(game) }
+        picture("armor", before = {
+            openPack()
+            val armor = game.view.packItems.first { item -> item.choices.any { it.action is GameAction.TakeOffItem } }
+            chip(armor.title).performClick()
+        }) { Raid(game) }
     }
 
     @Test
     fun packFull() {
         // Someone who drops things at random never fills the pack.
         val game = firstMoment(drops = false) { !it.view.fighting && it.view.floorItems.any { item -> item.blocked != null } }
-        picture("pack-full", before = { compose.onNodeWithText("Open pack", substring = true).performClick() }) { Raid(game) }
+        picture("pack-full", before = {
+            openPack()
+            chip(game.view.floorItems.first().title).performClick()
+        }) { Raid(game) }
+    }
+
+    @Test
+    fun build() {
+        val game = firstMoment { it.view.plans.any { plan -> plan.missing == null } && it.view.plans.any { plan -> plan.missing != null } }
+        picture("build", before = { compose.onNode(hasText("Build") and isSelectable()).performClick() }) { Raid(game) }
     }
 
     @Test
     fun `the pack stays open while it is sorted out, and closes for anything else`() {
         val start = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 2 && it.view.plan.enemies.isEmpty() && it.view.moreDeadIn > 5 && it.view.floorItems.isEmpty() && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } }
         var game by mutableStateOf(start)
-        show { RaidScreen(game, onGoIn = {}, onChoose = { game = game.after(it.action) }, onNewRun = {}, onOpenMore = {}) }
-        compose.onNodeWithText("Open pack", substring = true).performClick()
-        compose.onAllNodesWithText("Drop").onFirst().performClick()
+        show { RaidScreen(game, onGoIn = {}, onChoose = { game = game.after(it.action) }, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}) }
+        openPack()
+        press("Drop")
         assertTrue(game.view.floorItems.isNotEmpty())
-        compose.onNodeWithText("Close pack").assertExists()
-        compose.onAllNodesWithText("Take").onFirst().performClick()
-        compose.onNodeWithText("Close pack").assertExists()
-        compose.onAllNodesWithText("Wear").onFirst().performScrollTo().performClick()
-        compose.onNodeWithText("Close pack").assertDoesNotExist()
+        compose.onNodeWithText("Your pack").assertExists()
+        chip(game.view.floorItems.first().title).performClick()
+        press("Take")
+        compose.onNodeWithText("Your pack").assertExists()
+        chip(game.view.packItems.first { item -> item.choices.any { it.action is GameAction.WearItem } }.title).performClick()
+        press("Wear")
+        compose.onNodeWithText("Your pack").assertDoesNotExist()
     }
 
     @Test
@@ -219,14 +349,14 @@ open class ScreensTest {
     }
 
     @Test
-    fun log() {
+    fun journal() {
         val ended = (1L..6L).map { seed -> play(seed).first { it.record != null }.record!! }
         val runs = ended.mapIndexed { index, record -> "2026-01-0${index + 1} 20:15 · $record" }
-        picture("log") { MoreScreen(runs, sound = true, onSound = {}, onAbout = {}, onShare = {}, onClose = {}) }
+        picture("journal") { JournalScreen(runs, onShare = {}, onClose = {}) }
     }
 
     @Test
-    fun about() = picture("about") { AboutScreen(File("src/main/assets/licenses/sounds.txt").readLines(), onClose = {}) }
+    fun more() = picture("more") { MoreScreen(File("src/main/assets/licenses/sounds.txt").readLines(), sound = true, onSound = {}, onClose = {}) }
 
     @Test
     fun `the map looks the same and stays in place when only the rest changes`() {
@@ -253,8 +383,7 @@ open class ScreensTest {
         }
         assertEquals(1, places.distinct().size)
         val map = places.first()
-        assertTrue("${map.top / density} dp", map.top / density - STATUS_BAR <= 100)
-        assertTrue("${map.height / density} dp", map.height / density in 340f..380f)
+        assertTrue("${map.height / density} dp", map.height / density > 400)
         assertTrue(map.width / density > 420)
     }
 
@@ -269,8 +398,10 @@ open class ScreensTest {
         )) {
             compose.onNodeWithContentDescription(words, substring = true).assertExists()
         }
-        val choice = view.ways.first { it.choices.isNotEmpty() }.choices.first()
-        compose.onAllNodesWithContentDescription("${turns(choice.turns)}, ${choice.noise} noise", substring = true).onFirst().assertExists()
+        val way = view.ways.first { it.offer?.right?.choice != null }
+        chip("${way.title}, ${way.label}").performClick()
+        val choice = way.offer!!.right!!.choice!!
+        compose.onNodeWithContentDescription("${turns(choice.turns)}, ${choice.noise} noise", substring = true).assertExists()
     }
 
     /** A walk into a new room while one of the dead can be seen there. */
@@ -353,7 +484,7 @@ open class ScreensTest {
         val still = screen()
         var game by mutableStateOf(before)
         var taps = 0
-        show { RaidScreen(game, onGoIn = {}, onChoose = { taps++ }, onNewRun = {}, onOpenMore = { taps++ }) }
+        show { RaidScreen(game, onGoIn = {}, onChoose = { taps++ }, onNewRun = {}, onOpenJournal = {}, onOpenMore = { taps++ }) }
         swap { game = after }
         compose.mainClock.advanceTimeBy(100)
         val more = compose.onNodeWithText("More")
@@ -462,7 +593,7 @@ open class ScreensTest {
     }
 
     @Composable
-    private fun Raid(game: RaidGame, speaker: Speaker = Silence) = RaidScreen(game, onGoIn = {}, onChoose = {}, onNewRun = {}, onOpenMore = {}, speaker)
+    private fun Raid(game: RaidGame, speaker: Speaker = Silence) = RaidScreen(game, onGoIn = {}, onChoose = {}, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}, speaker)
 
     /** Every moment of one run that is played by tapping any button. The same seed always gives the same run. */
     private fun play(seed: Long, drops: Boolean = true): Sequence<RaidGame> {
@@ -483,16 +614,15 @@ open class ScreensTest {
         show(screen)
         before()
         val drawn = compose.onRoot().captureToImage().asAndroidBitmap()
-        val name = if (compose.activity.resources.configuration.isNightModeActive) "$moment-dark" else moment
-        val file = File(System.getProperty("screens.dir"), "$name.png")
+        val file = File(System.getProperty("screens.dir"), "$moment.png")
         if (System.getProperty("screens.draw").toBoolean()) return drawn.save(file)
 
         val saved = if (file.exists()) BitmapFactory.decodeFile(file.path) else null
         val difference = if (saved == null) "is missing" else differenceBetween(saved, drawn)
         if (difference != null) {
-            val now = File("build/screens/$name.png")
+            val now = File("build/screens/$moment.png")
             drawn.save(now)
-            throw AssertionError("docs/screens/$name.png $difference. The screen as it is now: app/$now. If that is right, redraw it: see CLAUDE.md.")
+            throw AssertionError("docs/screens/$moment.png $difference. The screen as it is now: app/$now. If that is right, redraw it: see CLAUDE.md.")
         }
     }
 
@@ -502,8 +632,10 @@ open class ScreensTest {
         compose.runOnUiThread {
             // Robolectric has no clock or navigation bar, and on the phone they take room from the map.
             val density = compose.activity.resources.displayMetrics.density
-            val bars = Insets.of(0, (STATUS_BAR * density).toInt(), 0, (NAVIGATION_BAR * density).toInt())
-            val insets = WindowInsets.Builder().setInsets(WindowInsets.Type.systemBars(), bars).build()
+            val insets = WindowInsets.Builder()
+                .setInsets(WindowInsets.Type.statusBars(), Insets.of(0, (STATUS_BAR * density).toInt(), 0, 0))
+                .setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, (NAVIGATION_BAR * density).toInt()))
+                .build()
             compose.activity.window.decorView.dispatchApplyWindowInsets(insets)
         }
         compose.waitForIdle()
@@ -529,7 +661,3 @@ open class ScreensTest {
         return "differs in ${changed.size} pixels, between lines ${changed.first() / saved.width} and ${changed.last() / saved.width}"
     }
 }
-
-/** The same moments with the phone set to dark. */
-@Config(qualifiers = "+night")
-class DarkScreensTest : ScreensTest()

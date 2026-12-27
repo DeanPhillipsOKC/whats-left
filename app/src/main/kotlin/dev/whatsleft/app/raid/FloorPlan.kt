@@ -1,8 +1,11 @@
 package dev.whatsleft.app.raid
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -26,6 +29,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
@@ -55,16 +59,18 @@ import kotlin.random.Random
  * from the corner of the plan.
  */
 @Composable
-fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, modifier: Modifier = Modifier, pack: () -> Offset? = { null }) {
+fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, modifier: Modifier = Modifier, pack: () -> Offset? = { null }, onPick: (Pick) -> Unit = {}) {
     // Enough for every name in every size the layout tries, so a tap measures almost nothing.
     val text = rememberTextMeasurer(cacheSize = 128)
-    val inks = inks()
     val resources = LocalResources.current
     val album = remember(resources) { Album(resources) }
     val here = plan.rooms.first { it.here }.name
     val spilled = remember { mutableMapOf<Pair<Stain, Size>, Offset>() }
+    // Taps are worked out from the layout that was drawn last.
+    val drawn = remember { arrayOfNulls<PlanLayout>(1) }
+    val picked by rememberUpdatedState(onPick)
     Spacer(
-        modifier.graphicsLayer().semantics { contentDescription = when (plan.fate) {
+        modifier.pointerInput(Unit) { detectTapGestures { at -> drawn[0]?.pickAt(at)?.let(picked) } }.graphicsLayer().semantics { contentDescription = when (plan.fate) {
         Fate.INSIDE -> "Floor plan. You are in the $here."
         Fate.OUT -> "Floor plan. You got out."
         Fate.DEAD -> "Floor plan. You lie in the $here, in the dark."
@@ -78,6 +84,7 @@ fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, m
                 return layout to listOf(picture { ground(plan) }, picture { over(plan) })
             }
             val (layout, after) = pictures(plan)
+            drawn[0] = layout
             val (layoutBefore, before) = if (motion == null || motion.before == plan) layout to after else pictures(motion.before)
             fun place(stain: Stain) = spilled.getOrPut(stain to size) {
                 val then = if (stain.plan == plan) layout else if (stain.plan == motion?.before) layoutBefore else PlanLayout(stain.plan, size, density, measure)

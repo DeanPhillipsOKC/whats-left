@@ -55,14 +55,10 @@ data class RaidView(
     val plan: PlanView,
     /** One of the dead is in the way. */
     val fighting: Boolean,
-    /** The dead who are worth watching, what is rigged to make noise, and the room with what can be done in it. */
+    /** The dead who are worth watching, and the room with what can be done in it. */
     val subjects: List<Subject>,
-    /** What every way out takes, when that is the same for all of them during a fight. Only the chance is left to say for each. */
-    val slip: Choice?,
-    /** The same for sprinting past, or null for one who is too tired. */
-    val sprint: Choice?,
-    /** Which of the dead awake here a walk outruns, or null when none are. */
-    val outrun: String?,
+    /** What is rigged to make noise. */
+    val lures: List<Subject>,
     /** The doors and windows of this room. During a fight, only the open ones. */
     val ways: List<Subject>,
     /** Everything carried, with what it is for. What is in hand or worn comes first. */
@@ -72,10 +68,23 @@ data class RaidView(
     /** Only between two buildings. */
     val next: NextView?,
     val status: RaidStatus,
-)
+    /** This room has not been searched yet, and nothing keeps the survivor from it. */
+    val unsearched: Boolean,
+    /** What can be built, or can't for want of something. */
+    val plans: List<BuildPlan>,
+) {
+    /** Everything in and around this room that can be chosen, in the order of the row. In a fight the dead come first. */
+    val chips: List<Subject> get() {
+        val (near, far) = subjects.filter { it.foe != null }.partition { it.foe!!.near }
+        val room = subjects.filter { it.pick == Pick.Here }
+        return if (fighting) near + ways + far else room + near + ways + far
+    }
+}
 
 /** Whoever does not hit next is less urgent than anybody who does. */
 private const val LATER = 100
+
+internal const val UNSEEN = "Unseen room"
 
 /** With this many turns left or fewer, more of the dead are close. */
 internal const val CLOSE = 3
@@ -136,6 +145,7 @@ data class PlanRoom(val type: RoomTypeId, val name: String, val area: Area, val 
 
 /** [label] matches a [Subject], and is null when the way is not in the survivor's room. */
 data class PlanWay(
+    val id: PassageId,
     val spot: WallSpot,
     val look: WayLook,
     val label: String?,
@@ -168,10 +178,31 @@ data class Subject(
     /** What to draw beside it. */
     val item: ItemTypeId? = null,
     val foe: Foe? = null,
+    val pick: Pick = Pick.Here,
+    /** What the big buttons do while this is chosen. */
+    val offer: Offer? = null,
+    /** Takes two slots of the pack. */
+    val heavy: Boolean = false,
+    val count: Int = 1,
+    /** In hand or worn. */
+    val tag: String? = null,
+    /** A way to a room that is still worth going to. */
+    val leadsOn: Boolean = false,
 )
 
 /** One of the dead. [next] is what it does next, and the least [wait] is the most urgent. */
-data class Foe(val id: EnemyId, val next: String, val health: Int, val wait: Int)
+data class Foe(
+    val id: EnemyId,
+    val next: String,
+    /** The same in a word or two. */
+    val soon: String,
+    val health: Int,
+    val most: Int,
+    val wait: Int,
+    /** In the survivor's room. */
+    val near: Boolean,
+    val awake: Boolean,
+)
 
 /** [chance] is a percentage, or null when it always works. [damage] is null for anything but an attack. */
 data class Choice(
@@ -210,6 +241,7 @@ private class RaidViewBuilder(
     private val fighting = engine.isFight(state)
     private val limits = engine.limits(state)
     private val choices = engine.legalActions(state).map(::choice)
+    private val offers = OfferMaker(state, engine, content, choices)
 
     /** The dead in rooms the map shows. The rest stay unknown. */
     private val enemies = raid.enemies.filter { it.room in seen }.sortedBy { it.id.value }
@@ -245,10 +277,8 @@ private class RaidViewBuilder(
         plan = plan(),
         fighting = fighting,
         subjects = if (raid.status == RaidStatus.ACTIVE) subjects() else emptyList(),
-        outrun = if (raid.status == RaidStatus.ACTIVE) outrun() else null,
+        lures = raid.lures.filter { it.until > state.turn }.map(::lure),
         ways = if (raid.status == RaidStatus.ACTIVE) ways() else emptyList(),
-        slip = if (raid.status == RaidStatus.ACTIVE && fighting) slip() else null,
-        sprint = choices.firstOrNull { it.action is GameAction.SprintPast },
         packItems = pack.map { stack ->
             Subject(
                 label = null,
@@ -258,11 +288,17 @@ private class RaidViewBuilder(
                 choices = choices.filter { it.action.packItem() == stack.item },
                 blocked = if (fighting && stack.item.needsTime()) NOT_IN_A_FIGHT else null,
                 item = stack.item,
+                heavy = content.items.getValue(stack.item).heavy, count = stack.count,
+                tag = if (stack.item == state.survivor.inHand) "In hand" else if (stack.item in state.survivor.worn) "Worn" else null,
+                pick = Pick.Thing(stack.item, onFloor = false),
+                offer = if (raid.status == RaidStatus.ACTIVE) offers.packed(stack.item, content.nameOf(stack), purposeOf(content.items.getValue(stack.item))) else null,
             )
         },
         floorItems = if (raid.status == RaidStatus.ACTIVE) floorItems() else emptyList(),
         next = if (state.isBetweenBuildings) next() else null,
         status = raid.status,
+        unsearched = !fighting && rooms.getValue(raid.room).search == SearchState.UNTOUCHED,
+        plans = if (raid.status == RaidStatus.ACTIVE) offers.plans(wayLabels) else emptyList(),
     )
 
     private fun next(): NextView {
@@ -308,6 +344,9 @@ private class RaidViewBuilder(
                 else -> "No room in the pack"
             },
             item = stack.item,
+            heavy = content.items.getValue(stack.item).heavy, count = stack.count,
+            pick = Pick.Thing(stack.item, onFloor = true),
+            offer = offers.lying(stack.item, content.nameOf(stack), purposeOf(content.items.getValue(stack.item))),
         )
     }
 
@@ -367,7 +406,7 @@ private class RaidViewBuilder(
             rooms = rooms.values.filter { it.id in seen }
                 .map { PlanRoom(it.type, nameOf(it.id), it.area, it.search, here = it.id == raid.room) },
             ways = raid.building.passages.filter { it.from in seen || it.to in seen }
-                .map { PlanWay(it.spot, it.look(), wayLabels[it.id], labelInside = it.from == raid.room) },
+                .map { PlanWay(it.id, it.spot, it.look(), wayLabels[it.id], labelInside = it.from == raid.room) },
             enemies = enemies.map { enemy ->
                 val heading = when (val move = moves.getValue(enemy.id)) {
                     is EnemyMove.Walk -> move.through
@@ -400,7 +439,6 @@ private class RaidViewBuilder(
     private fun subjects(): List<Subject> {
         return buildList {
             enemies.sortedBy { it.room != raid.room }.forEach { add(enemy(it.id)) }
-            raid.lures.filter { it.until > state.turn }.forEach { add(lure(it)) }
             val inHere = choices.filter { it.action is GameAction.Search || (it.action is GameAction.Craft && it.action.door == null) }
             // During a fight only what can be done is worth the space.
             if (!fighting) add(room(inHere))
@@ -421,31 +459,6 @@ private class RaidViewBuilder(
     )
 
     private fun ways(): List<Subject> = waysHere.map(::wayOut).filter { !fighting || it.choices.isNotEmpty() }
-
-    private fun slip(): Choice? {
-        val all = ways().flatMap { it.choices }.filter { it.action !is GameAction.SprintPast }
-        return all.firstOrNull()?.takeIf { first -> all.all { it.name == first.name && it.turns == first.turns && it.noise == first.noise && it.stamina == first.stamina } }
-    }
-
-    private fun outrun(): String? {
-        val (slow, fast) = enemies.filter { it.awake }.map { it.kind }.distinct().sorted().partition(engine::walkingOutruns)
-        fun List<EnemyKind>.names(joint: String) = joinToString(" $joint ") { "a ${it.title.lowercase()}" }
-        // Next to the chips a few words are enough.
-        val them = if (enemies.count { it.awake } == 1) "it" else "them"
-        if (fighting) {
-            return when {
-                fast.isEmpty() -> "Walking outruns $them."
-                slow.isEmpty() -> "Walking does not outrun $them."
-                else -> "Walking outruns all but ${fast.names("or")}."
-            }
-        }
-        return when {
-            fast.isEmpty() && slow.isEmpty() -> null
-            fast.isEmpty() -> "Walking outruns ${slow.names("and")}."
-            slow.isEmpty() -> "Walking does not outrun ${fast.names("or")}."
-            else -> "Walking outruns ${slow.names("and")}, but not ${fast.names("or")}."
-        }
-    }
 
     private fun enemy(id: EnemyId): Subject {
         val enemy = enemies.first { it.id == id }
@@ -474,38 +487,61 @@ private class RaidViewBuilder(
             urgent = move is EnemyMove.Hit && move.inTurns == 1,
             choices = choices.filter { it.action.target() == id },
             foe = Foe(
-                id, next, enemy.health,
+                id, next,
+                soon = when (move) {
+                    EnemyMove.LieStill -> "Asleep"
+                    EnemyMove.Wait -> "Shut out"
+                    is EnemyMove.Listen -> "Lured"
+                    is EnemyMove.StrikeBoards -> "Pounds"
+                    is EnemyMove.Recover -> "Reels"
+                    is EnemyMove.Hit -> if (move.inTurns == 1) "Now" else turns(move.inTurns)
+                    is EnemyMove.Walk -> if (move.to == raid.room) "Comes" else "Away"
+                },
+                enemy.health, most = maxOf(enemy.health, engine.healthOf(enemy.kind)),
                 wait = when (move) {
                     is EnemyMove.Hit -> move.inTurns
                     is EnemyMove.Recover -> LATER + move.inTurns
                     EnemyMove.LieStill -> 2 * LATER
                     else -> LATER
                 },
+                near = enemy.room == raid.room,
+                awake = enemy.awake,
+            ),
+            pick = Pick.Dead(id),
+            offer = offers.dead(
+                enemy, enemy.kind.title,
+                when {
+                    move is EnemyMove.Hit && move.inTurns > 1 -> next.substringBefore(',')
+                    move is EnemyMove.Walk && move.to == raid.room -> "${nameOf(enemy.room)} · comes in ${turns(move.inTurns)}"
+                    move is EnemyMove.Walk -> "${nameOf(enemy.room)} · walks off in ${turns(move.inTurns)}"
+                    enemy.room == raid.room -> next
+                    else -> "${nameOf(enemy.room)} · ${next.lowercase()}"
+                },
             ),
         )
     }
 
-    private fun room(inHere: List<Choice>) = Subject(
-        label = null,
-        title = nameOf(raid.room),
-        detail = when (rooms.getValue(raid.room).search) {
+    private fun room(inHere: List<Choice>): Subject {
+        val detail = when (rooms.getValue(raid.room).search) {
             SearchState.UNTOUCHED -> "Not searched"
-            SearchState.SEARCHED_FAST -> "Searched fast, so some may be left"
+            SearchState.SEARCHED_FAST -> "Some may be left"
             SearchState.SEARCHED_CAREFULLY -> "Nothing more to find"
-        } + if (floor.isEmpty()) "" else " · ${floor.sumOf { it.count }} on the floor",
-        urgent = false,
-        choices = inHere,
-    )
+        } + if (floor.isEmpty()) "" else " · ${floor.sumOf { it.count }} on the floor"
+        return Subject(null, nameOf(raid.room), detail, urgent = false, choices = inHere, pick = Pick.Here, offer = offers.here(nameOf(raid.room), detail))
+    }
 
     private fun wayOut(way: Passage): Subject {
         val beyond = if (way.from == raid.room) way.to else way.from
         val to = when (beyond) {
             null -> "Street"
             in seen -> nameOf(beyond)
-            else -> "Unseen room"
+            else -> UNSEEN
         }
         val kind = if (way.id == raid.building.frontDoor) "Front door" else way.look().title
-        return Subject(wayLabels.getValue(way.id), to, kind, urgent = false, choices.filter { it.action.way() == way.id })
+        return Subject(
+            wayLabels.getValue(way.id), to, kind, urgent = false, choices.filter { it.action.way() == way.id },
+            pick = Pick.Way(way.id), offer = offers.way(way, to), leadsOn = beyond != null && rooms.getValue(beyond).search == SearchState.UNTOUCHED,
+        )
     }
 
     private fun purposeOf(item: ItemType): String {

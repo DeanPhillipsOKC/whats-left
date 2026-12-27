@@ -1,11 +1,7 @@
 package dev.whatsleft.app.raid
 
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -14,7 +10,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -53,15 +48,15 @@ internal class Inks(
     val sink: Color,
 )
 
-@Composable
-internal fun inks() = Inks(
-    paper = colorResource(R.color.paper),
-    ink = colorResource(R.color.ink),
-    danger = colorResource(R.color.danger),
-    tone = colorResource(R.color.tone),
-    lamp = colorResource(R.color.lamp),
-    floor = colorResource(R.color.floor),
-    sink = colorResource(R.color.sink),
+/** Light ink on the dark. */
+internal val inks = Inks(
+    paper = Look.night,
+    ink = Color(0xFFD3D7DE),
+    danger = Look.alarm,
+    tone = Color(0xFF8B95A6),
+    lamp = Color(0xFFC98F35),
+    floor = Color(0xFF3A404B),
+    sink = Color(0xFF0D0E12),
 )
 
 /**
@@ -180,56 +175,6 @@ internal fun DrawScope.dashes(from: Offset, to: Offset, width: Float, color: Col
         drawLine(color, from + along * at, from + along * minOf(at + on, whole), width, StrokeCap.Butt)
         at += on + off
     }
-}
-
-/** A box outlined with a brush. [name] keeps its lines the same from tap to tap, and different from the next box. */
-@Composable
-internal fun Modifier.inkBox(name: String, fill: Color? = null, line: Color? = null): Modifier {
-    val inks = inks()
-    return drawBehind {
-        val hand = Hand(name.hashCode())
-        val area = Rect(Offset.Zero, size).deflate(1.5f * density)
-        if (fill != null) shape(hand.shake(area.corners(), 0.6f * density, 14 * density, closed = true), fill)
-        val corners = area.corners()
-        for (side in corners.indices) {
-            val ends = listOf(corners[side], corners[(side + 1) % corners.size])
-            brush(hand, ends, 3.4f * density, inks.tone, alpha = 0.22f, step = 12 * density)
-            // The light comes from the top left, so the brush pressed harder on the other two sides.
-            val width = if (side == 1 || side == 2) 2f else 1.3f
-            brush(hand, ends, width * density, line ?: inks.ink, step = 12 * density)
-        }
-    }
-}
-
-/** A box filled with one broad stroke of ink. */
-@Composable
-internal fun Modifier.inkFill(name: String): Modifier {
-    val inks = inks()
-    return drawBehind {
-        val hand = Hand(name.hashCode())
-        val area = Rect(Offset.Zero, size).deflate(2 * density)
-        shape(hand.shake(area.corners(), 1.6f * density, 9 * density, closed = true), inks.tone, 0.35f)
-        shape(hand.shake(area.deflate(density).corners(), 0.9f * density, 11 * density, closed = true), inks.ink)
-    }
-}
-
-/** A thin stroke across the whole width. */
-@Composable
-internal fun Modifier.inkRule(name: String): Modifier {
-    val inks = inks()
-    return drawBehind {
-        val middle = size.height / 2
-        brush(Hand(name.hashCode()), listOf(Offset(0f, middle), Offset(size.width, middle)), 1.4f * density, inks.tone, 0.7f, ends = 0.2f)
-    }
-}
-
-/** What fills a meter: wet ink with a soft edge around it. */
-internal fun DrawScope.inkBar(size: Size, color: Color) {
-    if (size.width <= 0f) return
-    val hand = Hand(1)
-    val area = Rect(Offset.Zero, size)
-    shape(hand.shake(area.corners(), 1.2f * density, 9 * density, closed = true), color, 0.3f)
-    shape(hand.shake(area.deflate(density).corners(), 0.6f * density, 9 * density, closed = true), color, 0.9f)
 }
 
 internal val haloStroke: (Float) -> Stroke = { Stroke(it, join = StrokeJoin.Round) }

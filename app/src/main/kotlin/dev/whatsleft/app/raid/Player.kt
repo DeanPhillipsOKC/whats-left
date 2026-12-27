@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +20,7 @@ import dev.whatsleft.model.GameAction
 import kotlin.coroutines.coroutineContext
 
 /** One motion being shown. [before] is the game it started from. Without a [motion] the result is there at once. */
-internal class Show(val before: RaidGame, val motion: Motion?, private val cues: List<Cue>, private val speaker: Speaker) {
+internal class Show(val before: RaidGame, val motion: Motion?, private val cues: List<Cue>, private val speaker: Speaker, /** It took the place of another game, and is not one that the screen opened on. */ val fresh: Boolean = false) {
     var now by mutableIntStateOf(if (motion == null) AT_REST else 0)
         private set
 
@@ -81,16 +80,13 @@ internal fun play(game: RaidGame, speaker: Speaker): Show {
     val last = remember { arrayOf(game) }
     val show = remember(game) {
         val motion = if (last[0] !== game) game.motion else null
-        Show(last[0], motion.takeIf { ValueAnimator.areAnimatorsEnabled() }, motion?.let { soundsOf(it, game.view.noiseMarks) }.orEmpty(), speaker).also { last[0] = game }
+        Show(last[0], motion.takeIf { ValueAnimator.areAnimatorsEnabled() }, motion?.let { soundsOf(it, game.view.noiseMarks) }.orEmpty(), speaker, fresh = last[0] !== game).also { last[0] = game }
     }
     val context = LocalContext.current
     val buzzer = remember { Buzzer(context) }
     LaunchedEffect(show) { show.play(buzzer::notice) }
     return show
 }
-
-/** For the button that was pressed, which fills up while its action is shown. */
-internal val LocalShow = compositionLocalOf<Show?> { null }
 
 /** While something moves, a tap anywhere finishes it, and no button under the finger hears of it. */
 internal fun Modifier.tapFinishes(show: Show) = pointerInput(show) {

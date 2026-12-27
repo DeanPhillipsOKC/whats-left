@@ -1,0 +1,107 @@
+package dev.whatsleft.app.raid
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import dev.whatsleft.model.RaidStatus
+
+/** On top of the map: where you are, and how you are doing. [noiseAfter] is where the noise would go with the button under the finger. */
+@Composable
+internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modifier = Modifier) {
+    // These only change a few times during a motion, and not on every frame.
+    val motion = show.motion.takeIf { show.busy }
+    val damage by remember(motion) { derivedStateOf { motion?.damageTaken(show.now) ?: 0 } }
+    val turns by remember(motion) { derivedStateOf { motion?.turnsOver(show.now) ?: 0 } }
+    val view = before.copy(
+        turn = before.turn + turns, moreDeadIn = (before.moreDeadIn - turns).coerceAtLeast(0), health = before.health.copy(value = before.health.value - damage),
+    )
+    Column(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Words("${view.place}. ${view.building}", Modifier.weight(1f), size = 21, bold = true, color = Look.paper, lines = 1, least = 15)
+            if (view.status == RaidStatus.ACTIVE) MoreDead(view)
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+            Points("Health", Icons.heart, view.health, if (view.health.value <= LOW) Look.alarm else Look.paper, Modifier.weight(1f))
+            Points("Stamina", Icons.bolt, view.stamina, Look.paper, Modifier.weight(1f))
+        }
+        NoiseBar(view.noise, view.noiseMarks, noiseAfter)
+    }
+}
+
+@Composable
+private fun MoreDead(view: RaidView) {
+    val close = view.moreDeadIn <= CLOSE
+    val words = listOfNotNull("Turn ${view.turn}", "More dead in ${turns(view.moreDeadIn)}", view.warning).joinToString(". ")
+    Box(
+        Modifier.clip(RoundedCornerShape(15.dp)).background(if (close) Look.danger else Look.paper.copy(alpha = 0.14f))
+            .padding(horizontal = 12.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = words },
+    ) { Words("More dead in ${view.moreDeadIn}", color = Look.paper, lines = 1) }
+}
+
+private val TRACK = Look.paper.copy(alpha = 0.17f)
+
+/** One part for each point. */
+@Composable
+private fun Points(name: String, icon: Icon, meter: Meter, color: Color, modifier: Modifier) {
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = "$name ${meter.value} of ${meter.max}" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Picture(icon, 18.dp, Look.paper)
+        Canvas(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp))) {
+            val wide = size.width / meter.max
+            val gap = 2.dp.toPx()
+            for (index in 0 until meter.max) {
+                val last = if (index == meter.max - 1) 0f else gap
+                drawRect(if (index < meter.value) color else TRACK, Offset(index * wide, 0f), Size(wide - last, size.height))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoiseBar(noise: Meter, marks: List<NoiseMark>, after: Int?) {
+    val color = if (marks.any { noise.value >= it.at }) Look.alarm else Look.paper
+    val words = "Noise ${noise.value} of ${noise.max}. " + marks.joinToString { "${it.at} ${it.what}" }
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = words },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Picture(Icons.sound, 18.dp, Look.paper)
+        Canvas(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp))) {
+            fun across(value: Int) = size.width * value / noise.max
+            drawRect(TRACK)
+            if (after != null && after > noise.value) drawRect(Look.lamp, size = Size(across(after), size.height))
+            drawRoundRect(color, size = Size(across(noise.value), size.height), cornerRadius = CornerRadius(5.dp.toPx()))
+            for (mark in marks) drawRect(Look.night, Offset(across(mark.at) - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
+        }
+        val next = marks.firstOrNull { noise.value < it.at }?.what ?: "${marks.last().what} here"
+        Words(next, Modifier.width(110.dp), size = 14, color = Look.paper, lines = 1, least = 10, align = TextAlign.End)
+    }
+}

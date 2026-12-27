@@ -435,12 +435,48 @@ class RaidGameTest {
     }
 
     @Test
-    fun `the view says which of the dead a walk outruns`() {
-        fun outrun(vararg dead: Enemy) = raidView(raidWith(*dead), engine, content).outrun
-        assertEquals(null, outrun(dead(EnemyKind.SLEEPER, awake = false)))
-        assertEquals("Walking outruns them.", outrun(dead(), dead()))
-        assertEquals("Walking does not outrun it.", outrun(dead(EnemyKind.RUNNER)))
-        assertEquals("Walking outruns all but a runner.", outrun(dead(), dead(EnemyKind.RUNNER)))
+    fun `the button says whether a walk outruns the dead`() {
+        fun walk(vararg dead: Enemy) = raidView(raidWith(*dead).let { state ->
+            // Seen next door, and not in the way.
+            val next = state.raid.building.passages.first { it.to != null && (it.from == state.raid.room || it.to == state.raid.room) }.let { if (it.from == state.raid.room) it.to!! else it.from }
+            state.copy(raid = state.raid.copy(
+                building = state.raid.building.copy(
+                    rooms = state.raid.building.rooms.map { it.copy(seen = true) }, passages = state.raid.building.passages.map { if (it is dev.whatsleft.model.Door) it.copy(state = DoorState.UNLOCKED) else it },
+                ),
+                enemies = state.raid.enemies.map { it.copy(room = next) },
+            ))
+        }, engine, content).ways.first { it.title != "Street" }.offer!!.right!!.line
+        assertEquals("Quicker", walk(dead(EnemyKind.SLEEPER, awake = false)))
+        assertEquals("Outruns them", walk(dead(), dead()))
+        assertEquals("Won’t outrun it", walk(dead(EnemyKind.RUNNER)))
+        assertEquals("Won’t outrun them", walk(dead(), dead(EnemyKind.RUNNER)))
+    }
+
+    @Test
+    fun `the dock can do everything that is allowed, with two buttons at most, and says why for the rest`() = forEveryMoment { state, view ->
+        if (view.status != RaidStatus.ACTIVE) return@forEveryMoment
+        val offers = (view.chips + view.packItems + view.floorItems).map { it.offer!! } + view.plans.map { it.offer }
+        val deeds = offers.flatMap { it.deeds }
+        assertEquals(engine.legalActions(state).toSet(), deeds.mapNotNull { it.choice?.action }.toSet())
+        assertTrue(deeds.all { it.choice != null || it.line.isNotBlank() })
+        assertTrue(view.chips.map { it.pick }.let { it.distinct() == it })
+    }
+
+    @Test
+    fun `a button says how the noise will end, and which mark it passes`() {
+        var warned = 0
+        play(runs = 150) { before, now ->
+            val action = now.motion?.action ?: return@play
+            if (now.view.status != RaidStatus.ACTIVE || before == null) return@play
+            val view = before.view
+            val deed = ((view.chips + view.packItems + view.floorItems).mapNotNull { it.offer } + view.plans.map { it.offer }).flatMap { it.deeds }.first { it.choice?.action == action }
+            assertEquals(now.view.noise.value, deed.noiseAfter)
+            val passed = now.motion!!.beats.filter { it.event is GameEvent.NoiseThresholdCrossed }
+            if (passed.isNotEmpty()) warned++
+            val words = listOf("akes sleepers", "raws a group", "raws a swarm")
+            assertEquals(passed.isNotEmpty(), words.any { it in deed.line }, "$deed")
+        }
+        assertTrue(warned > 5)
     }
 
     @Test
@@ -458,7 +494,6 @@ class RaidGameTest {
             assertEquals(List(open) { 1 }, view.ways.map { way -> way.choices.count { it.action is GameAction.SlipPast } })
             val sprints = if (view.stamina.value >= content.rules.staminaCosts.sprintPast) 1 else 0
             assertEquals(List(open) { sprints }, view.ways.map { way -> way.choices.count { it.action is GameAction.SprintPast } })
-            assertEquals(sprints == 1, view.sprint != null)
         }
     }
 

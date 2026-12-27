@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import dev.whatsleft.model.Area
+import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Side
 import dev.whatsleft.model.WallSpot
 import kotlin.math.PI
@@ -18,7 +19,7 @@ internal fun interface Measure {
 }
 
 /** The letter of a way. */
-internal data class LetterSpot(val label: String, val at: Offset)
+internal data class LetterSpot(val label: String, val at: Offset, val way: PassageId)
 
 /** [number] is the middle of its number, or null when that has to go on the figure itself. */
 internal data class DeadSpot(val enemy: PlanEnemy, val at: Offset, val radius: Float, val number: Offset? = null)
@@ -81,6 +82,29 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
     }
 
     fun middle(spot: WallSpot) = gap(spot).let { (start, end) -> (start + end) / 2f }
+
+    /** What a tap at this point means: one of the dead, a way out, the room a way leads to, or this room. */
+    fun pickAt(at: Offset): Pick? {
+        val near = dead.map { Pick.Dead(it.enemy.id) to (it.at - at).getDistance() } +
+            letters.map { Pick.Way(it.way) to (it.at - at).getDistance() } +
+            plan.ways.filter { it.label != null }.map { Pick.Way(it.id) to (middle(it.spot) - at).getDistance() }
+        near.minByOrNull { it.second }?.takeIf { it.second < NEAR * dp }?.let { return it.first }
+        if (screen(here).contains(at)) return Pick.Here
+        // On another room, or outside: the nearest way there.
+        val square = (at - corner) / square
+        val outside = !building.contains(at)
+        return plan.ways.filter { it.label != null }.filter { way ->
+            val beyond = if (way.labelInside) way.spot.beyond() else Offset(way.spot.x + 0.5f, way.spot.y + 0.5f)
+            val room = plan.rooms.firstOrNull { it.area.holds(beyond) }?.area
+            val street = beyond.x < 0 || beyond.y < 0 || beyond.x > plan.width || beyond.y > plan.height
+            if (outside) street else !street && (if (room == null) plan.rooms.none { it.area.holds(square) } else room.holds(square))
+        }.minByOrNull { (middle(it.spot) - at).getDistance() }?.let { Pick.Way(it.id) }
+    }
+
+    private fun Area.holds(at: Offset) = at.x >= x && at.x < x + width && at.y >= y && at.y < y + height
+
+    /** The middle of the square on the other side of the wall. */
+    private fun WallSpot.beyond() = Offset(x + 0.5f, y + 0.5f) - inward()
 
     /** Beside the figure, above it if possible, and clear of everything else. */
     private fun placeNumber(of: DeadSpot): Offset? {
@@ -145,7 +169,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
                 .map { (door + inward.sideways() * (it * dp)).within(here) }
                 .firstOrNull(::isFree)
             // With doors on every side of a small room, it goes as near to its own as it can.
-            placed += LetterSpot(label, free ?: spotsIn(here).filter(::isFree).minByOrNull { (it - door).getDistanceSquared() } ?: door)
+            placed += LetterSpot(label, free ?: spotsIn(here).filter(::isFree).minByOrNull { (it - door).getDistanceSquared() } ?: door, way.id)
         }
         return placed
     }
@@ -300,6 +324,9 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
 
         /** How big people are, in dp, from an empty room to a crowded one. */
         val RADII = listOf(15f, 13f, 11f, 9.5f, 8f, 7f, 6f, 5f)
+
+        /** A finger this close to something means it, in dp. */
+        const val NEAR = 26
 
         /** From the edge of a figure to the middle of its number. */
         const val NUMBER = 7

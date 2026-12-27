@@ -14,6 +14,6 @@ Status: Accepted
 - The unseen part of the building keeps a thin outline in the dark, where the study let it disappear.
 - The lamp shines on top of the gray of a searched room, so the room you are in always stands out.
 - Letters are Newsreader, as in the study. Both font files are in the app, and the license is in `assets/licenses`. Circles keep the phone's own font, which is clearer that small.
-- The colors are in `values` and `values-night`, so the screen follows the phone's setting.
+- The colors are in `values` and `values-night`, so the screen follows the phone's setting. Since ADR 0041 there is one look, by day and by night.
 
 **Consequences.** The name of a crowded room can move to the margin when the dead come in, and back when they are gone. A new type of room needs furniture, and a test says so. Pictures now come in light and dark, sixteen in all. The speed on the phone has not been measured. The plan has a layer of its own, so opening the pack does not draw it again.

@@ -10,12 +10,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import dev.whatsleft.app.raid.AboutScreen
+import androidx.core.view.WindowCompat
+import dev.whatsleft.app.raid.JournalScreen
 import dev.whatsleft.app.raid.MoreScreen
 import dev.whatsleft.app.raid.RaidScreen
 import dev.whatsleft.app.raid.RaidViewModel
@@ -28,23 +30,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The clock and battery are dark on light paper, and light at night.
-        val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        // The clock is on the dark of the map, and the bar at the bottom on the paper of the dock.
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         volumeControlStream = AudioManager.STREAM_MUSIC
         setContent {
-            var moreOpen by rememberSaveable { mutableStateOf(false) }
-            var aboutOpen by rememberSaveable { mutableStateOf(false) }
-            if (aboutOpen) {
-                BackHandler { aboutOpen = false }
-                AboutScreen(remember { raid.soundLicenses() }, onClose = { aboutOpen = false })
-            } else if (moreOpen) {
-                val runs = remember { raid.pastRuns() }
-                val speaker = raid.speaker
-                BackHandler { moreOpen = false }
-                MoreScreen(runs, speaker.on, speaker::turn, onAbout = { aboutOpen = true }, onShare = { share(runs) }, onClose = { moreOpen = false })
-            } else {
-                RaidScreen(raid.game, raid::goIn, raid::choose, raid::newRun, onOpenMore = { moreOpen = true }, raid.speaker)
+            var open by rememberSaveable { mutableStateOf("") }
+            // These two are paper from top to bottom.
+            LaunchedEffect(open) { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = open.isNotEmpty() }
+            BackHandler(open.isNotEmpty()) { open = "" }
+            when (open) {
+                "journal" -> {
+                    val runs = remember { raid.pastRuns() }
+                    JournalScreen(runs, onShare = { share(runs) }, onClose = { open = "" })
+                }
+                "more" -> MoreScreen(remember { raid.soundLicenses() }, raid.speaker.on, raid.speaker::turn, onClose = { open = "" })
+                else -> RaidScreen(raid.game, raid::goIn, raid::choose, raid::newRun, onOpenJournal = { open = "journal" }, onOpenMore = { open = "more" }, raid.speaker)
             }
         }
     }

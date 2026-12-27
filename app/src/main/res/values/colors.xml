@@ -1,15 +1,7 @@
 <resources>
-    <!-- The Wash style, from docs/ink-study. values-night has the same names. -->
-    <color name="paper">#F1EFE9</color>
+    <!-- Behind the first screen while it opens. Every other color is in Look.kt. -->
+    <color name="night">#12151C</color>
+    <!-- The icon of the app. -->
+    <color name="paper">#F1EBDD</color>
     <color name="ink">#25252A</color>
-    <!-- Buttons. -->
-    <color name="paper_lit">#FBFAF6</color>
-    <color name="danger">#B4311F</color>
-    <!-- Thinned ink: soft edges and furniture. -->
-    <color name="tone">#5B616B</color>
-    <!-- The lamp in the room you are in. -->
-    <color name="lamp">#FFD98A</color>
-    <color name="floor">#F1EFE9</color>
-    <!-- What unseen and searched rooms sink into. -->
-    <color name="sink">#5B616B</color>
 </resources>

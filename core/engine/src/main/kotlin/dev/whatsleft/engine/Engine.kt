@@ -139,6 +139,9 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         return content.quietened(usual.copy(noise = usual.noise + rattle), survivor)
     }
 
+    /** What [action] does to the noise, which also falls while the turns pass. */
+    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = noiseAhead(state, cost(state, action), content.rules.noise)
+
     /** The stamina an action takes, whether or not it works. */
     fun staminaCost(state: GameState, action: GameAction): Int = when (action) {
         is GameAction.Strike -> content.strikeOf(state.survivor).stamina
@@ -158,6 +161,9 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** One of the dead is in the way, so only a fight, a way past or another weapon is possible. */
     fun isFight(state: GameState): Boolean =
         state.raid.status == RaidStatus.ACTIVE && state.raid.enemiesInTheWay().isNotEmpty()
+
+    /** What each of this [kind] starts with. */
+    fun healthOf(kind: EnemyKind): Int = content.rules.enemies.of(kind).health
 
     /** How many sleepers any search of this room would wake. */
     fun wokenBySearch(state: GameState): Int = state.raid.sleepersHere().size
