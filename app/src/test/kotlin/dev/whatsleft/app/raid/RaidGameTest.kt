@@ -355,6 +355,7 @@ class RaidGameTest {
         val view = raidView(raidWith(dead(waits = 2), dead(waits = 1)), engine, content)
         assertEquals(listOf("1 free turn, then it hits · has 3 health", "About to hit you · has 3 health"), view.subjects.map { it.detail })
         assertEquals(listOf(false, true), view.subjects.map { it.urgent })
+        assertEquals("2", view.subjects.minBy { it.foe!!.wait }.label)
     }
 
     @Test
@@ -372,9 +373,9 @@ class RaidGameTest {
     fun `the view says which of the dead a walk outruns`() {
         fun outrun(vararg dead: Enemy) = raidView(raidWith(*dead), engine, content).outrun
         assertEquals(null, outrun(dead(EnemyKind.SLEEPER, awake = false)))
-        assertEquals("Walking outruns a shambler.", outrun(dead(), dead()))
-        assertEquals("Walking does not outrun a runner.", outrun(dead(EnemyKind.RUNNER)))
-        assertEquals("Walking outruns a shambler, but not a runner.", outrun(dead(), dead(EnemyKind.RUNNER)))
+        assertEquals("Walking outruns them.", outrun(dead(), dead()))
+        assertEquals("Walking does not outrun it.", outrun(dead(EnemyKind.RUNNER)))
+        assertEquals("Walking outruns all but a runner.", outrun(dead(), dead(EnemyKind.RUNNER)))
     }
 
     @Test

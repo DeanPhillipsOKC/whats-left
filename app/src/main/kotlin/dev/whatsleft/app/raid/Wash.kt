@@ -184,7 +184,7 @@ internal fun DrawScope.dashes(from: Offset, to: Offset, width: Float, color: Col
 
 /** A box outlined with a brush. [name] keeps its lines the same from tap to tap, and different from the next box. */
 @Composable
-internal fun Modifier.inkBox(name: String, fill: Color? = null): Modifier {
+internal fun Modifier.inkBox(name: String, fill: Color? = null, line: Color? = null): Modifier {
     val inks = inks()
     return drawBehind {
         val hand = Hand(name.hashCode())
@@ -196,7 +196,7 @@ internal fun Modifier.inkBox(name: String, fill: Color? = null): Modifier {
             brush(hand, ends, 3.4f * density, inks.tone, alpha = 0.22f, step = 12 * density)
             // The light comes from the top left, so the brush pressed harder on the other two sides.
             val width = if (side == 1 || side == 2) 2f else 1.3f
-            brush(hand, ends, width * density, inks.ink, step = 12 * density)
+            brush(hand, ends, width * density, line ?: inks.ink, step = 12 * density)
         }
     }
 }

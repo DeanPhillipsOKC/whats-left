@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +43,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -49,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.whatsleft.app.R
+import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RaidStatus
 import kotlin.math.ceil
@@ -237,6 +240,8 @@ private fun Actions(game: RaidGame, onChoose: (Choice) -> Unit, onOpenMore: () -
     val view = game.view
     // Sorting out the pack takes several taps, so it stays open for them. When a fight starts, the dead come first.
     var packOpen by remember(view.fighting) { mutableStateOf(false) }
+    // Stays with the one that was tapped as long as that is within reach. Until then the most urgent one is chosen.
+    var picked by remember(view.fighting) { mutableStateOf<EnemyId?>(null) }
     Column(Modifier.fillMaxSize().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomStart) {
             if (packOpen) {
@@ -246,7 +251,7 @@ private fun Actions(game: RaidGame, onChoose: (Choice) -> Unit, onOpenMore: () -
                 }
             } else {
                 // A new list starts at its top, where the dead are.
-                key(game) { Subjects(view, onChoose) }
+                key(game) { Subjects(view, picked, onChoose, onPick = { picked = it }) }
             }
         }
         // Another weapon can nearly always be taken in hand, and anything can be dropped, so counting those would say nothing.
@@ -301,27 +306,49 @@ private fun ItemRow(item: Subject, onChoose: (Choice) -> Unit) {
 /** Only moves things between the pack and the floor. */
 private fun GameAction.sortsPack(): Boolean = this is GameAction.DropItem || this is GameAction.TakeItem
 
-/** Short lists sit at the bottom, near the thumb. In a fight a long list of the dead scrolls, and otherwise a long list of ways. */
+/**
+ * Short lists sit at the bottom, near the thumb. The dead within reach are chips, and one set of buttons works on the
+ * [chosen] one. In a fight whoever is out of reach scrolls, and otherwise a long list of ways does.
+ */
 @Composable
-private fun Subjects(view: RaidView, onChoose: (Choice) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Subjects(view: RaidView, chosen: EnemyId?, onChoose: (Choice) -> Unit, onPick: (EnemyId) -> Unit) {
+    val gap = Arrangement.spacedBy(if (view.fighting) 4.dp else 6.dp)
+    val (foes, others) = view.subjects.partition { it.foe != null && it.choices.isNotEmpty() }
+    val target = foes.firstOrNull { it.foe?.id == chosen } ?: foes.minByOrNull { it.foe!!.wait }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = gap) {
         val rest = Modifier.weight(1f, fill = false)
         Column(
-            Modifier.fillMaxWidth().then(if (view.fighting) rest else Modifier.heightIn(max = 200.dp)).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().then(if (view.fighting) rest else Modifier.heightIn(max = 220.dp)).verticalScroll(rememberScrollState()),
+            verticalArrangement = gap,
         ) {
-            for (subject in view.subjects) SubjectRow(subject, onChoose)
+            val (dead, room) = others.partition { it.foe != null }
+            for (subject in dead) SubjectRow(subject, onChoose)
+            for (pair in foes.chunked(2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    pair.forEach { foe -> Chip(foe, foe == target, Modifier.weight(1f)) { onPick(foe.foe!!.id) } }
+                    if (pair.size == 1 && foes.size > 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            if (!view.fighting) target?.let { Buttons(it.choices, onChoose) }
+            for (subject in room) SubjectRow(subject, onChoose)
         }
-        view.outrun?.let { Words(it, size = 12) }
+        if (view.fighting) target?.let { Buttons(it.choices, onChoose) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            view.slip?.let {
+                Words(it.name, size = 12, bold = true)
+                Cost(it, to = null, colorResource(R.color.ink))
+            }
+            view.outrun?.let { Words(it, size = 12) }
+        }
         Column(
             Modifier.fillMaxWidth().then(if (view.fighting) Modifier else rest).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = gap,
         ) {
             // The ways to the street are all narrow, so they come first and never scroll away.
             val (wide, narrow) = view.ways.partition { it.choices.size > 1 }
             for (pair in narrow.chunked(2)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    pair.forEach { NarrowWay(it, Modifier.weight(1f), onChoose) }
+                    pair.forEach { NarrowWay(it, shared = view.slip != null, Modifier.weight(1f), onChoose) }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
@@ -330,9 +357,39 @@ private fun Subjects(view: RaidView, onChoose: (Choice) -> Unit) {
     }
 }
 
-/** A way with one thing to do at most, as all of them are during a fight. Two fit side by side. */
+/** One of the dead within reach: its number on the map, a dab for each health, and how close it is to hitting. */
 @Composable
-private fun NarrowWay(way: Subject, modifier: Modifier, onChoose: (Choice) -> Unit) {
+private fun Chip(foe: Subject, chosen: Boolean, modifier: Modifier, onPick: () -> Unit) {
+    val danger = colorResource(R.color.danger)
+    val paper = colorResource(R.color.paper)
+    val ink = if (chosen) paper else danger
+    Row(
+        modifier.heightIn(min = 48.dp).inkBox("Chip ${foe.label}", fill = if (chosen) danger else colorResource(R.color.paper_lit), line = danger)
+            .selectable(chosen, role = Role.RadioButton, onClick = onPick)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.size(24.dp).background(ink, CircleShape), contentAlignment = Alignment.Center) {
+            Words(foe.label.orEmpty(), color = if (chosen) danger else paper, bold = true)
+        }
+        Column {
+            val health = foe.foe!!.health
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Words(foe.title, bold = true, color = ink, lines = 1)
+                Row(Modifier.semantics { contentDescription = "$health health" }, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    repeat(health) { Box(Modifier.size(9.dp, 7.dp).background(ink)) }
+                }
+            }
+            Words(foe.foe.next, size = 12, bold = foe.urgent, color = ink, lines = 1)
+        }
+    }
+}
+
+/** A way with one thing to do at most, as all of them are during a fight. Two fit side by side. With [shared], what it takes is written above. */
+@Composable
+private fun NarrowWay(way: Subject, shared: Boolean, modifier: Modifier, onChoose: (Choice) -> Unit) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Badge(way.label.orEmpty(), colorResource(R.color.ink))
         if (way.choices.isEmpty()) {
@@ -341,7 +398,9 @@ private fun NarrowWay(way: Subject, modifier: Modifier, onChoose: (Choice) -> Un
                 Words(way.detail, size = 12)
             }
         }
-        way.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f), to = way.title) { onChoose(choice) } }
+        way.choices.forEach { choice ->
+            ChoiceButton(if (shared) choice.copy(name = way.title) else choice, Modifier.weight(1f), to = way.title.takeIf { !shared }, short = shared) { onChoose(choice) }
+        }
     }
 }
 
@@ -369,14 +428,17 @@ private fun SubjectRow(subject: Subject, onChoose: (Choice) -> Unit) {
             Words(subject.title, bold = true)
             Words(subject.detail, color = if (subject.urgent) danger else null, lines = 1)
         }
-        if (subject.choices.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                subject.choices.forEach { choice ->
-                    // Two always fit. Of three, one with more words gets more room.
-                    val weight = if (subject.choices.size < 3) 1f else maxOf(choice.name.length, if (choice.effect == null) 10 else 14).toFloat()
-                    ChoiceButton(choice, Modifier.weight(weight)) { onChoose(choice) }
-                }
-            }
+        if (subject.choices.isNotEmpty()) Buttons(subject.choices, onChoose)
+    }
+}
+
+@Composable
+private fun Buttons(choices: List<Choice>, onChoose: (Choice) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        choices.forEach { choice ->
+            // Two always fit. Of three, one with more words gets more room.
+            val weight = if (choices.size < 3) 1f else maxOf(choice.name.length, if (choice.effect == null) 10 else 14).toFloat()
+            ChoiceButton(choice, Modifier.weight(weight)) { onChoose(choice) }
         }
     }
 }
@@ -389,7 +451,7 @@ private fun Badge(label: String, color: Color) {
 }
 
 @Composable
-private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null, onClick: () -> Unit) {
+private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null, short: Boolean = false, onClick: () -> Unit) {
     val show = LocalShow.current
     val motion = show?.motion?.takeIf { show.pressed == choice.action }
     // While it fills with ink, the words under the ink turn light.
@@ -401,10 +463,10 @@ private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null,
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
-        ChoiceWords(choice, to, ink)
+        ChoiceWords(choice, to, short, ink)
         if (motion != null) {
             Box(Modifier.matchParentSize().clearAndSetSemantics {}.fillsInStrokes(motion, show::now, ink), contentAlignment = Alignment.CenterStart) {
-                ChoiceWords(choice, to, paper)
+                ChoiceWords(choice, to, short, paper)
             }
         }
     }
@@ -424,11 +486,10 @@ private fun Modifier.fillsInStrokes(motion: Motion, now: () -> Int, ink: Color) 
 }
 
 @Composable
-private fun ChoiceWords(choice: Choice, to: String?, color: Color) {
+private fun ChoiceWords(choice: Choice, to: String?, short: Boolean, color: Color) {
     Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
         Words(choice.name + choice.chance?.let { " $it%" }.orEmpty(), size = 16, bold = true, lines = 1, color = color)
-        Cost(choice, to, color)
-        choice.effect?.let { Words(it, size = 12, bold = true, color = color) }
+        if (!short) Cost(choice, to, color)
     }
 }
 
@@ -442,6 +503,7 @@ private fun Cost(choice: Choice, to: String?, color: Color) {
         if (choice.noise > 0) "${choice.noise} noise" else "silent",
         if (choice.stamina > 0) "${choice.stamina} stamina" else null,
         damage,
+        choice.effect,
     ).joinToString()
     FlowRow(
         Modifier.clearAndSetSemantics { contentDescription = words },
@@ -453,6 +515,7 @@ private fun Cost(choice: Choice, to: String?, color: Color) {
         if (choice.noise > 0) Amount(Icons.sound, "+${choice.noise}", color) else Words("silent", size = 12, color = color)
         if (choice.stamina > 0) Amount(Icons.bolt, "−${choice.stamina}", color)
         damage?.let { Words(it, size = 12, color = color) }
+        choice.effect?.let { Words(it, size = 12, bold = true, color = color) }
     }
 }
 

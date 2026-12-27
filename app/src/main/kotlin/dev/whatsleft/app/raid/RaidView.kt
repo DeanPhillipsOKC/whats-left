@@ -54,6 +54,8 @@ data class RaidView(
     val fighting: Boolean,
     /** The dead who are worth watching, what is rigged to make noise, and the room with what can be done in it. */
     val subjects: List<Subject>,
+    /** What every way out takes, when that is the same for all of them during a fight. Only the chance is left to say for each. */
+    val slip: Choice?,
     /** Which of the dead awake here a walk outruns, or null when none are. */
     val outrun: String?,
     /** The doors and windows of this room. During a fight, only the open ones. */
@@ -66,6 +68,9 @@ data class RaidView(
     val next: NextView?,
     val status: RaidStatus,
 )
+
+/** Whoever does not hit next is less urgent than anybody who does. */
+private const val LATER = 100
 
 /** With this many turns left or fewer, more of the dead are close. */
 internal const val CLOSE = 3
@@ -137,7 +142,11 @@ data class Subject(
     val blocked: String? = null,
     /** What to draw beside it. */
     val item: ItemTypeId? = null,
+    val foe: Foe? = null,
 )
+
+/** One of the dead. [next] is what it does next, and the least [wait] is the most urgent. */
+data class Foe(val id: EnemyId, val next: String, val health: Int, val wait: Int)
 
 /** [chance] is a percentage, or null when it always works. [damage] is null for anything but an attack. */
 data class Choice(
@@ -211,6 +220,7 @@ private class RaidViewBuilder(
         subjects = if (raid.status == RaidStatus.ACTIVE) subjects() else emptyList(),
         outrun = if (raid.status == RaidStatus.ACTIVE) outrun() else null,
         ways = if (raid.status == RaidStatus.ACTIVE) ways() else emptyList(),
+        slip = if (raid.status == RaidStatus.ACTIVE && fighting) slip() else null,
         packItems = pack.map { stack ->
             Subject(
                 label = null,
@@ -353,9 +363,23 @@ private class RaidViewBuilder(
 
     private fun ways(): List<Subject> = waysHere.map(::wayOut).filter { !fighting || it.choices.isNotEmpty() }
 
+    private fun slip(): Choice? {
+        val all = ways().flatMap { it.choices }
+        return all.firstOrNull()?.takeIf { first -> all.all { it.name == first.name && it.turns == first.turns && it.noise == first.noise && it.stamina == first.stamina } }
+    }
+
     private fun outrun(): String? {
         val (slow, fast) = enemies.filter { it.awake }.map { it.kind }.distinct().sorted().partition(engine::walkingOutruns)
         fun List<EnemyKind>.names(joint: String) = joinToString(" $joint ") { "a ${it.title.lowercase()}" }
+        // Next to the chips a few words are enough.
+        val them = if (enemies.count { it.awake } == 1) "it" else "them"
+        if (fighting) {
+            return when {
+                fast.isEmpty() -> "Walking outruns $them."
+                slow.isEmpty() -> "Walking does not outrun $them."
+                else -> "Walking outruns all but ${fast.names("or")}."
+            }
+        }
         return when {
             fast.isEmpty() && slow.isEmpty() -> null
             fast.isEmpty() -> "Walking outruns ${slow.names("and")}."
@@ -390,6 +414,15 @@ private class RaidViewBuilder(
             detail = "$next · has ${enemy.health} health",
             urgent = move is EnemyMove.Hit && move.inTurns == 1,
             choices = choices.filter { it.action.target() == id },
+            foe = Foe(
+                id, next, enemy.health,
+                wait = when (move) {
+                    is EnemyMove.Hit -> move.inTurns
+                    is EnemyMove.Recover -> LATER + move.inTurns
+                    EnemyMove.LieStill -> 2 * LATER
+                    else -> LATER
+                },
+            ),
         )
     }
 

@@ -15,6 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -83,6 +86,52 @@ open class ScreensTest {
             game.view.fighting && game.view.plan.enemies.count { it.room == here } == 4
         }
         picture("fight") { Raid(game) }
+    }
+
+    /** The most that has to fit: four of the dead within reach and six ways out. */
+    private val crowd by lazy { firstMoment { it.view.fighting && it.view.within.size == 4 && it.view.ways.size == 6 } }
+
+    /** The dead who can be hit. */
+    private val RaidView.within get() = subjects.filter { it.foe != null && it.choices.isNotEmpty() }
+
+    @Test
+    fun fightFull() = picture("fight-full") { Raid(crowd) }
+
+    @Test
+    fun `four of the dead and six ways fit, and every target is big enough`() {
+        show { Raid(crowd) }
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val targets = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+        // The dead, the ways, the pack and More, and at least a strike.
+        assertTrue(targets.size >= 4 + 6 + 2 + 1)
+        val least = 48 * compose.density.density
+        for (target in targets) {
+            // What scrolled out of sight would be cut off here.
+            assertTrue("${target.config}", target.boundsInRoot.height >= least - 1 && target.boundsInRoot.width >= least)
+            assertTrue(target.boundsInRoot.bottom <= screen.bottom)
+        }
+    }
+
+    @Test
+    fun `the most urgent one is chosen, and a tap chooses another`() {
+        val game = firstMoment { it.view.fighting && it.view.within.size == 3 }
+        val chosen = mutableListOf<GameAction>()
+        show { RaidScreen(game, onGoIn = {}, onChoose = { chosen += it.action }, onNewRun = {}, onOpenMore = {}) }
+        val urgent = game.view.within.minBy { it.foe!!.wait }
+        val other = game.view.within.first { it != urgent }
+        compose.onNodeWithText("Strike", substring = true).performClick()
+        compose.onNode(isSelectable() and hasText(other.label!!)).performClick()
+        compose.onNodeWithText("Strike", substring = true).performClick()
+        assertEquals(listOf(urgent, other).map { GameAction.Strike(it.foe!!.id) }, chosen)
+    }
+
+    @Test
+    fun `one of the dead needs no extra tap`() {
+        val game = firstMoment { it.view.fighting && it.view.within.size == 1 }
+        var hit: GameAction? = null
+        show { RaidScreen(game, onGoIn = {}, onChoose = { hit = it.action }, onNewRun = {}, onOpenMore = {}) }
+        compose.onNodeWithText("Strike", substring = true).performClick()
+        assertEquals(GameAction.Strike(game.view.within.single().foe!!.id), hit)
     }
 
     @Test
