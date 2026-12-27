@@ -224,6 +224,8 @@ data class Enemy(
     val waits: Int,
     /** Shoved off balance. Its next move is to recover, and until then it is in nobody's way. */
     val staggered: Boolean,
+    /** It has not noticed the survivor who sneaked in. It is [staggered] too, and comes round in the same way. */
+    val offGuard: Boolean = false,
 )
 
 /** Each kind follows its own rules in the engine. The Former joins in milestone 3. */

@@ -118,6 +118,7 @@ class SavedGameTest {
         GameEvent.EnemyDied(EnemyId(1)),
         GameEvent.SurvivorHurt(EnemyId(0), 2),
         GameEvent.EnemyMissed(EnemyId(0)),
+        GameEvent.SneakedUpOn(EnemyId(0), caught = true),
         GameEvent.SurvivorDied(SurvivorId(1), RoomId(1)),
         GameEvent.SurvivorLeft(PassageId(0)),
         GameEvent.BuildingEntered(BuildingId(4)),

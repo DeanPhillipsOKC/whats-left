@@ -286,7 +286,7 @@
   {
     "id": "room.squad_room",
     "name": "Squad room",
-    "threatWeights": { "shambler": 3, "sleeper": 1 },
+    "threatWeights": { "shambler": 2, "sleeper": 2 },
     "finds": { "min": 0, "max": 2 },
     "loot": [
       { "item": "item.pistol_rounds", "weight": 2 },

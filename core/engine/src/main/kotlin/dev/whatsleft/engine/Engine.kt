@@ -8,12 +8,15 @@ import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.combat.chanceOf
 import dev.whatsleft.engine.combat.combatActions
 import dev.whatsleft.engine.combat.enemiesInTheWay
+import dev.whatsleft.engine.combat.enemy
 import dev.whatsleft.engine.combat.nextMove
 import dev.whatsleft.engine.combat.of
 import dev.whatsleft.engine.combat.shoot
 import dev.whatsleft.engine.combat.shove
 import dev.whatsleft.engine.combat.slipPast
+import dev.whatsleft.engine.combat.sneakUp
 import dev.whatsleft.engine.combat.strike
+import dev.whatsleft.engine.combat.surpriseChance
 import dev.whatsleft.engine.movement.breakWindow
 import dev.whatsleft.engine.movement.forceDoor
 import dev.whatsleft.engine.movement.leave
@@ -54,9 +57,15 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         return chanceOf(action, state, content)
     }
 
+    /**
+     * The chance that sneaking this way catches those awake in the next room off guard, or null when nobody is. It
+     * tells that somebody is there, so a screen shows it only for a room already seen.
+     */
+    fun ambushChance(state: GameState, action: GameAction): Int? = surpriseChance(action, state, content)
+
     /** The damage a legal strike or shot does if it hits. Null for anything else. */
     fun damage(state: GameState, action: GameAction): Span? = when (action) {
-        is GameAction.Strike -> content.strikeOf(state.survivor).damage
+        is GameAction.Strike -> content.strikeAt(state.raid.enemy(action.enemy), state.survivor).damage
         is GameAction.Shoot -> content.attackWith(state.survivor.inHand, state.survivor).damage
         else -> null
     }
@@ -150,7 +159,11 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     private fun Draft.perform(action: GameAction, random: RandomStreams) {
         val rules = content.rules
         when (action) {
-            is GameAction.Move -> move(action, rules)
+            is GameAction.Move -> {
+                val chance = surpriseChance(action, state, content)
+                move(action, rules)
+                if (chance != null) sneakUp(chance, content, random.combat)
+            }
             is GameAction.Search -> search(action, content, random.loot)
             is GameAction.UnlockDoor -> unlockDoor(action)
             is GameAction.ForceDoor -> forceDoor(action, rules)

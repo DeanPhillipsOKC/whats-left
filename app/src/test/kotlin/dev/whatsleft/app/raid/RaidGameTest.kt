@@ -378,7 +378,7 @@ class RaidGameTest {
     @Test
     fun `an enemy's next hit tells a free turn from none`() {
         val view = raidView(raidWith(dead(waits = 2), dead(waits = 1)), engine, content)
-        assertEquals(listOf("1 free turn, then it strikes · has 3 health", "About to strike · has 3 health"), view.subjects.map { it.detail })
+        assertEquals(listOf("1 free turn, then it strikes · 3 health", "About to strike · 3 health"), view.subjects.map { it.detail })
         assertEquals(listOf(false, true), view.subjects.map { it.urgent })
         assertEquals("2", view.subjects.minBy { it.foe!!.wait }.label)
     }
@@ -392,6 +392,32 @@ class RaidGameTest {
         assertEquals(listOf("wakes the sleeper"), effects(raidWith(asleep), "Search"))
         assertEquals(listOf("wakes 2 sleepers"), effects(raidWith(asleep, asleep), "Search"))
         assertEquals(listOf("stops its next hit"), effects(raidWith(dead()), "Shove"))
+        assertEquals(listOf(null), effects(raidWith(dead()), "Strike"))
+        assertEquals(listOf("+2 asleep"), effects(raidWith(asleep), "Strike"))
+        assertEquals(listOf("+2 off guard"), effects(raidWith(dead().copy(staggered = true, offGuard = true)), "Strike"))
+    }
+
+    @Test
+    fun `sneaking shows its odds only for a room already seen`() {
+        var shown = 0
+        for (seed in 1L..100L) playToTheEnd(seed) { _, now ->
+            val seen = now.view.plan.enemies.filter { it.awake }.map { it.room }
+            val here = now.view.plan.rooms.firstOrNull { it.here } ?: return@playToTheEnd
+            val offers = now.view.choices().filter { it.effect.orEmpty().endsWith("to surprise") }
+            assertTrue(offers.all { it.action is GameAction.Move })
+            // Somebody awake is on the map, and not in this room.
+            if (offers.isNotEmpty()) assertTrue(seen.any { it != here.area })
+            shown += offers.size
+        }
+        assertTrue(shown > 20, "Only $shown")
+    }
+
+    @Test
+    fun `the news tells whether a sneak worked`() {
+        val state = raidWith(dead(), dead(EnemyKind.RUNNER))
+        fun news(caught: Boolean) = describe(state, Step(state, listOf(1, 2).map { GameEvent.SneakedUpOn(EnemyId(it), caught) }), content)
+        assertEquals(listOf("The shambler has not noticed you."), news(true))
+        assertEquals(listOf("The shambler saw you coming."), news(false))
     }
 
     @Test

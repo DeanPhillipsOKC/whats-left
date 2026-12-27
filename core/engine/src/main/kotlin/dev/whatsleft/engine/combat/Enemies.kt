@@ -102,7 +102,7 @@ internal fun Draft.enemiesAct(rules: EnemyRules, random: RandomStream) {
             EnemyMove.LieStill, EnemyMove.Wait, is EnemyMove.Listen -> Unit
             is EnemyMove.StrikeBoards -> strikeBoards(move.door, id)
             is EnemyMove.Recover -> {
-                changeEnemy(id) { it.copy(staggered = false) }
+                changeEnemy(id) { it.copy(staggered = false, offGuard = false) }
                 record(GameEvent.EnemyRecovered(id))
             }
             is EnemyMove.Walk -> {

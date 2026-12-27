@@ -41,7 +41,8 @@
   "combat": {
     "strikeUnarmed": { "turns": 1, "noise": 10, "chance": 65, "damage": { "min": 1, "max": 2 } },
     "shove": { "chance": 80, "staggersTurns": 2 },
-    "slipPast": { "chance": 75, "lessPerExtraEnemy": 15, "lowestChance": 10 }
+    "slipPast": { "chance": 75, "lessPerExtraEnemy": 15, "lowestChance": 10 },
+    "ambush": { "moreDamage": 2, "chance": 60, "chancePerStealth": 10 }
   },
   "enemies": {
     "shambler": { "health": 3, "chance": 75, "hit": { "min": 1, "max": 3 }, "turnsPerMove": 2 },

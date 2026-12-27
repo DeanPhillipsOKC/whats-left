@@ -439,7 +439,7 @@ private class RaidViewBuilder(
             EnemyMove.Wait -> "Cannot reach you"
             is EnemyMove.Listen -> "Distracted for ${turns(move.turnsLeft)}"
             is EnemyMove.StrikeBoards -> "Pounds in ${turns(move.inTurns)}"
-            is EnemyMove.Recover -> "Off balance for ${turns(move.inTurns)}"
+            is EnemyMove.Recover -> "Off ${if (enemy.offGuard) "guard" else "balance"} for ${turns(move.inTurns)}"
             is EnemyMove.Hit -> when (val free = move.inTurns - 1) {
                 0 -> "About to strike"
                 else -> "$free free ${if (free == 1) "turn" else "turns"}, then it strikes"
@@ -453,7 +453,7 @@ private class RaidViewBuilder(
         return Subject(
             label = enemyLabels.getValue(id),
             title = "${enemy.kind.title}$where",
-            detail = "$next · has ${enemy.health} health",
+            detail = "$next · ${enemy.health} health",
             urgent = move is EnemyMove.Hit && move.inTurns == 1,
             choices = choices.filter { it.action.target() == id },
             foe = Foe(
@@ -522,6 +522,19 @@ private class RaidViewBuilder(
 
     private fun effectOf(action: GameAction): String? = when (action) {
         is GameAction.Shove -> "stops its next hit"
+        is GameAction.Strike -> raid.enemies.first { it.id == action.enemy }.let {
+            when {
+                !it.awake -> "+${rules.combat.ambush.moreDamage} asleep"
+                it.offGuard -> "+${rules.combat.ambush.moreDamage} off guard"
+                else -> null
+            }
+        }
+        // Not for an unseen room, because it gives away that somebody is there.
+        is GameAction.Move -> {
+            val way = raid.building.passages.first { it.id == action.through }
+            val to = if (way.from == raid.room) way.to else way.from
+            if (to in seen) engine.ambushChance(state, action)?.let { "$it% to surprise" } else null
+        }
         is GameAction.Search -> when (val woken = engine.wokenBySearch(state)) {
             0 -> null
             1 -> "wakes the sleeper"

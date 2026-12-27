@@ -8,6 +8,8 @@ import dev.whatsleft.engine.attackWith
 import dev.whatsleft.engine.movement.goThrough
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.passage
+import dev.whatsleft.engine.statsOf
+import dev.whatsleft.engine.strikeAt
 import dev.whatsleft.engine.strikeOf
 import dev.whatsleft.engine.takeOneFromPack
 import dev.whatsleft.model.EnemyId
@@ -15,6 +17,7 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Survivor
 
@@ -60,7 +63,7 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
 }
 
 internal fun Draft.strike(action: GameAction.Strike, content: GameContent, random: RandomStream) {
-    attack(action, action.enemy, content.strikeOf(state.survivor), content, random)
+    attack(action, action.enemy, content.strikeAt(state.raid.enemy(action.enemy), state.survivor), content, random)
 }
 
 internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random: RandomStream) {
@@ -85,8 +88,9 @@ private fun Draft.attack(
             record(GameEvent.EnemyDied(target))
         }
     }
-    // Hit or miss, a sleeper does not sleep through it.
+    // Hit or miss, nobody sleeps through it or is caught by it twice.
     wakeSleepers { it.id == target }
+    changeEnemy(target) { it.copy(offGuard = false) }
 }
 
 internal fun Draft.shove(action: GameAction.Shove, content: GameContent, random: RandomStream) {
@@ -95,6 +99,26 @@ internal fun Draft.shove(action: GameAction.Shove, content: GameContent, random:
     if (roll(action, content, random)) {
         changeEnemy(action.enemy) { it.copy(staggered = true, waits = rules.combat.shove.staggersTurns) }
         record(GameEvent.EnemyStaggered(action.enemy))
+    }
+}
+
+/** The chance that sneaking to the next room catches those awake there off guard. Null when there is nobody to catch. */
+internal fun surpriseChance(action: GameAction, state: GameState, content: GameContent): Int? {
+    if (action !is GameAction.Move || action.pace != Pace.SNEAK) return null
+    val way = state.raid.passage(action.through)
+    val to = if (way.from == state.raid.room) way.to else way.from
+    if (state.raid.enemies.none { it.room == to && it.awake && !it.staggered }) return null
+    val rules = content.rules.combat.ambush
+    val stealth = content.statsOf(state.survivor).stealth - content.rules.survivor.stats.stealth
+    return (rules.chance + stealth * rules.chancePerStealth).coerceIn(1, 100)
+}
+
+/** Those caught do nothing until the survivor is in, and for one turn more. */
+internal fun Draft.sneakUp(chance: Int, content: GameContent, random: RandomStream) {
+    val caught = random.nextInt(100) < chance
+    for (enemy in raid.enemiesInTheWay()) {
+        if (caught) changeEnemy(enemy.id) { it.copy(staggered = true, offGuard = true, waits = content.rules.actions.sneak.turns + 1) }
+        record(GameEvent.SneakedUpOn(enemy.id, caught))
     }
 }
 

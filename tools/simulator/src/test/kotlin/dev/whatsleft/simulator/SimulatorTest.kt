@@ -51,6 +51,7 @@ class SimulatorTest {
     @Test
     fun `no type of building is far deadlier or richer than the first three`() {
         val first = listOf("house", "pharmacy", "hardware_store").map { BuildingTypeId("building.$it") }
+        val wrong = mutableListOf<String>()
         for ((style, results) in runs) {
             // Only first buildings, because bots reach the later ones with wounds that say nothing about the type.
             val raids = results.map { it.raids.first() }.groupBy { it.building }
@@ -60,12 +61,13 @@ class SimulatorTest {
                 // Careful bots die too rarely for a lower limit to mean anything.
                 val lowest = if (what == "deaths" && style == Style.CAREFUL) 0.0 else 0.75 * known.min()
                 for ((type, amount) in measured) {
-                    assertTrue(amount in lowest..highest(known.max()), "$style, ${type.value}: $what $amount, others $known")
+                    if (amount !in lowest..highest(known.max())) wrong += "$style, ${type.value}: $what $amount, others $known"
                 }
             }
             check("deaths", { if (style == Style.CAREFUL) it + 1 else 1.25 * it }) { all -> 100.0 * all.count { it.died } / all.size }
             check("loot", { 1.25 * it }) { all -> all.map { it.found }.average() }
         }
+        assertEquals(emptyList(), wrong)
     }
 
     /** The bots only go where a sensible player would. This one ends up everywhere else. */

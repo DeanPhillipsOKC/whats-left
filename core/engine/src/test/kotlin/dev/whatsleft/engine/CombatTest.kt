@@ -89,7 +89,8 @@ class CombatTest : RaidTest() {
         assertEquals(EnemyMove.Hit(inTurns = 1), searched.state.nextMove())
         assertEquals(EnemyMove.LieStill, searched.state.nextMove(2))
         for (success in listOf(true, false)) {
-            assertEquals(listOf(GameEvent.EnemyWoke(enemy)), state.afterRoll(success, strike).all<GameEvent.EnemyWoke>())
+            val tough = state.copy(raid = state.raid.copy(enemies = listOf(sleeper(1, room = 0).copy(health = 9))))
+            assertEquals(listOf(GameEvent.EnemyWoke(enemy)), tough.afterRoll(success, strike).all<GameEvent.EnemyWoke>())
         }
     }
 
@@ -127,6 +128,58 @@ class CombatTest : RaidTest() {
         assertEquals(emptyList(), last.state.raid.enemies)
         assertEquals(listOf(GameEvent.EnemyHurt(enemy, 1)), last.all<GameEvent.EnemyHurt>())
         assertEquals(listOf(GameEvent.EnemyDied(enemy)), last.all<GameEvent.EnemyDied>())
+    }
+
+    @Test
+    fun `a strike at a sleeper does more, and only the first one`() {
+        val asleep = start(enemies = listOf(sleeper(1, room = 0).copy(health = 9)))
+        val plain = rules.combat.strikeUnarmed.damage
+        val more = rules.combat.ambush.moreDamage
+        val shown = engine.damage(asleep, strike)!!
+        assertEquals(plain.min + more to plain.max + more, shown.min to shown.max)
+        assertEquals((shown.min..shown.max).toSet(), (1L..300L).flatMap { asleep.after(strike, it).all<GameEvent.EnemyHurt>() }.map { it.damage }.toSet())
+        for (success in listOf(true, false)) assertEquals(plain, engine.damage(asleep.afterRoll(success, strike).state, strike))
+        // A shot does not need the help.
+        val armed = start(pack = pistol, enemies = asleep.raid.enemies)
+        assertEquals(engine.damage(armed.copy(raid = armed.raid.copy(enemies = listOf(awake(1, room = 0)))), shoot), engine.damage(armed, shoot))
+    }
+
+    @Test
+    fun `sneaking in can catch one that is awake off guard, for one strike`() {
+        val sneak = GameAction.Move(hallDoor, Pace.SNEAK)
+        for (kind in listOf(EnemyKind.SHAMBLER, EnemyKind.RUNNER)) {
+            val state = start(enemies = listOf(awake(1, room = 1, kind, waits = 1)))
+            val step = (1L..100L).map { state.after(sneak, it) }.first { it.all<GameEvent.SneakedUpOn>().single().caught }
+            assertEquals(10, step.state.survivor.health)
+            assertTrue(!engine.isFight(step.state))
+            assertEquals(EnemyMove.Recover(inTurns = 1), step.state.nextMove())
+            assertEquals(rules.combat.strikeUnarmed.damage.max + rules.combat.ambush.moreDamage, engine.damage(step.state, strike)!!.max)
+            // It may do nothing to the survivor before the strike, and has a full pace to go after it.
+            val missed = step.state.afterRoll(false, strike)
+            assertEquals(10, missed.state.survivor.health)
+            assertEquals(rules.combat.strikeUnarmed.damage, engine.damage(missed.state, strike))
+            assertTrue(engine.isFight(missed.state))
+        }
+    }
+
+    @Test
+    fun `the odds of catching somebody come true, and stealth helps`() {
+        val sneak = GameAction.Move(hallDoor, Pace.SNEAK)
+        fun odds(stealth: Int, action: GameAction = sneak): Pair<GameState, Int?> {
+            val state = start(enemies = listOf(awake(1, room = 1), sleeper(2, room = 1), awake(3, room = 3)))
+                .let { it.copy(survivor = it.survivor.copy(stats = Stats(3, 3, stealth))) }
+            return state to engine.ambushChance(state, action)
+        }
+        for ((stealth, chance) in listOf(3 to 60, 4 to 70, 1 to 40)) {
+            val (state, shown) = odds(stealth)
+            assertEquals(chance, shown)
+            val random = RandomStreams.fromSeed(2)
+            val caught = (1..10_000).count { engine.reduce(state, sneak, random).all<GameEvent.SneakedUpOn>().single().caught } / 100.0
+            assertTrue(abs(caught - chance) <= 2, "$chance% shown and $caught% caught")
+        }
+        // Walking in surprises nobody, and sleepers do not count.
+        assertEquals(null, odds(3, GameAction.Move(hallDoor, Pace.WALK)).second)
+        assertEquals(null, engine.ambushChance(start(enemies = listOf(sleeper(1, room = 1))), sneak))
     }
 
     @Test

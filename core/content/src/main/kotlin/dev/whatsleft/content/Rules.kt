@@ -145,7 +145,15 @@ data class CombatRules(
     val strikeUnarmed: AttackRules,
     val shove: ShoveRules,
     val slipPast: SlipPastRules,
+    val ambush: AmbushRules,
 )
+
+/**
+ * A strike at one that sleeps or is off guard does [moreDamage]. Sneaking into a room catches those awake in it off
+ * guard with [chance], and each point of stealth adds [chancePerStealth].
+ */
+@Serializable
+data class AmbushRules(val moreDamage: Int, val chance: Int, val chancePerStealth: Int)
 
 @Serializable
 data class AttackRules(val turns: Int, val noise: Int, val chance: Int, val damage: Span)

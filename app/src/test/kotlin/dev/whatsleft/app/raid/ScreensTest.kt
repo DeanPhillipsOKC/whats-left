@@ -144,6 +144,13 @@ open class ScreensTest {
         picture("crafting") { Raid(game) }
     }
 
+    /** One of the dead is within reach and does not know it, or can be surprised next door. */
+    @Test
+    fun sneak() {
+        val game = firstMoment { game -> !game.view.fighting && game.view.ways.any { way -> way.choices.any { it.effect.orEmpty().endsWith("to surprise") } } && game.view.subjects.any { it.foe != null && it.choices.isNotEmpty() } }
+        picture("sneak") { Raid(game) }
+    }
+
     @Test
     fun boarded() {
         val game = firstMoment { game ->

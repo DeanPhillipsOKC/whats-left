@@ -115,6 +115,12 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 "Nails crash down in the ${content.rooms.getValue(room).name.lowercase()}."
             }
             is GameEvent.SurvivorWentHungry -> if (after.status == RaidStatus.STARVED) "Hunger was stronger than you." else "You came here hungry, and it cost you ${event.damage} health."
+            // The first of them speaks for all.
+            is GameEvent.SneakedUpOn -> when {
+                event != step.events.first { it is GameEvent.SneakedUpOn } -> null
+                event.caught -> "The ${name(event.enemy)} has not noticed you."
+                else -> "The ${name(event.enemy)} saw you coming."
+            }
             is GameEvent.EnemyDied -> "The ${name(event.enemy)} goes down."
             // The first of a group speaks for all of it.
             is GameEvent.EnemyWoke ->

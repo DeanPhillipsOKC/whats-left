@@ -5,6 +5,7 @@ import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Span
+import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
@@ -60,6 +61,14 @@ internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): At
 /** A gun in hand is no better than a fist to strike with. */
 internal fun GameContent.strikeOf(survivor: Survivor): AttackRules =
     attackWith(survivor.inHand?.takeIf { ItemTag.MELEE in items.getValue(it).tags }, survivor)
+
+/** The same, with what it adds that [enemy] does not see it coming. */
+internal fun GameContent.strikeAt(enemy: Enemy, survivor: Survivor): AttackRules {
+    val strike = strikeOf(survivor)
+    if (enemy.awake && !enemy.offGuard) return strike
+    val more = rules.combat.ambush.moreDamage
+    return strike.copy(damage = Span(strike.damage.min + more, strike.damage.max + more))
+}
 
 internal fun GameContent.quietened(cost: ActionCost, survivor: Survivor): ActionCost =
     cost.copy(noise = quietened(cost.noise, survivor))

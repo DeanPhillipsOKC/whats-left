@@ -509,6 +509,11 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
             val shoveTurns = rules.actions.shove.turns.coerceIn(turns)
             range("staggersTurns", combat.shove.staggersTurns, shoveTurns + 1..turns.last + 1)
         }
+        at("ambush") {
+            range("moreDamage", combat.ambush.moreDamage, 0..100)
+            range("chance", combat.ambush.chance, chance)
+            range("chancePerStealth", combat.ambush.chancePerStealth, percent)
+        }
         at("slipPast") {
             range("chance", combat.slipPast.chance, chance)
             range("lessPerExtraEnemy", combat.slipPast.lessPerExtraEnemy, percent)
