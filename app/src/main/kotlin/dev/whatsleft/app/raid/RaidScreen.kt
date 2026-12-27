@@ -48,7 +48,7 @@ import kotlinx.coroutines.delay
 
 /** Status at the top to read, the floor plan in the middle, and every button within reach of a thumb. */
 @Composable
-fun RaidScreen(game: RaidGame, onChoose: (Choice) -> Unit, onNewRaid: () -> Unit, onOpenLog: () -> Unit) {
+fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onNewRaid: () -> Unit, onOpenLog: () -> Unit) {
     val view = game.view
     Column(
         Modifier.fillMaxSize().background(colorResource(R.color.paper)).safeDrawingPadding().padding(horizontal = 12.dp),
@@ -56,10 +56,12 @@ fun RaidScreen(game: RaidGame, onChoose: (Choice) -> Unit, onNewRaid: () -> Unit
     ) {
         Status(view)
         FloorPlan(view.plan, Modifier.fillMaxWidth().weight(1f).padding(vertical = 4.dp))
-        News(game.news)
+        News(if (game.opening == null) game.news else emptyList())
         // Always the same height, so the map never moves or changes size during a raid.
         Box(Modifier.fillMaxWidth().height(450.dp), contentAlignment = Alignment.BottomStart) {
-            if (view.status == RaidStatus.ACTIVE) {
+            if (game.opening != null) {
+                Opening(game.opening, onGoIn)
+            } else if (view.status == RaidStatus.ACTIVE) {
                 // A new list starts at its top, where the dead are.
                 key(game) { Actions(view, onChoose, onOpenLog) }
             } else {
@@ -127,6 +129,15 @@ private fun NoiseMeter(noise: Meter, marks: List<NoiseMark>) {
 private fun News(news: List<String>) {
     Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.CenterStart) {
         Words(news.joinToString(" "), lines = 3)
+    }
+}
+
+/** The building's story, read at the door. */
+@Composable
+private fun Opening(story: String, onGoIn: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Words(story, size = 20)
+        BigButton("Go in", onClick = onGoIn)
     }
 }
 
@@ -297,12 +308,17 @@ private fun RaidOver(view: RaidView, onNewRaid: () -> Unit, onOpenLog: () -> Uni
         val haul = view.pack.joinToString().ifEmpty { "nothing" }
         Words("${turns(view.turn)}. ${if (out) "You carried out" else "Still in your pack"}: $haul.", lines = 4)
         PlainButton("Raid log", Modifier.fillMaxWidth(), onOpenLog)
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).background(colorResource(R.color.ink))
-                .clickable(enabled = ready, role = Role.Button, onClick = onNewRaid),
-            contentAlignment = Alignment.Center,
-        ) { Words("New raid", size = 18, color = colorResource(R.color.paper), bold = true) }
+        BigButton("New raid", enabled = ready, onNewRaid)
     }
+}
+
+@Composable
+private fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).background(colorResource(R.color.ink))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Words(text, size = 18, color = colorResource(R.color.paper), bold = true) }
 }
 
 private fun Meter.words() = "$value/$max"

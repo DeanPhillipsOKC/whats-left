@@ -132,6 +132,10 @@ Each enemy shows its next move, and each choice shows its odds before you commit
 | Runner | 2 | 2 | Moves every turn; appears only at noise 70 or more |
 | Former | 5 | 3 | One of your dead survivors, still carrying their pack |
 
+### Words and clues
+
+Each building has a short story, read before going in, and each room has a line that fits it. On entering a room, the survivor notices one of the dead behind one of its doors 75% of the time, if that room is still unseen. Sounds of movement mean it is awake, and smells mean it lies still. A clue is always true and never says how many. Noticing nothing proves nothing.
+
 ### The horde
 
 Each city block has a horde level from 0 to 10. At dawn, a quarter of each block’s level (rounded down) moves to whichever neighbor was loudest the day before, and one new point enters at the map edge. If every neighbor was silent, the block keeps its level. A building’s threat count is its base (1 to 4, by building type) plus half the block’s level. The city is lost when the average level reaches 8.

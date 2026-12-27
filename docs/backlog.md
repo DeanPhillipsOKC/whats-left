@@ -25,7 +25,7 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 | W-17 | Floor plans that make sense | 2 | 5 | W-06 | Done |
 | W-18 | Stats and equipment | 3 | 5 | W-16 | Done |
 | W-19 | Streets between buildings | 5 | 4 | W-27, W-28 | Todo |
-| W-20 | What you see, hear and smell | 2 | 4 | W-09, W-17 | Todo |
+| W-20 | What you see, hear and smell | 2 | 4 | W-09, W-17 | Done |
 | W-21 | AI stories for buildings | 4 | 4 | W-13, W-20 | Todo |
 | W-22 | More uses for stamina | 2 | 4 | W-26 | Todo |
 | W-23 | Armor | 2 | 4 | W-18, W-22 | Todo |

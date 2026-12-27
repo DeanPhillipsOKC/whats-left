@@ -13,6 +13,7 @@ class GameContent internal constructor(
     val rooms: Map<RoomTypeId, RoomType>,
     val items: Map<ItemTypeId, ItemType>,
     val buildings: Map<BuildingTypeId, BuildingType>,
+    val stories: Stories,
 )
 
 @Serializable

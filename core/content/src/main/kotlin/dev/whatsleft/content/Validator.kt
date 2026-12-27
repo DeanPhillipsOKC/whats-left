@@ -248,6 +248,88 @@ private fun Checker.layout(building: BuildingType, roomIds: Set<RoomTypeId>) {
     }
 }
 
+/** Checks that every place has words, and that none of them can turn out to be false. */
+internal fun validateStories(
+    stories: Stories,
+    buildings: List<BuildingType>,
+    rooms: List<RoomType>,
+    items: List<ItemType>,
+): List<ContentProblem> = Checker(STORIES_FILE).apply {
+    // The last word is the thing itself: "Bottle of water" makes "water" a promise.
+    val itemWords = items.map { it.name.substringAfterLast(' ').removeSuffix("s") }
+    val roomNames = rooms.associate { it.id to it.name }
+
+    fun text(field: String, text: String, longest: Int, never: List<String>, slots: Int = 0) {
+        if (text.isBlank()) problem(field, "is blank")
+        if (text.length > longest) problem(field, "has ${text.length} characters, and $longest fit")
+        if (text.any { it.isDigit() }) problem(field, "has a digit")
+        if (text.split(DOOR_SLOT).size - 1 != slots) problem(field, "needs $DOOR_SLOT exactly $slots times")
+        for (word in never.distinct()) if (text.says(word)) problem(field, "says \"$word\"")
+    }
+    fun texts(field: String, texts: List<String>, longest: Int, never: List<String>, slots: Int = 0) {
+        if (texts.isEmpty()) problem(field, "is empty")
+        at(field) { texts.forEachIndexed { index, it -> text("[$index]", it, longest, never, slots) } }
+    }
+
+    /** Naming a room that may not be in the building would promise it. */
+    fun roomsExcept(allowed: List<RoomTypeId>) = roomNames.filterKeys { it !in allowed }.values
+
+    at("clues") {
+        val never = itemWords + stories.neverSayInClues
+        range("percent", stories.clues.percent, 0..100)
+        texts("awake", stories.clues.awake, LONGEST_CLUE, never, slots = 1)
+        texts("asleep", stories.clues.asleep, LONGEST_CLUE, never, slots = 1)
+    }
+    at("here") {
+        val never = itemWords + stories.neverSayInClues
+        texts("awake", stories.here.awake, LONGEST_CLUE, never)
+        texts("asleep", stories.here.asleep, LONGEST_CLUE, never)
+    }
+    at("rooms") {
+        for ((room, lines) in stories.rooms) {
+            if (room !in roomNames) problem(room.value, "no room has this id")
+            texts(room.value, lines, LONGEST_ROOM_LINE, itemWords + stories.neverSay + roomsExcept(listOf(room)))
+        }
+    }
+    for (room in roomNames.keys - stories.rooms.keys) problem("rooms", "has no lines for \"${room.value}\"")
+
+    val seen = mutableSetOf<String>()
+    at("buildings") {
+        each(stories.buildings) { story ->
+            id(story.id, "story", seen)
+            val building = buildings.firstOrNull { it.id == story.building }
+            if (building == null) {
+                problem("building", "no building has the id \"${story.building.value}\"")
+                return@each
+            }
+            val certain = building.always + building.entry
+            val possible = certain + building.sometimes.map { it.room }
+            text("opening", story.opening, LONGEST_OPENING, itemWords + stories.neverSay + roomsExcept(certain))
+            if (story.rooms.isEmpty()) problem("rooms", "is empty")
+            at("rooms") {
+                for ((room, lines) in story.rooms) {
+                    if (room !in possible) problem(room.value, "is never in a ${building.name}")
+                    texts(room.value, lines, LONGEST_ROOM_LINE, itemWords + stories.neverSay + roomsExcept(certain + room))
+                }
+            }
+        }
+    }
+    for (building in buildings) {
+        if (stories.buildings.none { it.building == building.id }) {
+            problem("buildings", "has no story for \"${building.id.value}\"")
+        }
+    }
+}.problems
+
+/** Whether [word] is in this text as a whole word, in any case, alone or as a plural. */
+private fun String.says(word: String): Boolean =
+    Regex("""\b${Regex.escape(word)}(s|es)?\b""", RegexOption.IGNORE_CASE).containsMatchIn(this)
+
+// What fits on the raid screen.
+private const val LONGEST_OPENING = 150
+private const val LONGEST_ROOM_LINE = 100
+private const val LONGEST_CLUE = 70
+
 private const val MOST_ROOMS = 20
 private const val MOST_THREATS = 20
 private val FOOTPRINT = 2..30

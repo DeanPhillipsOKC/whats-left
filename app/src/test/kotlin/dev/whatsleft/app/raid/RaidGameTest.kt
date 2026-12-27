@@ -261,4 +261,63 @@ class RaidGameTest {
             assertEquals(List(open) { 1 }, view.ways.map { it.choices.size })
         }
     }
+
+    /** Plays random raids in every building, and leaves only when nothing else is possible. */
+    private fun play(raids: Long, check: (before: RaidGame?, now: RaidGame) -> Unit) {
+        for (type in content.buildings.keys) for (seed in 1L..raids) {
+            val dice = RandomStream(seed)
+            var game = RaidGame.start(content, seed, type)
+            check(null, game)
+            while (game.view.status == RaidStatus.ACTIVE && game.view.turn < 100) {
+                val choices = game.view.choices().let { all -> all.filter { it.action !is GameAction.Leave }.ifEmpty { all } }
+                val next = game.after(choices[dice.nextInt(choices.size)].action)
+                check(game, next)
+                game = next
+            }
+        }
+    }
+
+    @Test
+    fun `a raid opens with the story of its building, and going in changes nothing else`() {
+        for (type in content.buildings.keys) for (seed in 1L..50L) {
+            val start = RaidGame.start(content, seed, type)
+            assertContains(content.stories.buildings.filter { it.building == type }.map { it.opening }, start.opening)
+            val inside = start.goIn()
+            assertEquals(null, inside.opening)
+            assertEquals(start.view to start.news, inside.view to inside.news)
+            val search = GameAction.Search(SearchCare.CAREFUL)
+            assertEquals(start.after(search).news, inside.after(search).news)
+        }
+    }
+
+    @Test
+    fun `a new room always has a line, and there is always something to read`() = play(raids = 50) { before, now ->
+        if (now.view.status != RaidStatus.ACTIVE) return@play
+        assertTrue(now.news.isNotEmpty())
+        val stories = content.stories
+        val lines = (stories.rooms.values + stories.buildings.flatMap { it.rooms.values }).flatten().toSet()
+        if (before == null || now.view.plan.rooms.size > before.view.plan.rooms.size) assertContains(lines, now.news.last())
+    }
+
+    @Test
+    fun `a clue names a door by its letter on the map, and it leads somewhere unseen`() {
+        var clues = 0
+        play(raids = 200) { _, now ->
+            assertTrue(now.news.none { '{' in it })
+            val letter = now.news.firstNotNullOfOrNull { Regex("door ([A-Z])").find(it) }?.groupValues?.get(1)
+            if (letter != null) {
+                clues++
+                assertEquals(1, now.view.plan.ways.count { it.label == letter })
+                // A fight hides the ways that are shut.
+                now.view.ways.firstOrNull { it.label == letter }?.let { assertEquals("Unseen room", it.title) }
+            }
+        }
+        assertTrue(clues > 200, "Only $clues clues")
+    }
+
+    @Test
+    fun `the same seed and choices give the same words`() {
+        fun words() = buildList { play(raids = 20) { _, now -> add(now.opening to now.news) } }
+        assertEquals(words(), words())
+    }
 }

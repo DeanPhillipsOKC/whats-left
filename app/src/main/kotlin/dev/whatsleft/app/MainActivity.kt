@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
                 BackHandler { logOpen = false }
                 LogScreen(raids, onShare = { share(raids) }, onClose = { logOpen = false })
             } else {
-                RaidScreen(raid.game, raid::choose, raid::newRaid, onOpenLog = { logOpen = true })
+                RaidScreen(raid.game, raid::goIn, raid::choose, raid::newRaid, onOpenLog = { logOpen = true })
             }
         }
     }

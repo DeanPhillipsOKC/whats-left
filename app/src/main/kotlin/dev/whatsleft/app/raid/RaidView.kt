@@ -18,6 +18,7 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
@@ -126,6 +127,14 @@ data class Choice(
 fun raidView(state: GameState, engine: Engine, content: GameContent): RaidView =
     RaidViewBuilder(state, engine, content).build()
 
+private fun waysHere(raid: Raid): List<Passage> =
+    raid.building.passages.filter { it.from == raid.room || it.to == raid.room }
+        .sortedWith(compareBy({ it.spot.y }, { it.spot.x }, { it.id.value }))
+
+/** The ways out of the survivor's room, lettered around it from the top left. */
+internal fun wayLetters(raid: Raid): Map<PassageId, String> =
+    waysHere(raid).withIndex().associate { (index, way) -> way.id to "${'A' + index}" }
+
 private class RaidViewBuilder(
     private val state: GameState,
     private val engine: Engine,
@@ -143,10 +152,8 @@ private class RaidViewBuilder(
     private val enemies = raid.enemies.filter { it.room in seen }.sortedBy { it.id.value }
     private val enemyLabels = enemies.withIndex().associate { (index, enemy) -> enemy.id to "${index + 1}" }
 
-    /** Lettered around the room, starting at the top left. */
-    private val waysHere = raid.building.passages.filter { it.from == raid.room || it.to == raid.room }
-        .sortedWith(compareBy({ it.spot.y }, { it.spot.x }, { it.id.value }))
-    private val wayLabels = waysHere.withIndex().associate { (index, way) -> way.id to "${'A' + index}" }
+    private val waysHere = waysHere(raid)
+    private val wayLabels = wayLetters(raid)
 
     private val equipped = setOfNotNull(state.survivor.inHand) + state.survivor.worn
     private val pack = state.survivor.pack.sortedBy { it.item !in equipped }

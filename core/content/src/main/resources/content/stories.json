@@ -1,0 +1,261 @@
+{
+  "clues": {
+    "percent": 75,
+    "awake": [
+      "Something drags its feet behind {door}.",
+      "The floor creaks behind {door}, then creaks again.",
+      "Something bumps against a wall behind {door}.",
+      "A low, wet groan comes from behind {door}.",
+      "Fingernails scrape at something behind {door}.",
+      "Something shifts its weight behind {door}."
+    ],
+    "asleep": [
+      "A sweet, rotten smell leaks from behind {door}.",
+      "The air around {door} smells of old meat.",
+      "A slow rattle, almost like breathing, comes from behind {door}.",
+      "Flies crawl along the frame of {door}.",
+      "It smells of sickness around {door}, close and sour."
+    ]
+  },
+  "here": {
+    "awake": [
+      "Something in here has already turned your way.",
+      "Something in here lifts its head.",
+      "You are not alone in here, and it knows."
+    ],
+    "asleep": [
+      "Something lies slumped on the floor, twitching.",
+      "What looked like a heap of clothes has a face.",
+      "Something is curled up in here, very still."
+    ]
+  },
+  "neverSay": [
+    "door", "window", "exit", "hatch", "way out",
+    "empty", "nothing", "nobody", "alone", "bare", "stripped", "looted",
+    "dead", "body", "bodies", "corpse", "zombie", "shambler", "sleeper", "runner", "asleep", "sleeping", "breathing",
+    "smell", "stink", "stench", "reek", "hear", "sound", "noise", "silent", "silence", "quiet",
+    "food", "medicine", "pill", "weapon", "gun", "ammo", "tool", "supplies"
+  ],
+  "neverSayInClues": [
+    "one", "two", "three", "four", "five", "several", "many", "few", "both", "pair", "group", "crowd", "dozen", "only"
+  ],
+  "rooms": {
+    "room.entry_hall": [
+      "Coats still hang on their hooks, stiff with dust.",
+      "Mail has piled up on the mat, most of it final notices.",
+      "Family photos climb the wall. The newest one is missing from its frame.",
+      "Muddy footprints cross the tiles and cross back again."
+    ],
+    "room.living_room": [
+      "The couch has been slept on for weeks. The blanket is folded all the same.",
+      "A jigsaw sits half finished on the rug.",
+      "The TV lies on its face in the middle of the floor.",
+      "Someone has torn the pages out of every book and kept the covers in order."
+    ],
+    "room.kitchen": [
+      "Dishes are stacked in the sink, furred with gray.",
+      "The calendar on the wall stops in the middle of a week.",
+      "Every cupboard hangs open, as if searched in a hurry.",
+      "A chair is wedged under the table at an odd angle."
+    ],
+    "room.bedroom": [
+      "The bed has been pushed into the corner, as far in as it goes.",
+      "The mattress is on the floor, with a ring of candle stubs around it.",
+      "One side of the bed is made. The other is a mess of sheets.",
+      "Clothes cover the floor, sorted into piles and then trampled."
+    ],
+    "room.bathroom": [
+      "The mirror has been covered with a sheet.",
+      "Hair fills the sink, cut off in long handfuls.",
+      "A dark ring marks the tub, well above where it should be.",
+      "Someone has written the days of the week on the tiles, over and over."
+    ],
+    "room.office": [
+      "Papers cover the desk, squared off in perfect stacks.",
+      "The phone is off the hook, its cord stretched across the room.",
+      "A wall planner is filled in for months that never came.",
+      "The chair has been turned to face the corner."
+    ],
+    "room.break_room": [
+      "A notice about washing your own mug has been answered in several hands.",
+      "Plastic chairs stand in a circle, as if for a meeting.",
+      "The vending machine has been tipped over and pried open.",
+      "Somebody's birthday card is still going around for signatures."
+    ],
+    "room.storeroom": [
+      "Boxes have been stacked into a wall, with a gap to crawl through.",
+      "Dust lies thick on the shelves, except for one clean square.",
+      "A ladder stands in the middle of the room, going nowhere.",
+      "Labels hang from the shelves in a code only the owner understood."
+    ],
+    "room.stairwell": [
+      "The steps up are blocked with furniture, jammed in tight.",
+      "Tally marks run along the wall and give up at the turn.",
+      "The railing has been worked loose and bent aside.",
+      "Something heavy was dragged down these steps and left grooves."
+    ],
+    "room.shop_floor": [
+      "Shelves lean on each other like a row of fallen dominoes.",
+      "Shopping baskets lie where they were dropped.",
+      "A handwritten sign says CASH ONLY. Another, below it, says PLEASE.",
+      "The ceiling has come down in one corner and left everything white."
+    ],
+    "room.pharmacy_counter": [
+      "Prescription slips cover the floor like leaves.",
+      "The counter is scarred where people climbed over it.",
+      "A sign asks you to wait behind the line. The line is worn away.",
+      "Paper bags stand in alphabetical order, waiting for names that never came."
+    ],
+    "room.workshop": [
+      "The bench is scarred with years of careful work and one deep, careless cut.",
+      "Outlines on the wall show where everything used to hang.",
+      "Sawdust covers the floor, with a trail swept through it.",
+      "A half-mended chair is clamped to the bench."
+    ]
+  },
+  "buildings": [
+    {
+      "id": "story.house_waiting",
+      "building": "building.house",
+      "opening": "The Okafors packed for a week and stayed for a month. Their son was going to drive up from the coast and meet them here.",
+      "rooms": {
+        "room.entry_hall": ["A suitcase stands by the wall. The dust on its handle is thick."],
+        "room.living_room": ["A road map covers the table. A pencil line follows the coast north and stops."],
+        "room.kitchen": ["An extra place is set at the table. The plate is clean."],
+        "room.bedroom": ["The bed is made up for a guest, with a note on the pillow: sorry about the mess."],
+        "room.bathroom": ["A fresh towel hangs apart from the others, folded for company."]
+      }
+    },
+    {
+      "id": "story.house_nurse",
+      "building": "building.house",
+      "opening": "A night nurse lived here, and took in the sick from her street when the hospital closed. She kept notes on every one of them.",
+      "rooms": {
+        "room.entry_hall": ["Names are chalked on the wall in a neat column. Most have a line through them."],
+        "room.living_room": ["Mattresses lie in rows where the furniture used to be. Each has a first name pinned to it."],
+        "room.kitchen": ["A schedule covers the fridge, hour by hour. The handwriting falls apart near the bottom."],
+        "room.bedroom": ["A uniform hangs pressed and ready. The bed beside it was never slept in."],
+        "room.bathroom": ["The tub is stained pink, and the tiles around it are scrubbed white."]
+      }
+    },
+    {
+      "id": "story.house_brothers",
+      "building": "building.house",
+      "opening": "Two brothers shared this house and stopped speaking in the first week. One wanted to run. The other would not leave their mother's things.",
+      "rooms": {
+        "room.entry_hall": ["A letter is pinned to the wall. It says: I waited until Sunday."],
+        "room.living_room": ["A strip of paint runs down the middle of the floor. One half is tidy."],
+        "room.kitchen": ["The cupboards are marked with initials, his and his."],
+        "room.bedroom": ["Dresses hang in perfect order, years out of fashion."],
+        "room.storeroom": ["Boxes are stacked to the ceiling, every one marked MOM."]
+      }
+    },
+    {
+      "id": "story.house_party",
+      "building": "building.house",
+      "opening": "The whole block came here for one last birthday before the roads closed. The singing carried farther than they thought.",
+      "rooms": {
+        "room.entry_hall": ["Paper streamers hang from the ceiling. One end was torn down by hand."],
+        "room.living_room": ["Party hats lie flattened across the carpet. The table is on its side."],
+        "room.kitchen": ["A cake has gone gray under its glass cover. It was never cut."],
+        "room.bedroom": ["Coats are piled on the bed, in every size. Their owners left without them."],
+        "room.bathroom": ["The mirror is cracked from the middle out. Lipstick spells HAPPY across what is left."]
+      }
+    },
+    {
+      "id": "story.pharmacy_ledger",
+      "building": "building.pharmacy",
+      "opening": "The pharmacist, a man named Bell, stayed open nine days longer than the rest of the street. He wrote down everyone he had to turn away.",
+      "rooms": {
+        "room.shop_floor": ["Arrows are painted on the floor to keep a line in order. They go around the shop twice."],
+        "room.pharmacy_counter": ["A ledger lies open on the counter. The last page is all names, and the word sorry."],
+        "room.storeroom": ["The shelves are labeled with surnames in careful capitals."],
+        "room.stairwell": ["Someone slept on the landing. A folded white coat did for a pillow."],
+        "room.office": ["A photograph of the staff has been turned to face the wall."]
+      }
+    },
+    {
+      "id": "story.pharmacy_robbery",
+      "building": "building.pharmacy",
+      "opening": "Someone tried to rob this place on the second night, and the people inside fought back. Each side was sure the other was infected.",
+      "rooms": {
+        "room.shop_floor": ["A display lies on its side like a barricade, scorched along the top."],
+        "room.pharmacy_counter": ["The shutter over the counter is bent inward. The register was never touched."],
+        "room.storeroom": ["Dark smears run along the shelves at the height of a hand."],
+        "room.stairwell": ["WE ARE NOT SICK is scratched into the wall, again and again."],
+        "room.break_room": ["The table was used as a stretcher. The straps are belts."]
+      }
+    },
+    {
+      "id": "story.pharmacy_cure",
+      "building": "building.pharmacy",
+      "opening": "A chemistry teacher moved in here, sure that a cure was only a matter of patience. His students brought him whatever he asked for.",
+      "rooms": {
+        "room.shop_floor": ["Handwritten signs ask visitors to stand back and state their symptoms."],
+        "room.pharmacy_counter": ["Chalk formulas cover the counter, each crossed out harder than the last."],
+        "room.storeroom": ["Glass jars stand in rows, each with a date and a small gray stain."],
+        "room.stairwell": ["Small handprints in chalk climb the wall beside the steps."],
+        "room.office": ["A class photo stands on the desk. Some of the faces are circled."]
+      }
+    },
+    {
+      "id": "story.pharmacy_radio",
+      "building": "building.pharmacy",
+      "opening": "Three clerks hid here and talked to a voice on the radio every evening. It kept telling them to hold on until Friday.",
+      "rooms": {
+        "room.shop_floor": ["A row of Fridays is marked on the wall in pen. There are a lot of them."],
+        "room.pharmacy_counter": ["A radio sits in pieces on the counter, its wires sorted by color."],
+        "room.storeroom": ["Three beds of flattened cardboard lie as far apart as the room allows."],
+        "room.stairwell": ["An antenna wire runs up the wall and stops where someone cut it."],
+        "room.break_room": ["Three mugs sit washed and upside down, each with a name painted on it."]
+      }
+    },
+    {
+      "id": "story.hardware_owner",
+      "building": "building.hardware_store",
+      "opening": "The owner sold his stock to neighbors building walls, and kept too little for his own. His daughter ran the register to the end.",
+      "rooms": {
+        "room.shop_floor": ["Prices have been crossed out and raised, then crossed out again and marked FREE."],
+        "room.workshop": ["A half-built barricade leans on the bench, measured for a wall that never went up."],
+        "room.storeroom": ["A child has drawn hearts all over the stock list."],
+        "room.office": ["A letter from the bank hangs in a frame, as a joke or a warning."]
+      }
+    },
+    {
+      "id": "story.hardware_crew",
+      "building": "building.hardware_store",
+      "opening": "A road crew waited here for orders that stopped coming. When the foreman walked off to find a signal, they voted on whether to follow.",
+      "rooms": {
+        "room.shop_floor": ["Orange vests hang in a row, each with a name on the back."],
+        "room.workshop": ["Votes are scratched into the bench in neat groups. It was close."],
+        "room.storeroom": ["Traffic cones ring a patch of floor where someone kept a fire going."],
+        "room.break_room": ["Cards are dealt out on the table, every hand face down."],
+        "room.bathroom": ["A shift roster is stuck to the mirror. The same name fills every night."]
+      }
+    },
+    {
+      "id": "story.hardware_machine",
+      "building": "building.hardware_store",
+      "opening": "Someone here worked out that the infected follow anything loud, and spent weeks on a machine to lead them away. It worked once.",
+      "rooms": {
+        "room.shop_floor": ["Wires loop along the ceiling from shelf to shelf, cut short in places."],
+        "room.workshop": ["Alarm clocks lie gutted across the bench, sorted from small to large."],
+        "room.storeroom": ["Egg cartons cover the walls from floor to ceiling, glued in careful rows."],
+        "room.office": ["A street plan fills the wall, with a circle around every church and school."],
+        "room.stairwell": ["A bell hangs high in the stairwell, its clapper wrapped in cloth."]
+      }
+    },
+    {
+      "id": "story.hardware_strangers",
+      "building": "building.hardware_store",
+      "opening": "Strangers sheltered here from the first storm and agreed on one rule: no last names. By the end they were burning the shelves to keep warm.",
+      "rooms": {
+        "room.shop_floor": ["Shelves have been sawn short for firewood. The ash is swept into a tidy corner."],
+        "room.workshop": ["First names are carved into the bench. Later, the same hand added dates."],
+        "room.storeroom": ["Blankets hang from the shelves to make small rooms, each just wide enough to lie in."],
+        "room.break_room": ["The wall is covered in guesses about who everyone used to be."],
+        "room.bathroom": ["A list of turns hangs by the sink. Everyone signed it with a drawing."]
+      }
+    }
+  ]
+}

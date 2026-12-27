@@ -30,6 +30,10 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         next.record?.let { log.add("${LocalDateTime.now().format(TIME)} · $it") }
     }
 
+    fun goIn() {
+        game = game.goIn()
+    }
+
     fun newRaid() {
         game = newGame()
     }

@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 class ContentTest {
-    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json").associateWith { file ->
+    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "stories.json").associateWith { file ->
         checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() }
     }
 
@@ -70,6 +70,39 @@ class ContentTest {
         assertOnly(
             problemsAfter("rooms.json", "item.running_shoes", "item.baseball_bat"),
             "rooms.json", "[0].loot[1].item", "duplicate id \"item.baseball_bat\"",
+        )
+    }
+
+    @Test
+    fun `text that could turn out to be false is named`() {
+        fun swapped(old: String, new: String, field: String, message: String) =
+            assertOnly(problemsAfter("stories.json", old, new), "stories.json", field, message)
+        val dishes = "Dishes are stacked in the sink, furred with gray."
+        val kitchen = "rooms.room.kitchen[0]"
+        swapped(dishes, "Bottles of water line the sink.", kitchen, "says \"water\"")
+        swapped(dishes, "Clean Knives and a KNIFE lie here.", kitchen, "says \"knife\"")
+        swapped(dishes, "Both windows are painted over.", kitchen, "says \"window\"")
+        swapped(dishes, "It leads to the office.", kitchen, "says \"Office\"")
+        swapped(dishes, "There are 4 dishes.", kitchen, "has a digit")
+        swapped(dishes, "Dishes. ".repeat(20), kitchen, "characters")
+        swapped("Something drags its feet behind {door}.", "Something drags its feet.", "clues.awake[0]", "exactly 1 times")
+        swapped("Something drags its feet behind {door}.", "Two of them wait behind {door}.", "clues.awake[0]", "says \"two\"")
+    }
+
+    @Test
+    fun `stories have to fit their building`() {
+        assertOnly(
+            problemsAfter("stories.json", "\"room.entry_hall\": [\"A suitcase", "\"room.workshop\": [\"A suitcase"),
+            "stories.json", "buildings[0].rooms.room.workshop", "never in a House",
+        )
+        assertOnly(
+            problemsAfter("stories.json", "The Okafors packed", "In the office, the Okafors packed"),
+            "stories.json", "buildings[0].opening", "says \"Office\"",
+        )
+        assertOnly(
+            problemsAfter("stories.json", "\"room.workshop\": [\n      \"The bench", "\"room.shed\": [\n      \"The bench")
+                .filter { it.field != "rooms" },
+            "stories.json", "rooms.room.shed", "no room",
         )
     }
 
