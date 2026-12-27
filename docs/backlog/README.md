@@ -11,6 +11,11 @@
   4. Play five runs over several days, only when you feel like it. If you don't feel like it, that is an answer too.
   5. Let two or three other people play a run each. Watch, say nothing, and note where they get stuck.
   6. Tap Log, then Share, and send the log with your answers:
+- **[W-45](items/W-45.md) Playtest motion and sound** (20 minutes)
+  1. On the phone, signed in to GitHub, open [the build with motion and sound](https://github.com/DeanPhillipsOKC/whats-left/actions/runs/52125011348). Under Artifacts, download `whats-left-debug-apk` and unzip it. It is there until 2027-03-27.
+  2. Open `app-debug.apk` and install it over the old app. If Android refuses, stop and say so. Do not uninstall, because that deletes the raid log.
+  3. Turn the media volume up and play two or three runs. Fight at least once, let yourself be hit, and die once.
+  4. Send your answers:
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -33,7 +38,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 9 | [W-42](items/W-42.md) Sound | build | Done | 3 | 4 |
 | 10 | [W-43](items/W-43.md) One enemy at a time | build | Done | 3 | 4 |
 | 11 | [W-44](items/W-44.md) Finding, escaping, dying | build | Done | 2 | 3 |
-| 12 | [W-45](items/W-45.md) Playtest motion and sound | playtest | Todo | 1 | 4 |
+| 12 | [W-45](items/W-45.md) Playtest motion and sound | playtest | Needs Dean | 1 | 4 |
 | 13 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Done | 3 | 3 |
 | 14 | [W-30](items/W-30.md) Understand a typed action | poc | Done | 2 | 4 |
 | 15 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Done | 2 | 5 |
