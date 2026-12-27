@@ -10,7 +10,11 @@ import android.view.WindowInsets
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
@@ -208,7 +212,7 @@ class ScreensTest {
             val cut = mutableSetOf<String>()
             var game by mutableStateOf(moments.first())
             show {
-                CompositionLocalProvider(LocalCutOff provides { cut += it }, LocalDensity provides Density(LocalDensity.current.density, scale)) { Raid(game) }
+                CompositionLocalProvider(LocalReader provides { text, isCut -> if (isCut) cut += text }, LocalDensity provides Density(LocalDensity.current.density, scale)) { Raid(game) }
             }
             for (moment in moments) {
                 compose.runOnUiThread { game = moment.still() }
@@ -404,6 +408,61 @@ class ScreensTest {
         picture("journal") { JournalScreen(runs, onShare = {}, onClose = {}) }
     }
 
+    private val aRun = Unfinished("Police station")
+
+    @Test
+    fun title() = picture("title") { TitleScreen(aRun, best = 4, {}, {}, {}, {}) }
+
+    /** All eight, as large as in the choice of the next one. */
+    @Test
+    fun fronts() = picture("fronts") {
+        FlowRow(Modifier.fillMaxSize().background(Look.night), maxItemsInEachRow = 2) {
+            content.buildings.values.forEach { FrontOf(it.id, it.threats.max, Modifier.weight(1f).height(230.dp).padding(3.dp)) }
+        }
+    }
+
+    @Test
+    fun `no screen around the raid has more than 25 words, and none of them is cut off`() {
+        val names = (content.items.values.map { it.name } + content.buildings.values.map { it.name } + content.rooms.values.map { it.name } + content.skills.values.map { it.name } +
+            content.recipes.values.map { it.name } + EnemyKind.entries.map { it.title } + "What’s Left").sortedByDescending { it.length }
+        fun count(texts: List<String>) = texts.sumOf { text ->
+            Regex("[A-Za-z’]+").findAll(names.fold(text) { rest, name -> rest.replace(name, "", ignoreCase = true) }).count { it.value != "s" }
+        }
+        val runs = (1L..6L).map { seed -> "2026-01-01 20:15 · " + play(seed).first { it.record != null }.record!! }
+        val moments = (1L..60L).flatMap { seed -> play(seed).filter { it.view.next != null || it.summary != null }.take(6) }
+        assertTrue(moments.any { it.view.next?.lessons?.isNotEmpty() == true } && moments.any { it.summary != null })
+        for (scale in listOf(1f, 1.3f)) {
+            val texts = mutableListOf<String>()
+            val cut = mutableSetOf<String>()
+            fun check(name: String, most: Int = 25, before: () -> Unit = {}, screen: @Composable () -> Unit) {
+                show { CompositionLocalProvider(LocalReader provides { text, isCut -> texts += text; if (isCut) cut += text }, LocalDensity provides Density(LocalDensity.current.density, scale), content = screen) }
+                before()
+                texts.clear()
+                // Everything is laid out once more, and only what is on the screen now.
+                show { CompositionLocalProvider(LocalReader provides { text, isCut -> texts += text; if (isCut) cut += text }, LocalDensity provides Density(LocalDensity.current.density, scale), content = screen) }
+                before()
+                compose.waitForIdle()
+                val seen = texts.distinct()
+                assertTrue("$name has ${count(seen)} words: $seen", count(seen) <= most)
+            }
+            check("title") { TitleScreen(aRun, 4, {}, {}, {}, {}) }
+            check("title without a run") { TitleScreen(null, 0, {}, {}, {}, {}) }
+            for (moment in moments) check("between") { Raid(moment.still()) }
+            check("journal") { JournalScreen(runs.take(1), {}, {}) }
+            assertEquals("At $scale", emptySet<String>(), cut)
+        }
+    }
+
+    @Test
+    fun `a new run instead of the one that goes on takes a longer press`() {
+        var began = 0
+        show { TitleScreen(aRun, 4, onContinue = {}, onNewRun = { began++ }, {}, {}) }
+        button("New run").performTouchInput { click() }
+        assertEquals(0, began)
+        button("New run").performTouchInput { longClick(durationMillis = HOLD + 100) }
+        assertEquals(1, began)
+    }
+
     @Test
     fun more() = picture("more") { MoreScreen(File("src/main/assets/licenses/sounds.txt").readLines(), sound = true, onSound = {}, onClose = {}) }
 
@@ -426,7 +485,7 @@ class ScreensTest {
 
     @Test
     fun `the map comes first and never moves`() {
-        val moments = listOf<(RaidGame) -> Boolean>({ it.opening != null }, { it.view.fighting }, { it.view.next != null }, { it.summary != null })
+        val moments = listOf<(RaidGame) -> Boolean>({ it.opening != null }, { it.view.fighting }, { it.opening == null && !it.view.fighting })
         val density = compose.activity.resources.displayMetrics.density
         val places = moments.map { wanted ->
             val game = (1L..100L).firstNotNullOf { seed -> (sequenceOf(RaidGame.start(content, seed)) + play(seed)).firstOrNull(wanted) }

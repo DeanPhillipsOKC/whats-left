@@ -25,8 +25,15 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
 
     val speaker = PhoneSpeaker(app)
 
-    var game by mutableStateOf(resume(run.read(), content, ::newGame)?.also(::rewind) ?: newGame().also(::keep))
+    private val saved = resume(run.read(), content, ::newGame)?.also(::rewind)
+
+    var game by mutableStateOf(saved ?: newGame().also(::keep))
         private set
+
+    /** The run from last time, unless it is over or never really began. */
+    val unfinished = saved?.takeIf { it.summary == null && (it.view.place > 1 || it.opening == null) }?.run { Unfinished(view.building) }
+
+    val bestScore: Int get() = best.read()
 
     fun choose(choice: Choice) {
         val next = game.after(choice.action)

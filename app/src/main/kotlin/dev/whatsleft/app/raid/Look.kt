@@ -46,8 +46,8 @@ internal object Look {
 @Composable
 internal fun Dp.grown(): Dp = this * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
 
-/** Hears of every text that did not fit. Only tests listen. */
-internal val LocalCutOff = staticCompositionLocalOf<((String) -> Unit)?> { null }
+/** Hears every text on the screen, and whether it was cut off. Only tests listen. */
+internal val LocalReader = staticCompositionLocalOf<((String, Boolean) -> Unit)?> { null }
 
 /** Height of a line of text, as a share of the size of its letters. */
 private const val LINE = 1.08f
@@ -67,7 +67,7 @@ internal fun Words(
     glow: Boolean = false,
     wraps: Boolean = true,
 ) {
-    val cutOff = LocalCutOff.current
+    val reader = LocalReader.current
     val style = TextStyle(
         color = color,
         fontSize = size.sp,
@@ -81,7 +81,7 @@ internal fun Words(
     )
     BasicText(
         text, modifier, style,
-        onTextLayout = cutOff?.let { heard -> { if (it.hasVisualOverflow) heard(text) } },
+        onTextLayout = reader?.let { read -> { read(text, it.hasVisualOverflow) } },
         maxLines = lines,
         overflow = if (wraps) TextOverflow.Ellipsis else TextOverflow.Clip,
         softWrap = wraps,

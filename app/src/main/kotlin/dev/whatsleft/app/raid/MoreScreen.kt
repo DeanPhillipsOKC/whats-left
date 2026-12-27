@@ -14,6 +14,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -38,8 +50,27 @@ private fun Page(title: String, onClose: () -> Unit, share: (() -> Unit)? = null
 fun JournalScreen(runs: List<String>, onShare: () -> Unit, onClose: () -> Unit) = Page("Journal", onClose, onShare.takeIf { runs.isNotEmpty() }) {
     if (runs.isEmpty()) item { Words("No run has ended yet") }
     items(runs.asReversed()) { run ->
-        Words(run)
-        Spacer(Modifier.fillMaxWidth().padding(top = 10.dp).height(1.dp).background(Look.line))
+        Entry(remember(run) { PastRun(run) })
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(Look.line))
+    }
+}
+
+/** What matters on one line, and the rest after a tap. */
+@Composable
+private fun Entry(run: PastRun) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+        if (run.isKnown) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                Words(run.score!!, Modifier.width(44.dp.grown()).semantics { contentDescription = "Score ${run.score}" }, size = 34, bold = true, lines = 1, least = 18, align = TextAlign.Center)
+                Column(Modifier.weight(1f)) {
+                    Words(run.killer!!, size = 19, bold = true)
+                    Words(run.where, color = Look.soft)
+                }
+                Words(run.day!!, color = Look.soft)
+            }
+        }
+        if (open || !run.isKnown) for (line in run.all) Words(line, Modifier.padding(start = if (run.isKnown) 58.dp else 0.dp))
     }
 }
 

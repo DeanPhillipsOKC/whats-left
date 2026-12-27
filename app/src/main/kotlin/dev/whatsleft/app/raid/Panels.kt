@@ -177,21 +177,6 @@ internal fun BuildSheet(view: RaidView, chosen: Pick, onPick: (Pick) -> Unit) = 
     }
 }
 
-/** A line to choose, where there is no picture for it. */
-@Composable
-internal fun LineCard(title: String, detail: String, picked: Boolean, onPick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(ROUND).background(if (picked) Look.card else Look.chip)
-            .then(if (picked) Modifier.border(3.dp, Look.lamp, ROUND) else Modifier)
-            .selectable(picked, role = Role.RadioButton, onClick = onPick)
-            .semantics(mergeDescendants = true) {}.padding(14.dp),
-        Arrangement.spacedBy(4.dp),
-    ) {
-        Words(title, size = 20, bold = true)
-        Words(detail, color = Look.soft)
-    }
-}
-
 /** A quiet button on paper, outside the dock. */
 @Composable
 internal fun PlainButton(text: String, modifier: Modifier, onClick: () -> Unit) {

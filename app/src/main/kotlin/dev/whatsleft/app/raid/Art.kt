@@ -13,6 +13,7 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.SearchCare
+import dev.whatsleft.model.SkillId
 
 /** The icons that Dean painted. Each is 256 pixels wide, whatever the phone. */
 internal object Art {
@@ -82,6 +83,21 @@ internal object Art {
         is GameAction.TakeDownBoards -> R.drawable.icon_boards
         is GameAction.Learn -> R.drawable.icon_journal
     } ?: R.drawable.icon_loot
+
+    private val skills = mapOf(
+        "strong_arms" to R.drawable.icon_baseball_bat,
+        "steady_hands" to R.drawable.icon_pistol,
+        "light_feet" to R.drawable.icon_sneak,
+        "tough" to R.drawable.icon_first_aid_kit,
+        "good_lungs" to R.drawable.icon_sprint,
+        "deep_pockets" to R.drawable.icon_pack,
+        "light_eater" to R.drawable.icon_canned_beans,
+        "slippery" to R.drawable.icon_slip_past,
+        "keen_eye" to R.drawable.icon_search_slow,
+    ).mapKeys { SkillId("skill.${it.key}") }
+
+    @DrawableRes
+    fun of(skill: SkillId): Int = skills[skill] ?: R.drawable.icon_journal
 
     private val recipes = mapOf(
         "recipe.board_up" to R.drawable.icon_boards,

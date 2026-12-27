@@ -7,6 +7,7 @@ import dev.whatsleft.content.Product
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.combat.EnemyMove
+import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.Door
@@ -107,10 +108,10 @@ data class NextView(
 )
 
 /** Something to get better at, and what it does. */
-data class Lesson(val name: String, val detail: String, val choice: Choice)
+data class Lesson(val name: String, val detail: String, val picture: Int, val choice: Choice)
 
 /** One building to go to next, with what is known about it from outside. */
-data class NextPlace(val building: String, val detail: String, val risky: Boolean, val choice: Choice)
+data class NextPlace(val type: BuildingTypeId, val building: String, val dead: IntRange, val detail: String, val risky: Boolean, val choice: Choice)
 
 /** [raised] while something worn adds to it. */
 data class StatView(val name: String, val value: Int, val raised: Boolean)
@@ -314,21 +315,22 @@ private class RaidViewBuilder(
             counted = raid.roomsSearched >= run.roomsToCount,
             score = state.run.score,
             meal = when {
-                meal != null -> "On the way you eat: ${content.items.getValue(meal).name}. ${givesBack(engine.mealHealth(state), run.mealStamina)}."
-                state.survivor.health > run.hungryDamage -> "You have no food. Going on hungry costs ${run.hungryDamage} health."
-                else -> "You have no food, and you are too weak to go on without it."
+                meal != null -> "Eat ${content.items.getValue(meal).name.lowercase()}: ${givesBack(engine.mealHealth(state), run.mealStamina)}"
+                state.survivor.health > run.hungryDamage -> "No food: −${run.hungryDamage} health"
+                else -> "You would starve"
             },
             hungry = meal == null,
             lessons = choices.mapNotNull { choice ->
                 val skill = content.skills.getValue((choice.action as? GameAction.Learn ?: return@mapNotNull null).skill)
-                Lesson(skill.name + if (skill.id in state.survivor.skills) ", again" else "", content.doesWhat(skill), choice)
+                Lesson(skill.name + if (skill.id in state.survivor.skills) ", again" else "", content.doesWhat(skill), Art.of(skill.id), choice)
             },
             places = if (choices.none { it.action is GameAction.GoOn }) emptyList() else state.run.ahead.map { ahead ->
                 val type = content.buildings.getValue(ahead.building.type)
                 val more = run.moreDead(state.run.behind.size + 2, ahead.risky)
+                val dead = type.threats.min + more..type.threats.max + more
                 NextPlace(
-                    type.name,
-                    "${type.threats.min + more} to ${type.threats.max + more} dead, ${if (ahead.risky) "more" else "the usual"} to find",
+                    type.id, type.name, dead,
+                    "${dead.first} to ${dead.last} dead, ${if (ahead.risky) "more" else "the usual"} to find",
                     ahead.risky,
                     choices.first { it.action == GameAction.GoOn(ahead.building.id) },
                 )
@@ -367,7 +369,7 @@ private class RaidViewBuilder(
         val now = engine.stats(state)
         fun stat(name: String, value: (Stats) -> Int) = StatView(name, value(now), raised = value(now) > value(own))
         return listOf(stat("Strength", Stats::strength), stat("Aim", Stats::aim), stat("Stealth", Stats::stealth)) +
-            listOfNotNull(engine.armor(state).takeIf { it > 0 }?.let { StatView("Armor", it, raised = true) })
+            StatView("Armor", engine.armor(state), raised = false)
     }
 
     private fun carried(stack: ItemStack): String = content.nameOf(stack) + when (stack.item) {

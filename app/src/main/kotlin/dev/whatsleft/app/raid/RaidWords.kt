@@ -33,15 +33,15 @@ internal fun GameContent.learned(survivor: Survivor): String? = survivor.skills.
 /** What learning it once more changes. */
 internal fun GameContent.doesWhat(skill: Skill): String = with(skill) {
     listOfNotNull(
-        if (stats.strength > 0) "+${stats.strength} strength: strikes do ${stats.strength * rules.stats.damagePerStrength} more damage" else null,
-        if (stats.aim > 0) "+${stats.aim} aim: ${stats.aim * rules.stats.chancePerAim}% more likely to hit" else null,
-        if (stats.stealth > 0) "+${stats.stealth} stealth: ${stats.stealth * rules.stats.quieterPercentPerStealth}% less noise, better at surprises" else null,
-        if (health > 0) "$health more health, now and at most" else null,
-        if (stamina > 0) "$stamina more stamina, now and at most" else null,
-        if (packSlots > 0) "Room for $packSlots more in the pack" else null,
-        if (meal > 0) "A meal on the way gives back $meal more health" else null,
-        if (slipPast > 0) "$slipPast% more likely to slip past the dead" else null,
-        if (quickerSearch > 0) "Searching carefully takes ${turns(quickerSearch)} less" else null,
+        if (stats.strength > 0) "Strikes do ${stats.strength * rules.stats.damagePerStrength} more damage" else null,
+        if (stats.aim > 0) "${stats.aim * rules.stats.chancePerAim}% more likely to hit" else null,
+        if (stats.stealth > 0) "${stats.stealth * rules.stats.quieterPercentPerStealth}% less noise, better surprises" else null,
+        if (health > 0) "$health more health" else null,
+        if (stamina > 0) "$stamina more stamina" else null,
+        if (packSlots > 0) "Room for $packSlots more" else null,
+        if (meal > 0) "$meal more health from meals" else null,
+        if (slipPast > 0) "$slipPast% better at slipping past" else null,
+        if (quickerSearch > 0) "Slow searches take ${turns(quickerSearch)} less" else null,
     ).joinToString()
 }
 

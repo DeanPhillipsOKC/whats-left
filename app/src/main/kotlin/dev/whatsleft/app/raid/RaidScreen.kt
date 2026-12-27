@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -39,6 +40,9 @@ import dev.whatsleft.model.SearchCare
 
 /** With this much health or less, it is shown as danger. */
 internal const val LOW = 3
+
+/** Around the row of chips, and in its place where there is none. */
+private val BREAK = 10.dp
 
 /** What the status on top of the map takes, without the phone's own bar. */
 private val HUD = 104.dp
@@ -113,6 +117,8 @@ fun RaidScreen(
     val view = shown.view
     val playing = shown.opening == null && view.status == RaidStatus.ACTIVE
     val panel = seat.panel.takeIf { !show.busy }
+    // With something else over the map there are no chips, and the dock takes less room. The plan itself stays where it was.
+    val lower = if (panel != null || (!playing && shown.opening == null)) CHIP.grown() + BREAK else 0.dp
 
     fun act(choice: Choice) {
         seat.acted = choice.action
@@ -123,13 +129,13 @@ fun RaidScreen(
         Box(Modifier.fillMaxWidth().weight(1f).zIndex(1f)) {
             FloorPlan(
                 game.view.plan, game.traces, game.motion, show::now, Modifier.fillMaxSize().onGloballyPositioned { map = it },
-                top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown(),
+                top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown() + lower,
                 chosen = seat.pick.takeIf { playing && !show.busy },
                 pack = { map?.takeIf { it.isAttached }?.let { from -> pack?.takeIf { it.isAttached }?.let { from.localPositionOf(it, it.size.center.toOffset()) } } },
                 onPick = { if (playing && view.offerFor(it) != null) seat.choose(it) },
             )
-            Hud(view, show, touched?.noiseAfter, Modifier.statusBarsPadding())
-            News(if (shown.opening != null) shown.opening else if (!show.busy && playing) game.news.joinToString(" ") else "", Modifier.align(Alignment.BottomCenter))
+            if (lower == 0.dp) Hud(view, show, touched?.noiseAfter, Modifier.statusBarsPadding())
+            if (lower == 0.dp) News(if (shown.opening != null) shown.opening else if (!show.busy && playing) game.news.joinToString(" ") else "", Modifier.align(Alignment.BottomCenter))
             when {
                 panel == Panel.PACK -> PackSheet(view, seat.pick, seat::choose)
                 panel == Panel.BUILD -> BuildSheet(view, seat.pick, seat::choose)
@@ -142,9 +148,7 @@ fun RaidScreen(
             if (playing) {
                 val offer = view.offerFor(seat.pick) ?: Offer("Your pack is empty", "", null, null)
                 Head(offer.head, offer.line)
-                Middle {
-                    if (panel == null) Chips(view.chips, seat.pick, seat::choose) else Words(panel.hint(), Modifier.align(Alignment.CenterStart), color = Look.soft, lines = 1, least = 10)
-                }
+                if (panel == null) Middle { Chips(view.chips, seat.pick, seat::choose) } else Spacer(Modifier.height(BREAK))
                 val shoots = shooting && offer.shot != null
                 val left = if (shoots) offer.shot else offer.left
                 Two(
@@ -171,10 +175,8 @@ fun RaidScreen(
     }
 }
 
-private fun Panel.hint() = if (this == Panel.PACK) "Tap something to use, hold, wear or drop it" else "Tap what you want to build"
-
 @Composable
-private fun Middle(content: @Composable BoxScope.() -> Unit) = Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(CHIP.grown()), content = content)
+private fun Middle(content: @Composable BoxScope.() -> Unit) = Box(Modifier.fillMaxWidth().padding(vertical = BREAK).height(CHIP.grown()), content = content)
 
 @Composable
 private fun ActOn(deed: Deed?, place: Modifier, ready: Boolean, show: Show, onTouch: (Deed?) -> Unit, onAct: (Choice) -> Unit, swap: (@Composable () -> Unit)? = null) {
@@ -189,20 +191,18 @@ private fun ColumnScope.Quiet(game: RaidGame, option: Int, ready: Boolean, onGoI
     val lesson = next?.lessons?.getOrNull(option)
     val place = next?.places?.getOrNull(option)
     val (name, line) = when {
-        lesson != null -> lesson.name to "You got better at something"
-        place != null -> place.building to place.detail
-        game.summary != null -> "The end" to searched(game.score)
+        lesson != null -> lesson.name to ""
+        place != null -> place.building to if (place.risky) "Risky" else ""
+        game.summary != null -> "The end" to ""
         else -> view.building to "Building ${view.place}"
     }
-    Head(name, line)
-    Middle {}
-    fun deed(name: String, line: String, picture: Int, warning: Boolean = false) =
-        Deed(name, line, picture, 0, 0, 0, ANY, warning = warning, words = if (line.isEmpty()) name else "$name, $line")
+    Head(name, line, warning = place?.risky == true)
+    if (game.opening != null) Middle {} else Spacer(Modifier.height(BREAK))
     val deed = when {
-        lesson != null -> deed("Learn this", lesson.detail, R.drawable.icon_journal)
-        place != null -> deed("Go there", next.meal, R.drawable.icon_walk, next.hungry)
-        game.summary != null -> deed("New run", "Start again with nothing", R.drawable.icon_sprint)
-        else -> deed("Go in", "Quietly", R.drawable.icon_walk)
+        lesson != null -> plainDeed("Learn", "", lesson.picture)
+        place != null -> plainDeed("Go there", next.meal, R.drawable.icon_walk, next.hungry)
+        game.summary != null -> plainDeed("New run", "", R.drawable.icon_sprint)
+        else -> plainDeed("Go in", "Quietly", R.drawable.icon_walk)
     }
     One { modifier ->
         BigButton(deed, modifier, ready, null, {}) {
@@ -216,7 +216,10 @@ private fun ColumnScope.Quiet(game: RaidGame, option: Int, ready: Boolean, onGoI
     }
 }
 
-/** For a button that does not belong to an action. */
+/** For a button outside of a building, which takes no turns and makes no noise. */
+internal fun plainDeed(name: String, line: String, picture: Int, warning: Boolean = false, hold: Boolean = false) =
+    Deed(name, line, picture, 0, 0, 0, ANY, warning = warning, hold = hold, words = if (line.isEmpty()) name else "$name, $line")
+
 private val ANY = Choice(GameAction.Search(SearchCare.FAST), "", null, null, 0, 0, 0, null)
 
 /** The edge of the screen turns red for a moment when a hit lands. */
@@ -238,23 +241,4 @@ private fun News(news: String, modifier: Modifier) {
     Box(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).heightIn(max = 78.dp.grown()), contentAlignment = Alignment.BottomCenter) {
         if (news.isNotEmpty()) Words(news, size = 17, color = Look.paper, lines = 4, least = 11, align = TextAlign.Center, glow = true)
     }
-}
-
-/** Out of one building, before the next. */
-@Composable
-private fun Between(next: NextView, chosen: Int, onPick: (Int) -> Unit) = Sheet("You got out.") {
-    Words("${if (next.counted) "That one counts." else "You searched too little of it to count."} ${searched(next.score)} so far.", size = 17)
-    if (next.lessons.isNotEmpty()) {
-        Words("What did you get better at?", size = 17)
-        next.lessons.forEachIndexed { index, lesson -> LineCard(lesson.name, lesson.detail, index == chosen) { onPick(index) } }
-    } else {
-        Words(next.meal, size = 17, bold = next.hungry, color = if (next.hungry) Look.danger else Look.ink)
-        Words("Where to next?", size = 17)
-        next.places.forEachIndexed { index, place -> LineCard(if (place.risky) "${place.building}, risky" else place.building, place.detail, index == chosen) { onPick(index) } }
-    }
-}
-
-@Composable
-private fun RunOver(summary: RunSummary) = Sheet(summary.title) {
-    for (line in summary.lines) Words(line, size = 16)
 }

@@ -102,18 +102,26 @@ class RaidGameTest {
         val summary = summaryOf(over, tally, best = 1, content)
         val names = listOf(state.raid, state.run.ahead.first()).joinToString { content.buildings.getValue(it.building.type).name }
         assertEquals("You starved after building 2.", summary.title)
-        assertEquals(
-            listOf("2 buildings searched, your best yet.", "$names. 41 turns, peak noise 0, 0 damage taken.", "You found: Bandage ×3, Jerky.", "Still in your pack: Bandage ×3."),
-            summary.lines,
-        )
+        assertEquals(listOf(2, "Your best yet", null), listOf(summary.score, summary.best, summary.killer))
+        assertEquals(listOf("Bandage ×3" to 3), summary.carried.map { it.name to it.count })
+        assertEquals("$names · starved after building 2 · score 2 · 41 turns · peak noise 0 · damage 0 · found Bandage ×3, Jerky · still had Bandage ×3", summary.record)
     }
 
     @Test
     fun `the end says how the score compares with the best one`() {
         val over = RaidGenerator(content).startRun(1).state.let { it.copy(raid = it.raid.copy(status = RaidStatus.DIED), run = it.run.copy(score = 1)) }
-        assertEquals("1 building searched, your best yet.", summaryOf(over, Tally(), best = 0, content).lines.first())
-        assertEquals("1 building searched. Your best is 1.", summaryOf(over, Tally(), best = 1, content).lines.first())
-        assertEquals("1 building searched. Your best is 4.", summaryOf(over, Tally(), best = 4, content).lines.first())
+        for ((best, words) in listOf(0 to "Your best yet", 1 to "Your best is 1", 4 to "Your best is 4")) assertEquals(words, summaryOf(over, Tally(), best, content).best)
+    }
+
+    @Test
+    fun `the journal tells the score, what did it, where and when, and keeps the rest for a tap`() {
+        val died = PastRun("2026-01-06 20:15 · Diner, Police station · died in the Break room to a riot dead, building 2 · score 1 · 26 turns · peak noise 57 · found nothing · seed 6")
+        assertEquals(listOf("1", "Riot dead", "Break room, Police station", "Jan 6"), listOf(died.score, died.killer, died.where, died.day))
+        assertEquals(listOf("Diner, Police station", "26 turns", "Peak noise 57", "Found nothing", "Seed 6"), died.all)
+        val starved = PastRun("2026-12-31 20:15 · Church · starved after building 1 · score 0 · seed 6")
+        assertEquals(listOf("0", "Hunger", "Church", "Dec 31"), listOf(starved.score, starved.killer, starved.where, starved.day))
+        val old = "2026-01-06 20:15 · House · left through the front door"
+        assertEquals(false to listOf(old), PastRun(old).let { it.isKnown to it.all })
     }
 
     @Test
@@ -128,7 +136,7 @@ class RaidGameTest {
                 val out = game.after(leave.action)
                 val next = out.view.next!!
                 assertEquals(false to 0, next.counted to next.score)
-                assertTrue(next.hungry && "costs ${content.rules.run.hungryDamage} health" in next.meal, next.meal)
+                assertTrue(next.hungry && "−${content.rules.run.hungryDamage} health" in next.meal, next.meal)
                 assertEquals(listOf(false, true), next.places.map { it.risky })
                 assertEquals(null, out.record)
                 val chosen = next.places[(seed % 2).toInt()]
@@ -295,7 +303,7 @@ class RaidGameTest {
             ),
         )
         val view = raidView(equipped, engine, content)
-        assertEquals(listOf(StatView("Strength", 4, true), StatView("Aim", 3, false), StatView("Stealth", 3, false)), view.stats)
+        assertEquals(listOf(StatView("Strength", 4, true), StatView("Aim", 3, false), StatView("Stealth", 3, false), StatView("Armor", 0, false)), view.stats)
         assertEquals(listOf("Kitchen knife (in hand)", "Work gloves (worn)", "Bandage", "Pistol"), view.packItems.map { it.title })
         assertEquals("Strikes: 85% for 2–3, +4 noise", view.packItems.first().detail)
         assertEquals("+1 strength while worn", view.packItems[1].detail)
