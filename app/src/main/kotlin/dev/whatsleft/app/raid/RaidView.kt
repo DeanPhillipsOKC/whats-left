@@ -113,7 +113,7 @@ enum class WayLook(val title: String) {
 }
 
 /** [heading] is the door or window it goes through next, if it is about to. */
-data class PlanEnemy(val label: String, val room: Area, val awake: Boolean, val heading: WallSpot?)
+data class PlanEnemy(val id: EnemyId, val label: String, val room: Area, val awake: Boolean, val heading: WallSpot?)
 
 /** One of the dead, a way out of the room, or the room itself, with what can be done about it. */
 data class Subject(
@@ -285,6 +285,7 @@ private class RaidViewBuilder(
                     else -> null
                 }
                 PlanEnemy(
+                    enemy.id,
                     enemyLabels.getValue(enemy.id),
                     rooms.getValue(enemy.room).area,
                     enemy.awake,

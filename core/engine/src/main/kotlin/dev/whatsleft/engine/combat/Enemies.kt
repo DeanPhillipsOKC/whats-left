@@ -106,7 +106,7 @@ internal fun Draft.enemiesAct(rules: EnemyRules) {
             }
             is EnemyMove.Walk -> {
                 changeEnemy(id) { it.copy(room = move.to) }
-                record(GameEvent.EnemyMoved(id, enemy.room, move.to))
+                record(GameEvent.EnemyMoved(id, enemy.room, move.to, move.through))
             }
             is EnemyMove.Hit -> hurtSurvivor(id, move.damage)
         }

@@ -26,6 +26,7 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
     val now = before + cost.turns
     for (turn in before + 1..now) {
         setTurn(turn)
+        record(GameEvent.TurnPassed(turn))
         raid.lures.filter { it.from == turn }.forEach { goOff(it, rules) }
         enemiesAct(allRules.enemies)
         if (raid.status == RaidStatus.DIED) return

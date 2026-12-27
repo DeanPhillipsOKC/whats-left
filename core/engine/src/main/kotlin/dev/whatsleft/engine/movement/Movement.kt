@@ -87,7 +87,7 @@ internal fun Draft.goThrough(passage: Passage, rules: Rules) {
         return
     }
     changeRaid { it.copy(room = to) }
-    record(GameEvent.SurvivorMoved(from, to))
+    record(GameEvent.SurvivorMoved(from, to, passage.id))
     if (!raid.room(to).seen) {
         changeRoom(to) { it.copy(seen = true) }
         record(GameEvent.RoomSeen(to))

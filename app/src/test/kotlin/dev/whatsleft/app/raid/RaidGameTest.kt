@@ -267,14 +267,14 @@ class RaidGameTest {
         val door = state.raid.building.frontDoor
         fun news(vararg events: GameEvent) = describe(state, Step(state, events.toList()), content)
 
-        assertEquals(emptyList(), news(GameEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, unseen)))
+        assertEquals(emptyList(), news(GameEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, unseen, door)))
         assertEquals(
             listOf("The runner hits you for 2.", "A runner gets in from the street."),
-            news(GameEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, here), GameEvent.SurvivorHurt(EnemyId(9), 2)),
+            news(GameEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, here, door), GameEvent.SurvivorHurt(EnemyId(9), 2)),
         )
         assertEquals(
             listOf("2 runners get in from the street."),
-            news(*listOf(8, 9).map { GameEvent.EnemyAppeared(EnemyId(it), EnemyKind.RUNNER, here) }.toTypedArray()),
+            news(*listOf(8, 9).map { GameEvent.EnemyAppeared(EnemyId(it), EnemyKind.RUNNER, here, door) }.toTypedArray()),
         )
         val swarm = GameEvent.ArrivalExpected(Arrival(ArrivalKind.SWARM, door, 5))
         assertEquals(1, news(swarm, swarm).size)

@@ -34,6 +34,27 @@ class EngineTest : RaidTest() {
     }
 
     @Test
+    fun `every turn is marked, and what an action does at once comes before the first`() {
+        val far = start(enemies = listOf(awake(1, room = 3)))
+        val searched = far.after(GameAction.Search(SearchCare.CAREFUL)).events
+        assertEquals(listOf(1, 2, 3), searched.filterIsInstance<GameEvent.TurnPassed>().map { it.turn })
+        // A shambler moves on its second turn.
+        val marks = searched.takeWhile { it !is GameEvent.EnemyMoved }.filterIsInstance<GameEvent.TurnPassed>()
+        assertEquals(2, marks.last().turn)
+        assertTrue(searched.indexOfFirst { it is GameEvent.RoomSearched } < searched.indexOfFirst { it is GameEvent.TurnPassed })
+        val dropped = start(pack = listOf(ItemStack(officeKey, 1))).after(GameAction.DropItem(officeKey))
+        assertEquals(emptyList(), dropped.all<GameEvent.TurnPassed>())
+    }
+
+    @Test
+    fun `whoever goes between rooms or comes in says through what`() {
+        val moved = start().after(GameAction.Move(hallDoor, Pace.WALK))
+        assertEquals(listOf(hallDoor), moved.all<GameEvent.SurvivorMoved>().map { it.through })
+        val due = start().let { it.copy(raid = it.raid.copy(arrivals = listOf(Arrival(ArrivalKind.WANDERER, frontDoor, turn = 1)))) }
+        assertEquals(listOf(frontDoor), due.after(GameAction.Search(SearchCare.FAST)).all<GameEvent.EnemyAppeared>().map { it.through })
+    }
+
+    @Test
     fun `moving works both ways and shows a room once`() {
         val there = start().after(GameAction.Move(hallDoor, Pace.WALK))
         assertEquals(RoomId(1), there.state.raid.room)

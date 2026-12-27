@@ -37,7 +37,7 @@ internal fun Draft.comeIn(exit: PassageId, rules: Rules, random: RandomStream) {
     val stats = rules.enemies.of(kind)
     val enemy = Enemy(id, kind, room, stats.health, awake = true, waits = stats.turnsPerMove, staggered = false)
     changeRaid { it.copy(enemies = it.enemies + enemy, nextEnemy = EnemyId(id.value + 1)) }
-    record(GameEvent.EnemyAppeared(id, kind, room))
+    record(GameEvent.EnemyAppeared(id, kind, room, exit))
 }
 
 /** The swarm is outside this exit, so nobody leaves through it without slipping past. */

@@ -34,7 +34,7 @@ class CombatTest : RaidTest() {
         val far = start(enemies = listOf(awake(1, room = 3)))
         assertEquals(EnemyMove.Walk(kitchenDoor, RoomId(1), inTurns = 2), far.nextMove())
         val searched = far.after(GameAction.Search(SearchCare.CAREFUL))
-        assertEquals(listOf(GameEvent.EnemyMoved(enemy, RoomId(3), RoomId(1))), searched.all<GameEvent.EnemyMoved>())
+        assertEquals(listOf(GameEvent.EnemyMoved(enemy, RoomId(3), RoomId(1), kitchenDoor)), searched.all<GameEvent.EnemyMoved>())
         assertEquals(EnemyMove.Walk(hallDoor, RoomId(0), inTurns = 1), searched.state.nextMove())
 
         val close = start(enemies = listOf(awake(1, room = 0)))
@@ -328,7 +328,7 @@ class CombatTest : RaidTest() {
     }
 
     private fun EnemyMove.asEvent(id: EnemyId, before: GameState): GameEvent? = when (this) {
-        is EnemyMove.Walk -> GameEvent.EnemyMoved(id, before.raid.enemies.first { it.id == id }.room, to).takeIf { inTurns == 1 }
+        is EnemyMove.Walk -> GameEvent.EnemyMoved(id, before.raid.enemies.first { it.id == id }.room, to, through).takeIf { inTurns == 1 }
         is EnemyMove.Hit -> GameEvent.SurvivorHurt(id, damage).takeIf { inTurns == 1 }
         is EnemyMove.Recover -> GameEvent.EnemyRecovered(id).takeIf { inTurns == 1 }
         is EnemyMove.StrikeBoards -> GameEvent.BoardsStruck(door, id, left = 0).takeIf { inTurns == 1 }

@@ -52,21 +52,24 @@ private const val LINE = 1.05f
 /** Status at the top to read, the floor plan in the middle, and every button within reach of a thumb. */
 @Composable
 fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onNewRun: () -> Unit, onOpenLog: () -> Unit) {
-    val view = game.view
-    val summary = game.summary
+    val show = play(game)
+    // Everything but the map waits for the motion to end, and a tap ends it.
+    val shown = if (show.busy) show.before else game
+    val view = shown.view
+    val summary = shown.summary
     Column(
-        Modifier.fillMaxSize().background(colorResource(R.color.paper)).safeDrawingPadding().padding(horizontal = 12.dp),
+        Modifier.fillMaxSize().background(colorResource(R.color.paper)).tapFinishes(show).safeDrawingPadding().padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Status(view)
-        FloorPlan(view.plan, Modifier.fillMaxWidth().weight(1f).padding(vertical = 4.dp))
-        News(if (game.opening == null) game.news else emptyList())
+        FloorPlan(game.view.plan, game.traces, game.motion, show::now, Modifier.fillMaxWidth().weight(1f).padding(vertical = 4.dp))
+        News(if (shown.opening == null && !show.busy) game.news else emptyList())
         // Always the same height, so the map never moves or changes size during a run.
         Box(Modifier.fillMaxWidth().height(450.dp), contentAlignment = Alignment.BottomStart) {
-            if (game.opening != null) {
-                Opening(game.opening, onGoIn)
+            if (shown.opening != null) {
+                Opening(shown.opening, onGoIn)
             } else if (view.status == RaidStatus.ACTIVE) {
-                Actions(game, onChoose, onOpenLog)
+                Actions(shown, onChoose, onOpenLog)
             } else if (view.next != null) {
                 Between(view.building, view.next, onChoose)
             } else if (summary != null) {

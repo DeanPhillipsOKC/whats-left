@@ -9,6 +9,8 @@ import dev.whatsleft.model.WallSpot
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Measures a name, which can have two lines, in letters of [size] sp. */
 internal fun interface Measure {
@@ -18,7 +20,8 @@ internal fun interface Measure {
 /** The letter of a way. */
 internal data class LetterSpot(val label: String, val at: Offset)
 
-internal data class DeadSpot(val enemy: PlanEnemy, val at: Offset, val radius: Float)
+/** [number] is the middle of its number, or null when that has to go on the figure itself. */
+internal data class DeadSpot(val enemy: PlanEnemy, val at: Offset, val radius: Float, val number: Offset? = null)
 
 /** [pointer] leads from a name in the margin to its room, or is null when the name is inside. */
 internal data class NameSpot(val room: PlanRoom, val text: String, val size: Int, val area: Rect, val pointer: Pair<Offset, Offset>?)
@@ -35,6 +38,9 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
     private val canvasArea = Rect(Offset.Zero, canvas)
     private val building = screen(Area(0, 0, plan.width, plan.height))
 
+    /** The room the survivor is in. */
+    val here: Area = plan.rooms.first { it.here }.area
+
     val letters: List<LetterSpot> = placeLetters()
     var survivor: Pair<Offset, Float> = Offset.Zero to 0f
         private set
@@ -44,6 +50,8 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
     init {
         // Names in the margin come last, so that their pointers can keep clear of everybody.
         plan.rooms.filterNot(::fill).forEach { names += nameOutside(it) }
+        // One alone needs no number.
+        if (dead.size > 1) dead.indices.forEach { dead[it] = dead[it].copy(number = placeNumber(dead[it])) }
     }
 
     fun screen(area: Area) =
@@ -62,6 +70,22 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
     }
 
     fun middle(spot: WallSpot) = gap(spot).let { (start, end) -> (start + end) / 2f }
+
+    /** Beside the figure, above it if possible, and clear of everything else. */
+    private fun placeNumber(of: DeadSpot): Offset? {
+        val room = screen(of.enemy.room)
+        val figures = dead.filter { it.enemy != of.enemy }.map { it.at to it.radius } + survivor + letters.map { it.at to letterRadius }
+        return listOf(-90, -45, -135, 0, 180, 45, 135, 90).firstNotNullOfOrNull { degrees ->
+            val angle = degrees * PI / 180
+            val at = of.at + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * (of.radius + NUMBER * dp)
+            val box = Rect(at.x - 4 * dp, at.y - 6 * dp, at.x + 4 * dp, at.y + 6 * dp)
+            at.takeIf {
+                room.contains(box.topLeft) && room.contains(box.bottomRight) && names.none { it.area.overlaps(box) } &&
+                    figures.none { (spot, radius) -> (spot - spot.within(box)).getDistance() < radius } &&
+                    dead.none { other -> other.number != null && (other.number - at).getDistance() < 13 * dp }
+            }
+        }
+    }
 
     private fun placeLetters(): List<LetterSpot> {
         val here = screen(plan.rooms.first { it.here }.area).deflate(letterRadius + 2 * dp)
@@ -101,7 +125,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
         }
 
         val inRoom = namesInside(room, inside, letters, sideways = count == 0).toList()
-        for (radius in listOf(8f, 7f)) {
+        for (radius in RADII.dropLast(2)) {
             for (name in inRoom) {
                 val spots = stand(count, radius * dp, inside, room.here, name.area) ?: continue
                 val crossed = dead.zip(spots.takeLast(dead.size)).any { (enemy, at) ->
@@ -113,7 +137,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
                 return true
             }
         }
-        for (radius in listOf(8f, 7f, 6f, 5f)) {
+        for (radius in RADII) {
             val spots = stand(count, radius * dp, inside, room.here, name = null) ?: continue
             settle(spots, radius * dp)
             return false
@@ -195,7 +219,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
 
         fun isFree(at: Offset) = (name == null || (at - at.within(name)).getDistance() >= radius + dp) &&
             letters.none { (at - it).getDistance() < radius + letterRadius + dp / 2 }
-        val step = dp
+        val step = 1.5f * dp
         val grid = buildList {
             for (row in 0..(floor.height / step).toInt()) for (column in 0..(floor.width / step).toInt()) {
                 val at = floor.topLeft + Offset(column * step, row * step)
@@ -224,6 +248,12 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
     companion object {
         const val GAP_START = 0.2f
         const val GAP_END = 0.8f
+
+        /** How big people are, in dp, from an empty room to a crowded one. */
+        val RADII = listOf(13f, 11f, 9.5f, 8f, 7f, 6f, 5f)
+
+        /** From the edge of a figure to the middle of its number. */
+        const val NUMBER = 7
     }
 }
 

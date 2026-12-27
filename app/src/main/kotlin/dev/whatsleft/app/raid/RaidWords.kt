@@ -136,7 +136,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 ArrivalKind.WANDERER -> "One of the dead has found this place."
                 ArrivalKind.SWARM -> swarmNews
             }
-            is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
+            is GameEvent.TurnPassed, is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
             is GameEvent.NoiseChanged, is GameEvent.ArrivalReached, is GameEvent.SurvivorHurt,
             is GameEvent.ItemUsed, is GameEvent.EnemyStaggered, is GameEvent.EnemyRecovered, is GameEvent.EnemyHurt,
             is GameEvent.SurvivorDied, is GameEvent.SurvivorLeft,

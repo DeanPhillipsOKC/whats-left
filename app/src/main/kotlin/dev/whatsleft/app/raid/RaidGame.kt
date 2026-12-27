@@ -27,6 +27,10 @@ class RaidGame private constructor(
     val news: List<String>,
     private val seed: Long,
     private val tally: Tally,
+    /** What earlier actions left on the floor plan. */
+    val traces: Traces,
+    /** How the last action looked, or null when nothing moved. The moment itself is the same without it. */
+    val motion: Motion?,
 ) {
     val view: RaidView = raidView(snapshot.state, engine, content)
 
@@ -36,7 +40,7 @@ class RaidGame private constructor(
     /** A line for the raid log, or null while the run goes on. */
     val record: String? get() = summary?.let { "${it.record} · seed $seed" }
 
-    fun goIn() = RaidGame(content, engine, snapshot, stories, opening = null, news, seed, tally)
+    fun goIn() = if (opening == null) this else RaidGame(content, engine, snapshot, stories, opening = null, news, seed, tally, traces, motion = null)
 
     /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
     fun after(action: GameAction): RaidGame {
@@ -57,6 +61,7 @@ class RaidGame private constructor(
         return RaidGame(
             content, engine, Snapshot(step.state, random.positions()), stories, if (entered) story.opening else null,
             news + listOfNotNull(line), seed, tally.after(state, step),
+            traces.after(state, step), motionOf(state, view.plan, traces, action, step),
         )
     }
 
@@ -72,6 +77,7 @@ class RaidGame private constructor(
             val news = listOfNotNull(teller.notice(raid, random), story.rooms.getValue(raid.room))
             return RaidGame(
                 content, Engine(content), Snapshot(start.state, random.positions()), stories, story.opening, news, seed, Tally(),
+                Traces(raid.building.passages.first { it.id == raid.building.frontDoor }.spot), motion = null,
             )
         }
 

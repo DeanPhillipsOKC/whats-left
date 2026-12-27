@@ -1,14 +1,17 @@
 package dev.whatsleft.app.raid
 
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Insets
+import android.os.Looper
 import android.view.WindowInsets
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,7 +21,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import dev.whatsleft.app.MainActivity
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.GameAction
@@ -33,6 +38,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -159,6 +165,81 @@ open class ScreensTest {
         }
         assertEquals(maps[0].first, maps[1].first)
         assertNull(differenceBetween(maps[0].second, maps[1].second))
+    }
+
+    /** A walk into a new room while one of the dead can be seen there. */
+    private val walk: Pair<RaidGame, RaidGame> by lazy {
+        (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) ->
+            after.motion?.opened != null && after.view.plan.enemies.any { it.room == after.view.plan.rooms.first { room -> room.here }.area }
+        }
+    }
+
+    /** Changes the game and stops the clock on the first moment of its motion. */
+    private fun swap(change: () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            change()
+            Snapshot.sendApplyNotifications()
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+    }
+
+    private fun screen() = compose.onRoot().captureToImage().asAndroidBitmap()
+
+    @Test
+    fun `a motion passes through other pictures and ends as the still one`() {
+        val (before, after) = walk
+        show { Raid(after) }
+        val still = screen()
+        var game by mutableStateOf(before)
+        show { Raid(game) }
+        val first = screen()
+        swap { game = after }
+        compose.mainClock.advanceTimeBy(200)
+        val halfway = screen()
+        System.getProperty("screens.look")?.let { halfway.save(File(it, "walk.png")) }
+        assertTrue(differenceBetween(still, halfway) != null)
+        assertTrue(differenceBetween(first, halfway) != null)
+        compose.mainClock.advanceTimeBy(5_000)
+        assertNull(differenceBetween(still, screen()))
+    }
+
+    @Test
+    fun `a tap while something moves finishes it and does nothing else`() {
+        val (before, after) = walk
+        show { Raid(after) }
+        val still = screen()
+        var game by mutableStateOf(before)
+        var taps = 0
+        show { RaidScreen(game, onGoIn = {}, onChoose = { taps++ }, onNewRun = {}, onOpenLog = { taps++ }) }
+        swap { game = after }
+        compose.mainClock.advanceTimeBy(100)
+        val log = compose.onNodeWithText("Log")
+        log.performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(64)
+        assertEquals(0, taps)
+        assertNull(differenceBetween(still, screen()))
+        log.performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(64)
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun `with animations turned off the result is there at once`() {
+        val (before, after) = walk
+        show { Raid(after) }
+        val still = screen()
+        val scale = ValueAnimator::class.java.getMethod("setDurationScale", Float::class.java)
+        scale.invoke(null, 0f)
+        try {
+            var game by mutableStateOf(before)
+            show { Raid(game) }
+            swap { game = after }
+            assertNull(differenceBetween(still, screen()))
+        } finally {
+            scale.invoke(null, 1f)
+        }
     }
 
     @Composable

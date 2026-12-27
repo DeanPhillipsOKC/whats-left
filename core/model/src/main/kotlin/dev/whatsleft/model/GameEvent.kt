@@ -6,9 +6,14 @@ import kotlinx.serialization.Serializable
 /** Something an action caused. Events are added to the log and never changed. */
 @Serializable
 sealed interface GameEvent {
+    /** The clock moves to [turn]. Everything up to the next one of these happened on it. What comes before the first happened at once. */
+    @Serializable
+    @SerialName("turn_passed")
+    data class TurnPassed(val turn: Int) : GameEvent
+
     @Serializable
     @SerialName("survivor_moved")
-    data class SurvivorMoved(val from: RoomId, val to: RoomId) : GameEvent
+    data class SurvivorMoved(val from: RoomId, val to: RoomId, val through: PassageId) : GameEvent
 
     @Serializable
     @SerialName("room_seen")
@@ -82,7 +87,7 @@ sealed interface GameEvent {
 
     @Serializable
     @SerialName("enemy_appeared")
-    data class EnemyAppeared(val enemy: EnemyId, val kind: EnemyKind, val room: RoomId) : GameEvent
+    data class EnemyAppeared(val enemy: EnemyId, val kind: EnemyKind, val room: RoomId, val through: PassageId) : GameEvent
 
     @Serializable
     @SerialName("enemy_woke")
@@ -90,7 +95,7 @@ sealed interface GameEvent {
 
     @Serializable
     @SerialName("enemy_moved")
-    data class EnemyMoved(val enemy: EnemyId, val from: RoomId, val to: RoomId) : GameEvent
+    data class EnemyMoved(val enemy: EnemyId, val from: RoomId, val to: RoomId, val through: PassageId) : GameEvent
 
     /** The survivor tried [action], shown at [chance] percent. */
     @Serializable

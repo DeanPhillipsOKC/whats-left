@@ -21,6 +21,8 @@ android {
         all { test ->
             test.useJUnitPlatform()
             test.maxHeapSize = "2g"
+            // Drawing the screens takes the longest, so other tests run next to it.
+            test.maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 3)
             test.dependsOn(fetchRobolectricAndroid)
             test.systemProperty("robolectric.offline", "true")
             test.systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-android").get().asFile.path)
@@ -32,6 +34,8 @@ android {
                 .withPropertyName("screens").withPathSensitivity(PathSensitivity.NAME_ONLY)
             test.systemProperty("screens.dir", screens.asFile.path)
             test.systemProperty("screens.draw", draw)
+            // -PlookAt=folder saves pictures from the middle of motions there, to look at.
+            providers.gradleProperty("lookAt").orNull?.let { test.systemProperty("screens.look", it) }
             if (draw) test.outputs.upToDateWhen { false }
             if (draw) test.outputs.cacheIf { false }
         }

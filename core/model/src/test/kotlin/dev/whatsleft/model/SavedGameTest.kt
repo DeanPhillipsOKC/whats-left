@@ -86,7 +86,8 @@ class SavedGameTest {
     )
 
     private val events = listOf(
-        GameEvent.SurvivorMoved(RoomId(0), RoomId(1)),
+        GameEvent.TurnPassed(12),
+        GameEvent.SurvivorMoved(RoomId(0), RoomId(1), PassageId(1)),
         GameEvent.RoomSeen(RoomId(1)),
         GameEvent.RoomSearched(RoomId(1), SearchCare.FAST),
         GameEvent.ItemFound(RoomId(1), ItemStack(bandage, 1)),
@@ -103,9 +104,9 @@ class SavedGameTest {
         GameEvent.NoiseThresholdCrossed(30),
         GameEvent.ArrivalExpected(Arrival(ArrivalKind.GROUP, PassageId(0), turn = 17)),
         GameEvent.ArrivalReached(Arrival(ArrivalKind.SWARM, PassageId(0), turn = 17)),
-        GameEvent.EnemyAppeared(EnemyId(2), EnemyKind.RUNNER, RoomId(0)),
+        GameEvent.EnemyAppeared(EnemyId(2), EnemyKind.RUNNER, RoomId(0), PassageId(0)),
         GameEvent.EnemyWoke(EnemyId(1)),
-        GameEvent.EnemyMoved(EnemyId(1), RoomId(2), RoomId(1)),
+        GameEvent.EnemyMoved(EnemyId(1), RoomId(2), RoomId(1), PassageId(2)),
         GameEvent.OddsRolled(GameAction.Strike(EnemyId(1)), chance = 70, success = true),
         GameEvent.ItemUsed(bandage),
         GameEvent.ItemHeld(knife),
