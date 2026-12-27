@@ -8,7 +8,27 @@ import kotlinx.serialization.Serializable
 data class GameState(
     val turn: Int,
     val survivor: Survivor,
+    /** The building the survivor is in, or has just left. */
     val raid: Raid,
+    val run: Run,
+) {
+    /** Out of one building, with the choice of going on to the next. */
+    val isBetweenBuildings: Boolean
+        get() = raid.status == RaidStatus.LEFT && run.ahead.isNotEmpty() && !run.stopped
+
+    /** Nothing more can happen. */
+    val isOver: Boolean get() = raid.status != RaidStatus.ACTIVE && !isBetweenBuildings
+}
+
+/** The other buildings in the row that [GameState.raid] is part of. */
+@Serializable
+data class Run(
+    /** The kinds of building already left for the next one, in order. */
+    val behind: List<BuildingTypeId>,
+    /** Each one ready to start, so nothing done in one building changes the next. */
+    val ahead: List<Raid>,
+    /** The survivor chose not to go on. */
+    val stopped: Boolean,
 )
 
 @Serializable
@@ -51,9 +71,11 @@ data class Raid(
     /** The room the survivor is in, or was last in once the raid is over. */
     val room: RoomId,
     val noise: Int,
+    /** The game's turn when the survivor came in. The dead drawn by time are counted from here. */
+    val startedAt: Int,
     /** The dead who are still up. One that is put down is removed. */
     val enemies: List<Enemy>,
-    /** The id for the next enemy to appear, so no id is ever used twice. */
+    /** The id for the next enemy to appear, so no id is ever used twice in one building. */
     val nextEnemy: EnemyId,
     /** What noise and time have drawn to the building, on its way or already here. Never removed during a raid. */
     val arrivals: List<Arrival>,

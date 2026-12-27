@@ -8,7 +8,7 @@ import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RaidStatus
 
-/** What has to be counted while a raid goes on, because the state only holds what is true now. */
+/** What has to be counted while a run goes on, because the state only holds what is true now. */
 data class Tally(
     val peakNoise: Int = 0,
     val damage: Int = 0,
@@ -29,20 +29,42 @@ data class Tally(
     }
 }
 
-/** One finished raid as a line for the log. With the seed and the same build, it can be started again. */
-internal fun recordOf(seed: Long, state: GameState, tally: Tally, content: GameContent): String {
-    val building = state.raid.building
-    val room = building.rooms.first { it.id == state.raid.room }
+/** How a run ended, and all that came of it. */
+data class RunSummary(val title: String, val lines: List<String>, /** The same on one line. */ val record: String)
+
+internal fun summaryOf(state: GameState, tally: Tally, content: GameContent): RunSummary {
+    val raid = state.raid
+    val died = raid.status == RaidStatus.DIED
+    val number = state.run.behind.size + 1
+    val total = number + state.run.ahead.size
+    val buildings = (state.run.behind + raid.building.type).joinToString { content.buildings.getValue(it).name }
+    val room = content.rooms.getValue(raid.building.rooms.first { it.id == raid.room }.type).name
     fun names(stacks: List<ItemStack>) = stacks.joinToString { content.nameOf(it) }.ifEmpty { "nothing" }
-    val died = state.raid.status == RaidStatus.DIED
-    return listOf(
-        content.buildings.getValue(building.type).name,
-        if (died) "died in the ${content.rooms.getValue(room.type).name} to a ${tally.lastHitBy}" else "got out",
-        turns(state.turn),
-        "peak noise ${tally.peakNoise}",
-        "damage ${tally.damage}",
-        "found ${names(tally.found.map { (item, count) -> ItemStack(item, count) })}",
-        "${if (died) "still had" else "carried out"} ${names(state.survivor.pack)}",
-        "seed $seed",
-    ).joinToString(" · ")
+    val found = names(tally.found.map { (item, count) -> ItemStack(item, count) })
+    val pack = names(state.survivor.pack)
+    return RunSummary(
+        title = when {
+            died -> "You died in the $room, in building $number of $total."
+            state.run.stopped -> "You stopped after $number of $total buildings."
+            else -> "You got through all $total buildings."
+        },
+        lines = listOf(
+            "$buildings. ${turns(state.turn)}, peak noise ${tally.peakNoise}, ${tally.damage} damage taken.",
+            "You found: $found.",
+            "${if (died) "Still in your pack" else "You carried out"}: $pack.",
+        ),
+        record = listOf(
+            buildings,
+            when {
+                died -> "died in the $room to a ${tally.lastHitBy}, building $number of $total"
+                state.run.stopped -> "stopped after $number of $total"
+                else -> "got through all $total"
+            },
+            turns(state.turn),
+            "peak noise ${tally.peakNoise}",
+            "damage ${tally.damage}",
+            "found $found",
+            "${if (died) "still had" else "carried out"} $pack",
+        ).joinToString(" · "),
+    )
 }

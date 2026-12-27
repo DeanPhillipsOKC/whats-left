@@ -228,6 +228,12 @@ class ContentTest {
     )
 
     @Test
+    fun `a run cannot have more buildings than there are types`() = assertOnly(
+        problemsAfter("rules.json", "\"run\": { \"buildings\": 3 }", "\"run\": { \"buildings\": 4 }"),
+        "rules.json", "run.buildings", "4 is out of range, expected 1 to 3",
+    )
+
+    @Test
     fun `bad buildings are named`() {
         assertOnly(
             problemsAfter("rooms.json", "item.office_key", "item.crackers"),

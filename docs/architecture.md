@@ -83,8 +83,16 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 
 - **At 30:** sleepers within two rooms wake.
 - **At 70:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
-- **Over time:** however quiet it is, one of the dead comes in at the nearest entrance on turn 20, and then every 10 turns. Each is noticed 5 turns ahead.
+- **Over time:** however quiet it is, one of the dead comes in at the nearest entrance on turn 20 in the building, and then every 10 turns. Each is noticed 5 turns ahead.
 - **At 90:** every exit is contested in 5 turns: one enemy comes in at each, and leaving means slipping past the rest. The building stays swarmed for 3 days.
+
+### Runs
+
+Until there is a city, a run is three buildings in a row, each of a different type.
+
+- **What carries over:** the pack, what is equipped, health, stamina and stats. Noise starts again at 0, and the turns until one of the dead comes in are counted from the door of each building.
+- **Between buildings:** the survivor sees what kind the next one is, and goes on or stops with what they have. This takes no time. Dying ends the run.
+- **One seed, one run:** all three buildings are made before the first turn, so nothing done in one changes the next.
 
 ### The survivor
 
@@ -209,7 +217,7 @@ Build a native Kotlin app with the game rules in plain Kotlin modules that run o
 ```mermaid
 flowchart TD
   app[":app<br/>Compose screens, ink map, view models, wiring, story queue"] --> core
-  sim[":tools:simulator<br/>bots play 10,000 raids"] --> core
+  sim[":tools:simulator<br/>bots play 10,000 runs"] --> core
   subgraph core["Core: pure Kotlin, no Android imports"]
     engine[":core:engine<br/>every change to the game"]
     worldgen[":core:worldgen<br/>seed to streets, floor plans, loot, threats"]

@@ -32,7 +32,7 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 | W-24 | Crafting during a raid | 4 | 5 | W-27 | Todo |
 | W-25 | Clear, fair fights | 2 | 5 | W-18 | Done |
 | W-26 | Better loot, tuning and a raid log | 3 | 5 | W-25 | Done |
-| W-27 | Three linked buildings | 3 | 5 | W-26 | Todo |
+| W-27 | Three linked buildings | 3 | 5 | W-26 | Done |
 | W-28 | Second playtest | 1 | 5 | W-20, W-25, W-26, W-27 | Todo |
 | W-29 | Draw the raid screen in the Wash style | 3 | 4 | W-10 | Todo |
 

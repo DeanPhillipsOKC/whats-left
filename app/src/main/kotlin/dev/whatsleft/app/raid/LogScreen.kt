@@ -16,21 +16,21 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
 import dev.whatsleft.app.R
 
-/** Every past raid, newest first. */
+/** Every past run, newest first. */
 @Composable
-fun LogScreen(raids: List<String>, onShare: () -> Unit, onClose: () -> Unit) {
+fun LogScreen(runs: List<String>, onShare: () -> Unit, onClose: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(colorResource(R.color.paper)).safeDrawingPadding().padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Words("Raid log", size = 22, bold = true)
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (raids.isEmpty()) item { Words("No raid has ended yet") }
-            items(raids.asReversed()) { Words(it) }
+            if (runs.isEmpty()) item { Words("No run has ended yet") }
+            items(runs.asReversed()) { Words(it) }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (raids.isNotEmpty()) PlainButton("Share", Modifier.weight(1f), onShare)
-            PlainButton("Close", Modifier.weight(1f), onClose)
+            if (runs.isNotEmpty()) PlainButton("Share", Modifier.weight(1f), onClick = onShare)
+            PlainButton("Close", Modifier.weight(1f), onClick = onClose)
         }
     }
 }

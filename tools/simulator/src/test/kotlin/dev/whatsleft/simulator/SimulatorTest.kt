@@ -12,15 +12,16 @@ import kotlin.test.assertTrue
 class SimulatorTest {
     private val content = loadContent()
     private val simulator = Simulator(content)
-    private val types = content.buildings.keys.toList()
 
     @Test
-    fun `every bot finishes 10,000 raids and always has a legal action`() {
+    fun `every bot finishes 10,000 runs and always has a legal action`() {
         for (style in Style.entries) {
             val results = simulator.play(style, 1L..10_000L)
             assertEquals(10_000, results.size)
             assertEquals(emptyList(), results.filter { it.isBroken }, style.name)
-            assertEquals(types.toSet(), results.map { it.building }.toSet())
+            assertEquals(content.buildings.keys, results.flatMap { it.raids }.map { it.building }.toSet())
+            // Each bot sometimes gets to the end, sometimes stops early and sometimes dies.
+            assertEquals(setOf(Ending.FINISHED, Ending.STOPPED, Ending.DIED), results.map { it.ending }.toSet(), style.name)
         }
     }
 
@@ -30,14 +31,14 @@ class SimulatorTest {
         val used = mutableSetOf<String>()
         for (seed in 1L..10_000L) {
             val dice = RandomStream(seed)
-            val result = simulator.play(seed, types[(seed % types.size).toInt()]) { view ->
+            val result = simulator.play(seed) { view ->
                 // Leaving at once would hide the later states, so it stays until nothing else is left.
-                val staying = view.legal.filter { it !is GameAction.Leave }.ifEmpty { view.legal }
+                val staying = view.legal.filter { it !is GameAction.Leave && it != GameAction.Stop }.ifEmpty { view.legal }
                 staying[dice.nextInt(staying.size)].also { used += it::class.simpleName!! }
             }
-            assertTrue(result.ending != Ending.STUCK, "Stuck in ${result.building.value} from seed $seed")
+            assertTrue(result.ending != Ending.STUCK, "Stuck in building ${result.raids.size} from seed $seed")
         }
-        val all = setOf("Move", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "UseItem", "HoldItem", "WearItem")
+        val all = setOf("Move", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "UseItem", "HoldItem", "WearItem", "GoOn")
         assertEquals(all, used - "Leave")
     }
 
@@ -49,21 +50,21 @@ class SimulatorTest {
     @Test
     fun `a bot never uses what a player could not see`() {
         val engine = Engine(content)
-        for (style in Style.entries) for (seed in 1L..300L) for (type in types) {
-            val start = RaidGenerator(content).start(seed, type)
+        for (style in Style.entries) for (seed in 1L..600L) {
+            val start = RaidGenerator(content).startRun(seed)
             val random = RandomStreams(start.random)
             var state = start.state
             val bot = Bot(style, content)
             val blinkered = Bot(style, content)
-            while (state.raid.status == RaidStatus.ACTIVE) {
+            while (!state.isOver) {
                 val action = bot.choose(View(state, engine))
-                assertEquals(action, blinkered.choose(View(state.withoutTheUnseen(), engine)), "$style, $type, seed $seed")
+                assertEquals(action, blinkered.choose(View(state.withoutTheUnseen(), engine)), "$style, seed $seed")
                 state = engine.reduce(state, action, random).state
             }
         }
     }
 
-    /** Takes away the dead in other rooms, all loot, and what is behind doors between unseen rooms. */
+    /** Takes away the dead in other rooms, all loot, what is behind doors between unseen rooms, and the buildings ahead. */
     private fun GameState.withoutTheUnseen(): GameState {
         val seen = raid.building.rooms.filter { it.seen }.map { it.id }.toSet()
         val building = raid.building.copy(
@@ -73,26 +74,38 @@ class SimulatorTest {
             },
             passages = raid.building.passages.filter { it.from in seen || it.to in seen },
         )
-        return copy(raid = raid.copy(building = building, enemies = raid.enemies.filter { it.room == raid.room }))
+        return copy(
+            raid = raid.copy(building = building, enemies = raid.enemies.filter { it.room == raid.room }),
+            // The survivor knows that something is ahead, but not what is inside.
+            run = run.copy(ahead = run.ahead.map { raid }),
+        )
     }
 
     @Test
-    fun `the report shows each bot's death rate, turns, noise and loot`() {
-        fun raid(ending: Ending, turns: Int, noise: Int, found: Int, out: Int, building: String = "house") =
-            RaidResult(7, BuildingTypeId("building.$building"), ending, turns, noise, found, foundForStamina = 1, foundWithNoUse = 0, out)
+    fun `the report shows how far each bot gets, and each building on its own`() {
+        fun raid(turns: Int, noise: Int, found: Int, died: Boolean = false, building: String = "house") =
+            RaidResult(BuildingTypeId("building.$building"), died, turns, noise, found, foundForStamina = 1, foundWithNoUse = 0)
         val text = report(
             mapOf(
-                Style.CAREFUL to listOf(raid(Ending.LEFT, 20, 10, 4, 4), raid(Ending.DIED, 30, 40, 2, 0)),
-                Style.GREEDY to listOf(raid(Ending.LEFT, 5, 6, 7, 8), raid(Ending.STUCK, 9, 9, 9, 0, "shop")),
+                Style.CAREFUL to listOf(
+                    RunResult(5, Ending.FINISHED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), carriedOut = 6),
+                    RunResult(6, Ending.DIED, listOf(raid(30, 40, 2, died = true)), carriedOut = 0),
+                ),
+                Style.GREEDY to listOf(
+                    RunResult(5, Ending.STOPPED, listOf(raid(5, 6, 7)), carriedOut = 7),
+                    RunResult(7, Ending.STUCK, listOf(raid(9, 9, 9), raid(3, 3, 3, building = "shop")), carriedOut = 0),
+                ),
             ),
-        ) { it.building.value.removePrefix("building.") }
+        ) { it.value.removePrefix("building.") }
 
         val rows = text.lines().map { it.trim().split(Regex(" {2,}")) }
-        assertContains(rows, listOf("All buildings", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet", "Carried out"))
-        assertContains(rows, listOf("Careful", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00", "2.0 (0-0)"))
-        // Greedy's only raid in the house.
-        assertContains(rows, listOf("Greedy", "0.0%", "5.0 (5-5)", "6.0 (6-6)", "7.0 (7-7)", "1.00", "0.00", "8.0 (8-8)"))
-        assertContains(text, "PROBLEM: raids that went wrong: 1")
-        assertContains(text, "STUCK after 9 turns: greedy, building.shop, seed 7")
+        assertContains(rows, listOf("Whole runs", "Entered 2", "Finished", "Stopped", "Died", "Turns", "Loot found", "Carried out"))
+        assertContains(rows, listOf("Careful", "50.0%", "50.0%", "0.0%", "50.0%", "30.0 (30-30)", "4.0 (2-2)", "3.0 (0-0)"))
+        assertContains(rows, listOf("Building 2", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet"))
+        // The house is also the first building of both runs.
+        assertEquals(2, rows.count { it == listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00") })
+        assertEquals(2, rows.count { it == listOf("Greedy", "1", "0.0%", "3.0 (3-3)", "3.0 (3-3)", "3.0 (3-3)", "1.00", "0.00") })
+        assertContains(text, "PROBLEM: runs that went wrong: 1")
+        assertContains(text, "STUCK in building 2 after 12 turns: greedy, seed 7")
     }
 }

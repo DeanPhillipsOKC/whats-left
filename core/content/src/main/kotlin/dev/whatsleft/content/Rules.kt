@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Rules(
     val time: TimeRules,
+    val run: RunRules,
     val noise: NoiseRules,
     val wanderers: WandererRules,
     val actions: ActionRules,
@@ -23,6 +24,10 @@ data class Rules(
 
 @Serializable
 data class TimeRules(val minutesPerTurn: Int, val daylightTurns: Int, val crossBlockTurns: Int)
+
+/** A run is this many [buildings] in a row, each of a different type. */
+@Serializable
+data class RunRules(val buildings: Int)
 
 /**
  * What staying costs, however quiet the survivor is. One of the dead comes in on [firstAtTurn] and then once every

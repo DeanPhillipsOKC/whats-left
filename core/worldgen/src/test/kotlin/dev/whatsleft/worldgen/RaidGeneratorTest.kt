@@ -91,6 +91,46 @@ class RaidGeneratorTest {
     }
 
     @Test
+    fun `a run is three different buildings, all ready from the start`() {
+        val orders = (1L..2_000L).map { seed ->
+            val (state, random) = generator.startRun(seed)
+            assertEquals(state to random, generator.startRun(seed).let { it.state to it.random })
+            val raids = listOf(state.raid) + state.run.ahead
+            assertEquals(content.rules.run.buildings, raids.size)
+            assertEquals(raids.size, raids.map { it.building.type }.toSet().size, "seed $seed")
+            assertEquals(listOf(1, 2, 3), raids.map { it.building.id.value })
+            for (raid in raids) {
+                assertEquals(raid.entry(), raid.room)
+                assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id })
+                assertEquals(0 to RaidStatus.ACTIVE, raid.noise to raid.status)
+                assertTrue(raid.enemies.isNotEmpty() && raid.enemies.none { it.room == raid.room })
+            }
+            raids.map { it.building.type }
+        }
+        // Every order turns up.
+        assertEquals(6, orders.toSet().size)
+    }
+
+    @Test
+    fun `what happens in one building changes nothing in the next`() {
+        for (seed in 1L..200L) {
+            val start = generator.startRun(seed)
+            val random = RandomStreams(start.random)
+            val dice = RandomStream(seed)
+            var state = start.state
+            while (!state.isOver) {
+                val actions = engine.legalActions(state).let { all -> all.filter { it !is GameAction.Leave }.ifEmpty { all } }
+                val next = engine.reduce(state, actions[dice.nextInt(actions.size)], random).state
+                if (next.raid.building.id != state.raid.building.id) {
+                    assertEquals(state.run.ahead.first(), next.raid.copy(startedAt = 0))
+                    assertEquals(state.survivor, next.survivor)
+                }
+                state = next
+            }
+        }
+    }
+
+    @Test
     fun `placing the dead never changes the building or its loot`() {
         for (type in content.buildings.keys) {
             for (seed in 1L..500L) {

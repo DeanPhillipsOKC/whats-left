@@ -33,6 +33,8 @@ import dev.whatsleft.model.Window
  */
 data class RaidView(
     val building: String,
+    /** Which building of the run this is, and how many there are. */
+    val place: Meter,
     val turn: Int,
     /** When the next of the dead comes in, however quiet it is. */
     val moreDeadAt: Int,
@@ -57,8 +59,13 @@ data class RaidView(
     val ways: List<Subject>,
     /** Everything carried, with what it is for. */
     val packItems: List<Subject>,
+    /** Only between two buildings. */
+    val next: NextView?,
     val status: RaidStatus,
 )
+
+/** What is known of the next building, and the choice of going on or stopping. */
+data class NextView(val building: String, val choices: List<Choice>)
 
 /** [raised] while something worn adds to it. */
 data class StatView(val name: String, val value: Int, val raised: Boolean)
@@ -160,6 +167,7 @@ private class RaidViewBuilder(
 
     fun build() = RaidView(
         building = content.buildings.getValue(raid.building.type).name,
+        place = (state.run.behind.size + 1).let { Meter(it, it + state.run.ahead.size) },
         turn = state.turn,
         moreDeadAt = engine.nextWanderer(state),
         health = Meter(state.survivor.health, rules.survivor.health),
@@ -178,7 +186,7 @@ private class RaidViewBuilder(
             NoiseMark(rules.noise.drawGroup.at, "draws a group"),
             NoiseMark(rules.noise.swarm.at, "swarm"),
         ),
-        warning = warning(),
+        warning = if (raid.status == RaidStatus.ACTIVE) warning() else null,
         plan = plan(),
         fighting = fighting,
         subjects = if (raid.status == RaidStatus.ACTIVE) subjects() else emptyList(),
@@ -193,6 +201,11 @@ private class RaidViewBuilder(
                 choices = choices.filter { it.action.item() == stack.item },
                 blocked = if (fighting && stack.item.needsTime()) "Not in a fight: one of the dead is in your way" else null,
             )
+        },
+        next = if (!state.isBetweenBuildings) {
+            null
+        } else {
+            NextView(content.buildings.getValue(state.run.ahead.first().building.type).name, choices)
         },
         status = raid.status,
     )
@@ -391,6 +404,8 @@ private val GameAction.title: String
         is GameAction.UseItem -> "Use"
         is GameAction.HoldItem -> "Hold"
         is GameAction.WearItem -> "Wear"
+        GameAction.GoOn -> "Go on"
+        GameAction.Stop -> "Stop here"
     }
 
 private fun GameAction.item(): ItemTypeId? = when (this) {

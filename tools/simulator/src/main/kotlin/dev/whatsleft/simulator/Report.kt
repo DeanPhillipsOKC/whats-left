@@ -1,49 +1,80 @@
 package dev.whatsleft.simulator
 
+import dev.whatsleft.model.BuildingTypeId
 import java.util.Locale
 
-private val HEADINGS = listOf("Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet", "Carried out")
+private val RAID_HEADINGS = listOf("Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet")
 
-/** The results as text: every building together, and then each on its own. */
-fun report(results: Map<Style, List<RaidResult>>, buildingName: (RaidResult) -> String): String = buildString {
-    val raids = results.values.maxOf { it.size }
-    appendLine("${number(raids)} raids by each bot, on the same seeds")
-    appendLine("Averages per raid, with the middle 80% of raids in brackets. Loot is items, not counting keys.")
+/** The results as text: how far the runs got, then each building in the row, and then each type of building. */
+fun report(results: Map<Style, List<RunResult>>, nameOf: (BuildingTypeId) -> String): String = buildString {
+    appendLine("${number(results.values.maxOf { it.size })} runs by each bot, on the same seeds")
+    appendLine("Averages, with the middle 80% in brackets. Loot is items, not counting keys.")
     appendLine("Those who died carried out 0.")
-    appendTable("All buildings", results)
-    val names = results.values.flatten().map(buildingName).distinct().sorted()
-    for (name in names) {
-        appendTable(name, results.mapValues { (_, raids) -> raids.filter { buildingName(it) == name } })
+    appendRuns(results)
+    for (place in 0..<results.values.flatten().maxOf { it.raids.size }) {
+        appendRaids("Building ${place + 1}", results) { index, _ -> index == place }
+    }
+    for (type in results.values.flatten().flatMap { it.raids }.map { it.building }.distinct().sortedBy(nameOf)) {
+        appendRaids(nameOf(type), results) { _, raid -> raid.building == type }
     }
     appendLine()
     append(problems(results))
 }
 
-/** The raids that should be impossible, with what is needed to play them again. */
-private fun problems(results: Map<Style, List<RaidResult>>): String {
-    val broken = results.flatMap { (style, raids) -> raids.filter { it.isBroken }.map { style to it } }
-    if (broken.isEmpty()) return "Every raid ended, and none ran out of legal actions."
-    return broken.joinToString("\n", prefix = "PROBLEM: raids that went wrong: ${number(broken.size)}\n") { (style, raid) ->
-        "  ${raid.ending} after ${raid.turns} turns: ${style.name.lowercase()}, ${raid.building.value}, seed ${raid.seed}"
+/** The runs that should be impossible, with what is needed to play them again. */
+private fun problems(results: Map<Style, List<RunResult>>): String {
+    val broken = results.flatMap { (style, runs) -> runs.filter { it.isBroken }.map { style to it } }
+    if (broken.isEmpty()) return "Every run ended, and none ran out of legal actions."
+    return broken.joinToString("\n", prefix = "PROBLEM: runs that went wrong: ${number(broken.size)}\n") { (style, run) ->
+        "  ${run.ending} in building ${run.raids.size} after ${run.turns} turns: ${style.name.lowercase()}, seed ${run.seed}"
     }
 }
 
-val RaidResult.isBroken: Boolean get() = ending == Ending.STUCK || ending == Ending.NEVER_ENDED
+val RunResult.isBroken: Boolean get() = ending == Ending.STUCK || ending == Ending.NEVER_ENDED
+val RunResult.turns: Int get() = raids.sumOf { it.turns }
 
-private fun StringBuilder.appendTable(title: String, results: Map<Style, List<RaidResult>>) {
-    val rows = listOf(listOf(title) + HEADINGS) + results.filterValues { it.isNotEmpty() }.map { (style, raids) ->
-        listOf(
-            style.name.lowercase().replaceFirstChar(Char::uppercase),
-            "%.1f%%".format(Locale.ROOT, 100.0 * raids.count { it.ending == Ending.DIED } / raids.size),
-            spread(raids.map { it.turns }),
-            spread(raids.map { it.peakNoise }),
-            spread(raids.map { it.found }),
-            average(raids.map { it.foundForStamina }),
-            average(raids.map { it.foundWithNoUse }),
-            spread(raids.map { it.carriedOut }),
+private fun StringBuilder.appendRuns(results: Map<Style, List<RunResult>>) {
+    val most = results.values.flatten().maxOf { it.raids.size }
+    val headings = (2..most).map { "Entered $it" } + listOf("Finished", "Stopped", "Died", "Turns", "Loot found", "Carried out")
+    appendTable(listOf("Whole runs") + headings, results) { runs ->
+        fun share(matches: (RunResult) -> Boolean) = percent(runs.count(matches), runs.size)
+        (2..most).map { place -> share { it.raids.size >= place } } + listOf(
+            share { it.ending == Ending.FINISHED },
+            share { it.ending == Ending.STOPPED },
+            share { it.ending == Ending.DIED },
+            spread(runs.map { it.turns }),
+            spread(runs.map { run -> run.raids.sumOf { it.found } }),
+            spread(runs.map { it.carriedOut }),
         )
     }
-    val widths = rows.first().indices.map { column -> rows.maxOf { it[column].length } }
+}
+
+/** Only the raids that [matches] picks, by their place in the run. */
+private fun StringBuilder.appendRaids(
+    title: String,
+    results: Map<Style, List<RunResult>>,
+    matches: (index: Int, raid: RaidResult) -> Boolean,
+) = appendTable(
+    listOf(title) + RAID_HEADINGS,
+    results.mapValues { (_, runs) -> runs.flatMap { it.raids.filterIndexed(matches) } },
+) { raids ->
+    listOf(
+        number(raids.size),
+        percent(raids.count { it.died }, raids.size),
+        spread(raids.map { it.turns }),
+        spread(raids.map { it.peakNoise }),
+        spread(raids.map { it.found }),
+        average(raids.map { it.foundForStamina }),
+        average(raids.map { it.foundWithNoUse }),
+    )
+}
+
+/** One row for each bot that has any results. */
+private fun <T> StringBuilder.appendTable(headings: List<String>, results: Map<Style, List<T>>, cells: (List<T>) -> List<String>) {
+    val rows = listOf(headings) + results.filterValues { it.isNotEmpty() }.map { (style, those) ->
+        listOf(style.name.lowercase().replaceFirstChar(Char::uppercase)) + cells(those)
+    }
+    val widths = headings.indices.map { column -> rows.maxOf { it[column].length } }
     appendLine()
     for (row in rows) {
         appendLine(
@@ -53,6 +84,8 @@ private fun StringBuilder.appendTable(title: String, results: Map<Style, List<Ra
         )
     }
 }
+
+private fun percent(part: Int, whole: Int): String = "%.1f%%".format(Locale.ROOT, 100.0 * part / whole)
 
 /** The average, then the values a tenth of the way in from each end. */
 private fun spread(values: List<Int>): String {

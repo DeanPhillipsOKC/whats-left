@@ -334,8 +334,11 @@ private const val MOST_ROOMS = 20
 private const val MOST_THREATS = 20
 private val FOOTPRINT = 2..30
 
-/** The ranges catch typing slips and impossible values. They leave plenty of room for tuning. */
-internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_FILE).apply {
+/**
+ * The ranges catch typing slips and impossible values. They leave plenty of room for tuning.
+ * [buildingTypes] is how many there are, or null when that file could not be read.
+ */
+internal fun validateRules(rules: Rules, buildingTypes: Int?): List<ContentProblem> = Checker(RULES_FILE).apply {
     val turns = 1..20
     val percent = 0..100
     val health = 1..100
@@ -351,6 +354,8 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         range("daylightTurns", time.daylightTurns, 1..1440)
         range("crossBlockTurns", time.crossBlockTurns, 1..time.daylightTurns.coerceIn(1, 1440))
     }
+    // No type comes twice in a run.
+    at("run") { range("buildings", rules.run.buildings, 1..(buildingTypes ?: 100).coerceAtLeast(1)) }
     at("noise") {
         val noise = rules.noise
         range("max", noise.max, 3..1000)

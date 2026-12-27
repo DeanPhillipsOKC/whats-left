@@ -4,27 +4,33 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.model.BuildingTypeId
+import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.worldgen.RaidGenerator
 
 enum class Ending {
-    LEFT,
+    /** Got out of the last building. */
+    FINISHED,
+
+    /** Got out of an earlier one and did not go on. */
+    STOPPED,
     DIED,
 
-    /** The raid was still going, but nothing was legal. Always a bug in the rules. */
+    /** The run was still going, but nothing was legal. Always a bug in the rules. */
     STUCK,
 
     /** Cut off after [Simulator.MOST_ACTIONS]. Always a bug in the bot or the rules. */
     NEVER_ENDED,
 }
 
+/** What happened in one building of a run. */
 data class RaidResult(
-    val seed: Long,
     val building: BuildingTypeId,
-    val ending: Ending,
+    val died: Boolean,
     val turns: Int,
     val peakNoise: Int,
     /** Items picked up, not counting keys. */
@@ -33,53 +39,72 @@ data class RaidResult(
     val foundForStamina: Int,
     /** Those of [found] that do nothing in a raid yet. */
     val foundWithNoUse: Int,
-    /** Items in the pack on the way out, not counting keys. 0 for the dead. */
+)
+
+data class RunResult(
+    val seed: Long,
+    val ending: Ending,
+    /** One for each building entered, in order. */
+    val raids: List<RaidResult>,
+    /** Items in the pack at the end, not counting keys. 0 for the dead. */
     val carriedOut: Int,
 )
 
 class Simulator(private val content: GameContent) {
     private val engine = Engine(content)
     private val generator = RaidGenerator(content)
-    private val types = content.buildings.keys.toList()
 
-    /** One raid for each seed, going through the building types in turn. */
-    fun play(style: Style, seeds: LongRange): List<RaidResult> = seeds.map { seed ->
-        play(seed, types[Math.floorMod(seed, types.size)], Bot(style, content))
-    }
+    /** One run for each seed. */
+    fun play(style: Style, seeds: LongRange): List<RunResult> = seeds.map { play(it, Bot(style, content)) }
 
-    fun play(seed: Long, building: BuildingTypeId, player: Player): RaidResult {
-        val start = generator.start(seed, building)
+    fun play(seed: Long, player: Player): RunResult {
+        val start = generator.startRun(seed)
         val random = RandomStreams(start.random)
         var state = start.state
-        var peakNoise = state.raid.noise
+        val raids = mutableListOf<RaidResult>()
+        var peakNoise = 0
         val found = mutableListOf<ItemStack>()
+        fun finishRaid() {
+            raids += resultOf(state, peakNoise, found)
+            peakNoise = 0
+            found.clear()
+        }
         var actions = 0
         var ending: Ending? = null
         while (ending == null) {
             val view = View(state, engine)
             ending = when {
-                state.raid.status == RaidStatus.LEFT -> Ending.LEFT
                 state.raid.status == RaidStatus.DIED -> Ending.DIED
+                state.run.stopped -> Ending.STOPPED
+                state.isOver -> Ending.FINISHED
                 view.legal.isEmpty() -> Ending.STUCK
                 actions == MOST_ACTIONS -> Ending.NEVER_ENDED
                 else -> null
             }
             if (ending == null) {
-                val step = engine.reduce(state, player.choose(view), random)
+                val action = player.choose(view)
+                if (action == GameAction.GoOn) finishRaid()
+                val step = engine.reduce(state, action, random)
                 state = step.state
                 actions++
                 peakNoise = maxOf(peakNoise, state.raid.noise)
                 found += step.events.filterIsInstance<GameEvent.ItemFound>().map { it.found }
             }
         }
-        val carriedOut = if (ending == Ending.LEFT) countLoot(state.survivor.pack) else 0
-        return RaidResult(
-            seed, building, ending, state.turn, peakNoise, countLoot(found),
-            foundForStamina = countLoot(found.filter { (content.items.getValue(it.item).use?.stamina ?: 0) > 0 }),
-            foundWithNoUse = countLoot(found.filter { !content.items.getValue(it.item).worksInARaid }),
-            carriedOut,
-        )
+        finishRaid()
+        val gotOut = ending == Ending.FINISHED || ending == Ending.STOPPED
+        return RunResult(seed, ending, raids, carriedOut = if (gotOut) countLoot(state.survivor.pack) else 0)
     }
+
+    private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>) = RaidResult(
+        state.raid.building.type,
+        died = state.raid.status == RaidStatus.DIED,
+        turns = state.turn - state.raid.startedAt,
+        peakNoise,
+        countLoot(found),
+        foundForStamina = countLoot(found.filter { (content.items.getValue(it.item).use?.stamina ?: 0) > 0 }),
+        foundWithNoUse = countLoot(found.filter { !content.items.getValue(it.item).worksInARaid }),
+    )
 
     private fun countLoot(items: List<ItemStack>): Int =
         items.filter { ItemTag.KEY !in content.items.getValue(it.item).tags }.sumOf { it.count }

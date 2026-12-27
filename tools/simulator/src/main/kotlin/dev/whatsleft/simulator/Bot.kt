@@ -61,13 +61,19 @@ fun interface Player {
     fun choose(view: View): GameAction
 }
 
-/** Plays one raid in one style. It never rolls dice, so a raid can be repeated from its seed. */
+/** Plays one run in one style. It never rolls dice, so a run can be repeated from its seed. */
 class Bot(private val style: Style, private val content: GameContent) : Player {
-    /** Never goes back to false, so noise that settles does not lure the bot back in. */
+    /** Stays true until the next building, so noise that settles does not lure the bot back in. */
     private var leaving = false
     private val leftAlone = mutableSetOf<RoomId>()
 
     override fun choose(view: View): GameAction {
+        if (GameAction.GoOn in view.legal) {
+            leaving = false
+            leftAlone.clear()
+            // There is no point in going on only to turn around at the door.
+            return if (isSpent(view)) GameAction.Stop else GameAction.GoOn
+        }
         val awake = view.deadHere.filter { it.awake }
         if (style.sleepers == Sleepers.LEAVE_ALONE && view.deadHere.any { !it.awake }) leftAlone += view.here
         leaving = leaving || wantsOut(view, awake.size)
@@ -82,14 +88,17 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
     }
 
     private fun wantsOut(view: View, awake: Int): Boolean {
+        val tooLoud = style.leavesAtNoise(content.rules.noise)?.let { view.noise >= it } ?: false
+        return tooLoud || awake >= style.leavesAtAwake || isSpent(view)
+    }
+
+    /** Too hurt to look further, or with no room to carry more. */
+    private fun isSpent(view: View): Boolean {
         val rules = content.rules
         val slotsUsed = view.survivor.pack.sumOf {
             it.count * if (content.items.getValue(it.item).heavy) rules.pack.heavyItemSlots else 1
         }
-        val tooLoud = style.leavesAtNoise(rules.noise)?.let { view.noise >= it } ?: false
-        return tooLoud ||
-            view.survivor.health * 100 <= style.leavesAtHealthPercent * rules.survivor.health ||
-            awake >= style.leavesAtAwake ||
+        return view.survivor.health * 100 <= style.leavesAtHealthPercent * rules.survivor.health ||
             slotsUsed >= rules.pack.slots
     }
 

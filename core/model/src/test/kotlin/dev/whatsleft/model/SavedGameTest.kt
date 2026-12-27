@@ -16,44 +16,48 @@ class SavedGameTest {
 
     private val spots = List(5) { WallSpot(x = it, y = 0, Side.entries[it % 4]) }
 
+    private val raid = Raid(
+        building = Building(
+            id = BuildingId(4),
+            type = BuildingTypeId("building.house"),
+            rooms = SearchState.entries.mapIndexed { index, search ->
+                Room(
+                    id = RoomId(index),
+                    type = RoomTypeId("room.office"),
+                    seen = index != 2,
+                    search = search,
+                    loot = if (index == 1) listOf(ItemStack(officeKey, 1)) else emptyList(),
+                    area = Area(x = index * 2, y = 0, width = 2, height = 3),
+                )
+            },
+            passages = listOf(
+                Door(PassageId(0), RoomId(0), null, DoorState.UNLOCKED, key = null, spots[0]),
+                Door(PassageId(1), RoomId(0), RoomId(1), DoorState.BROKEN, key = null, spots[1]),
+                Door(PassageId(2), RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey, spots[2]),
+                Door(PassageId(3), RoomId(2), RoomId(0), DoorState.BRACED, key = null, spots[3]),
+                Window(PassageId(4), RoomId(2), null, broken = false, spots[4]),
+            ),
+            frontDoor = PassageId(0),
+        ),
+        room = RoomId(1),
+        noise = 31,
+        startedAt = 5,
+        enemies = EnemyKind.entries.mapIndexed { index, kind ->
+            Enemy(EnemyId(index), kind, RoomId(2), health = 3, awake = index > 0, waits = 2, staggered = index == 2)
+        },
+        nextEnemy = EnemyId(3),
+        arrivals = ArrivalKind.entries.map { Arrival(it, PassageId(0), turn = 17) },
+        status = RaidStatus.ACTIVE,
+    )
+
     private val state = GameState(
         turn = 12,
         survivor = Survivor(
             SurvivorId(1), "Mara", health = 8, stamina = 6, Stats(strength = 3, aim = 2, stealth = 4),
             pack = listOf(ItemStack(bandage, 2), ItemStack(knife, 1), ItemStack(gloves, 1)), inHand = knife, worn = setOf(gloves),
         ),
-        raid = Raid(
-            building = Building(
-                id = BuildingId(4),
-                type = BuildingTypeId("building.house"),
-                rooms = SearchState.entries.mapIndexed { index, search ->
-                    Room(
-                        id = RoomId(index),
-                        type = RoomTypeId("room.office"),
-                        seen = index != 2,
-                        search = search,
-                        loot = if (index == 1) listOf(ItemStack(officeKey, 1)) else emptyList(),
-                        area = Area(x = index * 2, y = 0, width = 2, height = 3),
-                    )
-                },
-                passages = listOf(
-                    Door(PassageId(0), RoomId(0), null, DoorState.UNLOCKED, key = null, spots[0]),
-                    Door(PassageId(1), RoomId(0), RoomId(1), DoorState.BROKEN, key = null, spots[1]),
-                    Door(PassageId(2), RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey, spots[2]),
-                    Door(PassageId(3), RoomId(2), RoomId(0), DoorState.BRACED, key = null, spots[3]),
-                    Window(PassageId(4), RoomId(2), null, broken = false, spots[4]),
-                ),
-                frontDoor = PassageId(0),
-            ),
-            room = RoomId(1),
-            noise = 31,
-            enemies = EnemyKind.entries.mapIndexed { index, kind ->
-                Enemy(EnemyId(index), kind, RoomId(2), health = 3, awake = index > 0, waits = 2, staggered = index == 2)
-            },
-            nextEnemy = EnemyId(3),
-            arrivals = ArrivalKind.entries.map { Arrival(it, PassageId(0), turn = 17) },
-            status = RaidStatus.ACTIVE,
-        ),
+        raid = raid,
+        run = Run(behind = listOf(BuildingTypeId("building.pharmacy")), ahead = listOf(raid.copy(noise = 0)), stopped = false),
     )
 
     private val actions = listOf(
@@ -70,6 +74,8 @@ class SavedGameTest {
         GameAction.UseItem(bandage),
         GameAction.HoldItem(knife),
         GameAction.WearItem(gloves),
+        GameAction.GoOn,
+        GameAction.Stop,
     )
 
     private val events = listOf(
@@ -99,6 +105,8 @@ class SavedGameTest {
         GameEvent.SurvivorHurt(EnemyId(0), 2),
         GameEvent.SurvivorDied(SurvivorId(1), RoomId(1)),
         GameEvent.SurvivorLeft(PassageId(0)),
+        GameEvent.BuildingEntered(BuildingId(4)),
+        GameEvent.RunStopped,
     )
 
     private inline fun <reified T> roundTrip(value: T): T =

@@ -26,7 +26,7 @@ sealed interface GameAction {
     @SerialName("break_window")
     data class BreakWindow(val window: PassageId) : GameAction
 
-    /** Ends the raid through a passage to the street. */
+    /** Gets out of the building through a passage to the street. */
     @Serializable
     @SerialName("leave")
     data class Leave(val through: PassageId) : GameAction
@@ -60,6 +60,16 @@ sealed interface GameAction {
     @Serializable
     @SerialName("wear_item")
     data class WearItem(val item: ItemTypeId) : GameAction
+
+    /** Goes into the next building of the run. */
+    @Serializable
+    @SerialName("go_on")
+    data object GoOn : GameAction
+
+    /** Ends the run between two buildings, with everything carried so far. */
+    @Serializable
+    @SerialName("stop")
+    data object Stop : GameAction
 }
 
 @Serializable

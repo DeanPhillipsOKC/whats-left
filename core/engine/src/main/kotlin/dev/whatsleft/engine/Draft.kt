@@ -9,6 +9,7 @@ import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.Room
 import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.Run
 import dev.whatsleft.model.Survivor
 
 /** The next state while one action is being worked out. It never leaves `reduce`. */
@@ -35,6 +36,10 @@ internal class Draft(state: GameState) {
 
     fun changeRaid(change: (Raid) -> Raid) {
         state = state.copy(raid = change(raid))
+    }
+
+    fun changeRun(change: (Run) -> Run) {
+        state = state.copy(run = change(state.run))
     }
 
     fun changeRoom(id: RoomId, change: (Room) -> Room) = changeRaid { raid ->

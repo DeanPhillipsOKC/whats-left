@@ -271,7 +271,7 @@ class EngineTest : RaidTest() {
         for (seed in 1L..200L) {
             val enemies = listOf(sleeper(1, 2), awake(2, 3), awake(3, 4))
             val opening = Snapshot(
-                start(room = (seed % 5).toInt(), pack = pistol + gear, loot = loot, enemies = enemies),
+                start(room = (seed % 5).toInt(), pack = pistol + gear, loot = loot, enemies = enemies, ahead = List(2) { start().raid }),
                 RandomStreams.fromSeed(seed).positions(),
             )
             val bot = Random(seed)

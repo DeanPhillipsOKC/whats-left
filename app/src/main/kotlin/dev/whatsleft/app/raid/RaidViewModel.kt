@@ -14,7 +14,7 @@ import kotlin.random.Random
 
 private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
-/** Keeps the raid while the screen turns or the app is in the background. Saving it for good comes with milestone 2. */
+/** Keeps the run while the screen turns or the app is in the background. Saving it for good comes with milestone 2. */
 class RaidViewModel(app: Application) : AndroidViewModel(app) {
     private val content = loadContent()
     private val log = RaidLog(File(app.filesDir, "raids.txt"))
@@ -24,7 +24,7 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
 
     fun choose(choice: Choice) {
         val next = game.after(choice.action)
-        // A second tap gives the same game back, so a raid is never logged twice.
+        // A second tap gives the same game back, so a run is never logged twice.
         if (next === game) return
         game = next
         next.record?.let { log.add("${LocalDateTime.now().format(TIME)} · $it") }
@@ -34,13 +34,13 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         game = game.goIn()
     }
 
-    fun newRaid() {
+    fun newRun() {
         game = newGame()
     }
 
-    /** Every raid that ended on this phone, oldest first. */
-    fun pastRaids(): List<String> = log.read()
+    /** Every run that ended on this phone, oldest first. */
+    fun pastRuns(): List<String> = log.read()
 
     // Only the seed comes from outside. Everything after it is repeatable.
-    private fun newGame() = RaidGame.start(content, seed = Random.nextLong(), content.buildings.keys.random())
+    private fun newGame() = RaidGame.start(content, seed = Random.nextLong())
 }

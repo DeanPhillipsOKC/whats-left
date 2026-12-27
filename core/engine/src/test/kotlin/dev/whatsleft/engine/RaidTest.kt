@@ -43,6 +43,7 @@ abstract class RaidTest {
         loot: List<ItemStack> = emptyList(),
         enemies: List<Enemy> = emptyList(),
         arrivals: List<Arrival> = emptyList(),
+        ahead: List<Raid> = emptyList(),
     ) = GameState(
         turn = turn,
         survivor = Survivor(SurvivorId(1), "Mara", health, stamina, rules.survivor.stats, pack, inHand, worn),
@@ -65,11 +66,13 @@ abstract class RaidTest {
             ),
             room = RoomId(room),
             noise = noise,
+            startedAt = 0,
             enemies = enemies,
             nextEnemy = EnemyId(100),
             arrivals = arrivals,
             status = RaidStatus.ACTIVE,
         ),
+        run = Run(behind = emptyList(), ahead = ahead, stopped = false),
     )
 
     protected fun GameState.after(action: GameAction, seed: Long = 1) =

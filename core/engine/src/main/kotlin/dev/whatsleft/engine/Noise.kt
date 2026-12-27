@@ -71,12 +71,13 @@ private fun Raid.nearestExit(): Passage? {
 
 private fun Draft.expectWanderer(rules: WandererRules) {
     val comesAt = state.turn + rules.noticedTurnsAhead
-    if (rules.nextAfter(comesAt - 1) == comesAt) {
+    val turnsHere = comesAt - raid.startedAt
+    if (rules.nextAfter(turnsHere - 1) == turnsHere) {
         raid.nearestExit()?.let { expect(Arrival(ArrivalKind.WANDERER, it.id, comesAt)) }
     }
 }
 
-/** The first turn after [turn] on which a wanderer comes in. */
+/** The first turn after [turn] on which a wanderer comes in. Both are counted from when the raid started. */
 internal fun WandererRules.nextAfter(turn: Int): Int =
     if (turn < firstAtTurn) firstAtTurn else firstAtTurn + ((turn - firstAtTurn) / everyTurns + 1) * everyTurns
 

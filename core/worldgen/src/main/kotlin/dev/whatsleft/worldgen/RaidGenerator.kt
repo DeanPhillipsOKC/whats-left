@@ -14,20 +14,31 @@ import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.Run
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
 
-/** Sets up a raid on its own: a fresh survivor in a new building, with no city around it. */
+/** Sets up a run: a fresh survivor and a row of new buildings, with no city around them. */
 class RaidGenerator(private val content: GameContent) {
     private val buildings = BuildingGenerator(content)
 
-    /** The raid before its first action. Play on with the snapshot's random positions, not with [seed] again. */
-    fun start(seed: Long, type: BuildingTypeId): Snapshot {
+    /**
+     * A whole run before its first action. Play on with the snapshot's random positions, not with [seed] again.
+     * Every building is made now, so the seed alone decides all of them, whatever the player does.
+     */
+    fun startRun(seed: Long): Snapshot {
         val random = RandomStreams.fromSeed(seed)
-        val building = buildings.generate(BuildingId(1), type, random)
-        val entry = building.passages.first { it.id == building.frontDoor }.from
-        val enemies = placeEnemies(building, entry, random.combat)
+        // Each type at most once, so going on always leads somewhere different.
+        val types = random.city.shuffled(content.buildings.keys.toList()).take(content.rules.run.buildings)
+        return start(types, random)
+    }
+
+    /** A run of only one building, of this type. */
+    fun start(seed: Long, type: BuildingTypeId): Snapshot = start(listOf(type), RandomStreams.fromSeed(seed))
+
+    private fun start(types: List<BuildingTypeId>, random: RandomStreams): Snapshot {
+        val raids = types.mapIndexed { index, type -> raid(BuildingId(index + 1), type, random) }
         val rules = content.rules.survivor
         val state = GameState(
             turn = 0,
@@ -35,17 +46,26 @@ class RaidGenerator(private val content: GameContent) {
                 SurvivorId(1), "Mara", rules.health, rules.stamina, rules.stats,
                 pack = emptyList(), inHand = null, worn = emptySet(),
             ),
-            raid = Raid(
-                building = building.copy(rooms = building.rooms.map { if (it.id == entry) it.copy(seen = true) else it }),
-                room = entry,
-                noise = 0,
-                enemies = enemies,
-                nextEnemy = EnemyId(enemies.size),
-                arrivals = emptyList(),
-                status = RaidStatus.ACTIVE,
-            ),
+            raid = raids.first(),
+            run = Run(behind = emptyList(), ahead = raids.drop(1), stopped = false),
         )
         return Snapshot(state, random.positions())
+    }
+
+    private fun raid(id: BuildingId, type: BuildingTypeId, random: RandomStreams): Raid {
+        val building = buildings.generate(id, type, random)
+        val entry = building.passages.first { it.id == building.frontDoor }.from
+        val enemies = placeEnemies(building, entry, random.combat)
+        return Raid(
+            building = building.copy(rooms = building.rooms.map { if (it.id == entry) it.copy(seen = true) else it }),
+            room = entry,
+            noise = 0,
+            startedAt = 0,
+            enemies = enemies,
+            nextEnemy = EnemyId(enemies.size),
+            arrivals = emptyList(),
+            status = RaidStatus.ACTIVE,
+        )
     }
 
     /** Each one is placed on its own, so a room can hold several. The entry is always clear. */

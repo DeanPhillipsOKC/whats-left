@@ -17,10 +17,10 @@ class RaidGameTest {
     private val content = loadContent()
     private val engine = Engine(content)
 
-    /** Random raids in every building type. [check] sees each moment of them. */
-    private fun forEveryMoment(raids: Long = 200, check: (state: GameState, view: RaidView) -> Unit) {
-        for (type in content.buildings.keys) for (seed in 1L..raids) {
-            val start = RaidGenerator(content).start(seed, type)
+    /** Random runs, which start in every building type. [check] sees each moment of them. */
+    private fun forEveryMoment(runs: Long = 600, check: (state: GameState, view: RaidView) -> Unit) {
+        for (seed in 1L..runs) {
+            val start = RaidGenerator(content).startRun(seed)
             val random = RandomStreams(start.random)
             val dice = RandomStream(seed)
             var state = start.state
@@ -28,54 +28,105 @@ class RaidGameTest {
                 check(state, raidView(state, engine, content))
                 // Leaving early would hide most of the building.
                 val actions = engine.legalActions(state).let { all -> all.filter { it !is GameAction.Leave }.ifEmpty { all } }
-                if (actions.isEmpty() || state.turn > 150) break
+                if (actions.isEmpty() || state.turn > 300) break
                 state = engine.reduce(state, actions[dice.nextInt(actions.size)], random).state
             }
         }
     }
 
-    private fun RaidView.choices() = (subjects + ways + packItems).flatMap { it.choices }
+    private fun RaidView.choices() = (subjects + ways + packItems).flatMap { it.choices } + next?.choices.orEmpty()
 
-    @Test
-    fun `a whole raid can be played from the buttons alone`() {
-        val endings = (1L..300L).map { seed ->
-            val dice = RandomStream(seed)
-            var game = RaidGame.start(content, seed, content.buildings.keys.first())
-            while (game.view.status == RaidStatus.ACTIVE) {
-                val choices = game.view.choices()
-                game = game.after(choices[dice.nextInt(choices.size)].action)
-            }
-            assertTrue((game.view.subjects + game.view.ways).isEmpty())
-            game.view.status
+    /** Plays a run by tapping any button. [check] sees each step. */
+    private fun playToTheEnd(seed: Long, check: (before: RaidGame, now: RaidGame) -> Unit = { _, _ -> }): RaidGame {
+        val dice = RandomStream(seed)
+        var game = RaidGame.start(content, seed)
+        while (game.summary == null) {
+            val choices = game.view.choices()
+            game = game.after(choices[dice.nextInt(choices.size)].action).also { check(game, it) }
         }
-        assertEquals(setOf(RaidStatus.LEFT, RaidStatus.DIED), endings.toSet())
+        return game
     }
 
     @Test
-    fun `a raid is logged once it ends, with what happened in it`() {
-        val type = content.buildings.keys.first()
-        var died = 0
-        for (seed in 1L..200L) {
-            val dice = RandomStream(seed)
-            var game = RaidGame.start(content, seed, type)
+    fun `a whole run can be played from the buttons alone`() {
+        val ends = (1L..1_000L).map { seed ->
+            val game = playToTheEnd(seed)
+            assertTrue(game.view.choices().isEmpty())
+            game.summary!!.title.substringBefore(" in the ").substringBefore(" after ")
+        }
+        assertEquals(setOf("You died", "You stopped", "You got through all 3 buildings."), ends.toSet())
+    }
+
+    @Test
+    fun `a run is logged once it ends, with what happened in all of it`() {
+        val endings = mutableSetOf<String>()
+        for (seed in 1L..1_000L) {
+            val buildings = mutableListOf(RaidGame.start(content, seed).view.building)
             var damage = 0
             var peak = 0
-            while (game.view.status == RaidStatus.ACTIVE) {
-                assertEquals(null, game.record)
-                val choices = game.view.choices()
-                game = game.after(choices[dice.nextInt(choices.size)].action)
-                peak = maxOf(peak, game.view.noise.value)
-                damage += Regex("(?:for|take) (\\d+)(?:\\.| damage)").find(game.news.firstOrNull { "hits you" in it || "You take" in it }.orEmpty())
+            val end = playToTheEnd(seed) { before, now ->
+                assertEquals(null, before.record)
+                if (now.opening != null) buildings += now.view.building
+                peak = maxOf(peak, now.view.noise.value)
+                damage += Regex("(?:for|take) (\\d+)(?:\\.| damage)").find(now.news.firstOrNull { "hits you" in it || "You take" in it }.orEmpty())
                     ?.groupValues?.get(1)?.toInt() ?: 0
             }
-            val record = checkNotNull(game.record)
-            val out = game.view.status == RaidStatus.LEFT
-            assertContains(record, if (out) "House · got out · ${turns(game.view.turn)} · " else "House · died in the ")
+            val record = checkNotNull(end.record)
+            val place = "${buildings.size} of 3"
+            val ending = when {
+                end.view.status == RaidStatus.DIED -> "died in the "
+                buildings.size == 3 -> "got through all 3 · ${turns(end.view.turn)} · "
+                else -> "stopped after $place · ${turns(end.view.turn)} · "
+            }
+            assertTrue(record.startsWith("${buildings.joinToString()} · $ending"), record)
+            if (end.view.status == RaidStatus.DIED) assertContains(record, ", building $place · ")
             assertContains(record, " · peak noise $peak · damage $damage · found ")
             assertTrue(record.endsWith(" · seed $seed"), record)
-            if (!out) died++
+            endings += ending.substringBefore(" ")
         }
-        assertTrue(died > 0)
+        assertEquals(setOf("died", "got", "stopped"), endings)
+    }
+
+    @Test
+    fun `the end sums up finds from every building`() {
+        val state = RaidGenerator(content).startRun(1).state
+        val bandages = ItemStack(ItemTypeId("item.bandage"), 3)
+        val over = state.copy(
+            turn = 41,
+            survivor = state.survivor.copy(pack = listOf(bandages)),
+            raid = state.run.ahead.first().copy(status = RaidStatus.LEFT),
+            run = Run(listOf(state.raid.building.type), state.run.ahead.drop(1), stopped = true),
+        )
+        fun found(item: String, count: Int) =
+            Step(state, listOf(GameEvent.ItemFound(RoomId(0), ItemStack(ItemTypeId("item.$item"), count))))
+        val tally = Tally().after(state, found("bandage", 1)).after(state, found("jerky", 1)).after(state, found("bandage", 2))
+        val summary = summaryOf(over, tally, content)
+        val names = listOf(state.raid, state.run.ahead.first()).joinToString { content.buildings.getValue(it.building.type).name }
+        assertEquals("You stopped after 2 of 3 buildings.", summary.title)
+        assertEquals(
+            listOf("$names. 41 turns, peak noise 0, 0 damage taken.", "You found: Bandage ×3, Jerky.", "You carried out: Bandage ×3."),
+            summary.lines,
+        )
+    }
+
+    @Test
+    fun `between buildings the next kind is shown, and going on opens with its story`() {
+        for (seed in 1L..200L) {
+            var game = RaidGame.start(content, seed)
+            val kinds = RaidGenerator(content).startRun(seed).state.run.ahead.map { it.building.type }
+            for ((index, kind) in kinds.withIndex()) {
+                assertEquals(null, game.view.next)
+                assertEquals(Meter(index + 1, 3), game.view.place)
+                val out = game.after(game.view.choices().first { it.action is GameAction.Leave }.action)
+                assertEquals(content.buildings.getValue(kind).name, out.view.next?.building)
+                assertEquals(listOf("Go on", "Stop here"), out.view.choices().map { it.name })
+                assertEquals(null, out.record)
+                assertTrue(out.after(GameAction.Stop).summary != null)
+                game = out.after(GameAction.GoOn)
+                assertContains(content.stories.buildings.filter { it.building == kind }.map { it.opening }, game.opening)
+                assertEquals(0, game.view.noise.value)
+            }
+        }
     }
 
     @Test
@@ -150,7 +201,7 @@ class RaidGameTest {
 
     @Test
     fun `a second tap on an old button does nothing`() {
-        val start = RaidGame.start(content, 1, content.buildings.keys.first())
+        val start = RaidGame.start(content, 1)
         val search = GameAction.Search(SearchCare.CAREFUL)
         val searched = start.after(search)
         assertNotEquals(start.view, searched.view)
@@ -255,20 +306,20 @@ class RaidGameTest {
     }
 
     @Test
-    fun `in a fight each open way out has exactly one button`() = forEveryMoment(raids = 50) { state, view ->
+    fun `in a fight each open way out has exactly one button`() = forEveryMoment(runs = 150) { state, view ->
         if (view.fighting) {
             val open = state.raid.building.passages.count { (it.from == state.raid.room || it.to == state.raid.room) && it.isOpen() }
             assertEquals(List(open) { 1 }, view.ways.map { it.choices.size })
         }
     }
 
-    /** Plays random raids in every building, and leaves only when nothing else is possible. */
-    private fun play(raids: Long, check: (before: RaidGame?, now: RaidGame) -> Unit) {
-        for (type in content.buildings.keys) for (seed in 1L..raids) {
+    /** Plays random runs, and leaves only when nothing else is possible. */
+    private fun play(runs: Long, check: (before: RaidGame?, now: RaidGame) -> Unit) {
+        for (seed in 1L..runs) {
             val dice = RandomStream(seed)
-            var game = RaidGame.start(content, seed, type)
+            var game = RaidGame.start(content, seed)
             check(null, game)
-            while (game.view.status == RaidStatus.ACTIVE && game.view.turn < 100) {
+            while (game.summary == null && game.view.turn < 200) {
                 val choices = game.view.choices().let { all -> all.filter { it.action !is GameAction.Leave }.ifEmpty { all } }
                 val next = game.after(choices[dice.nextInt(choices.size)].action)
                 check(game, next)
@@ -279,8 +330,9 @@ class RaidGameTest {
 
     @Test
     fun `a raid opens with the story of its building, and going in changes nothing else`() {
-        for (type in content.buildings.keys) for (seed in 1L..50L) {
-            val start = RaidGame.start(content, seed, type)
+        for (seed in 1L..150L) {
+            val type = RaidGenerator(content).startRun(seed).state.raid.building.type
+            val start = RaidGame.start(content, seed)
             assertContains(content.stories.buildings.filter { it.building == type }.map { it.opening }, start.opening)
             val inside = start.goIn()
             assertEquals(null, inside.opening)
@@ -291,18 +343,18 @@ class RaidGameTest {
     }
 
     @Test
-    fun `a new room always has a line, and there is always something to read`() = play(raids = 50) { before, now ->
+    fun `a new room always has a line, and there is always something to read`() = play(runs = 150) { before, now ->
         if (now.view.status != RaidStatus.ACTIVE) return@play
         assertTrue(now.news.isNotEmpty())
         val stories = content.stories
         val lines = (stories.rooms.values + stories.buildings.flatMap { it.rooms.values }).flatten().toSet()
-        if (before == null || now.view.plan.rooms.size > before.view.plan.rooms.size) assertContains(lines, now.news.last())
+        if (now.opening != null || now.view.plan.rooms.size > before!!.view.plan.rooms.size) assertContains(lines, now.news.last())
     }
 
     @Test
     fun `a clue names a door by its letter on the map, and it leads somewhere unseen`() {
         var clues = 0
-        play(raids = 200) { _, now ->
+        play(runs = 600) { _, now ->
             assertTrue(now.news.none { '{' in it })
             val letter = now.news.firstNotNullOfOrNull { Regex("door ([A-Z])").find(it) }?.groupValues?.get(1)
             if (letter != null) {
@@ -317,7 +369,7 @@ class RaidGameTest {
 
     @Test
     fun `the same seed and choices give the same words`() {
-        fun words() = buildList { play(raids = 20) { _, now -> add(now.opening to now.news) } }
+        fun words() = buildList { play(runs = 60) { _, now -> add(now.opening to now.news) } }
         assertEquals(words(), words())
     }
 }

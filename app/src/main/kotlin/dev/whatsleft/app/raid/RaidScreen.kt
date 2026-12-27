@@ -48,8 +48,9 @@ import kotlinx.coroutines.delay
 
 /** Status at the top to read, the floor plan in the middle, and every button within reach of a thumb. */
 @Composable
-fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onNewRaid: () -> Unit, onOpenLog: () -> Unit) {
+fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onNewRun: () -> Unit, onOpenLog: () -> Unit) {
     val view = game.view
+    val summary = game.summary
     Column(
         Modifier.fillMaxSize().background(colorResource(R.color.paper)).safeDrawingPadding().padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -57,15 +58,17 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
         Status(view)
         FloorPlan(view.plan, Modifier.fillMaxWidth().weight(1f).padding(vertical = 4.dp))
         News(if (game.opening == null) game.news else emptyList())
-        // Always the same height, so the map never moves or changes size during a raid.
+        // Always the same height, so the map never moves or changes size during a run.
         Box(Modifier.fillMaxWidth().height(450.dp), contentAlignment = Alignment.BottomStart) {
             if (game.opening != null) {
                 Opening(game.opening, onGoIn)
             } else if (view.status == RaidStatus.ACTIVE) {
                 // A new list starts at its top, where the dead are.
                 key(game) { Actions(view, onChoose, onOpenLog) }
-            } else {
-                RaidOver(view, onNewRaid, onOpenLog)
+            } else if (view.next != null) {
+                Between(view.building, view.next, onChoose)
+            } else if (summary != null) {
+                RunOver(summary, onNewRun, onOpenLog)
             }
         }
     }
@@ -75,7 +78,7 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
 private fun Status(view: RaidView) {
     val danger = colorResource(R.color.danger)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Words(view.building, size = 18, bold = true)
+        Words("${view.building} ${view.place.words()}", size = 18, bold = true)
         Words("Turn ${view.turn} · more dead at ${view.moreDeadAt}")
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -135,9 +138,10 @@ private fun News(news: List<String>) {
 /** The building's story, read at the door. */
 @Composable
 private fun Opening(story: String, onGoIn: () -> Unit) {
+    val ready = readyToTap()
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Words(story, size = 20)
-        BigButton("Go in", onClick = onGoIn)
+        BigButton("Go in", ready, onGoIn)
     }
 }
 
@@ -155,7 +159,7 @@ private fun Actions(view: RaidView, onChoose: (Choice) -> Unit, onOpenLog: () ->
             val ready = if (usable > 0) ", $usable to use now" else ""
             val pack = if (packOpen) "Close pack" else "Open pack (${view.packSlots.words()}$ready)"
             PlainButton(pack, Modifier.weight(4f)) { packOpen = !packOpen }
-            PlainButton("Log", Modifier.weight(1f), onOpenLog)
+            PlainButton("Log", Modifier.weight(1f), onClick = onOpenLog)
         }
     }
 }
@@ -286,34 +290,59 @@ private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null,
 }
 
 @Composable
-internal fun PlainButton(text: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun PlainButton(text: String, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        modifier.heightIn(min = 48.dp).border(1.dp, colorResource(R.color.ink)).clickable(role = Role.Button, onClick = onClick),
+        modifier.heightIn(min = 48.dp).border(1.dp, colorResource(R.color.ink))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Words(text, bold = true) }
 }
 
+/** Out of one building, before the next. */
 @Composable
-private fun RaidOver(view: RaidView, onNewRaid: () -> Unit, onOpenLog: () -> Unit) {
-    // The button appears where the last one was, so a double tap on Leave would skip this.
+private fun Between(left: String, next: NextView, onChoose: (Choice) -> Unit) {
+    val ready = readyToTap()
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Words("You got out.", size = 22, bold = true)
+        Words("Behind you: $left. Next door: ${next.building}.", size = 18)
+        Words("Going on keeps your pack and your wounds, and starts the noise again at 0. Dying in there ends the run.")
+        // Going on is where the main button always is. Stopping cannot be taken back, so it looks different.
+        val (goOn, stop) = next.choices.partition { it.action == GameAction.GoOn }
+        for (choice in stop) PlainButton(choice.name, Modifier.fillMaxWidth(), ready) { onChoose(choice) }
+        for (choice in goOn) BigButton("${choice.name}: ${next.building}", ready) { onChoose(choice) }
+    }
+}
+
+@Composable
+private fun RunOver(summary: RunSummary, onNewRun: () -> Unit, onOpenLog: () -> Unit) {
+    val ready = readyToTap()
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Three buildings can fill a long list, and it must not push the buttons out.
+        Column(
+            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Words(summary.title, size = 22, bold = true)
+            for (line in summary.lines) Words(line)
+        }
+        PlainButton("Raid log", Modifier.fillMaxWidth(), onClick = onOpenLog)
+        BigButton("New run", ready, onNewRun)
+    }
+}
+
+/** False at first. These buttons appear where the last one was, so a double tap would skip the words above them. */
+@Composable
+private fun readyToTap(): Boolean {
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(700)
         ready = true
     }
-    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val here = view.plan.rooms.first { it.here }.name
-        val out = view.status == RaidStatus.LEFT
-        Words(if (out) "You got out." else "You died in the $here.", size = 22, bold = true)
-        val haul = view.pack.joinToString().ifEmpty { "nothing" }
-        Words("${turns(view.turn)}. ${if (out) "You carried out" else "Still in your pack"}: $haul.", lines = 4)
-        PlainButton("Raid log", Modifier.fillMaxWidth(), onOpenLog)
-        BigButton("New raid", enabled = ready, onNewRaid)
-    }
+    return ready
 }
 
 @Composable
-private fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun BigButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).background(colorResource(R.color.ink))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),

@@ -32,19 +32,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             var logOpen by rememberSaveable { mutableStateOf(false) }
             if (logOpen) {
-                val raids = remember { raid.pastRaids() }
+                val runs = remember { raid.pastRuns() }
                 BackHandler { logOpen = false }
-                LogScreen(raids, onShare = { share(raids) }, onClose = { logOpen = false })
+                LogScreen(runs, onShare = { share(runs) }, onClose = { logOpen = false })
             } else {
-                RaidScreen(raid.game, raid::goIn, raid::choose, raid::newRaid, onOpenLog = { logOpen = true })
+                RaidScreen(raid.game, raid::goIn, raid::choose, raid::newRun, onOpenLog = { logOpen = true })
             }
         }
     }
 
     /** Nothing leaves the phone unless Dean picks where to send it. */
-    private fun share(raids: List<String>) {
+    private fun share(runs: List<String>) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, raids.takeLast(MOST_SHARED).joinToString("\n"))
+            .putExtra(Intent.EXTRA_TEXT, runs.takeLast(MOST_SHARED).joinToString("\n"))
         startActivity(Intent.createChooser(send, null))
     }
 }

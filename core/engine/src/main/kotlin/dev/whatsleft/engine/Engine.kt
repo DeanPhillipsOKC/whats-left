@@ -35,9 +35,10 @@ data class Step(val state: GameState, val events: List<GameEvent>)
 
 /** The rules of the game, using the numbers in [content]. It holds no state of its own. */
 class Engine(private val content: GameContent) {
-    /** Everything the survivor can do now. Empty once the raid is over. */
+    /** Everything the survivor can do now. Between buildings, that is going on or stopping. Empty once the run is over. */
     fun legalActions(state: GameState): List<GameAction> = when {
-        state.raid.status != RaidStatus.ACTIVE -> emptyList()
+        state.isBetweenBuildings -> runActions
+        state.isOver -> emptyList()
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
         else -> movementActions(state, content.rules) + searchActions(state) + combatActions(state, content) +
             itemActions(state, content) + holdActions(state, content) + wearActions(state, content)
@@ -85,6 +86,8 @@ class Engine(private val content: GameContent) {
                 checkNotNull(content.items.getValue(action.item).use).let { ActionCost(it.turns, it.noise) }
             is GameAction.HoldItem -> costs.hold
             is GameAction.WearItem -> costs.wear
+            // The buildings stand in a row, and the noise and the clock of the next one start fresh.
+            GameAction.GoOn, GameAction.Stop -> ActionCost(turns = 0, noise = 0)
         }
         return content.quietened(usual, survivor)
     }
@@ -111,7 +114,8 @@ class Engine(private val content: GameContent) {
     fun wokenBySearch(state: GameState): Int = state.raid.sleepersHere().size
 
     /** The next turn on which one of the dead comes in just because the survivor is still here. */
-    fun nextWanderer(state: GameState): Int = content.rules.wanderers.nextAfter(state.turn)
+    fun nextWanderer(state: GameState): Int =
+        state.raid.startedAt + content.rules.wanderers.nextAfter(state.turn - state.raid.startedAt)
 
     /** A survivor who walks from room to room gets farther ahead of this kind with each one. */
     fun walkingOutruns(kind: EnemyKind): Boolean =
@@ -145,6 +149,8 @@ class Engine(private val content: GameContent) {
             is GameAction.UseItem -> useItem(action, content)
             is GameAction.HoldItem -> hold(action.item)
             is GameAction.WearItem -> wear(action.item)
+            GameAction.GoOn -> goOn()
+            GameAction.Stop -> stop()
         }
     }
 }

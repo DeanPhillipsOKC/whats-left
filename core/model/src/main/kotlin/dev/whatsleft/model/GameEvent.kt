@@ -116,4 +116,13 @@ sealed interface GameEvent {
     @Serializable
     @SerialName("survivor_left")
     data class SurvivorLeft(val through: PassageId) : GameEvent
+
+    /** Rooms, passages and enemies in later events are those of this building. */
+    @Serializable
+    @SerialName("building_entered")
+    data class BuildingEntered(val building: BuildingId) : GameEvent
+
+    @Serializable
+    @SerialName("run_stopped")
+    data object RunStopped : GameEvent
 }
