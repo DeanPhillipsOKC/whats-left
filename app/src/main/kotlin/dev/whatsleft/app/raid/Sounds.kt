@@ -83,7 +83,7 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     is GameEvent.SurvivorDied -> listOf(Moment.DEATH)
     is GameEvent.SurvivorLeft -> listOf(Moment.ESCAPE)
     is GameEvent.NoiseThresholdCrossed -> listOf(Moment.DANGER)
-    is GameEvent.ItemFound, is GameEvent.ItemTaken, is GameEvent.ItemUsed, is GameEvent.ItemHeld, is GameEvent.ItemWorn -> listOf(Moment.FIND)
+    is GameEvent.ItemFound, is GameEvent.ItemTaken, is GameEvent.ItemUsed, is GameEvent.ItemHeld, is GameEvent.ItemWorn, is GameEvent.ItemTakenOff -> listOf(Moment.FIND)
     else -> emptyList()
 }
 

@@ -119,11 +119,13 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
             is GameEvent.SurvivorRestored -> "${if (step.events.any { it is GameEvent.BuildingEntered }) "You ate on the way" else "That helps"}: ${givesBack(event.health, event.stamina)}."
             is GameEvent.ItemHeld -> "In hand: ${content.items.getValue(event.item).name}."
             is GameEvent.ItemWorn -> "Now worn: ${content.items.getValue(event.item).name}."
+            is GameEvent.ItemTakenOff -> "No longer worn: ${content.items.getValue(event.item).name}."
             is GameEvent.ItemDropped -> "You put down: ${content.items.getValue(event.item).name}."
             is GameEvent.ItemTaken -> "You pick up: ${content.items.getValue(event.item).name}."
-            is GameEvent.Crafted -> when (content.recipes.getValue(event.recipe).makes) {
+            is GameEvent.Crafted -> when (val made = content.recipes.getValue(event.recipe).makes) {
                 is Product.Barricade -> "The boards are up."
                 is Product.Lure -> "It hangs by the tape, for now."
+                is Product.Item -> "You made ${content.items.getValue(made.item).name.lowercase()}."
             }
             is GameEvent.BoardsTakenDown -> "The boards come down."
             // Several blows during one action are one piece of news.
@@ -190,8 +192,11 @@ private fun misses(misses: List<GameEvent.EnemyMissed>, name: (EnemyId) -> Strin
 }
 
 /** Every hit, and what they add up to. */
-private fun damageTaken(hits: List<GameEvent.SurvivorHurt>, name: (EnemyId) -> String): String? = when (hits.size) {
-    0 -> null
-    1 -> "The ${name(hits.single().by)} hits you for ${hits.single().damage}."
-    else -> "You take ${hits.sumOf { it.damage }} damage: ${hits.joinToString { "${name(it.by)} ${it.damage}" }}."
+private fun damageTaken(hits: List<GameEvent.SurvivorHurt>, name: (EnemyId) -> String): String? {
+    val blocked = hits.sumOf { it.blocked }.let { if (it == 0) "" else " Armor stopped $it." }
+    return when (hits.size) {
+        0 -> null
+        1 -> "The ${name(hits.single().by)} hits you for ${hits.single().damage}.$blocked"
+        else -> "You take ${hits.sumOf { it.damage }} damage: ${hits.joinToString { "${name(it.by)} ${it.damage}" }}.$blocked"
+    }
 }

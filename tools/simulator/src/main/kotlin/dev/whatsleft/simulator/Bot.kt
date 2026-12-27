@@ -2,6 +2,7 @@ package dev.whatsleft.simulator
 
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
+import dev.whatsleft.content.Product
 import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.Door
@@ -136,11 +137,15 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
     }
 
     /**
-     * Wears everything, and holds the weapon that does the most on average. A bot that guards strikes far more
+     * Wears everything and the best armor, makes some when there is none, and holds the weapon that does the most on average. A bot that guards strikes far more
      * than it shoots, so it takes a gun only when it has nothing else.
      */
     private fun equip(view: View): GameAction? {
-        view.legal.firstOrNull { it is GameAction.WearItem }?.let { return it }
+        val armor = view.survivor.worn.maxOfOrNull { content.items.getValue(it).armor?.blocks ?: 0 } ?: 0
+        view.legal.firstOrNull { it is GameAction.WearItem && content.items.getValue(it.item).armor.let { new -> new == null || new.blocks > armor } }?.let { return it }
+        if (armor == 0) {
+            view.legal.firstOrNull { it is GameAction.Craft && (content.recipes.getValue(it.recipe).makes as? Product.Item)?.let { made -> content.items.getValue(made.item).armor } != null }?.let { return it }
+        }
         val best = view.survivor.pack.map { content.items.getValue(it.item) }
             .filter { item -> item.attack != null && (item.ammo == null || view.survivor.pack.any { it.item == item.ammo }) }
             .maxWithOrNull(

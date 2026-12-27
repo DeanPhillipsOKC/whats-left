@@ -167,6 +167,12 @@ open class ScreensTest {
     }
 
     @Test
+    fun armor() {
+        val game = firstMoment { game -> game.view.status == RaidStatus.ACTIVE && game.view.packItems.any { item -> item.choices.any { it.action is GameAction.TakeOffItem } } }
+        picture("armor", before = { compose.onNodeWithText("Open pack", substring = true).performClick() }) { Raid(game) }
+    }
+
+    @Test
     fun packFull() {
         // Someone who drops things at random never fills the pack.
         val game = firstMoment(drops = false) { !it.view.fighting && it.view.floorItems.any { item -> item.blocked != null } }

@@ -8,6 +8,7 @@ import dev.whatsleft.engine.movement.canBeBoarded
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Survivor
 
@@ -19,7 +20,7 @@ internal fun craftActions(state: GameState, content: GameContent): List<GameActi
             is Product.Barricade ->
                 raid.building.passages.filter { (it.from == raid.room || it.to == raid.room) && it.canBeBoarded() }
                     .map { GameAction.Craft(recipe.id, it.id) }
-            is Product.Lure -> listOf(GameAction.Craft(recipe.id, door = null))
+            is Product.Lure, is Product.Item -> listOf(GameAction.Craft(recipe.id, door = null))
         }
     }
 }
@@ -39,5 +40,6 @@ internal fun Draft.craft(action: GameAction.Craft, content: GameContent) {
             val from = state.turn + recipe.turns + made.goesOffAfterTurns
             changeRaid { it.copy(lures = it.lures + Lure(it.room, made.noise, from, from + made.lastsTurns)) }
         }
+        is Product.Item -> changeSurvivor { it.copy(pack = it.pack.plusStack(ItemStack(made.item, 1))) }
     }
 }

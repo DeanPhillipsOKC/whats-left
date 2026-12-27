@@ -44,17 +44,18 @@ class ContentTest {
     fun `the shipped content loads`() {
         val content = loadContent()
         assertEquals(26, content.rooms.size)
-        assertEquals(34, content.items.size)
+        assertEquals(37, content.items.size)
         assertEquals(8, content.buildings.size)
-        assertEquals(2, content.recipes.size)
+        assertEquals(3, content.recipes.size)
     }
 
     @Test
-    fun `every item is random loot or a key`() {
+    fun `every item is random loot, a key or made`() {
         val content = loadContent()
         val loot = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
         val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }.toSet()
-        assertEquals(content.items.keys, loot + keys)
+        val made = content.recipes.values.mapNotNull { (it.makes as? Product.Item)?.item }.toSet()
+        assertEquals(content.items.keys, loot + keys + made)
     }
 
     @Test
@@ -187,6 +188,8 @@ class ContentTest {
         assertOnly(problemsAfter("items.json", "[\"clothing\"]", "[\"tool\"]"), "items.json", "[31].wear", "only for clothing")
         assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"clothing\"]"), "items.json", "[21].wear", "is missing")
         assertOnly(problemsAfter("items.json", "\"strength\": 1", "\"strength\": 0"), "items.json", "[31].wear", "raises nothing")
+        assertOnly(problemsAfter("items.json", "\"blocks\": 2", "\"blocks\": 0"), "items.json", "[36].armor.blocks", "out of range")
+        assertOnly(problemsAfter("recipes.json", "\"item\": \"item.board_armor\"", "\"item\": \"item.boardarmor\""), "recipes.json", "[2].makes.item", "no item has the id")
     }
 
     /** The engine takes the first weapon found in hand without asking. */
@@ -320,7 +323,7 @@ class ContentTest {
                 "items.json" to files.getValue("items.json").replace("item.rope", "item.string"),
             ),
         )
-        assertEquals(setOf("rules.json", "rooms.json"), problems.map { it.file }.toSet())
+        assertEquals(setOf("rules.json", "rooms.json", "recipes.json"), problems.map { it.file }.toSet())
         assertEquals("rules.json: pack.slots: 0 is out of range, expected 1 to 100", problems.first().toString())
     }
 

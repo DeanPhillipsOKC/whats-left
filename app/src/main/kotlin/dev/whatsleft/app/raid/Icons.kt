@@ -84,6 +84,9 @@ internal object Icons {
         "evidence_key" to key,
         "work_gloves" to Icon("M7 21v-8L4 10c-1.500-2 .5-3.500 2-2l2 2V5c0-2 2.500-2 2.500 0v4-5.500c0-2 2.500-2 2.500 0V9 5c0-2 2.500-2 2.500 0v5-3c0-2 2.500-2 2.500 0v7c0 3-1.500 4-1.500 7zM7 18h9.500"),
         "headlamp" to Icon("M3 13c0-9 18-9 18 0" + circle(12f, 13f, 4.5f) + "M12 19v3M7 18l-2 3M17 18l2 3"),
+        "leather_jacket" to Icon("M8 3l4 4 4-4 5 4-1.500 8-2.500-1v7H7v-7l-2.500 1L3 7zM12 7v14"),
+        "board_armor" to Icon("M5 5h4v15H5zM10 5h4v15h-4zM15 5h4v15h-4zM2 9.500h20M2 15.500h20"),
+        "police_vest" to Icon("M7 3v4c0 2 10 2 10 0V3l3 1v17H4V4zM8 13h8v4H8z"),
         "running_shoes" to Icon("M3 7c2 2 4 2 6-1l4 4c3 2.500 8 1.500 8 6v2H3zM3 15h18M11 9.500L9.500 11M13.200 11.300L11.700 12.800"),
     )
 

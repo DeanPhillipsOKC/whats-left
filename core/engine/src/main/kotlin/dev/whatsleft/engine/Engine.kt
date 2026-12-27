@@ -81,6 +81,9 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** The most health and stamina the survivor can have, and their pack slots. */
     fun limits(state: GameState): Limits = content.limitsOf(state.survivor)
 
+    /** What the armor worn takes off each hit. */
+    fun armor(state: GameState): Int = content.armorOf(state.survivor)?.blocks ?: 0
+
     /** The weapon in hand takes more stamina than there is left, so a strike is one with bare hands. */
     fun isTooTired(state: GameState): Boolean = state.survivor.inHand?.let { content.isTooHeavy(it, state.survivor) } ?: false
 
@@ -120,6 +123,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
                 checkNotNull(content.items.getValue(action.item).use).let { ActionCost(it.turns, it.noise) }
             is GameAction.HoldItem -> costs.hold
             is GameAction.WearItem -> costs.wear
+            is GameAction.TakeOffItem -> costs.takeOff
             is GameAction.DropItem -> costs.drop
             is GameAction.TakeItem -> costs.take
             is GameAction.Craft -> content.recipes.getValue(action.recipe).let { ActionCost(it.turns, it.noise) }
@@ -127,7 +131,9 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             // The noise and the clock of the next building start fresh.
             is GameAction.GoOn, is GameAction.Learn -> ActionCost(turns = 0, noise = 0)
         }
-        return content.quietened(usual, survivor)
+        val moves = action is GameAction.Move || action is GameAction.SlipPast || action is GameAction.SprintPast || action is GameAction.Leave
+        val rattle = if (moves) content.armorOf(survivor)?.moreNoise ?: 0 else 0
+        return content.quietened(usual.copy(noise = usual.noise + rattle), survivor)
     }
 
     /** The stamina an action takes, whether or not it works. */
@@ -169,7 +175,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         require(action in legalActions(state)) { "$action is not possible now" }
         val draft = Draft(state)
         draft.perform(action, random)
-        draft.spend(cost(state, action), content.rules, random.combat)
+        draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state))
         return Step(draft.state, draft.events)
     }
 
@@ -193,7 +199,8 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             is GameAction.SprintPast -> sprintPast(action, rules)
             is GameAction.UseItem -> useItem(action, content)
             is GameAction.HoldItem -> hold(action.item)
-            is GameAction.WearItem -> wear(action.item)
+            is GameAction.WearItem -> wear(action.item, content)
+            is GameAction.TakeOffItem -> takeOff(action.item)
             is GameAction.DropItem -> drop(action.item)
             is GameAction.TakeItem -> take(action.item, content)
             is GameAction.Craft -> craft(action, content)

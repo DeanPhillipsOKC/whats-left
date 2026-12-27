@@ -310,7 +310,7 @@
       "building": "building.hardware_store",
       "opening": "A road crew waited here for orders that stopped coming. When the foreman walked off to find a signal, they voted on whether to follow.",
       "rooms": {
-        "room.shop_floor": ["Orange vests hang in a row, each with a name on the back."],
+        "room.shop_floor": ["Orange overalls hang in a row, each with a name on the back."],
         "room.workshop": ["Votes are scratched into the bench in neat groups. It was close."],
         "room.storeroom": ["Traffic cones ring a patch of floor where someone kept a fire going."],
         "room.break_room": ["Cards are dealt out on the table, every hand face down."],

@@ -66,6 +66,11 @@ sealed interface GameAction {
     @SerialName("wear_item")
     data class WearItem(val item: ItemTypeId) : GameAction
 
+    /** Only for armor, because nothing else worn has a drawback. */
+    @Serializable
+    @SerialName("take_off")
+    data class TakeOffItem(val item: ItemTypeId) : GameAction
+
     /** Puts one from the pack on the floor of this room. Also takes it out of hand or off if it was the last one. */
     @Serializable
     @SerialName("drop_item")

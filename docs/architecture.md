@@ -79,7 +79,7 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Shove | 1 | 5 |
 | Slip past | 1 | 3 |
 | Take a weapon in hand | 1 | 0 |
-| Put on gear | 1 | 0 |
+| Put on gear, or take off armor | 1 | 0 |
 | Drop an item | 0 | 0 |
 | Pick up an item | 1 | 0 |
 | Board up a door | 2 | 12 |
@@ -109,7 +109,7 @@ Until there is a city, a run is one building after another until the survivor di
 - **Pack:** 12 slots. Heavy items take 2. What does not fit lies on the floor of the room. Anything can be dropped or picked up, except while an enemy is in the way.
 - **Using items:** during a raid, first aid restores health, and food and drink restore stamina. Each takes turns, and none can be used while an enemy is in the way.
 - **Stats:** Strength, Aim and Stealth, each 3 at the start. A point of Strength adds 1 damage to strikes, a point of Aim adds 10% to hit with any weapon, and a point of Stealth takes 25% off the noise of every action. Points below 3 do the opposite. All other numbers here are for a survivor with 3 in each.
-- **Equipment:** one weapon is in hand, and only that one counts. Changing it takes a turn, even in a fight. Gear such as work gloves, a headlamp or running shoes raises a stat by 1 once it is worn. All of it still takes pack slots.
+- **Equipment:** one weapon is in hand, and only that one counts. Changing it takes a turn, even in a fight. Gear such as work gloves, a headlamp or running shoes raises a stat by 1 once it is worn. Armor takes 1 or 2 off each hit, which still does at least 1, and makes every way of moving louder by 1 or 3. Only one piece of armor is worn at a time. All of it still takes pack slots.
 - **Traits:** two per survivor, drawn from a preset list. There is no experience grind; progress lives in the home and the city.
 - **Bites:** a bite starts a six-step clock that advances each dawn. Medicine turns it back 2 steps. At step 6 the survivor turns, so a bitten player gets to choose how to spend the days left.
 

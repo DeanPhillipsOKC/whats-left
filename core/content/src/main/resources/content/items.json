@@ -52,5 +52,11 @@
   { "id": "item.headlamp", "name": "Headlamp", "tags": ["clothing"], "heavy": false,
     "wear": { "strength": 0, "aim": 1, "stealth": 0 } },
   { "id": "item.running_shoes", "name": "Running shoes", "tags": ["clothing"], "heavy": false,
-    "wear": { "strength": 0, "aim": 0, "stealth": 1 } }
+    "wear": { "strength": 0, "aim": 0, "stealth": 1 } },
+  { "id": "item.leather_jacket", "name": "Leather jacket", "tags": ["clothing"], "heavy": false,
+    "armor": { "blocks": 1, "moreNoise": 1 } },
+  { "id": "item.board_armor", "name": "Board armor", "tags": ["clothing"], "heavy": true,
+    "armor": { "blocks": 1, "moreNoise": 3 } },
+  { "id": "item.police_vest", "name": "Police vest", "tags": ["clothing"], "heavy": true,
+    "armor": { "blocks": 2, "moreNoise": 3 } }
 ]

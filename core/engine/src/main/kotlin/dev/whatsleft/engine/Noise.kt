@@ -20,7 +20,7 @@ import dev.whatsleft.model.RoomId
  * Moves the clock and changes the noise. On each turn the enemies act, and then whatever is due comes in.
  * The building quietens while the turns pass, and the action's own noise lands at the end.
  */
-internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream) {
+internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream, armor: Int) {
     val rules = allRules.noise
     val before = state.turn
     val now = before + cost.turns
@@ -28,7 +28,7 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
         setTurn(turn)
         record(GameEvent.TurnPassed(turn))
         raid.lures.filter { it.from == turn }.forEach { goOff(it, rules) }
-        enemiesAct(allRules.enemies, random)
+        enemiesAct(allRules.enemies, random, armor)
         if (raid.status == RaidStatus.DIED) return
         raid.arrivals.filter { it.turn == turn }.forEach { arrive(it, allRules, random) }
         if (raid.status == RaidStatus.ACTIVE) expectWanderer(allRules.wanderers)

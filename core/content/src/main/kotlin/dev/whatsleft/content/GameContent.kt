@@ -114,6 +114,10 @@ data class BuildingChances(
 @Serializable
 data class LootChance(val item: ItemTypeId, val weight: Int)
 
+/** Takes [blocks] off each hit, which still does at least 1, and adds [moreNoise] to every way of moving. */
+@Serializable
+data class Armor(val blocks: Int, val moreNoise: Int)
+
 @Serializable
 data class ItemType(
     val id: ItemTypeId,
@@ -126,12 +130,14 @@ data class ItemType(
     val use: ItemUse? = null,
     /** Striking with a melee weapon or firing a gun. Every weapon has one, and nothing else does. */
     val attack: AttackRules? = null,
-    /** Added to the survivor's stats while this is worn. All clothing has one, and nothing else does. */
+    /** Added to the survivor's stats while this is worn. Clothing has this or [armor], and nothing else does. */
     val wear: Stats? = null,
+    /** Only one piece of armor is worn at a time. */
+    val armor: Armor? = null,
 ) {
     /** False for what only does something as part of a recipe, or waits on a later rule. */
     val worksOnItsOwn: Boolean
-        get() = use != null || attack != null || wear != null || ItemTag.AMMO in tags || ItemTag.KEY in tags
+        get() = use != null || attack != null || wear != null || armor != null || ItemTag.AMMO in tags || ItemTag.KEY in tags
 }
 
 /**

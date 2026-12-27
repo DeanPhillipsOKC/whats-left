@@ -107,6 +107,7 @@ data class ActionRules(
     val leave: ActionCost,
     val hold: ActionCost,
     val wear: ActionCost,
+    val takeOff: ActionCost,
     val drop: ActionCost,
     val take: ActionCost,
     val takeDownBoards: ActionCost,

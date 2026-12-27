@@ -52,6 +52,13 @@ class CraftingTest : RaidTest() {
     }
 
     @Test
+    fun `board armor goes in the pack and takes the room of its boards`() {
+        val step = start(1, pack = items("boards", "rope")).after(GameAction.Craft(RecipeId("recipe.board_armor"), door = null))
+        assertEquals(items("board_armor"), step.state.survivor.pack)
+        assertTrue(GameAction.WearItem(ItemTypeId("item.board_armor")) in engine.legalActions(step.state))
+    }
+
+    @Test
     fun `boarding up uses the parts, keeps the tool and shuts the door`() {
         val action = GameAction.Craft(boardUp, hallDoor)
         val step = start(1, pack = planks).after(action)

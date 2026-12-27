@@ -6,5 +6,9 @@
   { "id": "recipe.noise_lure", "name": "Rig a lure", "turns": 2, "noise": 2,
     "uses": [{ "item": "item.duct_tape", "count": 1 }, { "item": "item.nails", "count": 1 }],
     "tools": [],
-    "makes": { "type": "lure", "goesOffAfterTurns": 4, "lastsTurns": 8, "noise": 15 } }
+    "makes": { "type": "lure", "goesOffAfterTurns": 4, "lastsTurns": 8, "noise": 15 } },
+  { "id": "recipe.board_armor", "name": "Make board armor", "turns": 2, "noise": 6,
+    "uses": [{ "item": "item.boards", "count": 1 }, { "item": "item.rope", "count": 1 }],
+    "tools": [],
+    "makes": { "type": "item", "item": "item.board_armor" } }
 ]

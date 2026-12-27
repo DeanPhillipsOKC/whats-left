@@ -122,6 +122,10 @@ sealed interface GameEvent {
     data class ItemWorn(val item: ItemTypeId) : GameEvent
 
     @Serializable
+    @SerialName("item_taken_off")
+    data class ItemTakenOff(val item: ItemTypeId) : GameEvent
+
+    @Serializable
     @SerialName("enemy_staggered")
     data class EnemyStaggered(val enemy: EnemyId) : GameEvent
 
@@ -139,7 +143,7 @@ sealed interface GameEvent {
 
     @Serializable
     @SerialName("survivor_hurt")
-    data class SurvivorHurt(val by: EnemyId, val damage: Int) : GameEvent
+    data class SurvivorHurt(val by: EnemyId, val damage: Int, /** What armor took off it. */ val blocked: Int = 0) : GameEvent
 
     @Serializable
     @SerialName("enemy_missed")

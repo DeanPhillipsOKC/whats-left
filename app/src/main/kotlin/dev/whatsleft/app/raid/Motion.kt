@@ -299,7 +299,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
     /** Anything that takes a while in one place, and has its result at the end. */
     private val working = when (action) {
         is GameAction.Search, is GameAction.Craft, is GameAction.TakeDownBoards, is GameAction.UseItem,
-        is GameAction.HoldItem, is GameAction.WearItem, is GameAction.TakeItem,
+        is GameAction.HoldItem, is GameAction.WearItem, is GameAction.TakeOffItem, is GameAction.TakeItem,
         -> true
         else -> false
     }

@@ -4,7 +4,10 @@
 
 ## Waiting on Dean
 
-Nothing right now.
+- **[W-51](items/W-51.md) Short playtest of the deeper game** (under an hour, in one sitting or more.)
+  1. Install the newest build over the old app. Do not uninstall first, so that nothing saved is lost.
+  2. Play three runs. They can be split over several sittings, because a run is saved when the app closes.
+  3. Answer three questions: did it still get boring quickly, and where? Did you ever risk a building for something you needed? Did fights feel fair?
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -25,8 +28,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 7 | [W-49](items/W-49.md) Strike first | build | Done | 3 | 5 |
 | 8 | [W-50](items/W-50.md) Get better at it | build | Done | 3 | 5 |
 | 9 | [W-22](items/W-22.md) More uses for stamina | build | Done | 2 | 4 |
-| 10 | [W-23](items/W-23.md) Armor | build | Todo | 2 | 4 |
-| 11 | [W-51](items/W-51.md) Short playtest of the deeper game | playtest | Todo, waits for W-23 | 1 | 5 |
+| 10 | [W-23](items/W-23.md) Armor | build | Done | 2 | 4 |
+| 11 | [W-51](items/W-51.md) Short playtest of the deeper game | playtest | Needs Dean | 1 | 5 |
 
 ## Later
 
@@ -35,4 +38,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-44 done, 1 dropped.
+45 done, 1 dropped.

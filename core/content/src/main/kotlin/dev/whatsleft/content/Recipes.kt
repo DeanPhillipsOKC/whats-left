@@ -37,4 +37,9 @@ sealed interface Product {
     @Serializable
     @SerialName("lure")
     data class Lure(val goesOffAfterTurns: Int, val lastsTurns: Int, val noise: Int) : Product
+
+    /** Goes in the pack. It never takes more room there than its parts did. */
+    @Serializable
+    @SerialName("item")
+    data class Item(val item: ItemTypeId) : Product
 }

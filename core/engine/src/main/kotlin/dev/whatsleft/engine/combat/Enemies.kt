@@ -86,8 +86,8 @@ private fun Raid.stepTo(room: RoomId, enemy: Enemy, canPass: (Passage) -> Boolea
 /** Awake, steady and in the survivor's room, so it has to be dealt with before anything else. */
 internal fun Raid.enemiesInTheWay(): List<Enemy> = enemies.filter { it.room == room && it.awake && !it.staggered }
 
-/** One turn passes for every enemy that is awake. */
-internal fun Draft.enemiesAct(rules: EnemyRules, random: RandomStream) {
+/** One turn passes for every enemy that is awake. [armor] comes off each hit. */
+internal fun Draft.enemiesAct(rules: EnemyRules, random: RandomStream, armor: Int) {
     for (id in raid.enemies.filter { it.awake }.map { it.id }) {
         if (raid.status != RaidStatus.ACTIVE) return
         val enemy = raid.enemy(id)
@@ -111,16 +111,17 @@ internal fun Draft.enemiesAct(rules: EnemyRules, random: RandomStream) {
             }
             is EnemyMove.Hit -> {
                 val (_, chance, hit) = rules.of(enemy.kind)
-                if (random.nextInt(100) < chance) hurtSurvivor(id, random.within(hit)) else record(GameEvent.EnemyMissed(id))
+                if (random.nextInt(100) < chance) hurtSurvivor(id, random.within(hit), armor) else record(GameEvent.EnemyMissed(id))
             }
         }
     }
 }
 
-private fun Draft.hurtSurvivor(by: EnemyId, hit: Int) {
-    val damage = hit.coerceAtMost(state.survivor.health)
+private fun Draft.hurtSurvivor(by: EnemyId, hit: Int, armor: Int) {
+    val left = (hit - armor).coerceAtLeast(1)
+    val damage = left.coerceAtMost(state.survivor.health)
     changeSurvivor { it.copy(health = it.health - damage) }
-    record(GameEvent.SurvivorHurt(by, damage))
+    record(GameEvent.SurvivorHurt(by, damage, blocked = hit - left))
     if (state.survivor.health == 0) {
         changeRaid { it.copy(status = RaidStatus.DIED) }
         record(GameEvent.SurvivorDied(state.survivor.id, raid.room))

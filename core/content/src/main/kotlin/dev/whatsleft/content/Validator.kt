@@ -89,8 +89,15 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
             stats("wear", item.wear)
             if (!isClothing) problem("wear", "is only for clothing")
             if (item.wear == Stats(0, 0, 0)) problem("wear", "raises nothing")
-        } else if (isClothing) {
-            problem("wear", "is missing, and clothing needs it")
+        } else if (isClothing && item.armor == null) {
+            problem("wear", "is missing, and clothing needs it or armor")
+        }
+        item.armor?.let { armor ->
+            at("armor") {
+                range("blocks", armor.blocks, 1..100)
+                range("moreNoise", armor.moreNoise, 0..100)
+            }
+            if (!isClothing) problem("armor", "is only for clothing")
         }
         item.use?.let { use ->
             at("use") {
@@ -189,6 +196,14 @@ internal fun validateRecipes(recipes: List<Recipe>, items: List<ItemType>): List
                         range("goesOffAfterTurns", made.goesOffAfterTurns, 1..20)
                         range("lastsTurns", made.lastsTurns, 1..100)
                         range("noise", made.noise, 0..100)
+                    }
+                    is Product.Item -> {
+                        val type = items.find { it.id == made.item }
+                        if (type == null) {
+                            problem("item", "no item has the id \"${made.item.value}\"")
+                        } else if (type.heavy && recipe.uses.none { part -> items.any { it.id == part.item && it.heavy } }) {
+                            problem("item", "is heavy, so one of its parts has to be too")
+                        }
                     }
                 }
             }
@@ -484,6 +499,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         cost("leave", actions.leave)
         cost("hold", actions.hold)
         cost("wear", actions.wear)
+        cost("takeOff", actions.takeOff)
         // Dropping may be free, because taking the same thing back never is.
         at("drop") {
             range("turns", actions.drop.turns, 0..turns.last)

@@ -330,6 +330,10 @@ class RaidGameTest {
             news(GameEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, here, door), GameEvent.SurvivorHurt(EnemyId(9), 2)),
         )
         assertEquals(
+            listOf("The runner hits you for 1. Armor stopped 2.", "A runner gets in from the street."),
+            news(GameEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, here, door), GameEvent.SurvivorHurt(EnemyId(9), 1, blocked = 2)),
+        )
+        assertEquals(
             listOf("2 runners get in from the street."),
             news(*listOf(8, 9).map { GameEvent.EnemyAppeared(EnemyId(it), EnemyKind.RUNNER, here, door) }.toTypedArray()),
         )

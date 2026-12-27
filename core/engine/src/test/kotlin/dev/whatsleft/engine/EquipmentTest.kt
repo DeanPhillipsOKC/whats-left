@@ -13,6 +13,8 @@ class EquipmentTest : RaidTest() {
     private val axe = ItemTypeId("item.fire_axe")
     private val gun = pistol[0].item
     private val gloves = ItemTypeId("item.work_gloves")
+    private val jacket = ItemTypeId("item.leather_jacket")
+    private val vest = ItemTypeId("item.police_vest")
     private val headlamp = ItemTypeId("item.headlamp")
     private val shoes = ItemTypeId("item.running_shoes")
     private val enemy = EnemyId(1)
@@ -107,6 +109,47 @@ class EquipmentTest : RaidTest() {
         assertEquals(rules.survivor.stats.strength + 1, engine.stats(worn.state).strength)
         assertEquals(listOf(GameEvent.ItemWorn(gloves)), worn.all<GameEvent.ItemWorn>())
         assertTrue(wear !in engine.legalActions(worn.state))
+    }
+
+    @Test
+    fun `armor takes damage off each hit, which still does at least 1`() {
+        val hitter = listOf(awake(1, room = 0).copy(waits = 1))
+        fun hits(worn: ItemTypeId?) = (1L..400L).flatMap { seed ->
+            start(pack = packOf(listOfNotNull(worn, knife)), worn = setOfNotNull(worn), inHand = knife, enemies = hitter)
+                .after(strike, seed).all<GameEvent.SurvivorHurt>()
+        }
+        val rolls = hits(null)
+        assertTrue(rolls.isNotEmpty() && rolls.all { it.blocked == 0 })
+        for (item in listOf(jacket, vest)) {
+            val blocks = content.items.getValue(item).armor!!.blocks
+            assertEquals(rolls.map { (it.damage - blocks).coerceAtLeast(1) }, hits(item).map { it.damage })
+            assertEquals(rolls.map { it.damage }, hits(item).map { it.damage + it.blocked })
+        }
+    }
+
+    @Test
+    fun `one piece of armor is worn at a time, and it can be taken off`() {
+        val start = start(pack = packOf(listOf(gloves, jacket, vest)), worn = setOf(gloves, jacket))
+        assertEquals(listOf(GameAction.TakeOffItem(jacket)), engine.legalActions(start).filterIsInstance<GameAction.TakeOffItem>())
+        val changed = start.after(GameAction.WearItem(vest))
+        assertEquals(setOf(gloves, vest), changed.state.survivor.worn)
+        assertEquals(listOf(GameEvent.ItemTakenOff(jacket)), changed.all<GameEvent.ItemTakenOff>())
+        val off = changed.state.after(GameAction.TakeOffItem(vest)).state
+        assertEquals(setOf(gloves), off.survivor.worn)
+        assertEquals(start.survivor.pack, off.survivor.pack)
+        assertEquals(0, engine.armor(off))
+        assertTrue(engine.legalActions(start.copy(raid = start.raid.copy(enemies = fight))).none { it is GameAction.TakeOffItem || it is GameAction.WearItem })
+    }
+
+    @Test
+    fun `armor makes moving louder, and nothing else`() {
+        val bare = start(pack = packOf(listOf(vest)))
+        val worn = bare.copy(survivor = bare.survivor.copy(worn = setOf(vest)))
+        val more = content.items.getValue(vest).armor!!.moreNoise
+        for ((action, rattle) in listOf(
+            GameAction.Move(hallDoor, Pace.SNEAK) to more, GameAction.Move(hallDoor, Pace.WALK) to more,
+            GameAction.Leave(frontDoor) to more, GameAction.Search(SearchCare.CAREFUL) to 0,
+        )) assertEquals(engine.cost(bare, action).noise + rattle, engine.cost(worn, action).noise, "$action")
     }
 
     @Test

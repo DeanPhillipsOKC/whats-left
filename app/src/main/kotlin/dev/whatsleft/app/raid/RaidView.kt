@@ -314,14 +314,15 @@ private class RaidViewBuilder(
     /** Using it or putting it on has to wait until nothing is in the way. */
     private fun ItemTypeId.needsTime(): Boolean {
         val item = content.items.getValue(this)
-        return item.use != null || (item.wear != null && this !in state.survivor.worn)
+        return item.use != null || item.armor != null || (item.wear != null && this !in state.survivor.worn)
     }
 
     private fun stats(): List<StatView> {
         val own = engine.stats(state.copy(survivor = state.survivor.copy(worn = emptySet())))
         val now = engine.stats(state)
         fun stat(name: String, value: (Stats) -> Int) = StatView(name, value(now), raised = value(now) > value(own))
-        return listOf(stat("Strength", Stats::strength), stat("Aim", Stats::aim), stat("Stealth", Stats::stealth))
+        return listOf(stat("Strength", Stats::strength), stat("Aim", Stats::aim), stat("Stealth", Stats::stealth)) +
+            listOfNotNull(engine.armor(state).takeIf { it > 0 }?.let { StatView("Armor", it, raised = true) })
     }
 
     private fun carried(stack: ItemStack): String = content.nameOf(stack) + when (stack.item) {
@@ -515,6 +516,7 @@ private class RaidViewBuilder(
         return when {
             use != null -> givesBack(use.health, use.stamina)
             wear != null -> raises(wear)
+            item.armor != null -> item.armor!!.let { "Hits do ${it.blocks} less, moving is +${it.moreNoise} noise" }
             item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
             hits != null -> "Strikes: $hits"
             ItemTag.AMMO in item.tags ->
@@ -570,7 +572,7 @@ private class RaidViewBuilder(
             val recipe = content.recipes.getValue(action.recipe)
             val uses = "uses ${content.partsOf(recipe)}"
             when (val made = recipe.makes) {
-                is Product.Barricade -> uses
+                is Product.Barricade, is Product.Item -> uses
                 is Product.Lure -> "$uses · goes off ${turns(made.goesOffAfterTurns)} later"
             }
         }
@@ -606,6 +608,7 @@ private val GameAction.title: String
         is GameAction.UseItem -> "Use"
         is GameAction.HoldItem -> "Hold"
         is GameAction.WearItem -> "Wear"
+        is GameAction.TakeOffItem -> "Take off"
         is GameAction.DropItem -> "Drop"
         is GameAction.TakeItem -> "Take"
         is GameAction.Craft -> "Make"
@@ -619,6 +622,7 @@ private fun GameAction.packItem(): ItemTypeId? = when (this) {
     is GameAction.UseItem -> item
     is GameAction.HoldItem -> item
     is GameAction.WearItem -> item
+    is GameAction.TakeOffItem -> item
     is GameAction.DropItem -> item
     else -> null
 }

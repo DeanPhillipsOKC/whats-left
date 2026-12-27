@@ -288,7 +288,7 @@ class EngineTest : RaidTest() {
     @Test
     fun `replaying a saved action list gives an identical state`() {
         val loot = listOf(ItemStack(officeKey, 1), ItemStack(beans, 3), ItemStack(jug, 1))
-        val gear = listOf("kitchen_knife", "work_gloves", "hammer", "boards", "nails").map { ItemStack(ItemTypeId("item.$it"), 1) }
+        val gear = listOf("kitchen_knife", "leather_jacket", "hammer", "boards", "nails").map { ItemStack(ItemTypeId("item.$it"), 1) }
         val kinds = mutableSetOf<Class<out GameAction>>()
         for (seed in 1L..200L) {
             val enemies = listOf(sleeper(1, 2), awake(2, 3), awake(3, 4))

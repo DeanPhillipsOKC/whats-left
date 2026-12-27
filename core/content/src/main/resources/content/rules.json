@@ -29,6 +29,7 @@
     "leave": { "turns": 1, "noise": 3 },
     "hold": { "turns": 1, "noise": 0 },
     "wear": { "turns": 1, "noise": 0 },
+    "takeOff": { "turns": 1, "noise": 0 },
     "drop": { "turns": 0, "noise": 0 },
     "take": { "turns": 1, "noise": 0 },
     "takeDownBoards": { "turns": 2, "noise": 8 }

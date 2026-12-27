@@ -56,6 +56,10 @@ data class RunResult(
     val wentHungry: Int,
     /** Names of the recipes that could be made at some moment, whether or not they were. */
     val couldMake: Set<String>,
+    val damageTaken: Int,
+    /** What armor took off the hits. */
+    val damageBlocked: Int,
+    val woreArmor: Boolean,
 )
 
 class Simulator(private val content: GameContent) {
@@ -82,6 +86,9 @@ class Simulator(private val content: GameContent) {
             found.clear()
         }
         val couldMake = mutableSetOf<String>()
+        var damage = 0
+        var blocked = 0
+        var woreArmor = false
         var actions = 0
         var wentHungry = 0
         var ending: Ending? = null
@@ -102,14 +109,19 @@ class Simulator(private val content: GameContent) {
                 restored += step.events.sumOf { (it as? GameEvent.SurvivorRestored)?.stamina ?: 0 }
                 if (step.events.any { it is GameEvent.BuildingEntered }) finishRaid()
                 wentHungry += step.events.count { it is GameEvent.SurvivorWentHungry }
+                for (hit in step.events.filterIsInstance<GameEvent.SurvivorHurt>()) {
+                    damage += hit.damage
+                    blocked += hit.blocked
+                }
                 state = step.state
+                woreArmor = woreArmor || engine.armor(state) > 0
                 actions++
                 peakNoise = maxOf(peakNoise, state.raid.noise)
                 found += step.events.filterIsInstance<GameEvent.ItemFound>().map { it.found }
             }
         }
         finishRaid()
-        return RunResult(seed, ending, raids, state.run.score, wentHungry, couldMake)
+        return RunResult(seed, ending, raids, state.run.score, wentHungry, couldMake, damage, blocked, woreArmor)
     }
 
     private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int) = RaidResult(

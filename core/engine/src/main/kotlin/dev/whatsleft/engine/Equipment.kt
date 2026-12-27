@@ -1,6 +1,7 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
+import dev.whatsleft.content.Armor
 import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
@@ -21,8 +22,9 @@ internal fun holdActions(state: GameState, content: GameContent): List<GameActio
 
 internal fun wearActions(state: GameState, content: GameContent): List<GameAction> =
     state.survivor.pack.map { it.item }
-        .filter { content.items.getValue(it).wear != null && it !in state.survivor.worn }
-        .map(GameAction::WearItem)
+        .filter { ItemTag.CLOTHING in content.items.getValue(it).tags && it !in state.survivor.worn }
+        .map(GameAction::WearItem) +
+        state.survivor.worn.filter { content.items.getValue(it).armor != null }.map(GameAction::TakeOffItem)
 
 /** Any weapon beats bare hands, so the first one to come along needs no choice. */
 internal fun Draft.fillEmptyHands(content: GameContent) {
@@ -35,10 +37,20 @@ internal fun Draft.hold(item: ItemTypeId) {
     record(GameEvent.ItemHeld(item))
 }
 
-internal fun Draft.wear(item: ItemTypeId) {
+/** Armor takes the place of the armor worn before. */
+internal fun Draft.wear(item: ItemTypeId, content: GameContent) {
+    fun isArmor(id: ItemTypeId) = content.items.getValue(id).armor != null
+    if (isArmor(item)) state.survivor.worn.filter(::isArmor).forEach { takeOff(it) }
     changeSurvivor { it.copy(worn = it.worn + item) }
     record(GameEvent.ItemWorn(item))
 }
+
+internal fun Draft.takeOff(item: ItemTypeId) {
+    changeSurvivor { it.copy(worn = it.worn - item) }
+    record(GameEvent.ItemTakenOff(item))
+}
+
+internal fun GameContent.armorOf(survivor: Survivor): Armor? = survivor.worn.firstNotNullOfOrNull { items.getValue(it).armor }
 
 /** The survivor's own stats, everything worn and everything learned. */
 internal fun GameContent.statsOf(survivor: Survivor): Stats =

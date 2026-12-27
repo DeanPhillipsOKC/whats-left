@@ -45,6 +45,7 @@
     "threatWeights": { "shambler": 1, "sleeper": 4 },
     "finds": { "min": 0, "max": 2 },
     "loot": [
+      { "item": "item.leather_jacket", "weight": 3 },
       { "item": "item.painkillers", "weight": 2 },
       { "item": "item.flashlight", "weight": 1 },
       { "item": "item.jerky", "weight": 1 },
@@ -87,6 +88,7 @@
     "threatWeights": { "shambler": 1, "sleeper": 3 },
     "finds": { "min": 1, "max": 2 },
     "loot": [
+      { "item": "item.leather_jacket", "weight": 3 },
       { "item": "item.crackers", "weight": 1 },
       { "item": "item.sports_drink", "weight": 2 },
       { "item": "item.water_bottle", "weight": 1 },
@@ -286,9 +288,10 @@
   {
     "id": "room.squad_room",
     "name": "Squad room",
-    "threatWeights": { "shambler": 2, "sleeper": 2 },
+    "threatWeights": { "shambler": 2, "sleeper": 3 },
     "finds": { "min": 0, "max": 2 },
     "loot": [
+      { "item": "item.police_vest", "weight": 3 },
       { "item": "item.pistol_rounds", "weight": 2 },
       { "item": "item.crackers", "weight": 1 },
       { "item": "item.water_bottle", "weight": 2 },
@@ -303,6 +306,7 @@
     "threatWeights": { "shambler": 2, "sleeper": 3 },
     "finds": { "min": 0, "max": 2 },
     "loot": [
+      { "item": "item.leather_jacket", "weight": 3 },
       { "item": "item.water_bottle", "weight": 2 },
       { "item": "item.crackers", "weight": 2 },
       { "item": "item.painkillers", "weight": 2 },
@@ -317,6 +321,7 @@
     "threatWeights": { "shambler": 1, "sleeper": 2 },
     "finds": { "min": 1, "max": 3 },
     "loot": [
+      { "item": "item.police_vest", "weight": 3 },
       { "item": "item.pistol", "weight": 2 },
       { "item": "item.pistol_rounds", "weight": 3 },
       { "item": "item.shotgun_shells", "weight": 1 },

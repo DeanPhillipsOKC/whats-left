@@ -14,7 +14,7 @@ Status: Accepted
 - One weapon is in hand. A gun has to be in hand to fire, and striking with it is the same as with bare hands.
 - Taking another weapon in hand takes a turn and is possible in a fight. Putting on gear also takes a turn, but not with an enemy in the way.
 - The first weapon found goes in hand by itself when the hands are empty. A test checks that no melee weapon in the content is worse than bare hands.
-- Everything worn counts at once, one of each item. There is no taking off, because nothing worn has a drawback yet.
+- (Changed for armor by [0040](0040-armor.md).) Everything worn counts at once, one of each item. There is no taking off, because nothing worn has a drawback yet.
 - What is in hand or worn stays in the pack and keeps using its slots, so an item is still only in one place.
 - Bots wear everything. The careful and greedy ones hold the melee weapon with the best average damage, and the reckless one prefers a loaded gun.
 
