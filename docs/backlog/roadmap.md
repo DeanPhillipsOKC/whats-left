@@ -1,8 +1,8 @@
 # Roadmap
 
-The only plan. One phase is current at a time, and it closes only when Dean answers its exit question. Its items are planned in detail when it starts, not before.
+The only plan. One phase is current at a time, and it closes only when Dean answers its exit question. Its items are planned in detail when it starts, not before. If everything left in it waits for Dean, work goes on in the phase marked "Work ahead", with items that do not depend on his answer.
 
-Exit questions marked "draft" are suggestions. Dean settles each one when its phase starts.
+Exit questions marked "draft" are suggestions. They are settled when the phase starts.
 
 ## P1 One raid
 
@@ -26,6 +26,7 @@ Exit questions marked "draft" are suggestions. Dean settles each one when its ph
 ## P4 Depth
 
 - **Status:** Later
+- **Work ahead:** Yes
 - **Goal:** More to find, more uses for each thing, and real choices about what to carry.
 - **Exit question:** Draft: do I risk a building for something I need?
 

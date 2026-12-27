@@ -19,4 +19,10 @@ What is wrong or missing for the player today.
 
 ## Notes
 
+## For Dean
+Only while the status is Needs Dean. Take this section out otherwise.
+
+**Time:** 10 minutes
+1. Exact steps.
+
 ## Outcome

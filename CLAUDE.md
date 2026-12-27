@@ -28,13 +28,25 @@ Game numbers (noise, health, loot, odds) live in content JSON, never in code.
 
 Use the `backlog` skill (`.claude/skills/backlog/SKILL.md`) to pick, work, add or finish an item, and to close a phase. It says what to read. Do not read all the item files.
 
-When the item is finished and the full build passes, push the branch and merge it into `main` without asking. Dean always wants finished work merged. If he asks to hold a merge, hold it.
+## Decide yourself
 
-## Stop and ask Dean
+Record these in an ADR or the item's outcome, and carry on:
 
-- Any item with `Needs Dean`. Prepare it, then stop for his result. Never fill in a playtest, phone result or verdict yourself.
-- Closing a phase, or working on anything outside the current one. A phase closes only when Dean answers its exit question.
-- Adding a game engine, a network call, or a dependency outside the stack table.
+- Design gaps, tuning, item order within a phase, splitting items, and adding items the current phase needs.
+- Libraries. Test and build tools are always fine. One that ships in the app is fine if it is free, widely used, openly licensed and works offline. Add it to the stack table in `docs/architecture.md`.
+- Merging. When the item is finished and the full build passes, push the branch and merge it into `main` without asking. Dean always wants finished work merged. If he asks to hold a merge, hold it.
+
+## Stop only for
+
+- Spending money, publishing the app, or sending anything off Dean's phone.
+- Deleting his data, such as the raid log, or anything git can't undo.
+- Switching to a game engine.
+
+## When something needs Dean
+
+- Only playing the game, running a test on his phone, or a matter of taste can be `Needs Dean`. Never fill in those results yourself. A phase closes when he answers its exit question.
+- Don't sit idle. Move to the next unblocked item, as the `backlog` skill says.
+- Keep the "Waiting on Dean" list at the top of the board short, with exact steps and how long each takes.
 
 ## Commands
 
