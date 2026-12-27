@@ -91,7 +91,13 @@ data class PlanView(
     val ways: List<PlanWay>,
     val enemies: List<PlanEnemy>,
     val alarms: List<PlanAlarm> = emptyList(),
+    /** The survivor has little health left, and their lamp shines less far. */
+    val weak: Boolean = false,
+    val dread: Dread = Dread.CALM,
 )
+
+/** What the noise has set off, which shows at the edge of the map. */
+enum class Dread { CALM, GROUP, SWARM }
 
 /** More of the dead come in here in [turns], or are outside already when that is null. */
 data class PlanAlarm(val at: WallSpot, val turns: Int?)
@@ -313,6 +319,12 @@ private class RaidViewBuilder(
                 )
             },
             alarms = if (raid.status == RaidStatus.ACTIVE) alarms() else emptyList(),
+            weak = state.survivor.health <= LOW,
+            dread = when {
+                raid.noise >= rules.noise.swarm.at -> Dread.SWARM
+                raid.noise >= rules.noise.drawGroup.at -> Dread.GROUP
+                else -> Dread.CALM
+            },
         )
     }
 
@@ -363,8 +375,8 @@ private class RaidViewBuilder(
             is EnemyMove.StrikeBoards -> "Pounds in ${turns(move.inTurns)}"
             is EnemyMove.Recover -> "Off balance for ${turns(move.inTurns)}"
             is EnemyMove.Hit -> when (val free = move.inTurns - 1) {
-                0 -> "About to hit you for ${move.damage}"
-                else -> "$free free ${if (free == 1) "turn" else "turns"}, then it hits for ${move.damage}"
+                0 -> "About to hit you"
+                else -> "$free free ${if (free == 1) "turn" else "turns"}, then it hits"
             }
             is EnemyMove.Walk -> when (move.to) {
                 raid.room -> "Comes in here in ${turns(move.inTurns)}"

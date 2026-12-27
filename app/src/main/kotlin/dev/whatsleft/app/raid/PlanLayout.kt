@@ -43,6 +43,10 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
     private val canvasArea = Rect(Offset.Zero, canvas)
     private val building = screen(Area(0, 0, plan.width, plan.height))
 
+    val weak get() = plan.weak
+    val dread get() = plan.dread
+    val whole get() = building
+
     /** The room the survivor is in. */
     val here: Area = plan.rooms.first { it.here }.area
 

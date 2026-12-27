@@ -15,22 +15,21 @@ import kotlin.math.PI
 /** People seen from above, facing right before they are turned. The numbers are in units of a thirteenth of their radius. */
 private const val UNITS = 13f
 
-/** [reach] is how far they stretch out their arms. */
-internal fun DrawScope.survivorFigure(pose: Pose, inks: Inks, reach: Float = 0f) = figure(pose, inks) {
+internal fun DrawScope.survivorFigure(pose: Pose, inks: Inks) = figure(pose, inks) {
     fun arms(color: Color, width: Float) = limbs(
-        color, width, curve(1f, 8.5f, 7f, 9f, 9 + reach, 4f), curve(1f, -8.5f, 5f, -9f, 7f, -5f),
+        color, width, curve(1f, 8.5f, 7f, 9f, 9 + pose.reach, 4f), curve(1f, -8.5f, 5f, -9f, 7f, -5f),
     )
     body(inks.ink, inks.paper, ::arms)
     dot(Offset(1.5f, 0f), 5.3f, inks.paper, inks.ink, 2f)
     // The lamp is in the right hand.
-    dot(Offset(10 + reach, 4f), 2.4f, inks.lamp, inks.ink, 1.2f)
+    dot(Offset(10 + pose.reach, 4f), 2.4f, inks.lamp, inks.ink, 1.2f)
 }
 
 /** Those awake are filled in, with a thin rim that stands out on the lamp. Those asleep are only an outline, lying down. */
-internal fun DrawScope.deadFigure(pose: Pose, awake: Boolean, inks: Inks, reach: Float = 0f) = figure(pose, inks) {
+internal fun DrawScope.deadFigure(pose: Pose, awake: Boolean, inks: Inks) = figure(pose, inks) {
     if (awake) {
         fun arms(color: Color, width: Float) = limbs(
-            color, width, curve(1f, 8.5f, 9f, 11f, 14 + reach, 5.5f), curve(1f, -8.5f, 8f, -9f, 11 + reach, -7.5f),
+            color, width, curve(1f, 8.5f, 9f, 11f, 14 + pose.reach, 5.5f), curve(1f, -8.5f, 8f, -9f, 11 + pose.reach, -7.5f),
         )
         body(inks.danger, inks.paper, ::arms)
         dot(Offset(1.5f, 0f), 5.3f, inks.danger, inks.paper, 1.6f)

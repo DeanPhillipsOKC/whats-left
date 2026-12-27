@@ -18,6 +18,7 @@ import dev.whatsleft.worldgen.RaidGenerator
 class RaidGame private constructor(
     private val content: GameContent,
     private val engine: Engine,
+    val view: RaidView,
     private val snapshot: Snapshot,
     /** One for each building of the run, all written before it starts. */
     private val stories: Map<BuildingId, BuildingStory>,
@@ -32,15 +33,13 @@ class RaidGame private constructor(
     /** How the last action looked, or null when nothing moved. The moment itself is the same without it. */
     val motion: Motion?,
 ) {
-    val view: RaidView = raidView(snapshot.state, engine, content)
-
     /** The whole run, or null while it goes on. */
     val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, content) else null
 
     /** A line for the raid log, or null while the run goes on. */
     val record: String? get() = summary?.let { "${it.record} · seed $seed" }
 
-    fun goIn() = if (opening == null) this else RaidGame(content, engine, snapshot, stories, opening = null, news, seed, tally, traces, motion = null)
+    fun goIn() = if (opening == null) this else RaidGame(content, engine, view, snapshot, stories, opening = null, news, seed, tally, traces, motion = null)
 
     /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
     fun after(action: GameAction): RaidGame {
@@ -58,10 +57,11 @@ class RaidGame private constructor(
         val news = describe(state, step, content) + listOfNotNull(noticed)
         // The room's own line comes last, so it never pushes out something that matters more.
         val line = if (active && (firstVisit || news.isEmpty())) story.rooms.getValue(raid.room) else null
+        val next = raidView(step.state, engine, content)
         return RaidGame(
-            content, engine, Snapshot(step.state, random.positions()), stories, if (entered) story.opening else null,
+            content, engine, next, Snapshot(step.state, random.positions()), stories, if (entered) story.opening else null,
             news + listOfNotNull(line), seed, tally.after(state, step),
-            traces.after(state, step), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step),
+            traces.after(state, step, view.plan, next.plan), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step),
         )
     }
 
@@ -75,8 +75,9 @@ class RaidGame private constructor(
             val stories = buildings.associate { it.id to teller.tell(it, random.stories) }
             val story = stories.getValue(raid.building.id)
             val news = listOfNotNull(teller.notice(raid, random), story.rooms.getValue(raid.room))
+            val engine = Engine(content)
             return RaidGame(
-                content, Engine(content), Snapshot(start.state, random.positions()), stories, story.opening, news, seed, Tally(),
+                content, engine, raidView(start.state, engine, content), Snapshot(start.state, random.positions()), stories, story.opening, news, seed, Tally(),
                 Traces(raid.building.passages.first { it.id == raid.building.frontDoor }.spot), motion = null,
             )
         }

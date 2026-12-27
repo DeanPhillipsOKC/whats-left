@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.colorResource
@@ -71,7 +72,7 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
     val view = shown.view
     val summary = shown.summary
     Column(
-        Modifier.fillMaxSize().background(colorResource(R.color.paper)).tapFinishes(show).safeDrawingPadding().padding(horizontal = 12.dp),
+        Modifier.fillMaxSize().background(colorResource(R.color.paper)).flashes(show).tapFinishes(show).safeDrawingPadding().padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Status(view, show)
@@ -88,6 +89,23 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
                 RunOver(summary, onNewRun, onOpenLog)
             }
         }
+    }
+}
+
+/** The edge of the screen turns red for a moment when a hit lands. */
+@Composable
+private fun Modifier.flashes(show: Show): Modifier {
+    val danger = colorResource(R.color.danger)
+    return drawWithContent {
+        drawContent()
+        val alpha = (show.motion?.flash(show.now) ?: 0f) * 0.75f
+        if (alpha <= 0f) return@drawWithContent
+        val deep = 56.dp.toPx()
+        val colors = listOf(danger, danger.copy(alpha = 0f))
+        drawRect(Brush.verticalGradient(colors, 0f, deep), Offset.Zero, Size(size.width, deep), alpha)
+        drawRect(Brush.verticalGradient(colors, size.height, size.height - deep), Offset(0f, size.height - deep), Size(size.width, deep), alpha)
+        drawRect(Brush.horizontalGradient(colors, 0f, deep), Offset.Zero, Size(deep, size.height), alpha)
+        drawRect(Brush.horizontalGradient(colors, size.width, size.width - deep), Offset(size.width - deep, 0f), Size(deep, size.height), alpha)
     }
 }
 

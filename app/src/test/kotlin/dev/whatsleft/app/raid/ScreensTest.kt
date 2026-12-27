@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Insets
 import android.os.Looper
+import android.os.VibratorManager
 import android.view.WindowInsets
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import dev.whatsleft.model.RandomStream
 import java.io.File
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -258,6 +260,15 @@ open class ScreensTest {
         look("search", listOf(100, 700, 1100)) { after, motion ->
             motion.action is GameAction.Search && motion.strokes.size == 3 && motion.dead.isNotEmpty() && motion.beats.any { it.event is GameEvent.ItemFound }
         }
+        fun Motion.rolled(success: Boolean, action: (GameAction) -> Boolean) =
+            beats.any { beat -> (beat.event as? GameEvent.OddsRolled)?.let { it.success == success && action(it.action) } == true }
+        look("hits", listOf(410, 700)) { after, motion -> after.view.health.value in 1..3 && motion.beats.count { it.event is GameEvent.SurvivorHurt } == 2 }
+        look("strike", listOf(80, 150)) { _, motion -> motion.rolled(true) { it is GameAction.Strike } && motion.beats.none { it.event is GameEvent.EnemyDied } }
+        look("kill", listOf(250, 5_000)) { _, motion -> motion.beats.any { it.event is GameEvent.EnemyDied } }
+        look("miss", listOf(170)) { _, motion -> motion.rolled(false) { it is GameAction.Strike } }
+        look("shove", listOf(290)) { _, motion -> motion.rolled(true) { it is GameAction.Shove } }
+        look("force", listOf(520, 5_000)) { after, motion -> motion.action is GameAction.ForceDoor && after.view.plan.dread == Dread.GROUP }
+        look("swarm", listOf(5_000)) { after, _ -> after.view.plan.dread == Dread.SWARM && after.view.plan.alarms.isNotEmpty() }
     }
 
     @Test
@@ -280,6 +291,26 @@ open class ScreensTest {
         assertEquals(1, taps)
     }
 
+    /** Somebody hits the survivor. */
+    private val hurt: Pair<RaidGame, RaidGame> by lazy {
+        (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.motion?.beats.orEmpty().any { it.event is GameEvent.SurvivorHurt } }
+    }
+
+    private val vibrator get() = compose.activity.getSystemService(VibratorManager::class.java).defaultVibrator
+
+    @Test
+    fun `a hit can be felt when it lands and not before`() {
+        val (before, after) = hurt
+        var game by mutableStateOf(before)
+        show { Raid(game) }
+        swap { game = after }
+        val lands = after.motion!!.beats.first { it.event is GameEvent.SurvivorHurt }.at
+        compose.mainClock.advanceTimeBy(lands - 100L)
+        assertTrue(shadowOf(vibrator).milliseconds < 60)
+        compose.mainClock.advanceTimeBy(150)
+        assertEquals(60L, shadowOf(vibrator).milliseconds)
+    }
+
     @Test
     fun `with animations turned off the result is there at once`() {
         val (before, after) = walk
@@ -292,6 +323,10 @@ open class ScreensTest {
             show { Raid(game) }
             swap { game = after }
             assertNull(differenceBetween(still, screen()))
+            // Nothing shakes, not even the phone.
+            swap { game = hurt.first }
+            swap { game = hurt.second }
+            assertFalse(shadowOf(vibrator).isVibrating)
         } finally {
             scale.invoke(null, 1f)
         }

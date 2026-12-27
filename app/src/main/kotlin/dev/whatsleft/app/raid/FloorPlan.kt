@@ -2,11 +2,13 @@ package dev.whatsleft.app.raid
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -15,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -35,8 +38,10 @@ import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Side
 import dev.whatsleft.model.WallSpot
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
@@ -49,6 +54,7 @@ fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, m
     val text = rememberTextMeasurer(cacheSize = 128)
     val inks = inks()
     val here = plan.rooms.first { it.here }.name
+    val spilled = remember { mutableMapOf<Pair<Stain, Size>, Offset>() }
     Spacer(
         modifier.graphicsLayer().semantics { contentDescription = "Floor plan. You are in the $here." }.drawWithCache {
             val measure = Measure { name, size, bold -> text.measure(name, nameStyle(size, bold)).size.let { Size(it.width.toFloat(), it.height.toFloat()) } }
@@ -61,8 +67,21 @@ fun FloorPlan(plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, m
             }
             val (layout, after) = pictures(plan)
             val (layoutBefore, before) = if (motion == null || motion.before == plan) layout to after else pictures(motion.before)
+            fun place(stain: Stain) = spilled.getOrPut(stain to size) {
+                val then = if (stain.plan == plan) layout else if (stain.plan == motion?.before) layoutBefore else PlanLayout(stain.plan, size, density, measure)
+                val target = then.dead.firstOrNull { it.enemy.id == stain.enemy }
+                // On the far side of whoever was hit.
+                if (target == null) then.survivor.first + Offset(0.15f, 0.25f) * then.square else target.at + (target.at - then.survivor.first).unit() * (target.radius * 0.6f)
+            }
+            val stains = traces.stains.map { it to place(it) }
+            val dry = obtainGraphicsLayer().apply {
+                val old = motion?.tracesBefore?.stains?.size ?: stains.size
+                record(this@drawWithCache, layoutDirection, IntSize(size.width.toInt(), size.height.toInt())) {
+                    for ((stain, at) in stains.take(old)) stain(stain, at, layout.square, 1f, inks)
+                }
+            }
             val stage = Stage(layoutBefore, layout, traces, motion, density)
-            onDrawBehind { Cast(this, text, layout, stage, inks).draw(before, after, motion, now()) }
+            onDrawBehind { Cast(this, text, layout, stage, inks).draw(before, after, dry, stains, motion, now()) }
         },
     )
 }
@@ -297,21 +316,90 @@ private class Cast(
 ) {
     private val dp = scope.density
 
-    fun draw(before: List<GraphicsLayer>, after: List<GraphicsLayer>, motion: Motion?, now: Int) {
+    fun draw(before: List<GraphicsLayer>, after: List<GraphicsLayer>, dry: GraphicsLayer, stains: List<Pair<Stain, Offset>>, motion: Motion?, now: Int) {
+        val shaken = stage.shake(now)
+        scope.translate(shaken.x, shaken.y) { drawAll(before, after, dry, stains, motion, now) }
+    }
+
+    private fun drawAll(before: List<GraphicsLayer>, after: List<GraphicsLayer>, dry: GraphicsLayer, stains: List<Pair<Stain, Offset>>, motion: Motion?, now: Int) {
         val opened = motion?.opened
         val survivor = stage.survivor(now)
         val soaked = stage.soaked(now)
         soak(before[0], after[0], opened, soaked)
         // The lamp shines on top of the gray of a searched room, so the room you are in always stands out.
-        for ((room, bright) in stage.lamp(now)) lamp(room, survivor.at, bright)
+        for ((room, bright) in stage.lamp(now)) lamp(room, survivor.at, bright, now)
+        scope.drawLayer(dry)
+        val old = motion?.tracesBefore?.stains?.size ?: stains.size
+        val wet = stage.stained(stains.size, now)
+        for (index in old until stains.size) if (wet[index] > 0f) stains[index].let { (stain, at) -> scope.stain(stain, at, layout.square, wet[index], inks) }
         for (print in stage.prints) print(print, now)
+        for ((dread, share) in stage.dread(now)) edge(dread, share)
         soak(before[1], after[1], opened, soaked)
+        for ((ripple, at) in stage.ripples(now)) ripple(ripple, at, now)
         if (motion == null || now >= motion.busy) layout.dead.forEach(::heading)
         val dead = stage.dead(now)
         for ((enemy, pose) in dead) scope.deadFigure(pose, enemy.awake, inks)
         scope.survivorFigure(survivor, inks)
         if (motion != null && motion.working && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
         for ((enemy, pose) in dead) number(enemy, pose)
+        stage.slashes(now).forEach(::slash)
+        stage.rising(now).forEach(::rise)
+    }
+
+    /** The noise has drawn others, and the walls close in. */
+    private fun edge(dread: Dread, share: Float) = with(scope) {
+        if (dread == Dread.CALM || share <= 0f) return@with
+        val color = if (dread == Dread.SWARM) inks.danger else inks.sink
+        val area = layout.whole
+        val deep = 38 * dp
+        val colors = listOf(color.copy(alpha = 0.75f), color.copy(alpha = 0f))
+        drawRect(Brush.verticalGradient(colors, area.top, area.top + deep), area.topLeft, Size(area.width, deep), share)
+        drawRect(Brush.verticalGradient(colors, area.bottom, area.bottom - deep), Offset(area.left, area.bottom - deep), Size(area.width, deep), share)
+        drawRect(Brush.horizontalGradient(colors, area.left, area.left + deep), area.topLeft, Size(deep, area.height), share)
+        drawRect(Brush.horizontalGradient(colors, area.right, area.right - deep), Offset(area.right - deep, area.top), Size(deep, area.height), share)
+    }
+
+    /** Two rings, one behind the other. Louder is wider. */
+    private fun ripple(ripple: Ripple, at: Offset, now: Int) = with(scope) {
+        val passed = share(now, ripple.at, Ms.RING)
+        inside(Rect(Offset.Zero, size)) {
+            for (behind in listOf(0f, 0.22f)) {
+                val out = passed - behind
+                if (out <= 0f) continue
+                val edge = ring(at, ((14 + ripple.noise * 7) * sqrt(out) + 8) * dp, 30)
+                brush(Hand(9), edge + edge.first(), (5 - 4 * out) * dp, if (ripple.noise >= LOUD) inks.danger else inks.tone, (1 - passed) * 0.7f, rough = 0.4f, ends = 1f)
+            }
+        }
+    }
+
+    /** Thick and red when it hits, and thin and gray when it does not. */
+    private fun slash(slash: Slash) = with(scope) {
+        val way = slash.to - slash.from
+        val angle = atan2(way.y, way.x)
+        val color = if (slash.hits) inks.danger else inks.ink
+        val alpha = (1 - slash.passed) * if (slash.hits) 1f else 0.55f
+        if (slash.shot) drawLine(inks.ink, slash.from + way.unit() * (14 * dp), slash.to, 1.5f * dp, alpha = (1 - slash.passed) * 0.6f)
+        val middle = slash.to - way.unit() * (27 * dp)
+        val far = 2.2f * (slash.passed * 1.8f).coerceAtMost(1f)
+        val points = List(9) { step -> (angle - 1.1f + far * step / 8).let { middle + Offset(cos(it), sin(it)) * (21 * dp) } }
+        if (far <= 0f) return@with
+        // Paper around it, or red would be lost on red.
+        if (slash.hits) brush(Hand(3), points, 11 * dp, inks.paper, alpha, ends = 0.3f, step = 5 * dp)
+        brush(Hand(3), points, (if (slash.hits) 7 else 3) * dp, color, alpha, ends = 0.1f, step = 5 * dp)
+    }
+
+    private fun rise(rising: Rising) = with(scope) {
+        val style = nameStyle(22, bold = true)
+        val drawn = text.measure(rising.text, style)
+        val at = rising.from + Offset(-drawn.size.width / 2f, -(34 + 24 * rising.passed) * dp)
+        val alpha = 1 - (rising.passed - 0.5f).coerceAtLeast(0f) * 2
+        drawText(drawn, inks.floor, at, alpha, drawStyle = haloStroke(5 * dp))
+        drawText(drawn, if (rising.danger) inks.danger else inks.ink, at, alpha, drawStyle = Fill)
+    }
+
+    private companion object {
+        /** From this much noise on, the ring is red. */
+        const val LOUD = 15
     }
 
     /** The new plan spreads through the paper from the door, over the old one. */
@@ -325,10 +413,10 @@ private class Cast(
         clipPath(wet) { drawLayer(after) }
     }
 
-    private fun lamp(room: Area, at: Offset, bright: Float) = with(scope) {
+    private fun lamp(room: Area, at: Offset, bright: Float, now: Int) = with(scope) {
         if (bright <= 0f) return@with
         val area = layout.screen(room)
-        inside(area) { pool(at, maxOf(area.width, area.height) * 0.82f, inks.lamp, 0.95f * bright) }
+        inside(area) { pool(at, maxOf(area.width, area.height) * 0.82f * stage.lampSize(now), inks.lamp, 0.95f * bright) }
     }
 
     /** A ring with a part for each turn. */
@@ -391,6 +479,18 @@ private fun DrawScope.letter(
     val style = TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold)
     val drawn = text.measure(letter, style)
     drawText(drawn, color, at - Offset(drawn.size.width / 2f, drawn.size.height / 2f), alpha, drawStyle = halo ?: Fill)
+}
+
+/** A blot with splashes around it. [wet] is how far it has soaked in. */
+private fun DrawScope.stain(stain: Stain, at: Offset, square: Float, wet: Float, inks: Inks) {
+    val hand = Hand(stain.seed * 7 + 1)
+    val radius = stain.size * square * wet
+    blot(hand, ring(at, radius, 12), inks.danger, 0.5f, 2 * density)
+    repeat(6) {
+        val angle = hand.share() * 6.3f
+        val out = radius * (1.1f + hand.share() * 0.9f)
+        drawCircle(inks.danger, (1 + hand.share() * 2) * wet * density, at + Offset(cos(angle), sin(angle)) * out, 0.6f)
+    }
 }
 
 /** A line of the grid that walls can be on. */

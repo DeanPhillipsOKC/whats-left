@@ -44,6 +44,12 @@ internal object Ms {
     /** Noise passes a mark, and what that does. */
     const val CROSS = 260
     const val RING = 520
+    const val SLASH = 280
+    const val RECOVER = 400
+    const val FLASH = 320
+    const val FLOAT = 650
+    const val DREAD = 250
+    const val DIM = 400
 
     /** At the end of a walk, everybody turns to where they look while they stand. */
     const val TURN = 90
@@ -112,6 +118,9 @@ data class Motion(
     /** How many strokes are drawn, with the one being drawn as a part. */
     fun drawn(now: Int): Float = strokes.sumOf { share(now, it.start, it.end - it.start).toDouble() }.toFloat()
 
+    /** How red the edge of the screen is after a hit. */
+    fun flash(now: Int): Float = beats.filter { it.event is GameEvent.SurvivorHurt && it.at <= now }.maxOfOrNull { 1 - share(now, it.at, Ms.FLASH) } ?: 0f
+
     fun damageTaken(now: Int): Int = beats.filter { it.at <= now }.sumOf { (it.event as? GameEvent.SurvivorHurt)?.damage ?: 0 }
 }
 
@@ -122,14 +131,30 @@ internal fun share(now: Int, start: Int, length: Int) = if (length <= 0) (if (no
 data class Traces(
     /** The door the survivor last came through. They stand with their back to it. */
     val cameBy: WallSpot? = null,
+    /** Everything spilled in this building, oldest first. */
+    val stains: List<Stain> = emptyList(),
 )
 
+/** Where [enemy] stood on [plan], or the survivor when that is null. [size] is in squares. Each looks different by [seed]. */
+class Stain(val plan: PlanView, val enemy: EnemyId?, val size: Float, val seed: Int)
+
+/** What leaves a stain. They are in the same order as [Traces.stains]. */
+internal fun GameEvent.stains() = this is GameEvent.EnemyHurt || this is GameEvent.EnemyDied || this is GameEvent.SurvivorHurt
+
 /** What an action leaves on the floor plan. Nothing of the last building comes along to the next. */
-internal fun Traces.after(before: GameState, step: Step): Traces {
+internal fun Traces.after(before: GameState, step: Step, from: PlanView, to: PlanView): Traces {
     val raid = step.state.raid
     if (raid.building.id != before.raid.building.id) return Traces(raid.building.passages.first { it.id == raid.building.frontDoor }.spot)
-    val moved = step.events.filterIsInstance<GameEvent.SurvivorMoved>().lastOrNull() ?: return this
-    return copy(cameBy = raid.building.passages.first { it.id == moved.through }.spot)
+    val new = step.events.filter { it.stains() }.mapIndexed { index, event ->
+        val seed = stains.size + index
+        when (event) {
+            is GameEvent.EnemyHurt -> Stain(from, event.enemy, 0.12f, seed)
+            is GameEvent.EnemyDied -> Stain(from, event.enemy, 0.3f, seed)
+            else -> Stain(to, null, 0.13f, seed)
+        }
+    }
+    val moved = step.events.filterIsInstance<GameEvent.SurvivorMoved>().lastOrNull()
+    return Traces(if (moved == null) cameBy else raid.building.passages.first { it.id == moved.through }.spot, stains + new)
 }
 
 /** Null when there is nothing to see. [noise] is what the action itself makes. */

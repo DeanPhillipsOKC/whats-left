@@ -2,16 +2,20 @@ package dev.whatsleft.app.raid
 
 import androidx.compose.ui.geometry.Offset
 import dev.whatsleft.model.Area
+import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.WallSpot
 import kotlin.math.PI
 import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Later than any motion, which leaves everything as it is while nothing moves. */
 internal const val AT_REST = Int.MAX_VALUE
 
-/** How somebody stands at one moment. [angle] is where they face, in radians, with 0 to the right. */
-internal data class Pose(val at: Offset, val radius: Float, val angle: Float, val alpha: Float)
+/** How somebody stands at one moment. [angle] is where they face, in radians, with 0 to the right. [reach] is how far they stretch out their arms. */
+internal data class Pose(val at: Offset, val radius: Float, val angle: Float, val alpha: Float, val reach: Float = 0f)
 
 internal data class DeadPose(val enemy: PlanEnemy, val pose: Pose)
 
@@ -75,9 +79,113 @@ internal class Stage(
         }
     }
 
-    fun survivor(now: Int): Pose = survivorTrack.at(now)
+    fun survivor(now: Int): Pose {
+        val pose = survivorTrack.at(now)
+        if (motion == null || now == AT_REST) return pose
+        var (at, reach) = pose.at to 0f
+        for (beat in motion.beats) {
+            val attack = beat.attack()
+            val out = lunge(now, beat.at)
+            if (attack != null && out > 0f) {
+                val target = deadAt(attack.target, now) ?: continue
+                // A gun kicks back.
+                at += if (attack.shot) (pose.at - target.at).unit() * (4 * dp * out) else (target.at - pose.at) * (0.28f * out)
+                if (!attack.shot) reach += 6 * out
+            }
+            if (beat.turn == null && (beat.event is GameEvent.DoorChanged || beat.event is GameEvent.WindowBroken) && motion.action !is GameAction.UnlockDoor) {
+                at += Offset(cos(pose.angle), sin(pose.angle)) * (swing(now - beat.at) * dp)
+            }
+        }
+        return pose.copy(at = at, reach = reach)
+    }
 
-    fun dead(now: Int): List<DeadPose> = dead.mapNotNull { it.at(now) }
+    fun dead(now: Int): List<DeadPose> = dead.mapNotNull { track -> track.at(now)?.let { if (motion == null || now == AT_REST) it else it.copy(pose = pushed(it, now)) } }
+
+    /** Knocked back, swaying out of the way, or on its way to hit. */
+    private fun pushed(dead: DeadPose, now: Int): Pose {
+        val pose = dead.pose
+        val survivor = survivorTrack.at(now)
+        val away = pose.at - survivor.at
+        var (by, reach) = Offset.Zero to 0f
+        for (beat in motion!!.beats) {
+            val attack = beat.attack()
+            val passed = share(now, beat.at, Ms.HIT)
+            val event = beat.event
+            when {
+                attack != null && attack.target == dead.enemy.id && now >= beat.at -> by += when {
+                    attack.shove && attack.success -> away.unit() * (PUSH * dp * ease(passed) * (1 - ease(share(now, beat.at + Ms.HIT, Ms.RECOVER))))
+                    attack.success -> away.unit() * (KNOCK * dp * sin(passed * PI.toFloat()))
+                    attack.shove -> Offset.Zero
+                    else -> away.unit().sideways() * (KNOCK * dp * sin(passed * PI.toFloat()))
+                }
+                event is GameEvent.SurvivorHurt && event.by == dead.enemy.id -> lunge(now, beat.at).let {
+                    by += away * (-0.5f * it)
+                    reach += 5 * it
+                }
+                event is GameEvent.EnemyWoke && event.enemy == dead.enemy.id && now in beat.at until beat.at + Ms.CROSS ->
+                    by += Offset(sin(share(now, beat.at, Ms.CROSS) * 30) * 2.5f * dp, 0f)
+            }
+        }
+        if (by == Offset.Zero) return pose
+        val room = after.screen(dead.enemy.room).deflate(pose.radius)
+        return pose.copy(at = (pose.at + by).let { if (room.contains(pose.at)) it.within(room) else it }, reach = reach)
+    }
+
+    private fun deadAt(id: EnemyId, now: Int) = dead.firstOrNull { it.enemy.id == id }?.track?.at(now)
+
+    /** The slashes of the survivor's attacks, with how much of each has passed. */
+    fun slashes(now: Int): List<Slash> = motion?.beats.orEmpty().mapNotNull { beat ->
+        val attack = beat.attack() ?: return@mapNotNull null
+        val passed = share(now, beat.at, Ms.SLASH)
+        if (now < beat.at || passed >= 1f || attack.shove) return@mapNotNull null
+        val target = deadAt(attack.target, beat.at) ?: return@mapNotNull null
+        val survivor = survivorTrack.at(beat.at)
+        Slash(survivor.at, target.at, attack.success, attack.shot, passed)
+    }
+
+    /** What floats up from the survivor. Two hits in a row float side by side. */
+    fun rising(now: Int): List<Rising> = motion?.beats.orEmpty().filter { it.event is GameEvent.SurvivorHurt || it.event is GameEvent.SurvivorRestored }
+        .mapIndexedNotNull { index, beat ->
+            val passed = share(now, beat.at, Ms.FLOAT)
+            if (now < beat.at || passed >= 1f) return@mapIndexedNotNull null
+            val event = beat.event
+            val hurt = event is GameEvent.SurvivorHurt
+            val amount = if (event is GameEvent.SurvivorHurt) event.damage else (event as GameEvent.SurvivorRestored).run { health + stamina }
+            Rising("${if (hurt) "−" else "+"}$amount", hurt, survivorTrack.at(beat.at).at + Offset(index * 16 * dp, 0f), passed)
+        }
+
+    /** How far the whole map is shaken. */
+    fun shake(now: Int): Offset {
+        val beat = motion?.beats?.lastOrNull { it.at <= now && it.shakes() } ?: return Offset.Zero
+        val passed = share(now, beat.at, Ms.HIT)
+        return Offset(sin(passed * 32) * 5, cos(passed * 25) * 3) * (dp * (1 - passed))
+    }
+
+    private fun Beat.shakes() = event is GameEvent.SurvivorHurt || (event is GameEvent.DoorChanged && motion?.action is GameAction.ForceDoor && turn == null)
+
+    fun ripples(now: Int): List<Pair<Ripple, Offset>> = motion?.ripples.orEmpty().filter { now >= it.at && now < it.at + Ms.RING }
+        .map { it to (it.room?.let { room -> after.screen(room).center } ?: survivorTrack.at(it.at).at) }
+
+    /** How far each stain has soaked in. The oldest come first, as in [Traces]. */
+    fun stained(count: Int, now: Int): List<Float> {
+        val new = motion?.beats.orEmpty().filter { it.event.stains() }
+        return List(count) { index -> new.getOrNull(index - (count - new.size))?.let { if (it.event is GameEvent.EnemyDied) ease(share(now, it.at, Ms.DIE)) else if (now >= it.at) 1f else 0f } ?: 1f }
+    }
+
+    /** How wide the lamp shines. */
+    fun lampSize(now: Int): Float {
+        fun size(plan: PlanLayout) = if (plan.weak) WEAK else 1f
+        val hurt = motion?.beats?.lastOrNull { it.event is GameEvent.SurvivorHurt || it.event is GameEvent.SurvivorRestored } ?: return size(after)
+        return mix(size(before), size(after), share(now, hurt.at, Ms.DIM))
+    }
+
+    /** How strongly the edge of the map shows what was before, and what is now. */
+    fun dread(now: Int): List<Pair<Dread, Float>> {
+        if (before.dread == after.dread) return listOf(after.dread to 1f)
+        val crossed = motion?.beats?.lastOrNull { it.event is GameEvent.NoiseThresholdCrossed }?.at ?: motion?.busy ?: 0
+        val new = share(now, crossed, Ms.DREAD)
+        return listOf(before.dread to 1 - new, after.dread to new)
+    }
 
     /** How far the new plan has soaked in from [Motion.opened], from 0 to 1. Without a new room it is there at once. */
     fun soaked(now: Int): Float = when {
@@ -172,6 +280,24 @@ internal class Stage(
         const val SHIFT = 200
         const val PRINT_GAP = 11
 
+        /** In dp. */
+        const val PUSH = 24
+        const val KNOCK = 9
+
+        /** How far a weak survivor's lamp shines, against a strong one's. */
+        const val WEAK = 0.62f
+
+        /** Out until the blow lands, and back after it. */
+        fun lunge(now: Int, blow: Int) = if (now < blow) share(now, blow - Ms.LUNGE, Ms.LUNGE) else 1 - share(now, blow, Ms.HIT)
+
+        /** A step back from the door, and then into it. In dp, with 0 as the moment it gives way. */
+        fun swing(now: Int): Float = when {
+            now < -Ms.SWING -> 0f
+            now < -70 -> -10 * share(now, -Ms.SWING, Ms.SWING - 70)
+            now < 0 -> mix(-10f, 14f, share(now, -70, 70))
+            else -> 14 * (1 - share(now, 0, Ms.HIT))
+        }
+
         fun mix(from: Float, to: Float, share: Float) = from + (to - from) * share
 
         /** The short way round. */
@@ -181,6 +307,24 @@ internal class Stage(
             if (by < -PI) by += (2 * PI).toFloat()
             return from + by * share
         }
+    }
+}
+
+/** One swing from the survivor to one of the dead. */
+internal data class Slash(val from: Offset, val to: Offset, val hits: Boolean, val shot: Boolean, val passed: Float)
+
+/** A number that rises and fades. */
+internal data class Rising(val text: String, val danger: Boolean, val from: Offset, val passed: Float)
+
+private class Attack(val target: EnemyId, val success: Boolean, val shove: Boolean, val shot: Boolean)
+
+private fun Beat.attack(): Attack? {
+    val rolled = event as? GameEvent.OddsRolled ?: return null
+    return when (val action = rolled.action) {
+        is GameAction.Strike -> Attack(action.enemy, rolled.success, shove = false, shot = false)
+        is GameAction.Shoot -> Attack(action.enemy, rolled.success, shove = false, shot = true)
+        is GameAction.Shove -> Attack(action.enemy, rolled.success, shove = true, shot = false)
+        else -> null
     }
 }
 

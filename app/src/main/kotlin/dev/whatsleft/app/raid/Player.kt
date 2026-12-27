@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import dev.whatsleft.model.GameAction
 import kotlin.coroutines.coroutineContext
 
@@ -36,16 +37,19 @@ internal class Show(val before: RaidGame, val motion: Motion?) {
         now = AT_REST
     }
 
-    suspend fun play() {
+    /** Calls [notice] for each beat when it is reached. Beats that are skipped are never noticed. */
+    suspend fun play(notice: (Beat) -> Unit) {
         if (motion == null) return
         val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
         if (scale <= 0f) return finish()
         val start = withFrameMillis { it }
+        val coming = ArrayDeque(motion.beats)
         while (now != AT_REST) {
             withFrameMillis { time ->
                 // It may have been finished since the last frame.
                 if (now != AT_REST) {
                     val passed = ((time - start) / scale).toInt()
+                    while (coming.isNotEmpty() && coming.first().at <= passed) notice(coming.removeFirst())
                     if (passed >= motion.busy) busy = false
                     now = if (passed >= motion.busy + LONGEST_TAIL) AT_REST else passed
                 }
@@ -67,7 +71,9 @@ internal fun play(game: RaidGame): Show {
         val moves = last[0] !== game && ValueAnimator.areAnimatorsEnabled()
         Show(last[0], if (moves) game.motion else null).also { last[0] = game }
     }
-    LaunchedEffect(show) { show.play() }
+    val context = LocalContext.current
+    val buzzer = remember { Buzzer(context) }
+    LaunchedEffect(show) { show.play(buzzer::notice) }
     return show
 }
 
