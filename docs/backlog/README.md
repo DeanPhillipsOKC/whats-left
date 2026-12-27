@@ -16,8 +16,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-33](items/W-33.md) Pictures of every screen in the repo | build | Todo | 2 | 4 |
-| 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Todo, waits for W-33 | 3 | 4 |
+| 1 | [W-33](items/W-33.md) Pictures of every screen in the repo | build | Done | 2 | 4 |
+| 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Todo | 3 | 4 |
 | 3 | [W-28](items/W-28.md) Second playtest | playtest | Todo, waits for W-29 | 1 | 5 |
 | 4 | [W-13](items/W-13.md) Structured output and short replies | poc | Todo | 2 | 3 |
 | 5 | [W-30](items/W-30.md) Understand a typed action | poc | Todo | 2 | 4 |
@@ -33,4 +33,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-19 done, 0 dropped.
+20 done, 0 dropped.

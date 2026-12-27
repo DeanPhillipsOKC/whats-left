@@ -5,6 +5,7 @@ A turn-based zombie survival prototype for one phone, a Pixel 10 Pro XL. Native 
 - Design and architecture: `docs/architecture.md`. Read the sections your item touches before you plan it.
 - Work items and phases: `docs/backlog/`, through the `backlog` skill
 - Decisions: `docs/adr/`
+- What every screen looks like: `docs/screens/`
 - Shortcuts to revisit if it ever goes public: `docs/before-release.md`
 - Measured phone results: `docs/m0-results.md` (created by W-02)
 
@@ -57,6 +58,7 @@ Record these in an ADR or the item's outcome, and carry on:
 | Core tests only | `./gradlew coreTest` |
 | Simulator | `./gradlew :tools:simulator:run` |
 | Simulator, other runs per bot and first seed | `./gradlew :tools:simulator:run --args="500 1"` |
+| Redraw `docs/screens`, then look at what changed | `./gradlew :app:testDebugUnitTest --tests "*ScreensTest" -PdrawScreens` |
 | Check the backlog | `python3 .claude/skills/backlog/scripts/backlog.py check` |
 | Install on the phone | `./gradlew :app:installDebug` |
 

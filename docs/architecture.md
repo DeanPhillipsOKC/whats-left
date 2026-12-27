@@ -240,6 +240,7 @@ flowchart TD
 | AI | `com.google.mlkit:genai-prompt:1.0.0` | Runs on the phone, with no model file to ship |
 | AI build tools | `com.google.mlkit:genai-schema-compiler:1.0.0` and KSP 2.3.16 | Structured output needs them to turn Kotlin types into a reply format |
 | Android version | Minimum API 36 | One target phone; lower it only for a store release |
+| Screen pictures | Robolectric 4.18, in tests only | Draws the real screens without a phone, so agents can see them |
 | Wiring | Constructors, by hand, in `:app` | Nothing hidden for an agent to trace |
 
 The prototype uses no game engine, because a turn-based map does not need physics, particles or animation. Keep movement and combat in their own packages inside `:core:engine`. They are the only rules a real-time version would replace.
@@ -264,6 +265,7 @@ docs/architecture.md    this doc, exported
 docs/backlog/           the roadmap, one file per work item, ideas, and a generated board
 .claude/skills/backlog/ how to work the backlog, and its script
 docs/adr/               one page per decision
+docs/screens/           a picture of every screen, checked by the build
 docs/m0-results.md      what the phone can really do
 docs/before-release.md  shortcuts to revisit before a public release
 core/                   model, engine, worldgen, director, content
