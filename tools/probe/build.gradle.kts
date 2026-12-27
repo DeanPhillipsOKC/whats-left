@@ -12,6 +12,8 @@ android {
 dependencies {
     implementation(libs.genai.prompt)
     ksp(libs.genai.schema.compiler)
+    implementation(libs.anthropic)
+    implementation(libs.serialization.json)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)

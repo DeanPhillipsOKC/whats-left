@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Lets the report say whether the phone was really offline during a run. -->
+    <!-- Claude Haiku is called straight from the phone. See docs/adr/0025-haiku-for-the-proofs.md. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Lets the report say which network a run used. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application

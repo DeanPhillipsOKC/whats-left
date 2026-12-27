@@ -3,7 +3,7 @@ package dev.whatsleft.probe
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-/** The three tests. Each result goes to [log] at once, so stopping or crashing loses nothing. */
+/** The three tests of the model on the phone. Each result goes to [log] at once, so stopping or crashing loses nothing. */
 class Probe(
     private val model: PhoneModel,
     private val nowMs: () -> Long,
@@ -198,6 +198,9 @@ private fun median(values: List<Double?>, format: (Double) -> String): String {
 
 private fun ModelError.describe(): String =
     code + (retryAfterMs?.let { ", wait given: ${seconds(it)}" } ?: "") + (message?.let { " ($it)" } ?: "")
+
+/** To a hundredth, because replies are short. */
+internal fun exactSeconds(ms: Long): String = String.format(Locale.ROOT, "%.2f s", ms / 1000.0)
 
 private fun seconds(ms: Long): String = "${oneDecimal(ms / 1000.0)} s"
 

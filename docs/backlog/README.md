@@ -26,7 +26,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Done | 3 | 4 |
 | 3 | [W-34](items/W-34.md) Five new building types | build | Done | 4 | 4 |
 | 4 | [W-28](items/W-28.md) Second playtest | playtest | Needs Dean | 1 | 5 |
-| 5 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Todo | 3 | 3 |
+| 5 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Doing | 3 | 3 |
 | 6 | [W-30](items/W-30.md) Understand a typed action | poc | Todo | 2 | 4 |
 | 7 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Todo | 2 | 5 |
 | 8 | [W-21](items/W-21.md) Can AI invent a building worth raiding | poc | Todo | 3 | 4 |

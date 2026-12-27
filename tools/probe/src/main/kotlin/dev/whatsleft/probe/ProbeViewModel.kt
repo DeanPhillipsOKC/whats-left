@@ -2,6 +2,7 @@ package dev.whatsleft.probe
 
 import android.app.Application
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
@@ -21,12 +22,22 @@ import java.time.temporal.ChronoUnit
 
 class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val model = NanoModel()
-    private val report = Report(File(app.filesDir, "report.txt"))
+    private val keyBox = KeyBox(File(app.filesDir, "key"))
+    private var key: String? = keyBox.read()
+    private val report = Report(File(app.filesDir, "report.txt"), secret = { key })
+    private val budget = Budget(File(app.filesDir, "spent"))
     private val probe = Probe(model, SystemClock::elapsedRealtime, ::add, ::awaitOnScreen)
     private val onScreen = MutableStateFlow(false)
     private var job: Job? = null
 
     var text by mutableStateOf(report.text)
+        private set
+
+    var hasKey by mutableStateOf(key != null)
+        private set
+
+    /** The total for all proofs together, as words. */
+    var spent by mutableStateOf(dollars(budget.spent))
         private set
 
     /** The name of the test in progress, or null. */
@@ -39,6 +50,45 @@ class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setOnScreen(value: Boolean) {
         onScreen.value = value
+    }
+
+    fun saveKey(typed: String) {
+        val clean = typed.trim()
+        if (clean.isEmpty()) return
+        keyBox.write(clean)
+        key = clean
+        hasKey = true
+    }
+
+    fun forgetKey() {
+        keyBox.forget()
+        key = null
+        hasKey = false
+    }
+
+    /** Every proof of concept, in order. What runs by itself comes first. */
+    fun runEverything() = runProofs("Run everything") { proofs(it) }
+
+    fun haikuCheck() = runProofs("Haiku speed and format") { listOf(HaikuCheck(it)) }
+
+    private fun runProofs(name: String, choose: (Bench) -> List<Proof>) {
+        val key = key ?: return
+        run(name) {
+            HaikuModel(key).use { haiku ->
+                val bench = Bench(
+                    PaidModel(haiku, budget), SystemClock::elapsedRealtime, ::add, { onScreen.first { it } }, ::network,
+                )
+                try {
+                    for (proof in choose(bench)) {
+                        add("-- ${proof.name}, ${proof.calls} calls --")
+                        if (!proof.run()) break
+                    }
+                } finally {
+                    spent = dollars(budget.spent)
+                    add("Spent so far, all proofs together: $spent of ${dollars(Budget.LIMIT)}")
+                }
+            }
+        }
     }
 
     fun describe() = run("Model check") { probe.describe() }
@@ -97,10 +147,25 @@ class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun phone(): String {
         val airplane = Settings.Global.getInt(app.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
-        val connected = app.getSystemService(ConnectivityManager::class.java).activeNetwork != null
         // The model comes from this system app, so its version matters as much as Android's.
         val aiCore = runCatching { app.packageManager.getPackageInfo("com.google.android.aicore", 0).versionName }
         return "${Build.MODEL}, Android ${Build.VERSION.RELEASE} (${Build.ID}), AICore ${aiCore.getOrNull() ?: "not found"}\n" +
-            "Airplane mode: ${if (airplane) "on" else "off"}, network: ${if (connected) "connected" else "none"}"
+            "Airplane mode: ${if (airplane) "on" else "off"}, network: ${network()}"
+    }
+
+    private fun network(): String {
+        val networks = app.getSystemService(ConnectivityManager::class.java)
+        val now = networks.getNetworkCapabilities(networks.activeNetwork) ?: return "none"
+        val kind = when {
+            now.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            now.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile data"
+            else -> "another kind"
+        }
+        return if (now.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) "$kind with a VPN" else kind
+    }
+
+    companion object {
+        /** Add the next proof here. */
+        fun proofs(bench: Bench): List<Proof> = listOf(HaikuCheck(bench))
     }
 }

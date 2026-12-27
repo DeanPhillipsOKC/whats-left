@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -78,17 +82,25 @@ private fun ProbeScreen(probe: ProbeViewModel, copy: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (running == null) {
-            Choice("1. Check the model") { probe.describe() }
-            Choice("2. Speed test, ${Probe.SPEED_ROUNDS * PromptSize.entries.size} requests") { probe.speedRun() }
-            Choice("3. Quota test, runs until the phone says no") { probe.quotaRun() }
-            Choice("Download the model, only if it is missing") { probe.download() }
+            KeyField(probe)
+            Words("Spent: ${probe.spent} of ${dollars(Budget.LIMIT)}")
+            if (probe.hasKey) {
+                val calls = HaikuCheck.SHORT + HaikuCheck.LONG
+                Choice("Run everything, $calls calls, about 1 cent") { probe.runEverything() }
+                Choice("Only Haiku speed, for the other network, $calls calls") { probe.haikuCheck() }
+            }
             if (probe.text.isNotEmpty()) {
-                Choice("Copy results") { copy(probe.text) }
+                Choice("Copy all results") { copy(probe.text) }
                 Choice(if (confirmClear) "Tap again to erase the results" else "Clear results") {
                     if (confirmClear) probe.clear()
                     confirmClear = !confirmClear
                 }
             }
+            Words("Not needed any more: the model on the phone itself")
+            Choice("1. Check the model") { probe.describe() }
+            Choice("2. Speed test, ${Probe.SPEED_ROUNDS * PromptSize.entries.size} requests") { probe.speedRun() }
+            Choice("3. Quota test, runs until the phone says no") { probe.quotaRun() }
+            Choice("Download the model, only if it is missing") { probe.download() }
         } else {
             Words("$running is running. Keep this app open. If you leave, it pauses until you come back.")
             probe.progress?.let { Words(it) }
@@ -97,6 +109,25 @@ private fun ProbeScreen(probe: ProbeViewModel, copy: (String) -> Unit) {
         }
         Words(probe.text.ifEmpty { "No results yet." }, small = true)
     }
+}
+
+/** The key goes from here into the encrypted file, and is never shown again. */
+@Composable
+private fun KeyField(probe: ProbeViewModel) {
+    if (probe.hasKey) {
+        Choice("The API key is saved on this phone. Tap to forget it") { probe.forgetKey() }
+        return
+    }
+    // Not saved with the screen, so the key is never written down unencrypted.
+    val typed = remember { TextFieldState() }
+    Words("Anthropic API key")
+    BasicSecureTextField(
+        state = typed,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).border(1.dp, colorResource(R.color.ink)).padding(12.dp)
+            .semantics { contentDescription = "Anthropic API key" },
+        textStyle = TextStyle(color = colorResource(R.color.ink), fontSize = 16.sp),
+    )
+    Choice("Save the key") { probe.saveKey(typed.text.toString()) }
 }
 
 /** The phone blocks the model for apps that are not on screen. */

@@ -243,6 +243,7 @@ flowchart TD
 | Data files | kotlinx.serialization JSON | Agents can edit and validate presets as text |
 | AI | `com.google.mlkit:genai-prompt:1.0.0` | Runs on the phone, with no model file to ship |
 | AI build tools | `com.google.mlkit:genai-schema-compiler:1.0.0` and KSP 2.3.16 | Structured output needs them to turn Kotlin types into a reply format |
+| AI in the probe | `com.anthropic:anthropic-java:3.24.0`, in `:tools:probe` only | The proofs of concept call Claude Haiku (ADR 0028) |
 | Android version | Minimum API 36 | One target phone; lower it only for a store release |
 | Letters | Newsreader, under the SIL Open Font License, in the app | The font of the Wash study, and it works offline |
 | Screen pictures | Robolectric 4.18, in tests only | Draws the real screens without a phone, so agents can see them |
