@@ -235,6 +235,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         is GameAction.Craft -> action.door
         is GameAction.TakeDownBoards -> action.door
         is GameAction.SlipPast -> action.through
+        is GameAction.SprintPast -> action.through
         is GameAction.Leave -> atOnce.filterIsInstance<GameEvent.SurvivorLeft>().firstOrNull()?.through
         else -> null
     }

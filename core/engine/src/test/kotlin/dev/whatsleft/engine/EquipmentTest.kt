@@ -31,8 +31,28 @@ class EquipmentTest : RaidTest() {
         fun strikeWith(item: ItemTypeId?) = start(pack = packOf(listOf(knife, axe, gun)), inHand = item, enemies = fight).shown(strike)
         assertEquals(listOf<Any?>(65, Span(1, 2), 10), strikeWith(null))
         assertEquals(listOf<Any?>(85, Span(1, 2), 4), strikeWith(knife))
-        assertEquals(listOf<Any?>(65, Span(2, 4), 14), strikeWith(axe))
+        assertEquals(listOf<Any?>(65, Span(3, 5), 14), strikeWith(axe))
         assertEquals(strikeWith(null), strikeWith(gun))
+    }
+
+    @Test
+    fun `a heavy weapon takes stamina, and one who is too tired uses bare hands`() {
+        val need = content.items.getValue(axe).attack!!.stamina
+        assertTrue(need > 0)
+        fun with(stamina: Int, item: ItemTypeId = axe) = start(stamina = stamina, pack = packOf(listOf(item)), inHand = item, enemies = fight)
+        assertEquals(need, engine.staminaCost(with(need), strike))
+        for (seed in 1L..20L) {
+            val step = with(need).after(strike, seed)
+            assertEquals(0, step.state.survivor.stamina)
+            // The strike that empties it is still one with the axe.
+            assertEquals(65, step.all<GameEvent.OddsRolled>().single().chance)
+        }
+        val tired = with(need - 1)
+        assertTrue(engine.isTooTired(tired) && !engine.isTooTired(with(need)))
+        assertEquals(start(enemies = fight).shown(strike), tired.shown(strike))
+        assertEquals(need - 1, tired.after(strike).state.survivor.stamina)
+        // A light one always works.
+        assertEquals(with(10, knife).shown(strike), with(0, knife).shown(strike))
     }
 
     @Test

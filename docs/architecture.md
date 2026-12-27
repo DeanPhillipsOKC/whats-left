@@ -104,7 +104,7 @@ Until there is a city, a run is one building after another until the survivor di
 
 ### The survivor
 
-- **Body:** 10 health and 10 stamina. Shoving, sprinting and forcing doors cost 2 stamina. A night at home restores stamina.
+- **Body:** 10 health and 10 stamina. Shoving and forcing doors cost 2 stamina, sprinting past the dead costs 5, and each strike with a heavy weapon costs 1 or 2. A night at home restores stamina.
 - **Supplies:** 1 food and 1 water each dawn. Missing either cuts maximum stamina by 2 until fixed.
 - **Pack:** 12 slots. Heavy items take 2. What does not fit lies on the floor of the room. Anything can be dropped or picked up, except while an enemy is in the way.
 - **Using items:** during a raid, first aid restores health, and food and drink restore stamina. Each takes turns, and none can be used while an enemy is in the way.

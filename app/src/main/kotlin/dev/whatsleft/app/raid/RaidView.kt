@@ -59,6 +59,8 @@ data class RaidView(
     val subjects: List<Subject>,
     /** What every way out takes, when that is the same for all of them during a fight. Only the chance is left to say for each. */
     val slip: Choice?,
+    /** The same for sprinting past, or null for one who is too tired. */
+    val sprint: Choice?,
     /** Which of the dead awake here a walk outruns, or null when none are. */
     val outrun: String?,
     /** The doors and windows of this room. During a fight, only the open ones. */
@@ -246,6 +248,7 @@ private class RaidViewBuilder(
         outrun = if (raid.status == RaidStatus.ACTIVE) outrun() else null,
         ways = if (raid.status == RaidStatus.ACTIVE) ways() else emptyList(),
         slip = if (raid.status == RaidStatus.ACTIVE && fighting) slip() else null,
+        sprint = choices.firstOrNull { it.action is GameAction.SprintPast },
         packItems = pack.map { stack ->
             Subject(
                 label = null,
@@ -419,7 +422,7 @@ private class RaidViewBuilder(
     private fun ways(): List<Subject> = waysHere.map(::wayOut).filter { !fighting || it.choices.isNotEmpty() }
 
     private fun slip(): Choice? {
-        val all = ways().flatMap { it.choices }
+        val all = ways().flatMap { it.choices }.filter { it.action !is GameAction.SprintPast }
         return all.firstOrNull()?.takeIf { first -> all.all { it.name == first.name && it.turns == first.turns && it.noise == first.noise && it.stamina == first.stamina } }
     }
 
@@ -508,7 +511,7 @@ private class RaidViewBuilder(
         val use = item.use
         val wear = item.wear
         val attack = if (item.attack == null) null else engine.attackWith(state, item.id)
-        val hits = attack?.let { "${it.chance}% for ${it.damage}, +${it.noise} noise" }
+        val hits = attack?.let { "${it.chance}% for ${it.damage}, +${it.noise} noise${if (it.stamina > 0) ", −${it.stamina} stamina" else ""}" }
         return when {
             use != null -> givesBack(use.health, use.stamina)
             wear != null -> raises(wear)
@@ -526,7 +529,7 @@ private class RaidViewBuilder(
         val cost = engine.cost(state, action)
         return Choice(
             action, titleOf(action), engine.chance(state, action), engine.damage(state, action),
-            cost.turns, cost.noise, engine.staminaCost(action), effectOf(action),
+            cost.turns, cost.noise, engine.staminaCost(state, action), effectOf(action),
         )
     }
 
@@ -541,7 +544,8 @@ private class RaidViewBuilder(
                 it.offGuard -> "+${rules.combat.ambush.moreDamage} off guard"
                 else -> null
             }
-        }
+        }.let { more -> listOfNotNull(more, if (engine.isTooTired(state)) "bare hands, too tired" else null).joinToString(" · ").ifEmpty { null } }
+        is GameAction.SprintPast -> "always works"
         // Not for an unseen room, because it gives away that somebody is there.
         is GameAction.Move -> {
             val way = raid.building.passages.first { it.id == action.through }
@@ -598,6 +602,7 @@ private val GameAction.title: String
         is GameAction.Shove -> "Shove"
         is GameAction.Shoot -> "Shoot"
         is GameAction.SlipPast -> "Slip past"
+        is GameAction.SprintPast -> "Sprint past"
         is GameAction.UseItem -> "Use"
         is GameAction.HoldItem -> "Hold"
         is GameAction.WearItem -> "Wear"
@@ -632,6 +637,7 @@ private fun GameAction.way(): PassageId? = when (this) {
     is GameAction.BreakWindow -> window
     is GameAction.Leave -> through
     is GameAction.SlipPast -> through
+    is GameAction.SprintPast -> through
     is GameAction.Craft -> door
     is GameAction.TakeDownBoards -> door
     else -> null

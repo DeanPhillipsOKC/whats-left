@@ -14,6 +14,7 @@ import dev.whatsleft.engine.combat.of
 import dev.whatsleft.engine.combat.shoot
 import dev.whatsleft.engine.combat.shove
 import dev.whatsleft.engine.combat.slipPast
+import dev.whatsleft.engine.combat.sprintPast
 import dev.whatsleft.engine.combat.sneakUp
 import dev.whatsleft.engine.combat.strike
 import dev.whatsleft.engine.combat.surpriseChance
@@ -80,6 +81,9 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** The most health and stamina the survivor can have, and their pack slots. */
     fun limits(state: GameState): Limits = content.limitsOf(state.survivor)
 
+    /** The weapon in hand takes more stamina than there is left, so a strike is one with bare hands. */
+    fun isTooTired(state: GameState): Boolean = state.survivor.inHand?.let { content.isTooHeavy(it, state.survivor) } ?: false
+
     /** The survivor's stats with everything worn and learned. */
     fun stats(state: GameState): Stats = content.statsOf(state.survivor)
 
@@ -111,6 +115,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             is GameAction.Shoot ->
                 return content.attackWith(survivor.inHand, survivor).let { ActionCost(it.turns, it.noise) }
             is GameAction.SlipPast -> costs.slipPast
+            is GameAction.SprintPast -> costs.sprintPast
             is GameAction.UseItem ->
                 checkNotNull(content.items.getValue(action.item).use).let { ActionCost(it.turns, it.noise) }
             is GameAction.HoldItem -> costs.hold
@@ -126,7 +131,9 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     }
 
     /** The stamina an action takes, whether or not it works. */
-    fun staminaCost(action: GameAction): Int = when (action) {
+    fun staminaCost(state: GameState, action: GameAction): Int = when (action) {
+        is GameAction.Strike -> content.strikeOf(state.survivor).stamina
+        is GameAction.SprintPast -> content.rules.staminaCosts.sprintPast
         is GameAction.Shove -> content.rules.staminaCosts.shove
         is GameAction.ForceDoor -> content.rules.staminaCosts.forceDoor
         else -> 0
@@ -183,6 +190,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             is GameAction.Shove -> shove(action, content, random.combat)
             is GameAction.Shoot -> shoot(action, content, random.combat)
             is GameAction.SlipPast -> slipPast(action, content, random.combat)
+            is GameAction.SprintPast -> sprintPast(action, rules)
             is GameAction.UseItem -> useItem(action, content)
             is GameAction.HoldItem -> hold(action.item)
             is GameAction.WearItem -> wear(action.item)

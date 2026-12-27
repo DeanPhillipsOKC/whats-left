@@ -453,10 +453,13 @@ class RaidGameTest {
     }
 
     @Test
-    fun `in a fight each open way out has exactly one button`() = forEveryMoment(runs = 150) { state, view ->
+    fun `in a fight each open way out has a button for slipping past and, with enough stamina, one for sprinting`() = forEveryMoment(runs = 150) { state, view ->
         if (view.fighting) {
             val open = state.raid.building.passages.count { (it.from == state.raid.room || it.to == state.raid.room) && it.isOpen() }
-            assertEquals(List(open) { 1 }, view.ways.map { it.choices.size })
+            assertEquals(List(open) { 1 }, view.ways.map { way -> way.choices.count { it.action is GameAction.SlipPast } })
+            val sprints = if (view.stamina.value >= content.rules.staminaCosts.sprintPast) 1 else 0
+            assertEquals(List(open) { sprints }, view.ways.map { way -> way.choices.count { it.action is GameAction.SprintPast } })
+            assertEquals(sprints == 1, view.sprint != null)
         }
     }
 

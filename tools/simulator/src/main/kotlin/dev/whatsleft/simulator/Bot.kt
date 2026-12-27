@@ -220,8 +220,14 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
     private fun nearest(view: View, rooms: List<RoomId>): RoomId? =
         rooms.filter { it in view.distances }.minWithOrNull(compareBy({ view.distances.getValue(it) }, { it.value }))
 
-    /** Slips past when something is in the way, because then nothing else is allowed. */
+    /** Slips or sprints past when something is in the way, because then nothing else is allowed. */
     private fun go(view: View, through: PassageId, pace: Pace): GameAction =
         listOf(GameAction.Leave(through), GameAction.Move(through, pace)).firstOrNull { it in view.legal }
+            ?: GameAction.SprintPast(through).takeIf { it in view.legal && view.chance(GameAction.SlipPast(through)) < RUNS_BELOW }
             ?: GameAction.SlipPast(through)
+
+    private companion object {
+        /** Any lower chance of slipping past is worth the stamina for a sprint. */
+        const val RUNS_BELOW = 65
+    }
 }

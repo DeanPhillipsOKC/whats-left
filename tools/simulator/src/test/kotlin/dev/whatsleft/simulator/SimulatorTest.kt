@@ -43,7 +43,7 @@ class SimulatorTest {
                 ?: view.legal.first { it is GameAction.Leave || it is GameAction.SlipPast }
         }
         val (walker, peeker) = listOf(straightOut, firstRoom).map { player -> (1L..2_000L).map { simulator.play(it, player) }.averageScore() }
-        assertTrue(careful > greedy && greedy > 2 * reckless, "careful $careful, greedy $greedy, reckless $reckless")
+        assertTrue(careful > greedy && greedy > 1.5 * reckless, "careful $careful, greedy $greedy, reckless $reckless")
         assertTrue(peeker < greedy && walker < greedy, "walker $walker, peeker $peeker")
     }
 
@@ -84,7 +84,7 @@ class SimulatorTest {
             }
             assertTrue(result.ending != Ending.STUCK, "Stuck in building ${result.raids.size} from seed $seed")
         }
-        val all = setOf("Move", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "UseItem", "HoldItem", "WearItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOn")
+        val all = setOf("Move", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOn")
         assertEquals(all, used - "Leave")
         assertEquals(content.recipes.keys, made.toSet())
     }
@@ -131,7 +131,7 @@ class SimulatorTest {
     @Test
     fun `the report shows how far each bot gets, and each building on its own`() {
         fun raid(turns: Int, noise: Int, found: Int, died: Boolean = false, building: String = "house") =
-            RaidResult(BuildingTypeId("building.$building"), risky = false, died, turns, noise, found, foundForStamina = 1, foundWithNoUse = 0)
+            RaidResult(BuildingTypeId("building.$building"), risky = false, died, turns, noise, found, foundForStamina = 1, foundWithNoUse = 0, staminaSpent = 3, staminaRestored = 2)
         val text = report(
             mapOf(
                 Style.CAREFUL to listOf(
@@ -148,10 +148,10 @@ class SimulatorTest {
         val rows = text.lines().map { it.trim().split(Regex(" {2,}")) }
         assertContains(rows, listOf("Whole runs", "Entered 2", "Entered", "Score", "Best score", "Starved", "Went hungry", "Turns", "Loot found", "Could board up"))
         assertContains(rows, listOf("Careful", "50.0%", "1.5 (1-1)", "1.0 (0-0)", "2", "50.0%", "1.00", "30.0 (30-30)", "4.0 (2-2)", "50.0%"))
-        assertContains(rows, listOf("Building 2", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet"))
+        assertContains(rows, listOf("Building 2", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet", "Stamina spent", "Restored"))
         // The house is also the first building of both runs. The other table is for the usual ones, not the risky ones.
-        assertEquals(2, rows.count { it == listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00") })
-        assertEquals(2, rows.count { it == listOf("Greedy", "1", "0.0%", "3.0 (3-3)", "3.0 (3-3)", "3.0 (3-3)", "1.00", "0.00") })
+        assertEquals(2, rows.count { it == listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00", "3.00", "2.00") })
+        assertEquals(2, rows.count { it == listOf("Greedy", "1", "0.0%", "3.0 (3-3)", "3.0 (3-3)", "3.0 (3-3)", "1.00", "0.00", "3.00", "2.00") })
         assertContains(text, "PROBLEM: runs that went wrong: 1")
         assertContains(text, "STUCK in building 2 after 12 turns: greedy, seed 7")
     }

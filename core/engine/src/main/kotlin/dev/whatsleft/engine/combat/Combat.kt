@@ -2,6 +2,7 @@ package dev.whatsleft.engine.combat
 
 import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Rules
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.attackWith
@@ -37,7 +38,10 @@ internal fun combatActions(state: GameState, content: GameContent): List<GameAct
         raid.building.passages
             .filter { (it.from == raid.room || it.to == raid.room) && it.isOpen() }
             .filter { inTheWay.isNotEmpty() || (it.to == null && state.isContested(it.id)) }
-            .forEach { add(GameAction.SlipPast(it.id)) }
+            .forEach {
+                add(GameAction.SlipPast(it.id))
+                if (state.survivor.stamina >= content.rules.staminaCosts.sprintPast) add(GameAction.SprintPast(it.id))
+            }
     }
 }
 
@@ -58,13 +62,15 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
         is GameAction.BreakWindow, is GameAction.Leave, is GameAction.UseItem,
         is GameAction.HoldItem, is GameAction.WearItem, is GameAction.DropItem, is GameAction.TakeItem,
         is GameAction.Craft, is GameAction.TakeDownBoards,
-        is GameAction.GoOn, is GameAction.Learn,
+        is GameAction.GoOn, is GameAction.Learn, is GameAction.SprintPast,
         -> null
     }
 }
 
 internal fun Draft.strike(action: GameAction.Strike, content: GameContent, random: RandomStream) {
+    val cost = content.strikeOf(state.survivor).stamina
     attack(action, action.enemy, content.strikeAt(state.raid.enemy(action.enemy), state.survivor), content, random)
+    changeSurvivor { it.copy(stamina = it.stamina - cost) }
 }
 
 internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random: RandomStream) {
@@ -135,6 +141,12 @@ internal fun Draft.slipPast(action: GameAction.SlipPast, content: GameContent, r
 }
 
 internal fun RandomStream.within(span: Span): Int = span.min + nextInt(span.max - span.min + 1)
+
+/** The swarm at an exit has no time to grab at one who runs. */
+internal fun Draft.sprintPast(action: GameAction.SprintPast, rules: Rules) {
+    changeSurvivor { it.copy(stamina = it.stamina - rules.staminaCosts.sprintPast) }
+    goThrough(raid.passage(action.through), rules)
+}
 
 private fun Draft.roll(action: GameAction, content: GameContent, random: RandomStream): Boolean {
     val chance = checkNotNull(chanceOf(action, state, content))

@@ -39,6 +39,7 @@ private class Checker(private val file: String) {
         range("noise", attack.noise, 0..100)
         range("chance", attack.chance, 1..100)
         span("damage", attack.damage, 1..100)
+        range("stamina", attack.stamina, 0..100)
     }
 
     fun stats(field: String, stats: Stats) = at(field) {
@@ -479,6 +480,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         cost("breakWindow", actions.breakWindow)
         cost("shove", actions.shove)
         cost("slipPast", actions.slipPast)
+        cost("sprintPast", actions.sprintPast)
         cost("leave", actions.leave)
         cost("hold", actions.hold)
         cost("wear", actions.wear)
@@ -503,7 +505,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
     }
     at("staminaCosts") {
         range("shove", rules.staminaCosts.shove, 0..staminaMax)
-        range("sprint", rules.staminaCosts.sprint, 0..staminaMax)
+        range("sprintPast", rules.staminaCosts.sprintPast, 0..staminaMax)
         range("forceDoor", rules.staminaCosts.forceDoor, 0..staminaMax)
     }
     at("supplies") {

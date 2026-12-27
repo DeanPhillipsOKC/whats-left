@@ -75,6 +75,7 @@ class SavedGameTest {
         GameAction.Shove(EnemyId(0)),
         GameAction.Shoot(EnemyId(0)),
         GameAction.SlipPast(PassageId(3)),
+        GameAction.SprintPast(PassageId(3)),
         GameAction.UseItem(bandage),
         GameAction.HoldItem(knife),
         GameAction.WearItem(gloves),

@@ -40,6 +40,9 @@ data class RaidResult(
     val foundForStamina: Int,
     /** Those of [found] that do nothing in a raid yet. */
     val foundWithNoUse: Int,
+    val staminaSpent: Int,
+    /** During the raid and by the meal after it. */
+    val staminaRestored: Int,
 )
 
 data class RunResult(
@@ -68,10 +71,14 @@ class Simulator(private val content: GameContent) {
         var state = start.state
         val raids = mutableListOf<RaidResult>()
         var peakNoise = 0
+        var spent = 0
+        var restored = 0
         val found = mutableListOf<ItemStack>()
         fun finishRaid() {
-            raids += resultOf(state, peakNoise, found)
+            raids += resultOf(state, peakNoise, found, spent, restored)
             peakNoise = 0
+            spent = 0
+            restored = 0
             found.clear()
         }
         val couldMake = mutableSetOf<String>()
@@ -91,6 +98,8 @@ class Simulator(private val content: GameContent) {
             if (ending == null) {
                 val action = player.choose(view)
                 val step = engine.reduce(state, action, random)
+                spent += engine.staminaCost(state, action)
+                restored += step.events.sumOf { (it as? GameEvent.SurvivorRestored)?.stamina ?: 0 }
                 if (step.events.any { it is GameEvent.BuildingEntered }) finishRaid()
                 wentHungry += step.events.count { it is GameEvent.SurvivorWentHungry }
                 state = step.state
@@ -103,7 +112,7 @@ class Simulator(private val content: GameContent) {
         return RunResult(seed, ending, raids, state.run.score, wentHungry, couldMake)
     }
 
-    private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>) = RaidResult(
+    private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int) = RaidResult(
         state.raid.building.type,
         risky = state.raid.risky,
         died = state.raid.status == RaidStatus.DIED,
@@ -112,6 +121,8 @@ class Simulator(private val content: GameContent) {
         countLoot(found),
         foundForStamina = countLoot(found.filter { (content.items.getValue(it.item).use?.stamina ?: 0) > 0 }),
         foundWithNoUse = countLoot(found.filter { !content.worksInARaid(it.item) }),
+        staminaSpent = spent,
+        staminaRestored = restored,
     )
 
     private fun countLoot(items: List<ItemStack>): Int =

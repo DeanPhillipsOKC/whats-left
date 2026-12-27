@@ -3,7 +3,7 @@ package dev.whatsleft.simulator
 import dev.whatsleft.model.BuildingTypeId
 import java.util.Locale
 
-private val RAID_HEADINGS = listOf("Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet")
+private val RAID_HEADINGS = listOf("Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet", "Stamina spent", "Restored")
 
 /** Few runs get further than this, so later buildings have no table of their own. */
 private const val PLACES = 8
@@ -74,6 +74,8 @@ private fun StringBuilder.appendRaids(
         spread(raids.map { it.found }),
         average(raids.map { it.foundForStamina }),
         average(raids.map { it.foundWithNoUse }),
+        average(raids.map { it.staminaSpent }),
+        average(raids.map { it.staminaRestored }),
     )
 }
 

@@ -336,13 +336,15 @@ private fun Subjects(view: RaidView, chosen: EnemyId?, onChoose: (Choice) -> Uni
             verticalArrangement = gap,
         ) {
             val (dead, room) = others.partition { it.foe != null }
-            for (subject in dead) SubjectRow(subject, onChoose)
+            // In a fight, those within reach come first, so that nobody else pushes them out.
+            if (!view.fighting) for (subject in dead) SubjectRow(subject, onChoose)
             for (pair in foes.chunked(2)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     pair.forEach { foe -> Chip(foe, foe == target, Modifier.weight(1f)) { onPick(foe.foe!!.id) } }
                     if (pair.size == 1 && foes.size > 1) Spacer(Modifier.weight(1f))
                 }
             }
+            if (view.fighting) for (subject in dead) SubjectRow(subject, onChoose)
             if (!view.fighting) target?.let { Buttons(it.choices, onChoose) }
             for (subject in room) SubjectRow(subject, onChoose)
         }
@@ -354,12 +356,18 @@ private fun Subjects(view: RaidView, chosen: EnemyId?, onChoose: (Choice) -> Uni
             }
             view.outrun?.let { Words(it, size = 12) }
         }
+        view.sprint?.let {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Words(it.name, size = 12, bold = true)
+                Cost(it, to = null, colorResource(R.color.ink))
+            }
+        }
         Column(
             Modifier.fillMaxWidth().then(if (view.fighting) Modifier else rest).verticalScroll(rememberScrollState()),
             verticalArrangement = gap,
         ) {
             // The ways to the street are all narrow, so they come first and never scroll away.
-            val (wide, narrow) = view.ways.partition { it.choices.size > 1 }
+            val (wide, narrow) = view.ways.partition { it.choices.size > 1 && view.slip == null }
             for (pair in narrow.chunked(2)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     pair.forEach { NarrowWay(it, shared = view.slip != null, Modifier.weight(1f), onChoose) }
@@ -401,7 +409,7 @@ private fun Chip(foe: Subject, chosen: Boolean, modifier: Modifier, onPick: () -
     }
 }
 
-/** A way with one thing to do at most, as all of them are during a fight. Two fit side by side. With [shared], what it takes is written above. */
+/** A way with one thing to do at most, or slipping and sprinting past during a fight. Two fit side by side. With [shared], what it takes is written above. */
 @Composable
 private fun NarrowWay(way: Subject, shared: Boolean, modifier: Modifier, onChoose: (Choice) -> Unit) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -413,8 +421,24 @@ private fun NarrowWay(way: Subject, shared: Boolean, modifier: Modifier, onChoos
             }
         }
         way.choices.forEach { choice ->
-            ChoiceButton(if (shared) choice.copy(name = way.title) else choice, Modifier.weight(1f), to = way.title.takeIf { !shared }, short = shared) { onChoose(choice) }
+            if (choice.action is GameAction.SprintPast) {
+                SprintButton(choice, way.title) { onChoose(choice) }
+            } else {
+                ChoiceButton(if (shared) choice.copy(name = way.title) else choice, Modifier.weight(1f), to = way.title.takeIf { !shared }, short = shared) { onChoose(choice) }
+            }
         }
+    }
+}
+
+/** Only what it takes in stamina, next to the button for slipping past the same way. */
+@Composable
+private fun SprintButton(choice: Choice, to: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).inkBox("${choice.name} $to", fill = colorResource(R.color.paper_lit))
+            .clickable(role = Role.Button, onClickLabel = "${choice.name} to $to", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Amount(Icons.bolt, "−${choice.stamina}", colorResource(R.color.ink))
     }
 }
 
@@ -502,8 +526,15 @@ private fun Modifier.fillsInStrokes(motion: Motion, now: () -> Int, ink: Color) 
 @Composable
 private fun ChoiceWords(choice: Choice, to: String?, short: Boolean, color: Color) {
     Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
-        Words(choice.name + choice.chance?.let { " $it%" }.orEmpty(), size = 16, bold = true, lines = 1, color = color)
-        if (!short) Cost(choice, to, color)
+        val odds = choice.chance?.let { "$it%" }
+        if (short) {
+            // Names of rooms can be long, and the odds matter more, so they get their own line.
+            Words(choice.name, bold = true, lines = 1, color = color)
+            odds?.let { Words(it, size = 12, color = color) }
+        } else {
+            Words(listOfNotNull(choice.name, odds).joinToString(" "), size = 16, bold = true, lines = 1, color = color)
+            Cost(choice, to, color)
+        }
     }
 }
 

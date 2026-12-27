@@ -38,6 +38,9 @@ class View(private val state: GameState, private val engine: Engine) {
 
     val limits: Limits = engine.limits(state)
 
+    /** The odds of a legal [action], as its button shows them. */
+    fun chance(action: GameAction): Int = engine.chance(state, action) ?: 100
+
     private val seenRooms = state.raid.building.rooms.filter { it.seen }.associateBy { it.id }
 
     /** The dead in every room seen so far, as the map shows them. */

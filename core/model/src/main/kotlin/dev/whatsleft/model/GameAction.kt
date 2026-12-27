@@ -47,6 +47,11 @@ sealed interface GameAction {
     @SerialName("slip_past")
     data class SlipPast(val through: PassageId) : GameAction
 
+    /** Gets past everything in the way for certain, at a price in stamina. */
+    @Serializable
+    @SerialName("sprint_past")
+    data class SprintPast(val through: PassageId) : GameAction
+
     /** Eats, drinks or applies one from the pack. */
     @Serializable
     @SerialName("use_item")

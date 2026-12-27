@@ -88,8 +88,8 @@ open class ScreensTest {
         picture("fight") { Raid(game) }
     }
 
-    /** The most that has to fit: four of the dead within reach and six ways out. */
-    private val crowd by lazy { firstMoment { it.view.fighting && it.view.within.size == 4 && it.view.ways.size == 6 } }
+    /** The most that has to fit: four of the dead within reach, and six ways out to slip or sprint through. */
+    private val crowd by lazy { firstMoment { it.view.sprint != null && it.view.within.size == 4 && it.view.ways.size == 6 } }
 
     /** The dead who can be hit. */
     private val RaidView.within get() = subjects.filter { it.foe != null && it.choices.isNotEmpty() }
@@ -426,7 +426,7 @@ open class ScreensTest {
         show { Raid(game, speaker) }
         val start = compose.mainClock.currentTime
         swap { game = after }
-        compose.mainClock.advanceTimeBy(5_000)
+        compose.mainClock.advanceTimeBy(after.motion!!.busy + 500L)
         assertEquals(cues, speaker.heard.map { it.first })
         // The first frames go to starting, so the times are counted from the first sound.
         val first = speaker.heard.first().second - cues.first().at

@@ -105,10 +105,10 @@ class CombatTest : RaidTest() {
     }
 
     @Test
-    fun `an enemy in the way leaves only fighting and slipping past`() {
+    fun `an enemy in the way leaves only fighting and getting past`() {
         val state = start(room = 1, enemies = listOf(awake(1, room = 1)))
         assertEquals(
-            setOf(strike, shove, GameAction.SlipPast(hallDoor), GameAction.SlipPast(kitchenDoor)),
+            setOf(strike, shove) + listOf(hallDoor, kitchenDoor).flatMap { listOf(GameAction.SlipPast(it), GameAction.SprintPast(it)) },
             engine.legalActions(state).toSet(),
         )
         assertTrue(shove !in engine.legalActions(start(room = 1, stamina = 1, enemies = listOf(awake(1, room = 1)))))
@@ -225,6 +225,24 @@ class CombatTest : RaidTest() {
     }
 
     @Test
+    fun `sprinting always gets past, at a price in stamina`() {
+        val sprint = GameAction.SprintPast(kitchenDoor)
+        val crowd = start(room = 1, enemies = (1..5).map { awake(it, room = 1) })
+        assertEquals(null, engine.chance(crowd, sprint))
+        assertEquals(rules.staminaCosts.sprintPast, engine.staminaCost(crowd, sprint))
+        for (seed in 1L..50L) {
+            val step = crowd.after(sprint, seed)
+            assertEquals(RoomId(3), step.state.raid.room)
+            assertEquals(10 - rules.staminaCosts.sprintPast, step.state.survivor.stamina)
+        }
+        assertEquals(RaidStatus.LEFT, start(enemies = crowd.raid.enemies.map { it.copy(room = RoomId(0)) }).after(GameAction.SprintPast(frontDoor)).state.raid.status)
+        // Not for the tired, and not without anybody to get past.
+        val tired = crowd.copy(survivor = crowd.survivor.copy(stamina = rules.staminaCosts.sprintPast - 1))
+        assertTrue(engine.legalActions(tired).none { it is GameAction.SprintPast })
+        assertTrue(engine.legalActions(start(room = 1)).none { it is GameAction.SprintPast })
+    }
+
+    @Test
     fun `walking outruns the slow and not the runner`() {
         for (kind in EnemyKind.entries) {
             // From the kitchen through the living room to the entry, with one close behind.
@@ -318,9 +336,9 @@ class CombatTest : RaidTest() {
     }
 
     @Test
-    fun `every fight choice shows its odds, and nothing else has any`() {
+    fun `every fight choice but sprinting shows its odds, and nothing else has any`() {
         val state = start(room = 0, pack = pistol, enemies = listOf(awake(1, room = 0)))
-        for (action in engine.legalActions(state)) assertTrue(engine.chance(state, action) in 1..100, "$action")
+        for (action in engine.legalActions(state)) if (action !is GameAction.SprintPast) assertTrue(engine.chance(state, action) in 1..100, "$action")
         val calm = start(pack = pistol, enemies = listOf(awake(1, room = 3)))
         for (action in engine.legalActions(calm)) assertNull(engine.chance(calm, action), "$action")
         assertFailsWith<IllegalArgumentException> { engine.chance(calm, strike) }

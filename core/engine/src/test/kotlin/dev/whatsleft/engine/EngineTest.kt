@@ -29,7 +29,7 @@ class EngineTest : RaidTest() {
             val after = start(room, pack = key).after(action).state
             assertEquals(cost, ActionCost(after.turn, after.raid.noise), "$action")
             assertEquals(cost, engine.cost(start(room, pack = key), action), "$action")
-            assertEquals(10 - after.survivor.stamina, engine.staminaCost(action), "$action")
+            assertEquals(10 - after.survivor.stamina, engine.staminaCost(start(room, pack = key), action), "$action")
         }
     }
 

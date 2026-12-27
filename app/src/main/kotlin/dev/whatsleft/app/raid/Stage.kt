@@ -227,12 +227,13 @@ internal class Stage(
     ) {
         fun at(now: Int): DeadPose? {
             val shown = (if (appears == null) 1f else share(now, appears, FADE)) * if (leaves == null) 1f else 1 - share(now, leaves - fades, fades)
-            return if (shown <= 0f) null else DeadPose(if (asleep != null && now < wakes) asleep else enemy, track.at(now).copy(alpha = shown))
+            val alpha = shown * track.inSight(now)
+            return if (alpha <= 0f) null else DeadPose(if (asleep != null && now < wakes) asleep else enemy, track.at(now).copy(alpha = alpha))
         }
     }
 
     /** With [shifts], somebody who has to make room without walking slides over. */
-    private inner class Track(private val from: Pose, private val to: Pose, legs: List<Leg>, private val shifts: Boolean) {
+    private inner class Track(private val from: Pose, private val to: Pose, private val legs: List<Leg>, private val shifts: Boolean) {
         private val lines = legs.map { leg -> Line(leg, leg.path.map { it.place(from.at, to.at) }) }
 
         fun at(now: Int): Pose {
@@ -248,6 +249,15 @@ internal class Stage(
             val (at, angle) = line.at(now)
             val rest = if (line === lines.last() && line.leg.path.last() == Point.End) share(now, line.leg.end - Ms.TURN, Ms.TURN) else 0f
             return Pose(at, radius, turn(angle, to.angle, rest), 1f)
+        }
+
+        /** 0 while it crosses an unseen room, between going in by one door and coming out by another. */
+        fun inSight(now: Int): Float {
+            for ((into, out) in legs.zipWithNext()) {
+                if (into.path.last() == out.path.first() || now !in into.end - FADE..out.start + FADE) continue
+                return maxOf(1 - share(now, into.end - FADE, FADE), share(now, out.start, FADE))
+            }
+            return 1f
         }
 
         fun timeAt(leg: Int, corner: Int): Int = lines[leg].timeAt(corner)

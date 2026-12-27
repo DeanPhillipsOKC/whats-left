@@ -103,6 +103,7 @@ data class ActionRules(
     val breakWindow: ActionCost,
     val shove: ActionCost,
     val slipPast: ActionCost,
+    val sprintPast: ActionCost,
     val leave: ActionCost,
     val hold: ActionCost,
     val wear: ActionCost,
@@ -129,7 +130,7 @@ data class SurvivorRules(val health: Int, val stamina: Int, val traits: Int, val
 data class StatRules(val damagePerStrength: Int, val chancePerAim: Int, val quieterPercentPerStealth: Int)
 
 @Serializable
-data class StaminaCosts(val shove: Int, val sprint: Int, val forceDoor: Int)
+data class StaminaCosts(val shove: Int, val sprintPast: Int, val forceDoor: Int)
 
 @Serializable
 data class SupplyRules(val foodPerDawn: Int, val waterPerDawn: Int, val missingCutsMaxStaminaBy: Int)
@@ -159,7 +160,14 @@ data class CombatRules(
 data class AmbushRules(val moreDamage: Int, val chance: Int, val chancePerStealth: Int)
 
 @Serializable
-data class AttackRules(val turns: Int, val noise: Int, val chance: Int, val damage: Span)
+data class AttackRules(
+    val turns: Int,
+    val noise: Int,
+    val chance: Int,
+    val damage: Span,
+    /** What each strike takes, hit or miss. One who is too tired strikes with bare hands. */
+    val stamina: Int = 0,
+)
 
 /** The enemy recovers after [staggersTurns], which include the turns the shove itself takes. */
 @Serializable
