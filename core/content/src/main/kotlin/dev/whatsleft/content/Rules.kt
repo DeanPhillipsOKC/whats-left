@@ -1,5 +1,6 @@
 package dev.whatsleft.content
 
+import dev.whatsleft.model.Stats
 import kotlinx.serialization.Serializable
 
 /** The numbers from "Core rules" in docs/architecture.md, as loaded from rules.json. */
@@ -9,6 +10,7 @@ data class Rules(
     val noise: NoiseRules,
     val actions: ActionRules,
     val survivor: SurvivorRules,
+    val stats: StatRules,
     val staminaCosts: StaminaCosts,
     val supplies: SupplyRules,
     val pack: PackRules,
@@ -58,14 +60,14 @@ data class ActionRules(
     val walk: ActionCost,
     val searchCarefully: SearchCost,
     val searchFast: SearchCost,
-    val strike: ActionCost,
     val unlockDoor: ActionCost,
     val forceDoor: ActionCost,
     val breakWindow: ActionCost,
-    val shoot: ActionCost,
     val shove: ActionCost,
     val slipPast: ActionCost,
     val leave: ActionCost,
+    val hold: ActionCost,
+    val wear: ActionCost,
 )
 
 @Serializable
@@ -76,7 +78,14 @@ data class ActionCost(val turns: Int, val noise: Int)
 data class SearchCost(val turns: Int, val noise: Int, val findsPercent: Int)
 
 @Serializable
-data class SurvivorRules(val health: Int, val stamina: Int, val traits: Int)
+data class SurvivorRules(val health: Int, val stamina: Int, val traits: Int, val stats: Stats)
+
+/**
+ * What each point of a stat above `survivor.stats` changes. A point below does the opposite.
+ * Every other number in the content is for a survivor with exactly those starting stats.
+ */
+@Serializable
+data class StatRules(val damagePerStrength: Int, val chancePerAim: Int, val quieterPercentPerStealth: Int)
 
 @Serializable
 data class StaminaCosts(val shove: Int, val sprint: Int, val forceDoor: Int)
@@ -96,14 +105,12 @@ data class BiteRules(val steps: Int, val stepsPerDawn: Int, val medicineTurnsBac
 @Serializable
 data class CombatRules(
     val strikeUnarmed: AttackRules,
-    val strikeArmed: AttackRules,
-    val shoot: AttackRules,
     val shove: ShoveRules,
     val slipPast: SlipPastRules,
 )
 
 @Serializable
-data class AttackRules(val chance: Int, val damage: Int)
+data class AttackRules(val turns: Int, val noise: Int, val chance: Int, val damage: Int)
 
 /** The enemy recovers after [staggersTurns], which include the turns the shove itself takes. */
 @Serializable

@@ -80,6 +80,15 @@ sealed interface GameEvent {
     @SerialName("item_used")
     data class ItemUsed(val item: ItemTypeId) : GameEvent
 
+    /** Now the weapon in hand, by choice or because the hands were empty when it was found. */
+    @Serializable
+    @SerialName("item_held")
+    data class ItemHeld(val item: ItemTypeId) : GameEvent
+
+    @Serializable
+    @SerialName("item_worn")
+    data class ItemWorn(val item: ItemTypeId) : GameEvent
+
     @Serializable
     @SerialName("enemy_staggered")
     data class EnemyStaggered(val enemy: EnemyId) : GameEvent

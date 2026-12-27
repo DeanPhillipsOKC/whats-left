@@ -10,6 +10,7 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.Stats
 
 internal fun turns(count: Int) = if (count == 1) "1 turn" else "$count turns"
 
@@ -17,6 +18,10 @@ internal fun givesBack(health: Int, stamina: Int): String = listOfNotNull(
     if (health > 0) "+$health health" else null,
     if (stamina > 0) "+$stamina stamina" else null,
 ).joinToString()
+
+internal fun raises(wear: Stats): String = listOf("strength" to wear.strength, "aim" to wear.aim, "stealth" to wear.stealth)
+    .filter { (_, points) -> points > 0 }
+    .joinToString(postfix = " while worn") { (name, points) -> "+$points $name" }
 
 internal fun GameContent.nameOf(stack: ItemStack): String =
     items.getValue(stack.item).name + if (stack.count > 1) " ×${stack.count}" else ""
@@ -63,6 +68,8 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 else -> null
             }
             is GameEvent.SurvivorRestored -> "That helps: ${givesBack(event.health, event.stamina)}."
+            is GameEvent.ItemHeld -> "In hand: ${content.items.getValue(event.item).name}."
+            is GameEvent.ItemWorn -> "Now worn: ${content.items.getValue(event.item).name}."
             is GameEvent.EnemyDied -> "The ${name(event.enemy)} goes down."
             is GameEvent.EnemyWoke -> if (rooms[event.enemy] in seen) "The ${name(event.enemy)} wakes." else null
             is GameEvent.EnemyMoved -> if (event.to == after.room) "A ${name(event.enemy)} comes in." else null

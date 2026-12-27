@@ -31,7 +31,10 @@ class RaidGenerator(private val content: GameContent) {
         val rules = content.rules.survivor
         val state = GameState(
             turn = 0,
-            survivor = Survivor(SurvivorId(1), "Mara", rules.health, rules.stamina, pack = emptyList()),
+            survivor = Survivor(
+                SurvivorId(1), "Mara", rules.health, rules.stamina, rules.stats,
+                pack = emptyList(), inHand = null, worn = emptySet(),
+            ),
             raid = Raid(
                 building = building.copy(rooms = building.rooms.map { if (it.id == entry) it.copy(seen = true) else it }),
                 room = entry,

@@ -1,6 +1,7 @@
 package dev.whatsleft.content
 
 import dev.whatsleft.model.RoomTypeId
+import dev.whatsleft.model.Stats
 
 /** Collects the problems in one file. [at] moves into a field for the length of its block. */
 private class Checker(private val file: String) {
@@ -33,6 +34,19 @@ private class Checker(private val file: String) {
         range("max", span.max, span.min.coerceIn(allowed)..allowed.last)
     }
 
+    fun attack(field: String, attack: AttackRules) = at(field) {
+        range("turns", attack.turns, 1..20)
+        range("noise", attack.noise, 0..100)
+        range("chance", attack.chance, 1..100)
+        range("damage", attack.damage, 1..100)
+    }
+
+    fun stats(field: String, stats: Stats) = at(field) {
+        range("strength", stats.strength, 0..10)
+        range("aim", stats.aim, 0..10)
+        range("stealth", stats.stealth, 0..10)
+    }
+
     /** Checks an id's form, and that no earlier entry in the file has it. */
     fun id(id: String, prefix: String, seen: MutableSet<String>) {
         if (!Regex("""$prefix\.[a-z0-9_]+""").matches(id)) {
@@ -61,6 +75,21 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
             problem("ammo", "is only for guns")
         } else if (items.none { it.id == item.ammo && ItemTag.AMMO in it.tags }) {
             problem("ammo", "no ammo has the id \"${item.ammo.value}\"")
+        }
+        val isWeapon = isGun || ItemTag.MELEE in item.tags
+        if (item.attack != null) {
+            attack("attack", item.attack)
+            if (!isWeapon) problem("attack", "is only for weapons")
+        } else if (isWeapon) {
+            problem("attack", "is missing, and a weapon needs it")
+        }
+        val isClothing = ItemTag.CLOTHING in item.tags
+        if (item.wear != null) {
+            stats("wear", item.wear)
+            if (!isClothing) problem("wear", "is only for clothing")
+            if (item.wear == Stats(0, 0, 0)) problem("wear", "raises nothing")
+        } else if (isClothing) {
+            problem("wear", "is missing, and clothing needs it")
         }
         item.use?.let { use ->
             at("use") {
@@ -262,19 +291,25 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         cost("walk", actions.walk)
         search("searchCarefully", actions.searchCarefully)
         search("searchFast", actions.searchFast)
-        cost("strike", actions.strike)
         cost("unlockDoor", actions.unlockDoor)
         cost("forceDoor", actions.forceDoor)
         cost("breakWindow", actions.breakWindow)
-        cost("shoot", actions.shoot)
         cost("shove", actions.shove)
         cost("slipPast", actions.slipPast)
         cost("leave", actions.leave)
+        cost("hold", actions.hold)
+        cost("wear", actions.wear)
     }
     at("survivor") {
         range("health", rules.survivor.health, health)
         range("stamina", rules.survivor.stamina, 1..100)
         range("traits", rules.survivor.traits, 0..10)
+        stats("stats", rules.survivor.stats)
+    }
+    at("stats") {
+        range("damagePerStrength", rules.stats.damagePerStrength, 0..100)
+        range("chancePerAim", rules.stats.chancePerAim, percent)
+        range("quieterPercentPerStealth", rules.stats.quieterPercentPerStealth, percent)
     }
     at("staminaCosts") {
         range("shove", rules.staminaCosts.shove, 0..staminaMax)
@@ -298,13 +333,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
     at("combat") {
         val combat = rules.combat
         val chance = 1..100
-        fun attack(field: String, attack: AttackRules) = at(field) {
-            range("chance", attack.chance, chance)
-            range("damage", attack.damage, health)
-        }
         attack("strikeUnarmed", combat.strikeUnarmed)
-        attack("strikeArmed", combat.strikeArmed)
-        attack("shoot", combat.shoot)
         at("shove") {
             range("chance", combat.shove.chance, chance)
             // An enemy that recovers before the shove is over was never worth shoving.

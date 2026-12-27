@@ -23,7 +23,7 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 | W-15 | Let the bots see what the player sees | 1 | 2 | W-08, W-09 | Todo |
 | W-16 | Use items during a raid | 2 | 5 | W-09 | Done |
 | W-17 | Floor plans that make sense | 2 | 5 | W-06 | Done |
-| W-18 | Stats and equipment | 3 | 5 | W-16 | Todo |
+| W-18 | Stats and equipment | 3 | 5 | W-16 | Done |
 | W-19 | Streets between buildings | 5 | 4 | W-11 | Todo |
 | W-20 | What you see, hear and smell | 2 | 4 | W-09, W-17 | Todo |
 | W-21 | AI stories for buildings | 4 | 4 | W-13, W-20 | Todo |

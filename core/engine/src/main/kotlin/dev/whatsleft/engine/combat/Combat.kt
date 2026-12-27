@@ -2,11 +2,12 @@ package dev.whatsleft.engine.combat
 
 import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
-import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.attackWith
 import dev.whatsleft.engine.movement.goThrough
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.passage
+import dev.whatsleft.engine.strikeOf
 import dev.whatsleft.engine.takeOneFromPack
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
@@ -39,8 +40,8 @@ internal fun combatActions(state: GameState, content: GameContent): List<GameAct
 internal fun chanceOf(action: GameAction, state: GameState, content: GameContent): Int? {
     val combat = content.rules.combat
     return when (action) {
-        is GameAction.Strike -> content.strikeRules(state.survivor).chance
-        is GameAction.Shoot -> combat.shoot.chance
+        is GameAction.Strike -> content.strikeOf(state.survivor).chance
+        is GameAction.Shoot -> content.attackWith(state.survivor.inHand, state.survivor).chance
         is GameAction.Shove -> combat.shove.chance
         is GameAction.SlipPast -> {
             val outside = if (state.isContested(action.through)) content.rules.noise.swarm.holdEachExit else 0
@@ -50,17 +51,18 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
         }
         is GameAction.Move, is GameAction.Search, is GameAction.UnlockDoor, is GameAction.ForceDoor,
         is GameAction.BreakWindow, is GameAction.Leave, is GameAction.UseItem,
+        is GameAction.HoldItem, is GameAction.WearItem,
         -> null
     }
 }
 
 internal fun Draft.strike(action: GameAction.Strike, content: GameContent, random: RandomStream) {
-    attack(action, action.enemy, content.strikeRules(state.survivor), content, random)
+    attack(action, action.enemy, content.strikeOf(state.survivor), content, random)
 }
 
 internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random: RandomStream) {
     val ammo = checkNotNull(content.loadedAmmo(state.survivor))
-    attack(action, action.enemy, content.rules.combat.shoot, content, random)
+    attack(action, action.enemy, content.attackWith(state.survivor.inHand, state.survivor), content, random)
     takeOneFromPack(ammo)
 }
 
@@ -111,11 +113,6 @@ private fun Draft.roll(action: GameAction, content: GameContent, random: RandomS
     return success
 }
 
-private fun GameContent.strikeRules(survivor: Survivor): AttackRules {
-    val armed = survivor.pack.any { ItemTag.MELEE in items.getValue(it.item).tags }
-    return if (armed) rules.combat.strikeArmed else rules.combat.strikeUnarmed
-}
-
-/** What the next shot uses up, or null without a gun and something it fires. */
+/** What the next shot uses up, or null without a gun in hand and something it fires. */
 private fun GameContent.loadedAmmo(survivor: Survivor): ItemTypeId? =
-    survivor.pack.mapNotNull { items.getValue(it.item).ammo }.firstOrNull { ammo -> survivor.pack.any { it.item == ammo } }
+    survivor.inHand?.let { items.getValue(it).ammo }?.takeIf { ammo -> survivor.pack.any { it.item == ammo } }

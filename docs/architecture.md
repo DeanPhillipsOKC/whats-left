@@ -69,12 +69,14 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Search fast (finds half) | 1 | 8 |
 | Unlock a door with its key | 1 | 1 |
 | Leave the building | 1 | 3 |
-| Melee strike | 1 | 10 |
+| Melee strike | 1 | 10 unarmed, 4 to 14 by weapon |
 | Force a door | 1 | 20 |
 | Break a window | 1 | 25 |
-| Fire a gun | 1 | 45 |
+| Fire a gun | 1 | 45 for a pistol, 60 for a shotgun |
 | Shove | 1 | 5 |
 | Slip past | 1 | 3 |
+| Take a weapon in hand | 1 | 0 |
+| Put on gear | 1 | 0 |
 
 - **At 30:** sleepers within two rooms wake.
 - **At 60:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
@@ -86,6 +88,8 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 - **Supplies:** 1 food and 1 water each dawn. Missing either cuts maximum stamina by 2 until fixed.
 - **Pack:** 12 slots. Heavy items take 2.
 - **Using items:** during a raid, first aid restores health, and food and drink restore stamina. Each takes turns, and none can be used while an enemy is in the way.
+- **Stats:** Strength, Aim and Stealth, each 3 at the start. A point of Strength adds 1 damage to strikes, a point of Aim adds 10% to hit with any weapon, and a point of Stealth takes 25% off the noise of every action. Points below 3 do the opposite. All other numbers here are for a survivor with 3 in each.
+- **Equipment:** one weapon is in hand, and only that one counts. Changing it takes a turn, even in a fight. Gear such as work gloves, a headlamp or running shoes raises a stat by 1 once it is worn. All of it still takes pack slots.
 - **Traits:** two per survivor, drawn from a preset list. There is no experience grind; progress lives in the home and the city.
 - **Bites:** a bite starts a six-step clock that advances each dawn. Medicine turns it back 2 steps. At step 6 the survivor turns, so a bitten player gets to choose how to spend the days left.
 
@@ -96,8 +100,13 @@ Each enemy shows its next move, and each choice shows its odds before you commit
 | Choice | Chance | If it works |
 | --- | --- | --- |
 | Strike, unarmed | 60% | 1 damage |
-| Strike with a melee weapon | 75% | 2 damage |
-| Shoot | 85% | 3 damage; uses a round either way |
+| Strike, kitchen knife | 85% | 1 damage |
+| Strike, baseball bat | 75% | 2 damage |
+| Strike, hammer | 70% | 2 damage |
+| Strike, crowbar | 80% | 2 damage |
+| Strike, fire axe | 65% | 3 damage |
+| Shoot, pistol | 85% | 3 damage; uses a round either way |
+| Shoot, shotgun | 95% | 5 damage; uses a shell either way |
 | Shove | 80% | Staggers it for 2 turns, counting the shove |
 | Slip past | 75%, less 15 for each further enemy | Through the door, or out |
 

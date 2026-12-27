@@ -3,6 +3,7 @@ package dev.whatsleft.content
 import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RoomTypeId
+import dev.whatsleft.model.Stats
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -105,6 +106,10 @@ data class ItemType(
     val ammo: ItemTypeId? = null,
     /** What using one up during a raid does, or null when it cannot be used up that way. */
     val use: ItemUse? = null,
+    /** Striking with a melee weapon or firing a gun. Every weapon has one, and nothing else does. */
+    val attack: AttackRules? = null,
+    /** Added to the survivor's stats while this is worn. All clothing has one, and nothing else does. */
+    val wear: Stats? = null,
 )
 
 /** Gives back [health] and [stamina], up to the survivor's limits. */
@@ -123,6 +128,7 @@ enum class ItemTag {
     @SerialName("melee") MELEE,
     @SerialName("gun") GUN,
     @SerialName("ammo") AMMO,
+    @SerialName("clothing") CLOTHING,
     @SerialName("tool") TOOL,
     @SerialName("material") MATERIAL,
 

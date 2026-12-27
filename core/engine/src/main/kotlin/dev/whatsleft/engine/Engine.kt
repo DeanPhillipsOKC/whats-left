@@ -1,6 +1,7 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
+import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.combat.chanceOf
@@ -21,9 +22,11 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
+import dev.whatsleft.model.Stats
 
 /** What one action led to. [events] are in the order they happened. */
 data class Step(val state: GameState, val events: List<GameEvent>)
@@ -33,9 +36,9 @@ class Engine(private val content: GameContent) {
     /** Everything the survivor can do now. Empty once the raid is over. */
     fun legalActions(state: GameState): List<GameAction> = when {
         state.raid.status != RaidStatus.ACTIVE -> emptyList()
-        state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content)
+        state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
         else -> movementActions(state, content.rules) + searchActions(state) + combatActions(state, content) +
-            itemActions(state, content)
+            itemActions(state, content) + holdActions(state, content) + wearActions(state, content)
     }
 
     /** The chance of a legal [action] working, as a percentage. Null means it always works. */
@@ -44,10 +47,24 @@ class Engine(private val content: GameContent) {
         return chanceOf(action, state, content)
     }
 
-    /** The turns an action takes and the noise it makes, whether or not it works. */
-    fun cost(action: GameAction): ActionCost {
+    /** The damage a legal strike or shot does if it hits. Null for anything else. */
+    fun damage(state: GameState, action: GameAction): Int? = when (action) {
+        is GameAction.Strike -> content.strikeOf(state.survivor).damage
+        is GameAction.Shoot -> content.attackWith(state.survivor.inHand, state.survivor).damage
+        else -> null
+    }
+
+    /** The survivor's stats with everything worn. */
+    fun stats(state: GameState): Stats = content.statsOf(state.survivor)
+
+    /** What attacking with [weapon] would be like for this survivor, whether or not it is in hand. */
+    fun attackWith(state: GameState, weapon: ItemTypeId): AttackRules = content.attackWith(weapon, state.survivor)
+
+    /** The turns a legal [action] takes and the noise it makes, whether or not it works. */
+    fun cost(state: GameState, action: GameAction): ActionCost {
         val costs = content.rules.actions
-        return when (action) {
+        val survivor = state.survivor
+        val usual = when (action) {
             is GameAction.Move -> when (action.pace) {
                 Pace.SNEAK -> costs.sneak
                 Pace.WALK -> costs.walk
@@ -57,13 +74,17 @@ class Engine(private val content: GameContent) {
             is GameAction.ForceDoor -> costs.forceDoor
             is GameAction.BreakWindow -> costs.breakWindow
             is GameAction.Leave -> costs.leave
-            is GameAction.Strike -> costs.strike
+            is GameAction.Strike -> return content.strikeOf(survivor).let { ActionCost(it.turns, it.noise) }
             is GameAction.Shove -> costs.shove
-            is GameAction.Shoot -> costs.shoot
+            is GameAction.Shoot ->
+                return content.attackWith(survivor.inHand, survivor).let { ActionCost(it.turns, it.noise) }
             is GameAction.SlipPast -> costs.slipPast
             is GameAction.UseItem ->
                 checkNotNull(content.items.getValue(action.item).use).let { ActionCost(it.turns, it.noise) }
+            is GameAction.HoldItem -> costs.hold
+            is GameAction.WearItem -> costs.wear
         }
+        return content.quietened(usual, survivor)
     }
 
     /** The stamina an action takes, whether or not it works. */
@@ -88,7 +109,7 @@ class Engine(private val content: GameContent) {
         require(action in legalActions(state)) { "$action is not possible now" }
         val draft = Draft(state)
         draft.perform(action, random)
-        draft.spend(cost(action), content.rules, random.combat)
+        draft.spend(cost(state, action), content.rules, random.combat)
         return Step(draft.state, draft.events)
     }
 
@@ -106,6 +127,8 @@ class Engine(private val content: GameContent) {
             is GameAction.Shoot -> shoot(action, content, random.combat)
             is GameAction.SlipPast -> slipPast(action, content, random.combat)
             is GameAction.UseItem -> useItem(action, content)
+            is GameAction.HoldItem -> hold(action.item)
+            is GameAction.WearItem -> wear(action.item)
         }
     }
 }

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.whatsleft.app.R
+import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RaidStatus
 import kotlinx.coroutines.delay
 
@@ -79,6 +80,9 @@ private fun Status(view: RaidView) {
         Words("Health ${view.health.words()}", color = if (hurt) danger else null, bold = hurt)
         Words("Stamina ${view.stamina.words()}")
         Words("Pack ${view.packSlots.words()}")
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        for (stat in view.stats) Words("${stat.name} ${stat.value}${if (stat.raised) " ↑" else ""}", bold = stat.raised)
     }
     Box(Modifier.height(34.dp)) { Words(view.pack.joinToString().ifEmpty { "Nothing in the pack yet" }, size = 12, lines = 2) }
     NoiseMeter(view.noise, view.noiseMarks)
@@ -120,7 +124,8 @@ private fun Actions(view: RaidView, onChoose: (Choice) -> Unit) {
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomStart) {
             key(packOpen) { if (packOpen) Pack(view.packItems, onChoose) else Subjects(view.subjects, onChoose) }
         }
-        val usable = view.packItems.count { it.choices.isNotEmpty() }
+        // Another weapon can nearly always be taken in hand, so counting those would say nothing.
+        val usable = view.packItems.count { item -> item.choices.any { it.action !is GameAction.HoldItem } }
         Box(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).border(1.dp, colorResource(R.color.ink))
                 .clickable(role = Role.Button) { packOpen = !packOpen },
@@ -214,9 +219,10 @@ private fun ChoiceButton(choice: Choice, modifier: Modifier, onClick: () -> Unit
         verticalArrangement = Arrangement.Center,
     ) {
         Words(choice.name + choice.chance?.let { " $it%" }.orEmpty(), size = 16, bold = true, lines = 1)
+        val damage = choice.damage?.let { "$it damage · " }.orEmpty()
         val stamina = if (choice.stamina > 0) " · −${choice.stamina} stamina" else ""
         val noise = if (choice.noise > 0) "+${choice.noise} noise" else "silent"
-        Words("${turns(choice.turns)} · $noise$stamina", size = 12)
+        Words("$damage${turns(choice.turns)} · $noise$stamina", size = 12)
     }
 }
 

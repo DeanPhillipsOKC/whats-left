@@ -1,0 +1,65 @@
+package dev.whatsleft.engine
+
+import dev.whatsleft.content.ActionCost
+import dev.whatsleft.content.AttackRules
+import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemTag
+import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Stats
+import dev.whatsleft.model.Survivor
+
+/** Every other weapon in the pack. Possible in a fight too, at the price of a turn. */
+internal fun holdActions(state: GameState, content: GameContent): List<GameAction> =
+    state.survivor.pack.map { it.item }
+        .filter { content.items.getValue(it).attack != null && it != state.survivor.inHand }
+        .map(GameAction::HoldItem)
+
+internal fun wearActions(state: GameState, content: GameContent): List<GameAction> =
+    state.survivor.pack.map { it.item }
+        .filter { content.items.getValue(it).wear != null && it !in state.survivor.worn }
+        .map(GameAction::WearItem)
+
+internal fun Draft.hold(item: ItemTypeId) {
+    changeSurvivor { it.copy(inHand = item) }
+    record(GameEvent.ItemHeld(item))
+}
+
+internal fun Draft.wear(item: ItemTypeId) {
+    changeSurvivor { it.copy(worn = it.worn + item) }
+    record(GameEvent.ItemWorn(item))
+}
+
+/** The survivor's own stats and everything worn. */
+internal fun GameContent.statsOf(survivor: Survivor): Stats =
+    survivor.worn.mapNotNull { items.getValue(it).wear }.fold(survivor.stats, Stats::plus)
+
+/** Attacking with [weapon], or bare hands for null, with stats counted in. Strength does nothing for a bullet. */
+internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): AttackRules {
+    val item = weapon?.let(items::getValue)
+    val attack = if (item == null) rules.combat.strikeUnarmed else checkNotNull(item.attack) { "$weapon is no weapon" }
+    val stats = statsOf(survivor)
+    val usual = rules.survivor.stats
+    val stronger = if (item != null && ItemTag.GUN in item.tags) 0 else stats.strength - usual.strength
+    return attack.copy(
+        noise = quietened(attack.noise, survivor),
+        chance = (attack.chance + (stats.aim - usual.aim) * rules.stats.chancePerAim).coerceIn(1, 100),
+        damage = (attack.damage + stronger * rules.stats.damagePerStrength).coerceAtLeast(1),
+    )
+}
+
+/** A gun in hand is no better than a fist to strike with. */
+internal fun GameContent.strikeOf(survivor: Survivor): AttackRules =
+    attackWith(survivor.inHand?.takeIf { ItemTag.MELEE in items.getValue(it).tags }, survivor)
+
+internal fun GameContent.quietened(cost: ActionCost, survivor: Survivor): ActionCost =
+    cost.copy(noise = quietened(cost.noise, survivor))
+
+/** Rounded to the nearest whole number. */
+private fun GameContent.quietened(noise: Int, survivor: Survivor): Int {
+    val points = statsOf(survivor).stealth - rules.survivor.stats.stealth
+    val percent = (100 - points * rules.stats.quieterPercentPerStealth).coerceAtLeast(0)
+    return (noise * percent + 50) / 100
+}

@@ -37,7 +37,7 @@ class ContentTest {
     fun `the shipped content loads`() {
         val content = loadContent()
         assertEquals(12, content.rooms.size)
-        assertEquals(30, content.items.size)
+        assertEquals(33, content.items.size)
         assertEquals(3, content.buildings.size)
     }
 
@@ -127,8 +127,29 @@ class ContentTest {
         val pistol = "\"tags\": [\"gun\"], \"heavy\": false, \"ammo\": \"item.pistol_rounds\""
         fun withPistol(new: String) = problemsAfter("items.json", pistol, new)
         assertOnly(withPistol("\"tags\": [\"gun\"], \"heavy\": false"), "items.json", "[17].ammo", "is missing")
-        assertOnly(withPistol(pistol.replace("gun", "tool")), "items.json", "[17].ammo", "only for guns")
+        assertOnly(withPistol(pistol.replace("gun", "melee")), "items.json", "[17].ammo", "only for guns")
         assertOnly(withPistol(pistol.replace("pistol_rounds", "rope")), "items.json", "[17].ammo", "no ammo has the id \"item.rope\"")
+    }
+
+    @Test
+    fun `weapons need an attack and clothing needs a stat`() {
+        fun withKnife(tag: String) = problemsAfter("items.json", "\"name\": \"Kitchen knife\", \"tags\": [\"melee\"]", "\"name\": \"Kitchen knife\", \"tags\": [\"$tag\"]")
+        assertOnly(withKnife("tool"), "items.json", "[12].attack", "only for weapons")
+        assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"melee\"]"), "items.json", "[21].attack", "is missing")
+        assertOnly(problemsAfter("items.json", "[\"clothing\"]", "[\"tool\"]"), "items.json", "[30].wear", "only for clothing")
+        assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"clothing\"]"), "items.json", "[21].wear", "is missing")
+        assertOnly(problemsAfter("items.json", "\"strength\": 1", "\"strength\": 0"), "items.json", "[30].wear", "raises nothing")
+    }
+
+    /** The engine takes the first weapon found in hand without asking. */
+    @Test
+    fun `no weapon is worse than bare hands`() {
+        val content = loadContent()
+        val fists = content.rules.combat.strikeUnarmed
+        for (item in content.items.values.filter { ItemTag.MELEE in it.tags }) {
+            val attack = checkNotNull(item.attack)
+            assertTrue(attack.chance >= fists.chance && attack.damage >= fists.damage, item.name)
+        }
     }
 
     @Test

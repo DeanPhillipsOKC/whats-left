@@ -51,6 +51,15 @@ sealed interface GameAction {
     @Serializable
     @SerialName("use_item")
     data class UseItem(val item: ItemTypeId) : GameAction
+
+    /** Takes a weapon from the pack in hand, in place of the one there now. */
+    @Serializable
+    @SerialName("hold_item")
+    data class HoldItem(val item: ItemTypeId) : GameAction
+
+    @Serializable
+    @SerialName("wear_item")
+    data class WearItem(val item: ItemTypeId) : GameAction
 }
 
 @Serializable

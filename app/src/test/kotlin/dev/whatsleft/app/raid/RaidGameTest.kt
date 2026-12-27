@@ -57,8 +57,9 @@ class RaidGameTest {
         assertEquals(choices.size, choices.map { it.action }.toSet().size)
         for (choice in choices) {
             assertEquals(engine.chance(state, choice.action), choice.chance)
-            val cost = engine.cost(choice.action)
+            val cost = engine.cost(state, choice.action)
             assertEquals(listOf(cost.turns, cost.noise), listOf(choice.turns, choice.noise))
+            assertEquals(engine.damage(state, choice.action), choice.damage)
         }
     }
 
@@ -97,6 +98,26 @@ class RaidGameTest {
     fun `the pack lists everything carried and says what it is for`() = forEveryMoment { state, view ->
         assertEquals(state.survivor.pack.size, view.packItems.size)
         assertTrue(view.packItems.all { it.detail.isNotBlank() })
+    }
+
+    @Test
+    fun `stats and what is equipped are shown`() {
+        val state = RaidGenerator(content).start(1, content.buildings.keys.first()).state
+        val knife = ItemTypeId("item.kitchen_knife")
+        val gloves = ItemTypeId("item.work_gloves")
+        val equipped = state.copy(
+            survivor = state.survivor.copy(
+                pack = listOf("bandage", "kitchen_knife", "work_gloves", "pistol").map { ItemStack(ItemTypeId("item.$it"), 1) },
+                inHand = knife,
+                worn = setOf(gloves),
+            ),
+        )
+        val view = raidView(equipped, engine, content)
+        assertEquals(listOf(StatView("Strength", 4, true), StatView("Aim", 3, false), StatView("Stealth", 3, false)), view.stats)
+        assertEquals(listOf("Kitchen knife (in hand)", "Work gloves (worn)", "Bandage", "Pistol"), view.pack)
+        assertEquals("Strikes: 85% for 2, +4 noise", view.packItems.first().detail)
+        assertEquals("+1 strength while worn", view.packItems[1].detail)
+        assertEquals(listOf("Hold"), view.packItems.last().choices.map { it.name })
     }
 
     @Test

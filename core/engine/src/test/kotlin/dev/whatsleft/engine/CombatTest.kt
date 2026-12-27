@@ -113,7 +113,7 @@ class CombatTest : RaidTest() {
         assertEquals(emptyList(), hit.state.raid.enemies)
         assertEquals(listOf(pistol[0], ItemStack(rounds, 1)), hit.state.survivor.pack)
         assertEquals(listOf(GameEvent.ItemUsed(rounds)), hit.all<GameEvent.ItemUsed>())
-        assertEquals(rules.actions.shoot.noise, hit.state.raid.noise)
+        assertEquals(content.items.getValue(pistol[0].item).attack!!.noise, hit.state.raid.noise)
 
         val once = start(pack = pistol, enemies = enemies).afterRoll(false, shoot).state
         assertEquals(pistol.take(1), once.afterRoll(false, shoot).state.survivor.pack)

@@ -45,6 +45,10 @@ internal fun Draft.search(action: GameAction.Search, content: GameContent, rando
     }
     changeSurvivor { it.copy(pack = pack) }
     changeRoom(here) { it.copy(search = searched, loot = remaining) }
+    // Any weapon beats bare hands, so the first one found needs no choice.
+    if (state.survivor.inHand == null) {
+        pack.firstOrNull { content.items.getValue(it.item).attack != null }?.let { hold(it.item) }
+    }
 }
 
 internal fun ActionRules.of(care: SearchCare): SearchCost = when (care) {

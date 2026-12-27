@@ -1,0 +1,108 @@
+package dev.whatsleft.engine
+
+import dev.whatsleft.content.ActionCost
+import dev.whatsleft.model.*
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class EquipmentTest : RaidTest() {
+    private val knife = ItemTypeId("item.kitchen_knife")
+    private val axe = ItemTypeId("item.fire_axe")
+    private val gun = pistol[0].item
+    private val gloves = ItemTypeId("item.work_gloves")
+    private val headlamp = ItemTypeId("item.headlamp")
+    private val shoes = ItemTypeId("item.running_shoes")
+    private val enemy = EnemyId(1)
+    private val strike = GameAction.Strike(enemy)
+    private val shoot = GameAction.Shoot(enemy)
+    private val fight = listOf(awake(1, room = 0))
+
+    private fun packOf(items: List<ItemTypeId>) = items.map { ItemStack(it, 1) }
+
+    /** Odds, damage and noise, as shown before the action. */
+    private fun GameState.shown(action: GameAction) =
+        listOf(engine.chance(this, action), engine.damage(this, action), engine.cost(this, action).noise)
+
+    @Test
+    fun `the weapon in hand sets the odds, damage and noise of a strike`() {
+        fun strikeWith(item: ItemTypeId?) = start(pack = packOf(listOf(knife, axe, gun)), inHand = item, enemies = fight).shown(strike)
+        assertEquals(listOf<Int?>(60, 1, 10), strikeWith(null))
+        assertEquals(listOf<Int?>(85, 1, 4), strikeWith(knife))
+        assertEquals(listOf<Int?>(65, 3, 14), strikeWith(axe))
+        assertEquals(strikeWith(null), strikeWith(gun))
+    }
+
+    @Test
+    fun `a gun has to be in hand to fire`() {
+        val state = start(pack = pistol + packOf(listOf(knife)), inHand = knife, enemies = fight)
+        assertTrue(shoot !in engine.legalActions(state))
+        val held = state.after(GameAction.HoldItem(gun))
+        assertTrue(shoot in engine.legalActions(held.state))
+        assertEquals(listOf(GameEvent.ItemHeld(gun)), held.all<GameEvent.ItemHeld>())
+        assertEquals(rules.actions.hold, ActionCost(held.state.turn, held.state.raid.noise))
+        assertEquals(state.survivor.pack, held.state.survivor.pack)
+    }
+
+    @Test
+    fun `each stat changes its own number`() {
+        fun wearing(gear: List<ItemTypeId>) =
+            start(pack = pistol + packOf(listOf(knife) + gear), inHand = knife, worn = gear.toSet(), enemies = fight)
+        assertEquals(listOf<Int?>(85, 1, 4), wearing(emptyList()).shown(strike))
+        assertEquals(listOf<Int?>(85, 2, 4), wearing(listOf(gloves)).shown(strike))
+        assertEquals(listOf<Int?>(95, 1, 4), wearing(listOf(headlamp)).shown(strike))
+        assertEquals(listOf<Int?>(85, 1, 3), wearing(listOf(shoes)).shown(strike))
+        assertEquals(Stats(4, 4, 4), engine.stats(wearing(listOf(gloves, headlamp, shoes))))
+        // Strength does not make a bullet hit harder.
+        val armed = wearing(listOf(gloves, headlamp, shoes)).let { it.copy(survivor = it.survivor.copy(inHand = gun)) }
+        assertEquals(listOf<Int?>(95, 3, 34), armed.shown(shoot))
+    }
+
+    @Test
+    fun `stats below the start make things worse, within limits`() {
+        val weak = start(enemies = fight).let { it.copy(survivor = it.survivor.copy(stats = Stats(0, 0, 0))) }
+        assertEquals(listOf<Int?>(30, 1, 18), weak.shown(strike))
+    }
+
+    @Test
+    fun `stealth quietens every action, and the noise made is the noise shown`() {
+        val state = start(room = 1, pack = packOf(listOf(shoes)), worn = setOf(shoes))
+        for ((action, noise) in listOf(
+            GameAction.Move(hallDoor, Pace.WALK) to 2,
+            GameAction.Search(SearchCare.FAST) to 6,
+            GameAction.ForceDoor(lockedDoor) to 15,
+        )) {
+            assertEquals(noise, engine.cost(state, action).noise, "$action")
+            assertEquals(noise, state.after(action).state.raid.noise, "$action")
+        }
+    }
+
+    @Test
+    fun `gear works once worn, and not in a fight`() {
+        val wear = GameAction.WearItem(gloves)
+        assertTrue(wear !in engine.legalActions(start(pack = packOf(listOf(gloves)), enemies = fight)))
+        val worn = start(pack = packOf(listOf(gloves))).after(wear)
+        assertEquals(rules.survivor.stats.strength + 1, engine.stats(worn.state).strength)
+        assertEquals(listOf(GameEvent.ItemWorn(gloves)), worn.all<GameEvent.ItemWorn>())
+        assertTrue(wear !in engine.legalActions(worn.state))
+    }
+
+    @Test
+    fun `empty hands take the first weapon found, and full hands keep theirs`() {
+        val search = GameAction.Search(SearchCare.CAREFUL)
+        assertEquals(knife, start(loot = packOf(listOf(gloves, knife, axe))).after(search).state.survivor.inHand)
+        val full = start(pack = packOf(listOf(knife)), loot = packOf(listOf(axe))).after(search)
+        assertEquals(knife, full.state.survivor.inHand)
+        assertEquals(emptyList(), full.all<GameEvent.ItemHeld>())
+    }
+
+    @Test
+    fun `hits land as often and as hard as shown`() {
+        val state = start(pack = packOf(listOf(knife, gloves, headlamp)), worn = setOf(gloves, headlamp), enemies = fight)
+        val random = RandomStreams.fromSeed(3)
+        val hits = (1..10_000).flatMap { engine.reduce(state, strike, random).all<GameEvent.EnemyHurt>() }
+        assertTrue(abs(hits.size / 100.0 - 95) <= 2, "${hits.size} of 10,000 hit")
+        assertEquals(setOf(2), hits.map { it.damage }.toSet())
+    }
+}

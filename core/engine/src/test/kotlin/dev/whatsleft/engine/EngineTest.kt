@@ -28,7 +28,7 @@ class EngineTest : RaidTest() {
         for ((room, action, cost) in expected) {
             val after = start(room, pack = key).after(action).state
             assertEquals(cost, ActionCost(after.turn, after.raid.noise), "$action")
-            assertEquals(cost, engine.cost(action), "$action")
+            assertEquals(cost, engine.cost(start(room, pack = key), action), "$action")
             assertEquals(10 - after.survivor.stamina, engine.staminaCost(action), "$action")
         }
     }
@@ -246,11 +246,12 @@ class EngineTest : RaidTest() {
     @Test
     fun `replaying a saved action list gives an identical state`() {
         val loot = listOf(ItemStack(officeKey, 1), ItemStack(beans, 3), ItemStack(jug, 1))
+        val gear = listOf("kitchen_knife", "work_gloves").map { ItemStack(ItemTypeId("item.$it"), 1) }
         val kinds = mutableSetOf<Class<out GameAction>>()
         for (seed in 1L..200L) {
             val enemies = listOf(sleeper(1, 2), awake(2, 3), awake(3, 4))
             val opening = Snapshot(
-                start(room = (seed % 5).toInt(), pack = pistol, loot = loot, enemies = enemies),
+                start(room = (seed % 5).toInt(), pack = pistol + gear, loot = loot, enemies = enemies),
                 RandomStreams.fromSeed(seed).positions(),
             )
             val bot = Random(seed)

@@ -17,8 +17,26 @@ data class Survivor(
     val name: String,
     val health: Int,
     val stamina: Int,
+    /** Without what is worn. The engine adds that. */
+    val stats: Stats,
     val pack: List<ItemStack>,
-)
+    /** The weapon in use, which stays in the pack too. Null means bare hands. */
+    val inHand: ItemTypeId?,
+    /** Gear being worn, which stays in the pack too. */
+    val worn: Set<ItemTypeId>,
+) {
+    init {
+        val carried = pack.map { it.item }
+        require(inHand == null || inHand in carried) { "${inHand?.value} is in hand but not in the pack" }
+        require(carried.containsAll(worn)) { "Something worn is not in the pack: $worn" }
+    }
+}
+
+/** [strength] adds damage to strikes, [aim] adds to the chance to hit, and [stealth] takes off noise. */
+@Serializable
+data class Stats(val strength: Int, val aim: Int, val stealth: Int) {
+    operator fun plus(other: Stats) = Stats(strength + other.strength, aim + other.aim, stealth + other.stealth)
+}
 
 @Serializable
 data class ItemStack(val item: ItemTypeId, val count: Int) {

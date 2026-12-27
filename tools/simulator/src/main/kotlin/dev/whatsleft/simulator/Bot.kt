@@ -73,6 +73,7 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
         leaving = leaving || wantsOut(view, awake.size)
         if (!leaving) {
             if (awake.isNotEmpty()) return fight(view, awake)
+            equip(view)?.let { return it }
             useItem(view)?.let { return it }
             explore(view)?.let { return it }
             leaving = true
@@ -100,6 +101,20 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
             val use = checkNotNull(content.items.getValue(it.item).use)
             use.health in 1..missing || (use.stamina > 0 && view.survivor.stamina < rules.staminaCosts.shove)
         }
+    }
+
+    /**
+     * Wears everything, and holds the weapon that does the most on average. A bot that guards strikes far more
+     * than it shoots, so it takes a gun only when it has nothing else.
+     */
+    private fun equip(view: View): GameAction? {
+        view.legal.firstOrNull { it is GameAction.WearItem }?.let { return it }
+        val best = view.survivor.pack.map { content.items.getValue(it.item) }
+            .filter { item -> item.attack != null && (item.ammo == null || view.survivor.pack.any { it.item == item.ammo }) }
+            .maxWithOrNull(
+                compareBy({ (it.ammo == null) == style.guards }, { it.attack!!.chance * it.attack!!.damage }, { it.id.value }),
+            )
+        return best?.let { GameAction.HoldItem(it.id) }?.takeIf { it in view.legal }
     }
 
     private fun fight(view: View, awake: List<Enemy>): GameAction {

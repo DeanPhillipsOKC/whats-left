@@ -7,7 +7,8 @@
     "loot": [
       { "item": "item.baseball_bat", "weight": 2 },
       { "item": "item.flashlight", "weight": 2 },
-      { "item": "item.water_bottle", "weight": 1 }
+      { "item": "item.water_bottle", "weight": 1 },
+      { "item": "item.running_shoes", "weight": 1 }
     ]
   },
   {
@@ -46,7 +47,8 @@
       { "item": "item.flashlight", "weight": 2 },
       { "item": "item.jerky", "weight": 1 },
       { "item": "item.pistol", "weight": 1 },
-      { "item": "item.pistol_rounds", "weight": 1 }
+      { "item": "item.pistol_rounds", "weight": 1 },
+      { "item": "item.running_shoes", "weight": 2 }
     ]
   },
   {
@@ -71,7 +73,8 @@
       { "item": "item.crackers", "weight": 2 },
       { "item": "item.duct_tape", "weight": 2 },
       { "item": "item.water_bottle", "weight": 2 },
-      { "item": "item.flashlight", "weight": 1 }
+      { "item": "item.flashlight", "weight": 1 },
+      { "item": "item.headlamp", "weight": 1 }
     ]
   },
   {
@@ -83,7 +86,8 @@
       { "item": "item.crackers", "weight": 3 },
       { "item": "item.sports_drink", "weight": 3 },
       { "item": "item.water_bottle", "weight": 2 },
-      { "item": "item.first_aid_kit", "weight": 1 }
+      { "item": "item.first_aid_kit", "weight": 1 },
+      { "item": "item.running_shoes", "weight": 1 }
     ]
   },
   {
@@ -98,7 +102,9 @@
       { "item": "item.boards", "weight": 2 },
       { "item": "item.nails", "weight": 2 },
       { "item": "item.duct_tape", "weight": 2 },
-      { "item": "item.rope", "weight": 1 }
+      { "item": "item.rope", "weight": 1 },
+      { "item": "item.work_gloves", "weight": 1 },
+      { "item": "item.headlamp", "weight": 1 }
     ]
   },
   {
@@ -152,7 +158,9 @@
       { "item": "item.boards", "weight": 3 },
       { "item": "item.rope", "weight": 2 },
       { "item": "item.shotgun", "weight": 1 },
-      { "item": "item.shotgun_shells", "weight": 1 }
+      { "item": "item.shotgun_shells", "weight": 1 },
+      { "item": "item.work_gloves", "weight": 2 },
+      { "item": "item.headlamp", "weight": 1 }
     ]
   }
 ]

@@ -10,13 +10,18 @@ import kotlinx.serialization.SerializationException
 
 class SavedGameTest {
     private val bandage = ItemTypeId("item.bandage")
+    private val knife = ItemTypeId("item.kitchen_knife")
+    private val gloves = ItemTypeId("item.work_gloves")
     private val officeKey = ItemTypeId("item.office_key")
 
     private val spots = List(5) { WallSpot(x = it, y = 0, Side.entries[it % 4]) }
 
     private val state = GameState(
         turn = 12,
-        survivor = Survivor(SurvivorId(1), "Mara", health = 8, stamina = 6, pack = listOf(ItemStack(bandage, 2))),
+        survivor = Survivor(
+            SurvivorId(1), "Mara", health = 8, stamina = 6, Stats(strength = 3, aim = 2, stealth = 4),
+            pack = listOf(ItemStack(bandage, 2), ItemStack(knife, 1), ItemStack(gloves, 1)), inHand = knife, worn = setOf(gloves),
+        ),
         raid = Raid(
             building = Building(
                 id = BuildingId(4),
@@ -63,6 +68,8 @@ class SavedGameTest {
         GameAction.Shoot(EnemyId(0)),
         GameAction.SlipPast(PassageId(3)),
         GameAction.UseItem(bandage),
+        GameAction.HoldItem(knife),
+        GameAction.WearItem(gloves),
     )
 
     private val events = listOf(
@@ -82,6 +89,8 @@ class SavedGameTest {
         GameEvent.EnemyMoved(EnemyId(1), RoomId(2), RoomId(1)),
         GameEvent.OddsRolled(GameAction.Strike(EnemyId(1)), chance = 70, success = true),
         GameEvent.ItemUsed(bandage),
+        GameEvent.ItemHeld(knife),
+        GameEvent.ItemWorn(gloves),
         GameEvent.SurvivorRestored(health = 2, stamina = 0),
         GameEvent.EnemyStaggered(EnemyId(1)),
         GameEvent.EnemyRecovered(EnemyId(1)),
@@ -125,6 +134,7 @@ class SavedGameTest {
             GameJson.decodeFromString<GameState>(json.replace("\"noise\":31,", ""))
         }
         assertFailsWith<IllegalArgumentException> { ItemStack(bandage, 0) }
+        assertFailsWith<IllegalArgumentException> { state.survivor.copy(pack = emptyList()) }
     }
 
     @Test

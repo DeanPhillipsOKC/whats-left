@@ -38,12 +38,14 @@ abstract class RaidTest {
         health: Int = 10,
         stamina: Int = 10,
         pack: List<ItemStack> = emptyList(),
+        inHand: ItemTypeId? = pack.map { it.item }.firstOrNull { content.items.getValue(it).attack != null },
+        worn: Set<ItemTypeId> = emptySet(),
         loot: List<ItemStack> = emptyList(),
         enemies: List<Enemy> = emptyList(),
         arrivals: List<Arrival> = emptyList(),
     ) = GameState(
         turn = turn,
-        survivor = Survivor(SurvivorId(1), "Mara", health = health, stamina = stamina, pack = pack),
+        survivor = Survivor(SurvivorId(1), "Mara", health, stamina, rules.survivor.stats, pack, inHand, worn),
         raid = Raid(
             building = Building(
                 BuildingId(1),

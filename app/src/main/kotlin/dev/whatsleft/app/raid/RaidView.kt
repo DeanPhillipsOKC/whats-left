@@ -12,6 +12,8 @@ import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
@@ -19,6 +21,7 @@ import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
+import dev.whatsleft.model.Stats
 import dev.whatsleft.model.WallSpot
 import dev.whatsleft.model.Window
 
@@ -31,7 +34,9 @@ data class RaidView(
     val turn: Int,
     val health: Meter,
     val stamina: Meter,
+    val stats: List<StatView>,
     val packSlots: Meter,
+    /** What is in hand or worn comes first. */
     val pack: List<String>,
     val noise: Meter,
     /** The noise levels at which something happens. */
@@ -45,6 +50,9 @@ data class RaidView(
     val packItems: List<Subject>,
     val status: RaidStatus,
 )
+
+/** [raised] while something worn adds to it. */
+data class StatView(val name: String, val value: Int, val raised: Boolean)
 
 data class Meter(val value: Int, val max: Int)
 
@@ -90,8 +98,16 @@ data class Subject(
     val isWay: Boolean = false,
 )
 
-/** [chance] is a percentage, or null when it always works. */
-data class Choice(val action: GameAction, val name: String, val chance: Int?, val turns: Int, val noise: Int, val stamina: Int)
+/** [chance] is a percentage, or null when it always works. [damage] is null for anything but an attack. */
+data class Choice(
+    val action: GameAction,
+    val name: String,
+    val chance: Int?,
+    val damage: Int?,
+    val turns: Int,
+    val noise: Int,
+    val stamina: Int,
+)
 
 fun raidView(state: GameState, engine: Engine, content: GameContent): RaidView =
     RaidViewBuilder(state, engine, content).build()
@@ -117,34 +133,51 @@ private class RaidViewBuilder(
         .sortedWith(compareBy({ it.spot.y }, { it.spot.x }, { it.id.value }))
     private val wayLabels = waysHere.withIndex().associate { (index, way) -> way.id to "${'A' + index}" }
 
+    private val equipped = setOfNotNull(state.survivor.inHand) + state.survivor.worn
+    private val pack = state.survivor.pack.sortedBy { it.item !in equipped }
+
     fun build() = RaidView(
         building = content.buildings.getValue(raid.building.type).name,
         turn = state.turn,
         health = Meter(state.survivor.health, rules.survivor.health),
         stamina = Meter(state.survivor.stamina, rules.survivor.stamina),
+        stats = stats(),
         packSlots = Meter(
             state.survivor.pack.sumOf {
                 it.count * if (content.items.getValue(it.item).heavy) rules.pack.heavyItemSlots else 1
             },
             rules.pack.slots,
         ),
-        pack = state.survivor.pack.map(content::nameOf),
+        pack = pack.map(::carried),
         noise = Meter(raid.noise, rules.noise.max),
         noiseMarks = listOf(rules.noise.wakeSleepers.at, rules.noise.drawGroup.at, rules.noise.swarm.at),
         warning = warning(),
         plan = plan(),
         subjects = if (raid.status == RaidStatus.ACTIVE) subjects() else emptyList(),
-        packItems = state.survivor.pack.map { stack ->
+        packItems = pack.map { stack ->
             Subject(
                 label = null,
-                title = content.nameOf(stack),
+                title = carried(stack),
                 detail = purposeOf(content.items.getValue(stack.item)),
                 urgent = false,
-                choices = choices.filter { it.action == GameAction.UseItem(stack.item) },
+                choices = choices.filter { it.action.item() == stack.item },
             )
         },
         status = raid.status,
     )
+
+    private fun stats(): List<StatView> {
+        val own = state.survivor.stats
+        val now = engine.stats(state)
+        fun stat(name: String, value: (Stats) -> Int) = StatView(name, value(now), raised = value(now) > value(own))
+        return listOf(stat("Strength", Stats::strength), stat("Aim", Stats::aim), stat("Stealth", Stats::stealth))
+    }
+
+    private fun carried(stack: ItemStack): String = content.nameOf(stack) + when (stack.item) {
+        state.survivor.inHand -> " (in hand)"
+        in state.survivor.worn -> " (worn)"
+        else -> ""
+    }
 
     /** The exit a group heads for is only named once its room has been seen. */
     private fun warning(): String? {
@@ -243,13 +276,14 @@ private class RaidViewBuilder(
 
     private fun purposeOf(item: ItemType): String {
         val use = item.use
-        val unarmed = rules.combat.strikeUnarmed
-        val armed = rules.combat.strikeArmed
+        val wear = item.wear
+        val attack = if (item.attack == null) null else engine.attackWith(state, item.id)
+        val hits = attack?.let { "${it.chance}% for ${it.damage}, +${it.noise} noise" }
         return when {
             use != null -> givesBack(use.health, use.stamina)
-            ItemTag.MELEE in item.tags ->
-                "Strikes hit ${armed.chance}% for ${armed.damage}, not ${unarmed.chance}% for ${unarmed.damage}"
-            item.ammo != null -> "Fires ${content.items.getValue(item.ammo!!).name.lowercase()}"
+            wear != null -> raises(wear)
+            item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
+            hits != null -> "Strikes: $hits"
             ItemTag.AMMO in item.tags ->
                 "For the ${content.items.values.filter { it.ammo == item.id }.joinToString { it.name.lowercase() }}"
             ItemTag.KEY in item.tags ->
@@ -259,8 +293,11 @@ private class RaidViewBuilder(
     }
 
     private fun choice(action: GameAction): Choice {
-        val cost = engine.cost(action)
-        return Choice(action, action.title, engine.chance(state, action), cost.turns, cost.noise, engine.staminaCost(action))
+        val cost = engine.cost(state, action)
+        return Choice(
+            action, action.title, engine.chance(state, action), engine.damage(state, action),
+            cost.turns, cost.noise, engine.staminaCost(action),
+        )
     }
 
     private fun nameOf(room: RoomId) = content.rooms.getValue(rooms.getValue(room).type).name
@@ -289,7 +326,16 @@ private val GameAction.title: String
         is GameAction.Shoot -> "Shoot"
         is GameAction.SlipPast -> "Slip past"
         is GameAction.UseItem -> "Use"
+        is GameAction.HoldItem -> "Hold"
+        is GameAction.WearItem -> "Wear"
     }
+
+private fun GameAction.item(): ItemTypeId? = when (this) {
+    is GameAction.UseItem -> item
+    is GameAction.HoldItem -> item
+    is GameAction.WearItem -> item
+    else -> null
+}
 
 private fun GameAction.target(): EnemyId? = when (this) {
     is GameAction.Strike -> enemy
