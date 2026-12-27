@@ -9,6 +9,11 @@ android {
     testOptions.unitTests.all { it.useJUnitPlatform() }
 }
 
+// Dean only ever installs the debug app, and a release one takes long to build because of the Anthropic library.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.enable = false }
+}
+
 dependencies {
     implementation(libs.genai.prompt)
     ksp(libs.genai.schema.compiler)

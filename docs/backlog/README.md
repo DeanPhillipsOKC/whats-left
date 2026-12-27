@@ -4,6 +4,13 @@
 
 ## Waiting on Dean
 
+- **[W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone** (about 10 minutes, once on Wi-Fi and once on mobile data)
+  1. On the phone, signed in to GitHub, open [the build with the Haiku test](https://github.com/DeanPhillipsOKC/whats-left/actions/runs/52101240710). Under Artifacts, download `phone-probe-debug-apk` and unzip it.
+  2. Open `probe-debug.apk` and install it. If Android refuses, uninstall the Phone Probe app and try again. Its old results are already in `docs/m0-results.md`. Never uninstall the game, because that deletes the raid log.
+  3. On Wi-Fi, open Phone Probe, type or paste in your Anthropic API key and tap "Save the key".
+  4. Tap "Run everything" and keep the app open until it is done.
+  5. Turn Wi-Fi off, so the phone is on mobile data. Tap "Only Haiku speed, for the other network" and wait again.
+  6. Tap "Copy all results" and paste them in the chat. The key is not in them.
 - **[W-28](items/W-28.md) Second playtest** (5 minutes to install, then five runs over several days)
   1. On the phone, signed in to GitHub, open [the build with the clearer hit warning](https://github.com/DeanPhillipsOKC/whats-left/actions/runs/52095547356). Under Artifacts, download `whats-left-debug-apk` and unzip it. It is there until 2027-03-27.
   2. Open `app-debug.apk` and install it over the old app. If Android refuses, stop and say so. Do not uninstall, because that deletes the raid log.
@@ -26,7 +33,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Done | 3 | 4 |
 | 3 | [W-34](items/W-34.md) Five new building types | build | Done | 4 | 4 |
 | 4 | [W-28](items/W-28.md) Second playtest | playtest | Needs Dean | 1 | 5 |
-| 5 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Doing | 3 | 3 |
+| 5 | [W-13](items/W-13.md) Is Haiku fast and reliable enough on the phone | poc | Needs Dean | 3 | 3 |
 | 6 | [W-30](items/W-30.md) Understand a typed action | poc | Todo | 2 | 4 |
 | 7 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Todo | 2 | 5 |
 | 8 | [W-21](items/W-21.md) Can AI invent a building worth raiding | poc | Todo | 3 | 4 |
