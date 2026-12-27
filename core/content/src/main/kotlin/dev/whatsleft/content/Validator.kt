@@ -137,7 +137,11 @@ internal fun validateRooms(rooms: List<RoomType>, items: List<ItemType>): List<C
 
 private const val MOST_FINDS = 10
 
-internal fun validateBuildings(buildings: List<BuildingType>, rooms: List<RoomType>): List<ContentProblem> =
+internal fun validateBuildings(
+    buildings: List<BuildingType>,
+    rooms: List<RoomType>,
+    items: List<ItemType>,
+): List<ContentProblem> =
     Checker(BUILDINGS_FILE).apply {
         val roomIds = rooms.map { it.id }.toSet()
         val threatRooms = rooms.filter { it.threatWeights.shambler + it.threatWeights.sleeper > 0 }.map { it.id }.toSet()
@@ -176,6 +180,20 @@ internal fun validateBuildings(buildings: List<BuildingType>, rooms: List<RoomTy
             }
 
             room("entry", building.entry)
+            rooms.firstOrNull { it.id == building.entry }?.let { entry ->
+                val useless = entry.loot.filter { chance -> items.any { it.id == chance.item && !it.worksInARaid } }
+                if (entry.finds.min < 1) problem("entry", "\"${entry.id.value}\" can be empty, and an entry never is")
+                for (chance in useless) problem("entry", "\"${chance.item.value}\" does nothing yet, so it is not for an entry")
+            }
+            at("earlyWeapon") {
+                each(building.earlyWeapon) { chance ->
+                    if (items.none { it.id == chance.item && ItemTag.MELEE in it.tags }) {
+                        problem("item", "no melee weapon has the id \"${chance.item.value}\"")
+                    }
+                    range("weight", chance.weight, 1..100)
+                }
+            }
+            if (building.earlyWeapon.isEmpty()) problem("earlyWeapon", "is empty")
             at("always") { building.always.forEachIndexed { index, id -> room("[$index]", id) } }
             at("sometimes") {
                 each(building.sometimes) {
@@ -275,6 +293,13 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
             range("holdEachExit", noise.swarm.holdEachExit, 1..10)
             range("lastsDays", noise.swarm.lastsDays, 0..30)
         }
+    }
+    at("wanderers") {
+        val wanderers = rules.wanderers
+        range("noticedTurnsAhead", wanderers.noticedTurnsAhead, turns)
+        // Nobody can notice one before the raid starts.
+        range("firstAtTurn", wanderers.firstAtTurn, wanderers.noticedTurnsAhead.coerceIn(turns) + 1..1000)
+        range("everyTurns", wanderers.everyTurns, 1..1000)
     }
     at("actions") {
         fun cost(field: String, cost: ActionCost) = at(field) {

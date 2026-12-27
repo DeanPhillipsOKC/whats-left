@@ -59,6 +59,8 @@ data class BuildingType(
     /** One for each type of room above. */
     val layout: List<RoomLayout>,
     val chances: BuildingChances,
+    /** One of these melee weapons is in the entry, or in a room with an open door to it. */
+    val earlyWeapon: List<LootChance>,
 )
 
 /** Where one type of room goes in a building. */
@@ -110,7 +112,11 @@ data class ItemType(
     val attack: AttackRules? = null,
     /** Added to the survivor's stats while this is worn. All clothing has one, and nothing else does. */
     val wear: Stats? = null,
-)
+) {
+    /** False for what waits on a later rule, such as crafting or bites. */
+    val worksInARaid: Boolean
+        get() = use != null || attack != null || wear != null || ItemTag.AMMO in tags || ItemTag.KEY in tags
+}
 
 /** Gives back [health] and [stamina], up to the survivor's limits. */
 @Serializable

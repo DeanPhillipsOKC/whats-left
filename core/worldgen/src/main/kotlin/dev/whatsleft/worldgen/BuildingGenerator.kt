@@ -37,12 +37,15 @@ class BuildingGenerator(private val content: GameContent) {
         val exits = exits(areas, types, outside, building, city)
         val passages = (exits + doors).mapIndexed { index, make -> make(PassageId(index)) }
         val keys = placeKeys(passages.filterIsInstance<Door>(), city)
+        val finds = types.map { findsIn(it, random.loot) }
+        val weapon = random.loot.pickWeighted(building.earlyWeapon) { it.weight }.item
+        val weaponRoom = random.loot.pick(listOf(ENTRY) + openDoors(passages).neighborsOf(ENTRY))
 
         return Building(
             id = id,
             type = type,
             rooms = areas.mapIndexed { index, area ->
-                val loot = keys[index].orEmpty() + findsIn(types[index], random.loot)
+                val loot = keys[index].orEmpty() + stacksOf(finds[index] + if (index == weaponRoom) listOf(weapon) else emptyList())
                 Room(RoomId(index), types[index].id, seen = false, SearchState.UNTOUCHED, loot, area)
             },
             passages = passages,
@@ -64,9 +67,7 @@ class BuildingGenerator(private val content: GameContent) {
 
     /** Keys go only where the survivor can walk without opening any shut door, so none is ever behind its own. */
     private fun placeKeys(doors: List<Door>, random: RandomStream): Map<Int, List<ItemStack>> {
-        val open = doors.filter { it.state == DoorState.UNLOCKED }.mapNotNull { door ->
-            door.to?.let { door.from.value to it.value }
-        }
+        val open = openDoors(doors)
         val reachable = mutableListOf(ENTRY)
         var next = 0
         while (next < reachable.size) {
@@ -79,10 +80,17 @@ class BuildingGenerator(private val content: GameContent) {
             .groupBy({ random.pick(spots) }, { ItemStack(it, 1) })
     }
 
-    private fun findsIn(type: RoomType, random: RandomStream): List<ItemStack> =
+    private fun findsIn(type: RoomType, random: RandomStream): List<ItemTypeId> =
         List(random.pick(type.finds)) { random.pickWeighted(type.loot) { it.weight }.item }
-            .groupingBy { it }.eachCount()
-            .map { (item, count) -> ItemStack(item, count) }
+
+    private fun stacksOf(items: List<ItemTypeId>): List<ItemStack> =
+        items.groupingBy { it }.eachCount().map { (item, count) -> ItemStack(item, count) }
+
+    /** The rooms on each side of every inside door that is open from the start. */
+    private fun openDoors(passages: List<Passage>): List<Pair<Int, Int>> =
+        passages.filterIsInstance<Door>().filter { it.state == DoorState.UNLOCKED }.mapNotNull { door ->
+            door.to?.let { door.from.value to it.value }
+        }
 }
 
 /** The entry is always the first room. */

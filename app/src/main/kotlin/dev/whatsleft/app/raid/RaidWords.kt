@@ -98,8 +98,11 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 }
             is GameEvent.NoiseThresholdCrossed ->
                 if (event.threshold == content.rules.noise.wakeSleepers.at) "Loud enough to wake any sleepers nearby." else null
-            is GameEvent.ArrivalExpected ->
-                if (event.arrival.kind == ArrivalKind.SWARM) swarmNews else "Something outside heard that."
+            is GameEvent.ArrivalExpected -> when (event.arrival.kind) {
+                ArrivalKind.GROUP -> "Something outside heard that."
+                ArrivalKind.WANDERER -> "One of the dead has found this place."
+                ArrivalKind.SWARM -> swarmNews
+            }
             is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
             is GameEvent.NoiseChanged, is GameEvent.ArrivalReached, is GameEvent.SurvivorHurt,
             is GameEvent.ItemUsed, is GameEvent.EnemyStaggered, is GameEvent.EnemyRecovered, is GameEvent.EnemyHurt,

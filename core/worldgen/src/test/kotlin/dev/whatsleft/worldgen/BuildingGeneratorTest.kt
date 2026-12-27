@@ -95,13 +95,32 @@ class BuildingGeneratorTest {
         assertTrue((type.always + type.entry).all(spare::remove), name)
         val sometimes = type.sometimes.map { it.room }.toMutableList()
         assertTrue(spare.all(sometimes::remove), name)
+        val early = type.earlyWeapon.map { it.item }
+        var extra = 0
         for (room in building.rooms) {
             val roomType = content.rooms.getValue(room.type)
             val finds = room.loot.filterNot { isKey(it.item) }
-            assertTrue(finds.sumOf { it.count } in roomType.finds.min..roomType.finds.max, name)
-            assertTrue(roomType.loot.map { it.item }.containsAll(finds.map { it.item }), name)
+            assertEquals(finds.size, finds.map { it.item }.toSet().size, name)
+            assertTrue((roomType.loot.map { it.item } + early).containsAll(finds.map { it.item }), name)
+            val count = finds.sumOf { it.count }
+            assertTrue(count >= roomType.finds.min, name)
+            extra += (count - roomType.finds.max).coerceAtLeast(0)
         }
+        // Only the early weapon comes on top.
+        assertTrue(extra <= 1, name)
     }
+
+    @Test
+    fun `the first two rooms always hold something useful, and a weapon is at most one open door away`() =
+        forEveryBuilding { building, name ->
+            val entry = building.rooms.first { it.id == building.entry() }
+            // Whichever room comes second, the entry alone is enough.
+            assertTrue(entry.loot.any { content.items.getValue(it.item).worksInARaid && !isKey(it.item) }, name)
+            val next = building.insideDoors().filter { it.state == DoorState.UNLOCKED }
+                .mapNotNull { if (it.from == entry.id) it.to else if (it.to == entry.id) it.from else null }
+            val early = content.buildings.getValue(building.type).earlyWeapon.map { it.item }
+            assertTrue(building.rooms.any { room -> (room.id == entry.id || room.id in next) && room.loot.any { it.item in early } }, name)
+        }
 
     private fun Building.insideDoors() = passages.filterIsInstance<Door>().filter { it.to != null }
 

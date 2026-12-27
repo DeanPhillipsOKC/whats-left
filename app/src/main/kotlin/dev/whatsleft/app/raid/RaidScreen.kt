@@ -48,7 +48,7 @@ import kotlinx.coroutines.delay
 
 /** Status at the top to read, the floor plan in the middle, and every button within reach of a thumb. */
 @Composable
-fun RaidScreen(game: RaidGame, onChoose: (Choice) -> Unit, onNewRaid: () -> Unit) {
+fun RaidScreen(game: RaidGame, onChoose: (Choice) -> Unit, onNewRaid: () -> Unit, onOpenLog: () -> Unit) {
     val view = game.view
     Column(
         Modifier.fillMaxSize().background(colorResource(R.color.paper)).safeDrawingPadding().padding(horizontal = 12.dp),
@@ -61,9 +61,9 @@ fun RaidScreen(game: RaidGame, onChoose: (Choice) -> Unit, onNewRaid: () -> Unit
         Box(Modifier.fillMaxWidth().height(450.dp), contentAlignment = Alignment.BottomStart) {
             if (view.status == RaidStatus.ACTIVE) {
                 // A new list starts at its top, where the dead are.
-                key(game) { Actions(view, onChoose) }
+                key(game) { Actions(view, onChoose, onOpenLog) }
             } else {
-                RaidOver(view, onNewRaid)
+                RaidOver(view, onNewRaid, onOpenLog)
             }
         }
     }
@@ -74,7 +74,7 @@ private fun Status(view: RaidView) {
     val danger = colorResource(R.color.danger)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Words(view.building, size = 18, bold = true)
-        Words("Turn ${view.turn}")
+        Words("Turn ${view.turn} · more dead at ${view.moreDeadAt}")
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         val hurt = view.health.value * 2 <= view.health.max
@@ -132,7 +132,7 @@ private fun News(news: List<String>) {
 
 /** The list of actions or the open pack, with the button that switches between them always in the same place. */
 @Composable
-private fun Actions(view: RaidView, onChoose: (Choice) -> Unit) {
+private fun Actions(view: RaidView, onChoose: (Choice) -> Unit, onOpenLog: () -> Unit) {
     var packOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomStart) {
@@ -140,13 +140,11 @@ private fun Actions(view: RaidView, onChoose: (Choice) -> Unit) {
         }
         // Another weapon can nearly always be taken in hand, so counting those would say nothing.
         val usable = view.packItems.count { item -> item.choices.any { it.action !is GameAction.HoldItem } }
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).border(1.dp, colorResource(R.color.ink))
-                .clickable(role = Role.Button) { packOpen = !packOpen },
-            contentAlignment = Alignment.Center,
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val ready = if (usable > 0) ", $usable to use now" else ""
-            Words(if (packOpen) "Close pack" else "Open pack (${view.packSlots.words()}$ready)", bold = true)
+            val pack = if (packOpen) "Close pack" else "Open pack (${view.packSlots.words()}$ready)"
+            PlainButton(pack, Modifier.weight(4f)) { packOpen = !packOpen }
+            PlainButton("Log", Modifier.weight(1f), onOpenLog)
         }
     }
 }
@@ -277,7 +275,15 @@ private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null,
 }
 
 @Composable
-private fun RaidOver(view: RaidView, onNewRaid: () -> Unit) {
+internal fun PlainButton(text: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.heightIn(min = 48.dp).border(1.dp, colorResource(R.color.ink)).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Words(text, bold = true) }
+}
+
+@Composable
+private fun RaidOver(view: RaidView, onNewRaid: () -> Unit, onOpenLog: () -> Unit) {
     // The button appears where the last one was, so a double tap on Leave would skip this.
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -290,6 +296,7 @@ private fun RaidOver(view: RaidView, onNewRaid: () -> Unit) {
         Words(if (out) "You got out." else "You died in the $here.", size = 22, bold = true)
         val haul = view.pack.joinToString().ifEmpty { "nothing" }
         Words("${turns(view.turn)}. ${if (out) "You carried out" else "Still in your pack"}: $haul.", lines = 4)
+        PlainButton("Raid log", Modifier.fillMaxWidth(), onOpenLog)
         Box(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).background(colorResource(R.color.ink))
                 .clickable(enabled = ready, role = Role.Button, onClick = onNewRaid),
@@ -301,7 +308,7 @@ private fun RaidOver(view: RaidView, onNewRaid: () -> Unit) {
 private fun Meter.words() = "$value/$max"
 
 @Composable
-private fun Words(text: String, size: Int = 14, bold: Boolean = false, color: Color? = null, lines: Int = Int.MAX_VALUE) {
+internal fun Words(text: String, size: Int = 14, bold: Boolean = false, color: Color? = null, lines: Int = Int.MAX_VALUE) {
     BasicText(
         text = text,
         style = TextStyle(

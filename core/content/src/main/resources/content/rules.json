@@ -5,11 +5,12 @@
     "fallsBy": 1,
     "fallsEveryTurns": 2,
     "wakeSleepers": { "at": 30, "withinRooms": 2 },
-    "drawGroup": { "at": 60, "arrivesInTurns": 5, "size": 2 },
+    "drawGroup": { "at": 70, "arrivesInTurns": 5, "size": 2 },
     "swarm": { "at": 90, "arrivesInTurns": 5, "comeInPerExit": 1, "holdEachExit": 2, "lastsDays": 3 }
   },
+  "wanderers": { "firstAtTurn": 20, "everyTurns": 10, "noticedTurnsAhead": 5 },
   "actions": {
-    "sneak": { "turns": 2, "noise": 1 },
+    "sneak": { "turns": 3, "noise": 1 },
     "walk": { "turns": 1, "noise": 3 },
     "searchCarefully": { "turns": 3, "noise": 2, "findsPercent": 100 },
     "searchFast": { "turns": 1, "noise": 8, "findsPercent": 50 },
@@ -36,7 +37,7 @@
   "enemies": {
     "shambler": { "health": 3, "hit": 2, "turnsPerMove": 2 },
     "sleeper": { "health": 3, "hit": 2, "turnsPerMove": 2 },
-    "runner": { "health": 2, "hit": 2, "turnsPerMove": 1, "appearsAtNoise": 60, "percentOfArrivals": 50 },
+    "runner": { "health": 2, "hit": 2, "turnsPerMove": 1, "appearsAtNoise": 70, "percentOfArrivals": 50 },
     "former": { "health": 5, "hit": 3 }
   },
   "horde": {

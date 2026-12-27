@@ -79,7 +79,7 @@ class SimulatorTest {
     @Test
     fun `the report shows each bot's death rate, turns, noise and loot`() {
         fun raid(ending: Ending, turns: Int, noise: Int, found: Int, out: Int, building: String = "house") =
-            RaidResult(7, BuildingTypeId("building.$building"), ending, turns, noise, found, out)
+            RaidResult(7, BuildingTypeId("building.$building"), ending, turns, noise, found, foundForStamina = 1, foundWithNoUse = 0, out)
         val text = report(
             mapOf(
                 Style.CAREFUL to listOf(raid(Ending.LEFT, 20, 10, 4, 4), raid(Ending.DIED, 30, 40, 2, 0)),
@@ -88,10 +88,10 @@ class SimulatorTest {
         ) { it.building.value.removePrefix("building.") }
 
         val rows = text.lines().map { it.trim().split(Regex(" {2,}")) }
-        assertContains(rows, listOf("All buildings", "Died", "Turns", "Peak noise", "Loot found", "Carried out"))
-        assertContains(rows, listOf("Careful", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "2.0 (0-0)"))
+        assertContains(rows, listOf("All buildings", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet", "Carried out"))
+        assertContains(rows, listOf("Careful", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00", "2.0 (0-0)"))
         // Greedy's only raid in the house.
-        assertContains(rows, listOf("Greedy", "0.0%", "5.0 (5-5)", "6.0 (6-6)", "7.0 (7-7)", "8.0 (8-8)"))
+        assertContains(rows, listOf("Greedy", "0.0%", "5.0 (5-5)", "6.0 (6-6)", "7.0 (7-7)", "1.00", "0.00", "8.0 (8-8)"))
         assertContains(text, "PROBLEM: raids that went wrong: 1")
         assertContains(text, "STUCK after 9 turns: greedy, building.shop, seed 7")
     }

@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 data class Rules(
     val time: TimeRules,
     val noise: NoiseRules,
+    val wanderers: WandererRules,
     val actions: ActionRules,
     val survivor: SurvivorRules,
     val stats: StatRules,
@@ -22,6 +23,13 @@ data class Rules(
 
 @Serializable
 data class TimeRules(val minutesPerTurn: Int, val daylightTurns: Int, val crossBlockTurns: Int)
+
+/**
+ * What staying costs, however quiet the survivor is. One of the dead comes in on [firstAtTurn] and then once every
+ * [everyTurns], and the survivor notices each one [noticedTurnsAhead] turns before.
+ */
+@Serializable
+data class WandererRules(val firstAtTurn: Int, val everyTurns: Int, val noticedTurnsAhead: Int)
 
 /** Noise falls by [fallsBy] once every [fallsEveryTurns] turns. */
 @Serializable

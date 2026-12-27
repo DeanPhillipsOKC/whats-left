@@ -25,6 +25,10 @@
       { "room": "room.office", "opensOff": ["room.living_room", "room.entry_hall"], "sides": { "min": 2, "max": 4 } },
       { "room": "room.storeroom", "opensOff": ["room.kitchen"], "sides": { "min": 2, "max": 3 } }
     ],
+    "earlyWeapon": [
+      { "item": "item.kitchen_knife", "weight": 2 },
+      { "item": "item.baseball_bat", "weight": 1 }
+    ],
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 30,
@@ -57,6 +61,10 @@
       { "room": "room.office", "opensOff": ["room.pharmacy_counter", "room.storeroom"], "sides": { "min": 2, "max": 4 } },
       { "room": "room.break_room", "opensOff": ["room.storeroom", "room.pharmacy_counter"], "sides": { "min": 2, "max": 4 }, "backDoor": true },
       { "room": "room.bathroom", "opensOff": ["room.shop_floor", "room.break_room"], "sides": { "min": 2, "max": 3 } }
+    ],
+    "earlyWeapon": [
+      { "item": "item.kitchen_knife", "weight": 2 },
+      { "item": "item.baseball_bat", "weight": 1 }
     ],
     "chances": {
       "extraDoorPercent": 75,
@@ -91,6 +99,10 @@
       { "room": "room.break_room", "opensOff": ["room.workshop", "room.storeroom"], "sides": { "min": 2, "max": 4 } },
       { "room": "room.bathroom", "opensOff": ["room.shop_floor", "room.break_room"], "sides": { "min": 2, "max": 3 } },
       { "room": "room.stairwell", "opensOff": ["room.shop_floor", "room.storeroom"], "sides": { "min": 2, "max": 4 }, "backDoor": true }
+    ],
+    "earlyWeapon": [
+      { "item": "item.hammer", "weight": 2 },
+      { "item": "item.kitchen_knife", "weight": 1 }
     ],
     "chances": {
       "extraDoorPercent": 75,

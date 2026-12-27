@@ -29,6 +29,10 @@ data class RaidResult(
     val peakNoise: Int,
     /** Items picked up, not counting keys. */
     val found: Int,
+    /** Those of [found] that give back stamina. */
+    val foundForStamina: Int,
+    /** Those of [found] that do nothing in a raid yet. */
+    val foundWithNoUse: Int,
     /** Items in the pack on the way out, not counting keys. 0 for the dead. */
     val carriedOut: Int,
 )
@@ -48,7 +52,7 @@ class Simulator(private val content: GameContent) {
         val random = RandomStreams(start.random)
         var state = start.state
         var peakNoise = state.raid.noise
-        var found = 0
+        val found = mutableListOf<ItemStack>()
         var actions = 0
         var ending: Ending? = null
         while (ending == null) {
@@ -65,11 +69,16 @@ class Simulator(private val content: GameContent) {
                 state = step.state
                 actions++
                 peakNoise = maxOf(peakNoise, state.raid.noise)
-                found += countLoot(step.events.filterIsInstance<GameEvent.ItemFound>().map { it.found })
+                found += step.events.filterIsInstance<GameEvent.ItemFound>().map { it.found }
             }
         }
         val carriedOut = if (ending == Ending.LEFT) countLoot(state.survivor.pack) else 0
-        return RaidResult(seed, building, ending, state.turn, peakNoise, found, carriedOut)
+        return RaidResult(
+            seed, building, ending, state.turn, peakNoise, countLoot(found),
+            foundForStamina = countLoot(found.filter { (content.items.getValue(it.item).use?.stamina ?: 0) > 0 }),
+            foundWithNoUse = countLoot(found.filter { !content.items.getValue(it.item).worksInARaid }),
+            carriedOut,
+        )
     }
 
     private fun countLoot(items: List<ItemStack>): Int =

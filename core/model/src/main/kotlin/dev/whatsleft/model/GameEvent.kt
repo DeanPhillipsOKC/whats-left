@@ -44,7 +44,7 @@ sealed interface GameEvent {
     @SerialName("noise_threshold_crossed")
     data class NoiseThresholdCrossed(val threshold: Int) : GameEvent
 
-    /** Noise has drawn the dead, who will reach an exit later. */
+    /** Noise or time has drawn the dead, who will reach an exit later. */
     @Serializable
     @SerialName("arrival_expected")
     data class ArrivalExpected(val arrival: Arrival) : GameEvent

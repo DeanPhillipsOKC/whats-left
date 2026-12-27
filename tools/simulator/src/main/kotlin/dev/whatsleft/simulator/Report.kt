@@ -2,7 +2,7 @@ package dev.whatsleft.simulator
 
 import java.util.Locale
 
-private val HEADINGS = listOf("Died", "Turns", "Peak noise", "Loot found", "Carried out")
+private val HEADINGS = listOf("Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet", "Carried out")
 
 /** The results as text: every building together, and then each on its own. */
 fun report(results: Map<Style, List<RaidResult>>, buildingName: (RaidResult) -> String): String = buildString {
@@ -38,6 +38,8 @@ private fun StringBuilder.appendTable(title: String, results: Map<Style, List<Ra
             spread(raids.map { it.turns }),
             spread(raids.map { it.peakNoise }),
             spread(raids.map { it.found }),
+            average(raids.map { it.foundForStamina }),
+            average(raids.map { it.foundWithNoUse }),
             spread(raids.map { it.carriedOut }),
         )
     }
@@ -59,5 +61,7 @@ private fun spread(values: List<Int>): String {
     val high = sorted[(sorted.size - 1) * 9 / 10]
     return "%.1f (%d-%d)".format(Locale.ROOT, values.average(), low, high)
 }
+
+private fun average(values: List<Int>): String = "%.2f".format(Locale.ROOT, values.average())
 
 private fun number(value: Int) = "%,d".format(Locale.ROOT, value)

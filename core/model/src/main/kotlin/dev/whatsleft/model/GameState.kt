@@ -55,7 +55,7 @@ data class Raid(
     val enemies: List<Enemy>,
     /** The id for the next enemy to appear, so no id is ever used twice. */
     val nextEnemy: EnemyId,
-    /** What noise has drawn to the building, on its way or already here. Never removed during a raid. */
+    /** What noise and time have drawn to the building, on its way or already here. Never removed during a raid. */
     val arrivals: List<Arrival>,
     val status: RaidStatus,
 )
@@ -67,6 +67,9 @@ data class Arrival(val kind: ArrivalKind, val at: PassageId, val turn: Int)
 @Serializable
 enum class ArrivalKind {
     @SerialName("group") GROUP,
+
+    /** One of the dead, drawn by time and not by noise. */
+    @SerialName("wanderer") WANDERER,
 
     /** Comes to every exit at once. */
     @SerialName("swarm") SWARM,

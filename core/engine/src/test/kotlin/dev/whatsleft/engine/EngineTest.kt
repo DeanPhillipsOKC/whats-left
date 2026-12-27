@@ -168,7 +168,7 @@ class EngineTest : RaidTest() {
 
     @Test
     fun `noise falls by one every two turns and stops at zero`() {
-        // Sneaking takes 2 turns and makes 1 noise, so it holds steady. Walking falls every other time.
+        // Sneaking takes 3 turns and makes 1 noise, so from an even turn it holds steady. Walking falls every other time.
         assertEquals(20, start(noise = 20).after(GameAction.Move(hallDoor, Pace.SNEAK)).state.raid.noise)
         val once = start(noise = 20).after(GameAction.Move(hallDoor, Pace.WALK)).state
         assertEquals(23, once.raid.noise)
@@ -193,23 +193,43 @@ class EngineTest : RaidTest() {
     }
 
     @Test
-    fun `at 60 a group reaches the nearest entrance in 5 turns`() {
-        fun groupFrom(room: Int, action: GameAction) = start(room, noise = 59, turn = 10).after(action)
+    fun `at 70 a group reaches the nearest entrance in 5 turns`() {
+        fun groupFrom(room: Int, action: GameAction) = start(room, noise = 55).after(action)
         assertEquals(
-            listOf(Arrival(ArrivalKind.GROUP, frontDoor, turn = 16)),
+            listOf(Arrival(ArrivalKind.GROUP, frontDoor, turn = 6)),
             groupFrom(1, GameAction.ForceDoor(lockedDoor)).state.raid.arrivals,
         )
         assertEquals(
-            listOf(Arrival(ArrivalKind.GROUP, window, turn = 16)),
+            listOf(Arrival(ArrivalKind.GROUP, window, turn = 6)),
             groupFrom(2, GameAction.ForceDoor(bracedDoor)).state.raid.arrivals,
         )
 
         var step = groupFrom(1, GameAction.ForceDoor(lockedDoor))
-        val reached = (12..17).associateWith {
+        val reached = (2..7).associateWith {
             step = step.state.after(GameAction.Move(PassageId(4), Pace.WALK))
             step.all<GameEvent.ArrivalReached>().map { it.arrival.at }
         }
-        assertEquals(mapOf(16 to listOf(frontDoor)), reached.filterValues { it.isNotEmpty() })
+        assertEquals(mapOf(6 to listOf(frontDoor)), reached.filterValues { it.isNotEmpty() })
+    }
+
+    @Test
+    fun `time brings in one of the dead again and again, and says so ahead`() {
+        val wanderers = rules.wanderers
+        val due = listOf(wanderers.firstAtTurn, wanderers.firstAtTurn + wanderers.everyTurns)
+        var state = start(room = 1)
+        val expected = mutableListOf<Pair<Int, Arrival>>()
+        val reached = mutableListOf<Int>()
+        while (state.turn < due.last()) {
+            assertEquals(due.first { it > state.turn }, engine.nextWanderer(state))
+            val step = state.after(GameAction.Move(PassageId(4), Pace.WALK))
+            step.all<GameEvent.ArrivalExpected>().forEach { expected += step.state.turn to it.arrival }
+            step.all<GameEvent.ArrivalReached>().forEach { _ -> reached += step.state.turn }
+            assertEquals(step.all<GameEvent.ArrivalReached>().size, step.all<GameEvent.EnemyAppeared>().size)
+            // Perfectly quiet, with the dead taken away as they come.
+            state = step.state.copy(raid = step.state.raid.copy(enemies = emptyList(), noise = 0))
+        }
+        assertEquals(due, reached)
+        assertEquals(due.map { it - wanderers.noticedTurnsAhead to Arrival(ArrivalKind.WANDERER, frontDoor, it) }, expected.take(2))
     }
 
     @Test

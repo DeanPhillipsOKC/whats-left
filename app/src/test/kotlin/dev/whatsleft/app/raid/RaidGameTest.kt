@@ -52,6 +52,33 @@ class RaidGameTest {
     }
 
     @Test
+    fun `a raid is logged once it ends, with what happened in it`() {
+        val type = content.buildings.keys.first()
+        var died = 0
+        for (seed in 1L..200L) {
+            val dice = RandomStream(seed)
+            var game = RaidGame.start(content, seed, type)
+            var damage = 0
+            var peak = 0
+            while (game.view.status == RaidStatus.ACTIVE) {
+                assertEquals(null, game.record)
+                val choices = game.view.choices()
+                game = game.after(choices[dice.nextInt(choices.size)].action)
+                peak = maxOf(peak, game.view.noise.value)
+                damage += Regex("(?:for|take) (\\d+)(?:\\.| damage)").find(game.news.firstOrNull { "hits you" in it || "You take" in it }.orEmpty())
+                    ?.groupValues?.get(1)?.toInt() ?: 0
+            }
+            val record = checkNotNull(game.record)
+            val out = game.view.status == RaidStatus.LEFT
+            assertContains(record, if (out) "House · got out · ${turns(game.view.turn)} · " else "House · died in the ")
+            assertContains(record, " · peak noise $peak · damage $damage · found ")
+            assertTrue(record.endsWith(" · seed $seed"), record)
+            if (!out) died++
+        }
+        assertTrue(died > 0)
+    }
+
+    @Test
     fun `every legal action has one button with its odds and cost`() = forEveryMoment { state, view ->
         val choices = view.choices()
         assertEquals(engine.legalActions(state).toSet(), choices.map { it.action }.toSet())
@@ -149,6 +176,10 @@ class RaidGameTest {
         )
         val swarm = GameEvent.ArrivalExpected(Arrival(ArrivalKind.SWARM, door, 5))
         assertEquals(1, news(swarm, swarm).size)
+        assertEquals(
+            listOf("One of the dead has found this place."),
+            news(GameEvent.ArrivalExpected(Arrival(ArrivalKind.WANDERER, door, 5))),
+        )
         assertContains(news(GameEvent.RoomSearched(here, SearchCare.FAST)), "You find nothing.")
         assertEquals(listOf("Loud enough to wake any sleepers nearby."), news(GameEvent.NoiseThresholdCrossed(30)))
     }

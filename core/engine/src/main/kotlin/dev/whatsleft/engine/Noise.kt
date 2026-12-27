@@ -3,11 +3,14 @@ package dev.whatsleft.engine
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.content.Rules
+import dev.whatsleft.content.WandererRules
 import dev.whatsleft.engine.combat.arrive
 import dev.whatsleft.engine.combat.enemiesAct
 import dev.whatsleft.model.Arrival
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.Passage
+import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 
@@ -24,6 +27,7 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
         enemiesAct(allRules.enemies)
         if (raid.status == RaidStatus.DIED) return
         raid.arrivals.filter { it.turn == turn }.forEach { arrive(it, allRules, random) }
+        if (raid.status == RaidStatus.ACTIVE) expectWanderer(allRules.wanderers)
     }
 
     // Counted on the game's clock, so ten short actions quieten the building as much as one long one.
@@ -51,14 +55,30 @@ private fun Draft.changeNoise(to: Int, rules: NoiseRules) {
         wakeSleepers { enemy -> distances[enemy.room].let { it != null && it <= rules.wakeSleepers.withinRooms } }
     }
     if (crossed(rules.drawGroup.at)) {
-        exits.filter { it.from in distances }
-            .minWithOrNull(compareBy({ distances.getValue(it.from) }, { it.id.value }))
-            ?.let { expect(Arrival(ArrivalKind.GROUP, it.id, state.turn + rules.drawGroup.arrivesInTurns)) }
+        raid.nearestExit()?.let { expect(Arrival(ArrivalKind.GROUP, it.id, state.turn + rules.drawGroup.arrivesInTurns)) }
     }
     if (crossed(rules.swarm.at) && raid.arrivals.none { it.kind == ArrivalKind.SWARM }) {
         exits.forEach { expect(Arrival(ArrivalKind.SWARM, it.id, state.turn + rules.swarm.arrivesInTurns)) }
     }
 }
+
+/** The nearest to the survivor as sound travels, open or not. */
+private fun Raid.nearestExit(): Passage? {
+    val distances = distancesFrom(room, building) { true }
+    return building.passages.filter { it.to == null && it.from in distances }
+        .minWithOrNull(compareBy({ distances.getValue(it.from) }, { it.id.value }))
+}
+
+private fun Draft.expectWanderer(rules: WandererRules) {
+    val comesAt = state.turn + rules.noticedTurnsAhead
+    if (rules.nextAfter(comesAt - 1) == comesAt) {
+        raid.nearestExit()?.let { expect(Arrival(ArrivalKind.WANDERER, it.id, comesAt)) }
+    }
+}
+
+/** The first turn after [turn] on which a wanderer comes in. */
+internal fun WandererRules.nextAfter(turn: Int): Int =
+    if (turn < firstAtTurn) firstAtTurn else firstAtTurn + ((turn - firstAtTurn) / everyTurns + 1) * everyTurns
 
 private fun Draft.expect(arrival: Arrival) {
     changeRaid { it.copy(arrivals = it.arrivals + arrival) }

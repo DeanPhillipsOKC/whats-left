@@ -110,6 +110,9 @@ class Engine(private val content: GameContent) {
     /** How many sleepers any search of this room would wake. */
     fun wokenBySearch(state: GameState): Int = state.raid.sleepersHere().size
 
+    /** The next turn on which one of the dead comes in just because the survivor is still here. */
+    fun nextWanderer(state: GameState): Int = content.rules.wanderers.nextAfter(state.turn)
+
     /** A survivor who walks from room to room gets farther ahead of this kind with each one. */
     fun walkingOutruns(kind: EnemyKind): Boolean =
         content.rules.actions.walk.turns < content.rules.enemies.of(kind).turnsPerMove

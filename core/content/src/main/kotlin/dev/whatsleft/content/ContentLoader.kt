@@ -31,7 +31,7 @@ fun loadContent(read: (file: String) -> String): GameContent {
     if (items != null) problems += validateItems(items)
     // Without the item list, every reference to an item would look broken.
     if (rooms != null && items != null) problems += validateRooms(rooms, items)
-    if (buildings != null && rooms != null) problems += validateBuildings(buildings, rooms)
+    if (buildings != null && rooms != null && items != null) problems += validateBuildings(buildings, rooms, items)
 
     if (rules == null || rooms == null || items == null || buildings == null || problems.isNotEmpty()) {
         throw ContentException(problems)

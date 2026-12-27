@@ -20,6 +20,7 @@ internal fun Draft.arrive(arrival: Arrival, rules: Rules, random: RandomStream) 
     record(GameEvent.ArrivalReached(arrival))
     val count = when (arrival.kind) {
         ArrivalKind.GROUP -> rules.noise.drawGroup.size
+        ArrivalKind.WANDERER -> 1
         ArrivalKind.SWARM -> rules.noise.swarm.comeInPerExit
     }
     repeat(count) { comeIn(arrival.at, rules, random) }

@@ -68,7 +68,7 @@ class ContentTest {
             "rooms.json", "[1].id", "duplicate id \"room.entry_hall\"",
         )
         assertOnly(
-            problemsAfter("rooms.json", "item.flashlight", "item.baseball_bat"),
+            problemsAfter("rooms.json", "item.running_shoes", "item.baseball_bat"),
             "rooms.json", "[0].loot[1].item", "duplicate id \"item.baseball_bat\"",
         )
     }
@@ -96,7 +96,7 @@ class ContentTest {
 
     @Test
     fun `thresholds must rise`() = assertOnly(
-        problemsAfter("rules.json", "\"at\": 60", "\"at\": 30"),
+        problemsAfter("rules.json", "\"at\": 70", "\"at\": 30"),
         "rules.json", "noise.drawGroup.at", "30 is out of range, expected 31 to 99",
     )
 
@@ -134,7 +134,7 @@ class ContentTest {
     @Test
     fun `weapons need an attack and clothing needs a stat`() {
         fun withKnife(tag: String) = problemsAfter("items.json", "\"name\": \"Kitchen knife\", \"tags\": [\"melee\"]", "\"name\": \"Kitchen knife\", \"tags\": [\"$tag\"]")
-        assertOnly(withKnife("tool"), "items.json", "[12].attack", "only for weapons")
+        assertOnly(withKnife("tool").filter { it.file == "items.json" }, "items.json", "[12].attack", "only for weapons")
         assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"melee\"]"), "items.json", "[21].attack", "is missing")
         assertOnly(problemsAfter("items.json", "[\"clothing\"]", "[\"tool\"]"), "items.json", "[30].wear", "only for clothing")
         assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"clothing\"]"), "items.json", "[21].wear", "is missing")
@@ -154,7 +154,7 @@ class ContentTest {
 
     @Test
     fun `using an item must do something`() = assertOnly(
-        problemsAfter("items.json", "\"stamina\": 4", "\"stamina\": 0"),
+        problemsAfter("items.json", "\"stamina\": 3", "\"stamina\": 0"),
         "items.json", "[0].use", "gives back nothing",
     )
 
@@ -170,6 +170,29 @@ class ContentTest {
         val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }
         assertEquals(keys.toSet(), content.rooms.values.mapNotNull { it.key }.toSet())
     }
+
+    @Test
+    fun `an entry has something useful and a weapon close by`() {
+        fun onlyBuildings(problems: List<ContentProblem>) = problems.filter { it.file == "buildings.json" }
+        assertOnly(
+            onlyBuildings(problemsAfter("rooms.json", "\"finds\": { \"min\": 1, \"max\": 1 }", "\"finds\": { \"min\": 0, \"max\": 1 }")),
+            "buildings.json", "[0].entry", "can be empty",
+        )
+        assertOnly(
+            onlyBuildings(problemsAfter("rooms.json", "item.running_shoes", "item.flashlight")),
+            "buildings.json", "[0].entry", "\"item.flashlight\" does nothing yet",
+        )
+        assertOnly(
+            problemsAfter("buildings.json", "item.kitchen_knife", "item.pistol"),
+            "buildings.json", "[0].earlyWeapon[0].item", "no melee weapon has the id \"item.pistol\"",
+        )
+    }
+
+    @Test
+    fun `a wanderer has to be noticed after the raid starts`() = assertOnly(
+        problemsAfter("rules.json", "\"firstAtTurn\": 20", "\"firstAtTurn\": 5"),
+        "rules.json", "wanderers.firstAtTurn", "5 is out of range, expected 6 to 1000",
+    )
 
     @Test
     fun `bad buildings are named`() {

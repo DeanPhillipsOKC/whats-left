@@ -33,6 +33,8 @@ import dev.whatsleft.model.Window
 data class RaidView(
     val building: String,
     val turn: Int,
+    /** When the next of the dead comes in, however quiet it is. */
+    val moreDeadAt: Int,
     val health: Meter,
     val stamina: Meter,
     val stats: List<StatView>,
@@ -41,7 +43,7 @@ data class RaidView(
     val pack: List<String>,
     val noise: Meter,
     val noiseMarks: List<NoiseMark>,
-    /** What noise has drawn here, or null. */
+    /** What noise or time has drawn here, or null. */
     val warning: String?,
     val plan: PlanView,
     /** One of the dead is in the way. */
@@ -152,6 +154,7 @@ private class RaidViewBuilder(
     fun build() = RaidView(
         building = content.buildings.getValue(raid.building.type).name,
         turn = state.turn,
+        moreDeadAt = engine.nextWanderer(state),
         health = Meter(state.survivor.health, rules.survivor.health),
         stamina = Meter(state.survivor.stamina, rules.survivor.stamina),
         stats = stats(),
@@ -166,7 +169,7 @@ private class RaidViewBuilder(
         noiseMarks = listOf(
             NoiseMark(rules.noise.wakeSleepers.at, "wakes sleepers"),
             NoiseMark(rules.noise.drawGroup.at, "draws a group"),
-            NoiseMark(rules.noise.swarm.at, "draws a swarm"),
+            NoiseMark(rules.noise.swarm.at, "swarm"),
         ),
         warning = warning(),
         plan = plan(),
@@ -212,8 +215,11 @@ private class RaidViewBuilder(
         if (coming != null) {
             val time = turns(coming.turn - state.turn)
             val from = raid.building.passages.first { it.id == coming.at }.from
+            val alone = coming.kind == ArrivalKind.WANDERER
             return when {
                 coming.kind == ArrivalKind.SWARM -> "A swarm reaches every exit in $time"
+                alone && from in seen -> "One of the dead reaches the ${nameOf(from)} in $time"
+                alone -> "One of the dead gets in somewhere in $time"
                 from in seen -> "The dead reach the ${nameOf(from)} in $time"
                 else -> "The dead get in somewhere in $time"
             }

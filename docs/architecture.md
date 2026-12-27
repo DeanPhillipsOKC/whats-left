@@ -66,7 +66,7 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 
 | Action | Turns | Noise |
 | --- | --- | --- |
-| Sneak to the next room | 2 | 1 |
+| Sneak to the next room | 3 | 1 |
 | Walk to the next room | 1 | 3 |
 | Search carefully | 3 | 2 |
 | Search fast (finds half) | 1 | 8 |
@@ -82,7 +82,8 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Put on gear | 1 | 0 |
 
 - **At 30:** sleepers within two rooms wake.
-- **At 60:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
+- **At 70:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
+- **Over time:** however quiet it is, one of the dead comes in at the nearest entrance on turn 20, and then every 10 turns. Each is noticed 5 turns ahead.
 - **At 90:** every exit is contested in 5 turns: one enemy comes in at each, and leaving means slipping past the rest. The building stays swarmed for 3 days.
 
 ### The survivor
@@ -128,7 +129,7 @@ Each enemy shows its next move, and each choice shows its odds before you commit
 | --- | --- | --- | --- |
 | Shambler | 3 | 2 | Moves one room every 2 turns |
 | Sleeper | 3 | 2 | A shambler that lies still until noise reaches 30 or its room is searched |
-| Runner | 2 | 2 | Moves every turn; appears only at noise 60 or more |
+| Runner | 2 | 2 | Moves every turn; appears only at noise 70 or more |
 | Former | 5 | 3 | One of your dead survivors, still carrying their pack |
 
 ### The horde
