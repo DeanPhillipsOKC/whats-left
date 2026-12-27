@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -30,11 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -49,7 +51,13 @@ import kotlinx.coroutines.delay
 /** Height of a line of text, as a share of the size of its letters. */
 private const val LINE = 1.05f
 
-/** Status at the top to read, the floor plan in the middle, and every button within reach of a thumb. */
+/** As wide as the phone, and always the same height. So the map never moves or changes size. */
+private val MAP = 372.dp
+
+/** With this much health or less, it is shown as danger. */
+internal const val LOW = 3
+
+/** The floor plan comes first, with a little status above it and every button within reach of a thumb. */
 @Composable
 fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onNewRun: () -> Unit, onOpenLog: () -> Unit) {
     val show = play(game)
@@ -62,10 +70,9 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Status(view)
-        FloorPlan(game.view.plan, game.traces, game.motion, show::now, Modifier.fillMaxWidth().weight(1f).padding(vertical = 4.dp))
+        FloorPlan(game.view.plan, game.traces, game.motion, show::now, Modifier.fillMaxWidth().height(MAP))
         News(if (shown.opening == null && !show.busy) game.news else emptyList())
-        // Always the same height, so the map never moves or changes size during a run.
-        Box(Modifier.fillMaxWidth().height(450.dp), contentAlignment = Alignment.BottomStart) {
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomStart) {
             if (shown.opening != null) {
                 Opening(shown.opening, onGoIn)
             } else if (view.status == RaidStatus.ACTIVE) {
@@ -79,44 +86,84 @@ fun RaidScreen(game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, o
     }
 }
 
+/** All in pictures, with the same in words for a screen reader. */
 @Composable
 private fun Status(view: RaidView) {
+    val ink = colorResource(R.color.ink)
     val danger = colorResource(R.color.danger)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Words("${view.building} ${view.place.words()}", size = 18, bold = true)
-        Words("Turn ${view.turn} · more dead at ${view.moreDeadAt}")
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().height(22.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Words("${view.building} ${view.place.words()}", size = 18, bold = true)
+            if (view.status == RaidStatus.ACTIVE) MoreDead(view)
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
+            Dabs("Health", Icons.heart, view.health, if (view.health.value <= LOW) danger else ink, Modifier.weight(1f))
+            Dabs("Stamina", Icons.bolt, view.stamina, ink, Modifier.weight(1f))
+        }
+        NoiseMeter(view.noise, view.noiseMarks)
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        val hurt = view.health.value * 2 <= view.health.max
-        Words("Health ${view.health.words()}", color = if (hurt) danger else null, bold = hurt)
-        Words("Stamina ${view.stamina.words()}")
-        Words("Pack ${view.packSlots.words()}")
+}
+
+/** One dot for each turn until then. */
+@Composable
+private fun MoreDead(view: RaidView) {
+    val close = view.moreDeadIn <= CLOSE
+    val color = colorResource(if (close) R.color.danger else R.color.ink)
+    val words = listOfNotNull("Turn ${view.turn}", "More dead in ${turns(view.moreDeadIn)}", view.warning).joinToString(". ")
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = words },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Words("More dead", color = color, bold = close)
+        Dots(view.moreDeadIn, color)
     }
-    // The arrow comes from another font with taller lines. A fixed height keeps that from pushing the map down.
-    val line = with(LocalDensity.current) { (14 * LINE).sp.toDp() }
-    Row(Modifier.fillMaxWidth().height(line), horizontalArrangement = Arrangement.SpaceBetween) {
-        for (stat in view.stats) {
-            val arrow = if (stat.raised) " ↑" else ""
-            Words("${stat.name} ${stat.value}$arrow", Modifier.alignByBaseline().wrapContentHeight(unbounded = true), bold = stat.raised)
+}
+
+@Composable
+private fun Dots(count: Int, color: Color) {
+    val (dot, gap) = 6.dp to 2.5.dp
+    Canvas(Modifier.size((dot + gap) * count - gap, dot)) {
+        repeat(count) { drawCircle(color, size.height / 2, Offset(size.height / 2 + it * (dot + gap).toPx(), size.height / 2)) }
+    }
+}
+
+/** An ink dab for each point, and a pale one for each that is missing. */
+@Composable
+private fun Dabs(name: String, icon: Icon, meter: Meter, color: Color, modifier: Modifier) {
+    val tone = colorResource(R.color.tone)
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = "$name ${meter.value} of ${meter.max}" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Picture(icon, 18.dp, color)
+        Canvas(Modifier.weight(1f).height(13.dp)) {
+            val wide = size.width / meter.max
+            for (index in 0 until meter.max) {
+                val hand = Hand(name.hashCode() + index)
+                val dab = Rect(Offset(index * wide + density, 0f), Size(wide - 3 * density, size.height))
+                shape(hand.shake(dab.corners(), 0.9f * density, 7 * density, closed = true), if (index < meter.value) color else tone, if (index < meter.value) 1f else 0.2f)
+            }
         }
     }
-    Box(Modifier.height(34.dp)) { Words(view.pack.joinToString().ifEmpty { "Nothing in the pack yet" }, size = 12, lines = 2) }
-    NoiseMeter(view.noise, view.noiseMarks)
-    // Always takes a line, so the map does not jump when it appears.
-    Words(view.warning.orEmpty(), color = danger, bold = true)
 }
 
 @Composable
 private fun NoiseMeter(noise: Meter, marks: List<NoiseMark>) {
     val ink = colorResource(R.color.ink)
     val danger = colorResource(R.color.danger)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Words("Noise ${noise.value}", bold = true)
-        Column(Modifier.weight(1f)) {
-            Canvas(Modifier.fillMaxWidth().height(16.dp).inkBox("Noise")) {
+    val color = if (marks.any { noise.value >= it.at }) danger else ink
+    val words = "Noise ${noise.value} of ${noise.max}. " + marks.joinToString { "${it.at} ${it.what}" }
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = words },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Picture(Icons.sound, 18.dp, color)
+        Column(Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(14.dp).inkBox("Noise")) {
                 fun across(value: Int) = size.width * value / noise.max
-                val passed = marks.any { noise.value >= it.at }
-                inkBar(Size(across(noise.value), size.height), if (passed) danger else ink)
+                inkBar(Size(across(noise.value), size.height), color)
                 for (mark in marks) {
                     val x = across(mark.at)
                     brush(Hand(mark.at), listOf(Offset(x, -3.dp.toPx()), Offset(x, size.height + 3.dp.toPx())), 2.2.dp.toPx(), ink)
@@ -127,7 +174,7 @@ private fun NoiseMeter(noise: Meter, marks: List<NoiseMark>) {
                 marks.forEachIndexed { index, mark ->
                     val width = mark.at - if (index == 0) 0 else marks[index - 1].at
                     Box(Modifier.weight(width.toFloat()), contentAlignment = Alignment.CenterEnd) {
-                        Words("${mark.at} ${mark.what}", size = 11, lines = 1)
+                        Words(mark.what, size = 12, lines = 1)
                     }
                 }
                 val rest = noise.max - marks.last().at
@@ -139,7 +186,7 @@ private fun NoiseMeter(noise: Meter, marks: List<NoiseMark>) {
 
 @Composable
 private fun News(news: List<String>) {
-    Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().height(46.dp), contentAlignment = Alignment.CenterStart) {
         Words(news.joinToString(" "), lines = 3)
     }
 }
@@ -186,6 +233,11 @@ private fun Actions(game: RaidGame, onChoose: (Choice) -> Unit, onOpenLog: () ->
 @Composable
 private fun Pack(view: RaidView, onChoose: (Choice) -> Unit) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (stat in view.stats) {
+                Words("${stat.name} ${stat.value}${if (stat.raised) " ↑" else ""}", Modifier.alignByBaseline(), bold = stat.raised)
+            }
+        }
         if (view.floorItems.isNotEmpty()) {
             Words("On the floor here", size = 16, bold = true)
             for (item in view.floorItems) ItemRow(item, onChoose)
@@ -203,6 +255,7 @@ private fun ItemRow(item: Subject, onChoose: (Choice) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        item.item?.let(Icons::of)?.let { Picture(it, 28.dp, colorResource(R.color.ink)) }
         Column(Modifier.weight(1.3f)) {
             Words(item.title, bold = true)
             Words(item.detail, size = 12)
@@ -218,20 +271,20 @@ private fun ItemRow(item: Subject, onChoose: (Choice) -> Unit) {
 /** Only moves things between the pack and the floor. */
 private fun GameAction.sortsPack(): Boolean = this is GameAction.DropItem || this is GameAction.TakeItem
 
-/** Short lists sit at the bottom, near the thumb. A long list of the dead scrolls, but the ways out never do. */
+/** Short lists sit at the bottom, near the thumb. In a fight a long list of the dead scrolls, and otherwise a long list of ways. */
 @Composable
 private fun Subjects(view: RaidView, onChoose: (Choice) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val rest = Modifier.weight(1f, fill = false)
         Column(
-            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().then(if (view.fighting) rest else Modifier.heightIn(max = 200.dp)).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             for (subject in view.subjects) SubjectRow(subject, onChoose)
         }
         view.outrun?.let { Words(it, size = 12) }
-        // The most ways a room can have in a fight take less than this. Outside one, a rare room scrolls here too.
         Column(
-            Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().then(if (view.fighting) Modifier else rest).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // The ways to the street are all narrow, so they come first and never scroll away.
@@ -271,8 +324,8 @@ private fun WayRow(way: Subject, onChoose: (Choice) -> Unit) {
             Words(way.title, bold = true)
             Words(way.detail, size = 12)
         }
-        Row(Modifier.weight(if (way.choices.size < 3) 2.4f else 3.4f).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            way.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f)) { onChoose(choice) } }
+        Row(Modifier.weight(if (way.choices.size < 3) 2.4f else 4.2f).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            way.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(if (choice.effect == null) 1f else 1.4f)) { onChoose(choice) } }
         }
     }
 }
@@ -289,8 +342,8 @@ private fun SubjectRow(subject: Subject, onChoose: (Choice) -> Unit) {
         if (subject.choices.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 subject.choices.forEach { choice ->
-                    // Two always fit. Of three, one with a long name gets more room.
-                    val weight = if (subject.choices.size < 3) 1f else choice.name.length.coerceAtLeast(10).toFloat()
+                    // Two always fit. Of three, one with more words gets more room.
+                    val weight = if (subject.choices.size < 3) 1f else maxOf(choice.name.length, if (choice.effect == null) 10 else 14).toFloat()
                     ChoiceButton(choice, Modifier.weight(weight)) { onChoose(choice) }
                 }
             }
@@ -316,13 +369,41 @@ private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null,
         verticalArrangement = Arrangement.Center,
     ) {
         Words(choice.name + choice.chance?.let { " $it%" }.orEmpty(), size = 16, bold = true, lines = 1)
-        val damage = choice.damage?.let { "$it damage · " }.orEmpty()
-        val stamina = if (choice.stamina > 0) " · −${choice.stamina} stamina" else ""
-        val noise = if (choice.noise > 0) "+${choice.noise} noise" else "silent"
-        val target = to?.let { "$it · " }.orEmpty()
-        val time = if (choice.turns == 0) "no time" else turns(choice.turns)
-        Words("$target$damage$time · $noise$stamina", size = 12)
+        Cost(choice, to)
         choice.effect?.let { Words(it, size = 12, bold = true) }
+    }
+}
+
+/** Where it leads, and what it takes: a dot for each turn, the noise, and stamina. */
+@Composable
+private fun Cost(choice: Choice, to: String?) {
+    val ink = colorResource(R.color.ink)
+    val damage = choice.damage?.let { "$it damage" }
+    val words = listOfNotNull(
+        to,
+        if (choice.turns == 0) "no time" else turns(choice.turns),
+        if (choice.noise > 0) "${choice.noise} noise" else "silent",
+        if (choice.stamina > 0) "${choice.stamina} stamina" else null,
+        damage,
+    ).joinToString()
+    FlowRow(
+        Modifier.clearAndSetSemantics { contentDescription = words },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        to?.let { Words(it, size = 12) }
+        if (choice.turns == 0) Words("no time", size = 12) else Dots(choice.turns, ink)
+        if (choice.noise > 0) Amount(Icons.sound, "+${choice.noise}") else Words("silent", size = 12)
+        if (choice.stamina > 0) Amount(Icons.bolt, "−${choice.stamina}")
+        damage?.let { Words(it, size = 12) }
+    }
+}
+
+@Composable
+private fun Amount(icon: Icon, amount: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Picture(icon, 13.dp, colorResource(R.color.ink))
+        Words(amount, size = 12)
     }
 }
 

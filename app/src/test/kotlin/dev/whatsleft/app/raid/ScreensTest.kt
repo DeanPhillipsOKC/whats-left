@@ -15,6 +15,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -68,7 +69,7 @@ open class ScreensTest {
 
     @Test
     fun exploring() {
-        val game = firstMoment { it.view.plan.enemies.isEmpty() && it.view.plan.rooms.size >= 4 && it.view.pack.size >= 3 && it.view.ways.size >= 3 }
+        val game = firstMoment { it.view.plan.enemies.isEmpty() && it.view.plan.rooms.size >= 4 && it.view.packItems.size >= 3 && it.view.ways.size >= 3 }
         picture("exploring") { Raid(game) }
     }
 
@@ -130,7 +131,7 @@ open class ScreensTest {
 
     @Test
     fun between() {
-        val game = firstMoment { it.view.next != null && it.view.pack.size >= 2 }
+        val game = firstMoment { it.view.next != null && it.view.packItems.size >= 2 }
         picture("between") { Raid(game) }
     }
 
@@ -165,6 +166,37 @@ open class ScreensTest {
         }
         assertEquals(maps[0].first, maps[1].first)
         assertNull(differenceBetween(maps[0].second, maps[1].second))
+    }
+
+    @Test
+    fun `the map comes first and never moves`() {
+        val moments = listOf<(RaidGame) -> Boolean>({ it.opening != null }, { it.view.fighting }, { it.view.next != null }, { it.summary != null })
+        val density = compose.activity.resources.displayMetrics.density
+        val places = moments.map { wanted ->
+            val game = (1L..100L).firstNotNullOf { seed -> (sequenceOf(RaidGame.start(content, seed)) + play(seed)).firstOrNull(wanted) }
+            show { Raid(game) }
+            compose.onNodeWithContentDescription("Floor plan", substring = true).fetchSemanticsNode().boundsInRoot
+        }
+        assertEquals(1, places.distinct().size)
+        val map = places.first()
+        assertTrue("${map.top / density} dp", map.top / density - STATUS_BAR <= 100)
+        assertTrue("${map.height / density} dp", map.height / density in 340f..380f)
+        assertTrue(map.width / density > 420)
+    }
+
+    @Test
+    fun `a screen reader still gets the words and the numbers`() {
+        val game = firstMoment { it.view.warning != null && it.view.plan.alarms.isNotEmpty() && !it.view.fighting }
+        val view = game.view
+        show { Raid(game) }
+        for (words in listOf(
+            "Health ${view.health.value} of 10", "Stamina ${view.stamina.value} of 10", "Noise ${view.noise.value} of 100", view.warning!!,
+            "Turn ${view.turn}",
+        )) {
+            compose.onNodeWithContentDescription(words, substring = true).assertExists()
+        }
+        val choice = view.ways.first { it.choices.isNotEmpty() }.choices.first()
+        compose.onAllNodesWithContentDescription("${turns(choice.turns)}, ${choice.noise} noise", substring = true).onFirst().assertExists()
     }
 
     /** A walk into a new room while one of the dead can be seen there. */

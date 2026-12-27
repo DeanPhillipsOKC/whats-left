@@ -94,6 +94,7 @@ private class PlanPen(
         for (room in plan.rooms) furniture(room, furnish(room, plan.ways.map(PlanWay::spot)))
         walls(plan)
         plan.ways.forEach(::way)
+        layout.alarms.forEach(::alarm)
         layout.names.forEach(::pointer)
         for (letter in layout.letters) {
             scope.shape(ring(letter.at, layout.letterRadius), inks.ink)
@@ -203,16 +204,19 @@ private class PlanPen(
         val (start, end) = layout.gap(way.spot)
         val across = way.spot.inward() * (4 * dp)
         fun bar(from: Offset, to: Offset, width: Float, color: Color) {
-            brush(hand, listOf(from, to), width * 2.2f * dp, color, 0.25f, rough = 0.4f)
+            brush(hand, listOf(from, to), width * dp + minOf(width * 1.2f, 4f) * dp, color, 0.25f, rough = 0.3f)
             brush(hand, listOf(from, to), width * dp, color)
         }
         when (way.look) {
             WayLook.OPEN_DOOR -> for (post in listOf(start, end)) bar(post - across, post + across, 2.6f, inks.ink)
-            WayLook.LOCKED_DOOR -> bar(start, end, 4.6f, inks.danger)
+            WayLook.LOCKED_DOOR -> {
+                bar(start, end, 6.5f, inks.ink)
+                keyhole(between(start, end, 0.5f), way.spot)
+            }
             WayLook.BRACED_DOOR -> {
-                bar(start, end, 4.6f, inks.danger)
-                bar(start - across * 1.3f, end + across * 1.3f, 2.4f, inks.danger)
-                bar(start + across * 1.3f, end - across * 1.3f, 2.4f, inks.danger)
+                bar(start, end, 6.5f, inks.ink)
+                bar(start - across * 1.6f, end + across * 1.6f, 2.4f, inks.ink)
+                bar(start + across * 1.6f, end - across * 1.6f, 2.4f, inks.ink)
             }
             // Planks nailed across an open doorway. In ink, because the survivor can take them down.
             WayLook.BOARDED_DOOR -> {
@@ -230,6 +234,27 @@ private class PlanPen(
                 bar(between(start, end, from), between(start, end, to) + across * side, 1.7f, inks.ink)
             }
         }
+    }
+
+    /** Upright on the wall, whichever way that runs. */
+    private fun keyhole(at: Offset, spot: WallSpot) = with(scope) {
+        val down = if (spot.side == Side.TOP || spot.side == Side.BOTTOM) Offset(0f, 1f) else Offset(1f, 0f)
+        drawCircle(inks.paper, 1.8f * dp, at - down * (0.8f * dp))
+        drawLine(inks.paper, at - down * (0.8f * dp), at + down * (2.6f * dp), 1.5f * dp)
+    }
+
+    private fun alarm(spot: AlarmSpot) = with(scope) {
+        val along = (spot.tip - spot.back).unit()
+        val side = along.sideways()
+        val neck = spot.tip - along * (7 * dp)
+        shape(
+            listOf(
+                spot.tip, neck + side * (6.5f * dp), neck + side * (2.4f * dp), spot.back + side * (2.4f * dp),
+                spot.back - side * (2.4f * dp), neck - side * (2.4f * dp), neck - side * (6.5f * dp),
+            ),
+            inks.danger,
+        )
+        spot.alarm.turns?.let { letter(text, "$it", spot.number, inks.danger, size = 14) }
     }
 
     private fun pointer(name: NameSpot) = with(scope) {
@@ -328,7 +353,7 @@ private class Cast(
         val spot = layout.dead.firstOrNull { it.enemy.id == enemy.id } ?: return@with
         if (layout.dead.size < 2) return@with
         if (spot.number == null) {
-            return@with letter(text, enemy.label, pose.at, if (enemy.awake) inks.paper else inks.danger, small = pose.radius < 6.5f * dp, alpha = pose.alpha)
+            return@with letter(text, enemy.label, pose.at, if (enemy.awake) inks.paper else inks.danger, size = if (pose.radius < 6.5f * dp) 9 else 11, alpha = pose.alpha)
         }
         val at = pose.at + (spot.number - spot.at)
         letter(text, enemy.label, at, inks.floor, alpha = pose.alpha, halo = haloStroke(4 * dp))
@@ -341,11 +366,11 @@ private fun DrawScope.letter(
     letter: String,
     at: Offset,
     color: Color,
-    small: Boolean = false,
+    size: Int = 11,
     alpha: Float = 1f,
     halo: Stroke? = null,
 ) {
-    val style = TextStyle(fontSize = if (small) 9.sp else 11.sp, fontWeight = FontWeight.Bold)
+    val style = TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold)
     val drawn = text.measure(letter, style)
     drawText(drawn, color, at - Offset(drawn.size.width / 2f, drawn.size.height / 2f), alpha, drawStyle = halo ?: Fill)
 }

@@ -9,6 +9,7 @@ import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -231,6 +232,34 @@ class RaidGameTest {
     }
 
     @Test
+    fun `every item has a picture`() {
+        for (item in content.items.values) assertNotNull(Icons.of(item.id), item.name)
+    }
+
+    /** The arrow is only there when the player knows the door, and close to the time. */
+    @Test
+    fun `an arrow shows where more of the dead come in, but not in a room nobody has seen`() {
+        var arrows = 0
+        var hidden = 0
+        for (seed in 1L..40L) {
+            var game = RaidGame.start(content, seed).goIn()
+            while (game.summary == null && game.view.turn < 60) {
+                val view = game.view
+                val rooms = view.plan.rooms.map { it.area }
+                for (alarm in view.plan.alarms) {
+                    assertTrue(rooms.any { alarm.at.x in it.x until it.x + it.width && alarm.at.y in it.y until it.y + it.height })
+                    assertTrue((alarm.turns ?: 1) in 1..CLOSE)
+                    arrows++
+                }
+                if (view.plan.alarms.isEmpty() && view.moreDeadIn <= CLOSE) hidden++
+                val choice = (view.subjects + view.ways).flatMap { it.choices }.firstOrNull() ?: view.next!!.choices.first()
+                game = game.after(choice.action).goIn()
+            }
+        }
+        assertTrue(arrows > 10 && hidden > 0, "$arrows arrows and $hidden without one")
+    }
+
+    @Test
     fun `stats and what is equipped are shown`() {
         val state = RaidGenerator(content).start(1, content.buildings.keys.first()).state
         val knife = ItemTypeId("item.kitchen_knife")
@@ -244,7 +273,7 @@ class RaidGameTest {
         )
         val view = raidView(equipped, engine, content)
         assertEquals(listOf(StatView("Strength", 4, true), StatView("Aim", 3, false), StatView("Stealth", 3, false)), view.stats)
-        assertEquals(listOf("Kitchen knife (in hand)", "Work gloves (worn)", "Bandage", "Pistol"), view.pack)
+        assertEquals(listOf("Kitchen knife (in hand)", "Work gloves (worn)", "Bandage", "Pistol"), view.packItems.map { it.title })
         assertEquals("Strikes: 85% for 2, +4 noise", view.packItems.first().detail)
         assertEquals("+1 strength while worn", view.packItems[1].detail)
         assertEquals(listOf("Hold", "Drop"), view.packItems.last().choices.map { it.name })

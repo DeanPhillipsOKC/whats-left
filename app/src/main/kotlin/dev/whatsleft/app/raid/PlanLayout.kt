@@ -26,13 +26,18 @@ internal data class DeadSpot(val enemy: PlanEnemy, val at: Offset, val radius: F
 /** [pointer] leads from a name in the margin to its room, or is null when the name is inside. */
 internal data class NameSpot(val room: PlanRoom, val text: String, val size: Int, val area: Rect, val pointer: Pair<Offset, Offset>?)
 
+/** An arrow that points in through a door from outside. [area] holds it and its number. */
+internal data class AlarmSpot(val alarm: PlanAlarm, val tip: Offset, val back: Offset, val number: Offset, val area: Rect)
+
 /**
  * Where everything on the floor plan goes, so that nothing covers anything else. A small room cannot hold its name,
  * four of the dead and three letters. So when it gets crowded, the name moves to the margin beside the building.
  */
 internal class PlanLayout(private val plan: PlanView, canvas: Size, private val dp: Float, private val measure: Measure) {
-    val letterRadius = 7 * dp
-    private val edge = 4 * dp
+    val letterRadius = 8 * dp
+
+    /** Room for the arrows outside the walls. */
+    private val edge = 17 * dp
     val square = minOf((canvas.width - 2 * edge) / plan.width, (canvas.height - 2 * edge) / plan.height)
     val corner = Offset((canvas.width - square * plan.width) / 2, (canvas.height - square * plan.height) / 2)
     private val canvasArea = Rect(Offset.Zero, canvas)
@@ -42,6 +47,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
     val here: Area = plan.rooms.first { it.here }.area
 
     val letters: List<LetterSpot> = placeLetters()
+    val alarms: List<AlarmSpot> = plan.alarms.map(::placeAlarm)
     var survivor: Pair<Offset, Float> = Offset.Zero to 0f
         private set
     val dead = mutableListOf<DeadSpot>()
@@ -85,6 +91,17 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
                     dead.none { other -> other.number != null && (other.number - at).getDistance() < 13 * dp }
             }
         }
+    }
+
+    private fun placeAlarm(alarm: PlanAlarm): AlarmSpot {
+        val out = alarm.at.inward() * -1f
+        val tip = middle(alarm.at) + out * (3 * dp)
+        val back = tip + out * (12 * dp)
+        // Along the wall, and always to the same side.
+        val number = between(tip, back, 0.5f) + (if (out.x == 0f) Offset(1f, 0f) else Offset(0f, 1f)) * (13 * dp)
+        val corners = listOf(tip, back, number)
+        val area = Rect(corners.minOf { it.x }, corners.minOf { it.y }, corners.maxOf { it.x }, corners.maxOf { it.y }).inflate(6 * dp)
+        return AlarmSpot(alarm, tip, back, number, area)
     }
 
     private fun placeLetters(): List<LetterSpot> {
@@ -184,7 +201,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
         val broken = room.name.replaceFirst(' ', '\n')
         val text = if (measure.of(room.name, 13, room.here).width <= margin) room.name else broken
         val needs = measure.of(text, 13, room.here)
-        val figures = dead.map { Rect(it.at, it.radius) } + Rect(survivor.first, survivor.second) + letters.map { Rect(it.at, letterRadius) }
+        val figures = dead.map { Rect(it.at, it.radius) } + Rect(survivor.first, survivor.second) + letters.map { Rect(it.at, letterRadius) } + alarms.map { it.area }
 
         fun spot(left: Boolean, target: Float, shift: Int): NameSpot {
             val to = Offset(if (left) area.left + 3 * dp else area.right - 3 * dp, area.top + area.height * target)
@@ -196,7 +213,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
 
         fun cost(spot: NameSpot, shift: Int): Float {
             val (from, to) = spot.pointer!!
-            val covered = names.count { it.area.overlaps(spot.area) } +
+            val covered = names.count { it.area.overlaps(spot.area) } + alarms.count { it.area.overlaps(spot.area) } +
                 if (spot.area.top < canvasArea.top || spot.area.bottom > canvasArea.bottom) 1 else 0
             val crossed = figures.count { crosses(from, to, it) } + names.count { crosses(from, to, it.area) } +
                 names.count { it.pointer != null && crosses(it.pointer.first, it.pointer.second, spot.area) }
@@ -250,7 +267,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Size, private val 
         const val GAP_END = 0.8f
 
         /** How big people are, in dp, from an empty room to a crowded one. */
-        val RADII = listOf(13f, 11f, 9.5f, 8f, 7f, 6f, 5f)
+        val RADII = listOf(15f, 13f, 11f, 9.5f, 8f, 7f, 6f, 5f)
 
         /** From the edge of a figure to the middle of its number. */
         const val NUMBER = 7

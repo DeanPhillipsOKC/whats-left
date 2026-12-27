@@ -39,17 +39,15 @@ data class RaidView(
     /** Which building of the run this is, and how many there are. */
     val place: Meter,
     val turn: Int,
-    /** When the next of the dead comes in, however quiet it is. */
-    val moreDeadAt: Int,
+    /** Turns until more of the dead come in, however quiet it is. */
+    val moreDeadIn: Int,
     val health: Meter,
     val stamina: Meter,
     val stats: List<StatView>,
     val packSlots: Meter,
-    /** What is in hand or worn comes first. */
-    val pack: List<String>,
     val noise: Meter,
     val noiseMarks: List<NoiseMark>,
-    /** What noise or time has drawn here, or null. */
+    /** What noise or time has drawn here, in words for a screen reader, or null. The rest of the screen shows it as a picture. */
     val warning: String?,
     val plan: PlanView,
     /** One of the dead is in the way. */
@@ -60,7 +58,7 @@ data class RaidView(
     val outrun: String?,
     /** The doors and windows of this room. During a fight, only the open ones. */
     val ways: List<Subject>,
-    /** Everything carried, with what it is for. */
+    /** Everything carried, with what it is for. What is in hand or worn comes first. */
     val packItems: List<Subject>,
     /** What lies on the floor of this room, to take. */
     val floorItems: List<Subject>,
@@ -68,6 +66,9 @@ data class RaidView(
     val next: NextView?,
     val status: RaidStatus,
 )
+
+/** With this many turns left or fewer, more of the dead are close. */
+internal const val CLOSE = 3
 
 private const val NOT_IN_A_FIGHT = "Not in a fight: one of the dead is in your way"
 
@@ -89,7 +90,11 @@ data class PlanView(
     val rooms: List<PlanRoom>,
     val ways: List<PlanWay>,
     val enemies: List<PlanEnemy>,
+    val alarms: List<PlanAlarm> = emptyList(),
 )
+
+/** More of the dead come in here in [turns], or are outside already when that is null. */
+data class PlanAlarm(val at: WallSpot, val turns: Int?)
 
 data class PlanRoom(val type: RoomTypeId, val name: String, val area: Area, val search: SearchState, val here: Boolean)
 
@@ -124,6 +129,8 @@ data class Subject(
     val choices: List<Choice>,
     /** Why this item cannot be used now, or null. */
     val blocked: String? = null,
+    /** What to draw beside it. */
+    val item: ItemTypeId? = null,
 )
 
 /** [chance] is a percentage, or null when it always works. [damage] is null for anything but an attack. */
@@ -170,6 +177,8 @@ private class RaidViewBuilder(
     private val waysHere = waysHere(raid)
     private val wayLabels = wayLetters(raid)
 
+    private val coming = raid.arrivals.filter { it.turn > state.turn }
+
     private val floor = rooms.getValue(raid.room).floor
 
     private val equipped = setOfNotNull(state.survivor.inHand) + state.survivor.worn
@@ -179,12 +188,11 @@ private class RaidViewBuilder(
         building = content.buildings.getValue(raid.building.type).name,
         place = (state.run.behind.size + 1).let { Meter(it, it + state.run.ahead.size) },
         turn = state.turn,
-        moreDeadAt = engine.nextWanderer(state),
+        moreDeadIn = (coming.map { it.turn } + engine.nextWanderer(state)).min() - state.turn,
         health = Meter(state.survivor.health, rules.survivor.health),
         stamina = Meter(state.survivor.stamina, rules.survivor.stamina),
         stats = stats(),
         packSlots = Meter(engine.slotsUsed(state), rules.pack.slots),
-        pack = pack.map(::carried),
         noise = Meter(raid.noise, rules.noise.max),
         noiseMarks = listOf(
             NoiseMark(rules.noise.wakeSleepers.at, "wakes sleepers"),
@@ -205,6 +213,7 @@ private class RaidViewBuilder(
                 urgent = false,
                 choices = choices.filter { it.action.packItem() == stack.item },
                 blocked = if (fighting && stack.item.needsTime()) NOT_IN_A_FIGHT else null,
+                item = stack.item,
             )
         },
         floorItems = if (raid.status == RaidStatus.ACTIVE) floorItems() else emptyList(),
@@ -229,6 +238,7 @@ private class RaidViewBuilder(
                 fighting -> NOT_IN_A_FIGHT
                 else -> "No room in the pack"
             },
+            item = stack.item,
         )
     }
 
@@ -253,7 +263,7 @@ private class RaidViewBuilder(
 
     /** The exit a group heads for is only named once its room has been seen. */
     private fun warning(): String? {
-        val coming = raid.arrivals.filter { it.turn > state.turn }.minByOrNull { it.turn }
+        val coming = coming.minByOrNull { it.turn }
         if (coming != null) {
             val time = turns(coming.turn - state.turn)
             val from = raid.building.passages.first { it.id == coming.at }.from
@@ -267,6 +277,16 @@ private class RaidViewBuilder(
             }
         }
         return if (raid.arrivals.any { it.kind == ArrivalKind.SWARM }) "The dead are outside every exit" else null
+    }
+
+    /** Only at doors and windows of rooms that have been seen. A swarm stays outside after it has come. */
+    private fun alarms(): List<PlanAlarm> {
+        val close = coming.filter { it.turn - state.turn <= CLOSE }.sortedBy { it.turn } +
+            raid.arrivals.filter { it.kind == ArrivalKind.SWARM && it.turn <= state.turn }
+        return close.distinctBy { it.at }.mapNotNull { arrival ->
+            val exit = raid.building.passages.first { it.id == arrival.at }
+            if (exit.from in seen) PlanAlarm(exit.spot, (arrival.turn - state.turn).takeIf { it > 0 }) else null
+        }
     }
 
     private fun plan(): PlanView {
@@ -292,6 +312,7 @@ private class RaidViewBuilder(
                     raid.building.passages.firstOrNull { it.id == heading }?.spot,
                 )
             },
+            alarms = if (raid.status == RaidStatus.ACTIVE) alarms() else emptyList(),
         )
     }
 

@@ -11,8 +11,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** What the floor plan has on the phone in dp, at least. */
-private val CANVAS = Size(424f, 200f)
+/** What the floor plan has on the phone, in dp. */
+private val CANVAS = Size(424f, 372f)
 
 class PlanLayoutTest {
     private val content = loadContent()
