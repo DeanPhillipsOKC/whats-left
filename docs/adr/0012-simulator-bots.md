@@ -6,7 +6,7 @@ Status: Accepted
 **Context.** W-08 needs careful, greedy and reckless bots. The design names the styles but does not say how they play, what they know, or what counts as loot.
 
 **Decision: what a bot knows.**
-- A bot is given a `View`, not the game state: the rooms seen so far with their doors and windows, the dead in its own room, and the noise. It learns nothing about unseen rooms, loot it has not found, or the dead elsewhere.
+- A bot is given a `View`, not the game state: the rooms seen so far with their doors and windows, the dead in them, and the noise. (Until [0036](0036-fairer-fights.md) it only knew the dead in its own room.) It learns nothing about unseen rooms or loot it has not found.
 - Bots never roll dice, so a style, seed and building type always give the same raid.
 - `isOpen` and `distancesFrom` in `:core:engine` are now public, so the bots do not copy those rules.
 

@@ -38,7 +38,7 @@ private class Checker(private val file: String) {
         range("turns", attack.turns, 1..20)
         range("noise", attack.noise, 0..100)
         range("chance", attack.chance, 1..100)
-        range("damage", attack.damage, 1..100)
+        span("damage", attack.damage, 1..100)
     }
 
     fun stats(field: String, stats: Stats) = at(field) {
@@ -518,7 +518,8 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
     at("enemies") {
         fun walker(field: String, enemy: WalkerRules) = at(field) {
             range("health", enemy.health, health)
-            range("hit", enemy.hit, health)
+            range("chance", enemy.chance, 1..100)
+            span("hit", enemy.hit, health)
             range("turnsPerMove", enemy.turnsPerMove, turns)
         }
         walker("shambler", rules.enemies.shambler)
@@ -526,7 +527,8 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         at("runner") {
             val runner = rules.enemies.runner
             range("health", runner.health, health)
-            range("hit", runner.hit, health)
+            range("chance", runner.chance, 1..100)
+            span("hit", runner.hit, health)
             range("turnsPerMove", runner.turnsPerMove, turns)
             range("appearsAtNoise", runner.appearsAtNoise, 0..noiseMax)
             range("percentOfArrivals", runner.percentOfArrivals, percent)

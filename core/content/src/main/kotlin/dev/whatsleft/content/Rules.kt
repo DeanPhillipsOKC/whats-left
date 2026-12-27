@@ -148,7 +148,7 @@ data class CombatRules(
 )
 
 @Serializable
-data class AttackRules(val turns: Int, val noise: Int, val chance: Int, val damage: Int)
+data class AttackRules(val turns: Int, val noise: Int, val chance: Int, val damage: Span)
 
 /** The enemy recovers after [staggersTurns], which include the turns the shove itself takes. */
 @Serializable
@@ -167,15 +167,16 @@ data class EnemyRules(
     val former: FormerRules,
 )
 
-/** A move is walking one room or landing one hit. */
+/** A move is walking one room or trying to land one hit, which works [chance] percent of the time. */
 @Serializable
-data class WalkerRules(val health: Int, val hit: Int, val turnsPerMove: Int)
+data class WalkerRules(val health: Int, val chance: Int, val hit: Span, val turnsPerMove: Int)
 
 /** While noise is [appearsAtNoise] or more, [percentOfArrivals] of the dead who come in are runners. */
 @Serializable
 data class RunnerRules(
     val health: Int,
-    val hit: Int,
+    val chance: Int,
+    val hit: Span,
     val turnsPerMove: Int,
     val appearsAtNoise: Int,
     val percentOfArrivals: Int,

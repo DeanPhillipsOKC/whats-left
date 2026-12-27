@@ -3,6 +3,7 @@ package dev.whatsleft.engine
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Span
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.combat.chanceOf
 import dev.whatsleft.engine.combat.combatActions
@@ -54,7 +55,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     }
 
     /** The damage a legal strike or shot does if it hits. Null for anything else. */
-    fun damage(state: GameState, action: GameAction): Int? = when (action) {
+    fun damage(state: GameState, action: GameAction): Span? = when (action) {
         is GameAction.Strike -> content.strikeOf(state.survivor).damage
         is GameAction.Shoot -> content.attackWith(state.survivor.inHand, state.survivor).damage
         else -> null

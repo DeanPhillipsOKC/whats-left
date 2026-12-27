@@ -26,6 +26,24 @@ class CombatTest : RaidTest() {
     private fun GameState.afterRoll(success: Boolean, action: GameAction): Step =
         (1L..1000L).map { after(action, it) }.first { it.all<GameEvent.OddsRolled>().single().success == success }
 
+    /** The first seed where the enemy's blow lands or misses, as the test needs. */
+    private fun GameState.afterHit(lands: Boolean, action: GameAction): Step =
+        (1L..1000L).map { after(action, it) }.first { step -> step.events.any { if (lands) it is GameEvent.SurvivorHurt else it is GameEvent.EnemyMissed } }
+
+    @Test
+    fun `the dead hit as often and as hard as their rules say`() {
+        for ((kind, rule) in listOf(EnemyKind.SHAMBLER to rules.enemies.shambler.run { chance to hit }, EnemyKind.RUNNER to rules.enemies.runner.run { chance to hit })) {
+            val state = start(enemies = listOf(awake(1, room = 0, kind, waits = 1)))
+            val random = RandomStreams.fromSeed(4)
+            val hits = (1..10_000).flatMap { engine.reduce(state, strike, random).all<GameEvent.SurvivorHurt>() }
+            val shown = rule.first
+            // A runner can be killed before its blow.
+            val chances = (1..10_000).count { engine.reduce(state, strike, random).events.any { it is GameEvent.SurvivorHurt || it is GameEvent.EnemyMissed } } / 100.0
+            assertTrue(abs(hits.size / chances - shown) <= 2, "$kind hit ${hits.size / chances}% and not $shown%")
+            assertEquals((rule.second.min..rule.second.max).toSet(), hits.map { it.damage }.toSet(), "$kind")
+        }
+    }
+
     private fun swarmAt(exit: PassageId) = listOf(Arrival(ArrivalKind.SWARM, exit, turn = 0))
 
     @Test
@@ -38,11 +56,17 @@ class CombatTest : RaidTest() {
         assertEquals(EnemyMove.Walk(hallDoor, RoomId(0), inTurns = 1), searched.state.nextMove())
 
         val close = start(enemies = listOf(awake(1, room = 0)))
-        assertEquals(EnemyMove.Hit(rules.enemies.shambler.hit, inTurns = 2), close.nextMove())
+        assertEquals(EnemyMove.Hit(inTurns = 2), close.nextMove())
         val missed = close.afterRoll(false, strike)
-        assertEquals(EnemyMove.Hit(rules.enemies.shambler.hit, inTurns = 1), missed.state.nextMove())
+        assertEquals(EnemyMove.Hit(inTurns = 1), missed.state.nextMove())
         assertEquals(10, missed.state.survivor.health)
-        assertEquals(8, missed.state.afterRoll(false, strike).state.survivor.health)
+        val hurt = missed.state.afterHit(true, strike)
+        assertEquals(10 - hurt.all<GameEvent.SurvivorHurt>().single().damage, hurt.state.survivor.health)
+        val spared = missed.state.afterHit(false, strike)
+        assertEquals(listOf(GameEvent.EnemyMissed(enemy)), spared.all<GameEvent.EnemyMissed>())
+        assertEquals(10, spared.state.survivor.health)
+        // Either way it needs its full pace for the next try.
+        assertEquals(EnemyMove.Hit(inTurns = 2), spared.state.nextMove())
     }
 
     @Test
@@ -50,7 +74,7 @@ class CombatTest : RaidTest() {
         val far = start(enemies = listOf(awake(1, room = 3, EnemyKind.RUNNER, waits = 1)))
         val after = far.after(GameAction.Search(SearchCare.CAREFUL))
         assertEquals(listOf(RoomId(1), RoomId(0)), after.all<GameEvent.EnemyMoved>().map { it.to })
-        assertEquals(listOf(GameEvent.SurvivorHurt(enemy, rules.enemies.runner.hit)), after.all<GameEvent.SurvivorHurt>())
+        assertEquals(1, after.events.count { it is GameEvent.SurvivorHurt || it is GameEvent.EnemyMissed })
     }
 
     @Test
@@ -62,7 +86,7 @@ class CombatTest : RaidTest() {
         assertTrue(shove !in engine.legalActions(state))
 
         val searched = state.after(wait)
-        assertEquals(EnemyMove.Hit(rules.enemies.sleeper.hit, inTurns = 1), searched.state.nextMove())
+        assertEquals(EnemyMove.Hit(inTurns = 1), searched.state.nextMove())
         assertEquals(EnemyMove.LieStill, searched.state.nextMove(2))
         for (success in listOf(true, false)) {
             assertEquals(listOf(GameEvent.EnemyWoke(enemy)), state.afterRoll(success, strike).all<GameEvent.EnemyWoke>())
@@ -92,14 +116,17 @@ class CombatTest : RaidTest() {
     @Test
     fun `strikes hurt more with a weapon, and an enemy at zero is gone`() {
         val enemies = listOf(awake(1, room = 0))
-        assertEquals(2, start(enemies = enemies).afterRoll(true, strike).enemy().health)
-        val once = start(enemies = enemies, pack = bat).afterRoll(true, strike)
-        assertEquals(1, once.enemy().health)
-        val twice = once.state.afterRoll(true, strike)
-        assertEquals(emptyList(), twice.state.raid.enemies)
-        assertEquals(listOf(GameEvent.EnemyHurt(enemy, 1)), twice.all<GameEvent.EnemyHurt>())
-        assertEquals(listOf(GameEvent.EnemyDied(enemy)), twice.all<GameEvent.EnemyDied>())
-        assertEquals(10, twice.state.survivor.health)
+        val fist = start(enemies = enemies).afterRoll(true, strike)
+        assertEquals(3 - fist.all<GameEvent.EnemyHurt>().single().damage, fist.enemy().health)
+        fun hits(pack: List<ItemStack>) = (1L..300L).flatMap { start(enemies = enemies, pack = pack).after(strike, it).all<GameEvent.EnemyHurt>() }.map { it.damage }.toSet()
+        assertEquals(setOf(1, 2), hits(emptyList()))
+        assertEquals(setOf(1, 2, 3), hits(bat))
+
+        // Never more damage than it has health left.
+        val last = start(enemies = enemies.map { it.copy(health = 1) }, pack = bat).afterRoll(true, strike)
+        assertEquals(emptyList(), last.state.raid.enemies)
+        assertEquals(listOf(GameEvent.EnemyHurt(enemy, 1)), last.all<GameEvent.EnemyHurt>())
+        assertEquals(listOf(GameEvent.EnemyDied(enemy)), last.all<GameEvent.EnemyDied>())
     }
 
     @Test
@@ -183,13 +210,13 @@ class CombatTest : RaidTest() {
         val state = start(enemies = listOf(awake(1, room = 1, waits = 1)))
         val met = state.after(GameAction.Move(hallDoor, Pace.WALK))
         assertEquals(10, met.state.survivor.health)
-        assertEquals(EnemyMove.Hit(rules.enemies.shambler.hit, inTurns = 1), met.state.nextMove())
+        assertEquals(EnemyMove.Hit(inTurns = 1), met.state.nextMove())
     }
 
     @Test
     fun `death ends the raid at once`() {
         val enemies = listOf(awake(1, room = 0, waits = 1), awake(2, room = 0, waits = 1))
-        val died = start(health = 1, enemies = enemies).afterRoll(false, strike)
+        val died = start(health = 1, enemies = enemies).afterHit(true, strike)
         assertEquals(RaidStatus.DIED, died.state.raid.status)
         assertEquals(0, died.state.survivor.health)
         assertEquals(listOf(GameEvent.SurvivorHurt(enemy, 1)), died.all<GameEvent.SurvivorHurt>())
@@ -305,7 +332,7 @@ class CombatTest : RaidTest() {
                     val woken = step.all<GameEvent.EnemyWoke>().map { it.enemy }
                     val target = action.target()
                     val watched = shown.filterKeys { it != target && it !in woken }
-                    assertEquals(watched.mapNotNull { (id, move) -> move.asEvent(id, state) }, step.events.filter { it.actor() in watched }.map(::uncounted))
+                    assertEquals(watched.mapNotNull { (id, move) -> move.asEvent(id, state) }, step.events.filter { it.actor() in watched }.map(::plainly))
                     acted += watched.count { (id, move) -> move.asEvent(id, state) != null }
                 }
                 state = step.state
@@ -329,18 +356,24 @@ class CombatTest : RaidTest() {
 
     private fun EnemyMove.asEvent(id: EnemyId, before: GameState): GameEvent? = when (this) {
         is EnemyMove.Walk -> GameEvent.EnemyMoved(id, before.raid.enemies.first { it.id == id }.room, to, through).takeIf { inTurns == 1 }
-        is EnemyMove.Hit -> GameEvent.SurvivorHurt(id, damage).takeIf { inTurns == 1 }
+        is EnemyMove.Hit -> GameEvent.EnemyMissed(id).takeIf { inTurns == 1 }
         is EnemyMove.Recover -> GameEvent.EnemyRecovered(id).takeIf { inTurns == 1 }
         is EnemyMove.StrikeBoards -> GameEvent.BoardsStruck(door, id, left = 0).takeIf { inTurns == 1 }
         EnemyMove.LieStill, EnemyMove.Wait, is EnemyMove.Listen -> null
     }
 
     /** Several can strike the same boards in one turn, so none of them knows how many will be left. */
-    private fun uncounted(event: GameEvent) = if (event is GameEvent.BoardsStruck) event.copy(left = 0) else event
+    private fun plainly(event: GameEvent) = when (event) {
+        is GameEvent.BoardsStruck -> event.copy(left = 0)
+        // Whether a blow lands is not known before.
+        is GameEvent.SurvivorHurt -> GameEvent.EnemyMissed(event.by)
+        else -> event
+    }
 
     private fun GameEvent.actor(): EnemyId? = when (this) {
         is GameEvent.EnemyMoved -> enemy
         is GameEvent.SurvivorHurt -> by
+        is GameEvent.EnemyMissed -> by
         is GameEvent.BoardsStruck -> by
         is GameEvent.EnemyRecovered -> enemy
         else -> null

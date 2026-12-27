@@ -4,6 +4,7 @@ import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
+import dev.whatsleft.content.Span
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
@@ -52,7 +53,7 @@ internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): At
     return attack.copy(
         noise = quietened(attack.noise, survivor),
         chance = (attack.chance + (stats.aim - usual.aim) * rules.stats.chancePerAim).coerceIn(1, 100),
-        damage = (attack.damage + stronger * rules.stats.damagePerStrength).coerceAtLeast(1),
+        damage = (stronger * rules.stats.damagePerStrength).let { Span((attack.damage.min + it).coerceAtLeast(1), (attack.damage.max + it).coerceAtLeast(1)) },
     )
 }
 

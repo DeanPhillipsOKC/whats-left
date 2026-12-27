@@ -318,6 +318,7 @@ open class ScreensTest {
         look("strike", listOf(80, 150)) { _, motion -> motion.rolled(true) { it is GameAction.Strike } && motion.beats.none { it.event is GameEvent.EnemyDied } }
         look("kill", listOf(250, 5_000)) { _, motion -> motion.beats.any { it.event is GameEvent.EnemyDied } }
         look("miss", listOf(170)) { _, motion -> motion.rolled(false) { it is GameAction.Strike } }
+        look("missed", listOf(330, 400, 460)) { _, motion -> motion.action is GameAction.Strike && motion.beats.any { it.event is GameEvent.EnemyMissed } }
         look("shove", listOf(290)) { _, motion -> motion.rolled(true) { it is GameAction.Shove } }
         look("force", listOf(520, 5_000)) { after, motion -> motion.action is GameAction.ForceDoor && after.view.plan.dread == Dread.GROUP }
         look("loot", listOf(1_650, 1_910)) { _, motion -> motion.loot.size == 1 && motion.action is GameAction.Search && motion.loot.single().at == 3 * Ms.WORK }

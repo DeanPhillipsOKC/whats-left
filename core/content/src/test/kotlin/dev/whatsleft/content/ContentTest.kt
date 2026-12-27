@@ -189,7 +189,7 @@ class ContentTest {
         val fists = content.rules.combat.strikeUnarmed
         for (item in content.items.values.filter { ItemTag.MELEE in it.tags }) {
             val attack = checkNotNull(item.attack)
-            assertTrue(attack.chance >= fists.chance && attack.damage >= fists.damage, item.name)
+            assertTrue(attack.chance >= fists.chance && attack.damage.min + attack.damage.max >= fists.damage.min + fists.damage.max, item.name)
         }
     }
 

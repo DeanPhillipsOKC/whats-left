@@ -2,6 +2,7 @@ package dev.whatsleft.engine.combat
 
 import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Span
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.attackWith
 import dev.whatsleft.engine.movement.goThrough
@@ -76,7 +77,7 @@ private fun Draft.attack(
     random: RandomStream,
 ) {
     if (roll(action, content, random)) {
-        val damage = attack.damage.coerceAtMost(raid.enemy(target).health)
+        val damage = random.within(attack.damage).coerceAtMost(raid.enemy(target).health)
         changeEnemy(target) { it.copy(health = it.health - damage) }
         record(GameEvent.EnemyHurt(target, damage))
         if (raid.enemy(target).health == 0) {
@@ -107,6 +108,8 @@ internal fun Draft.slipPast(action: GameAction.SlipPast, content: GameContent, r
         comeIn(exit, rules, random)
     }
 }
+
+internal fun RandomStream.within(span: Span): Int = span.min + nextInt(span.max - span.min + 1)
 
 private fun Draft.roll(action: GameAction, content: GameContent, random: RandomStream): Boolean {
     val chance = checkNotNull(chanceOf(action, state, content))

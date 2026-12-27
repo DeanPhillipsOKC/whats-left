@@ -182,7 +182,7 @@ class MotionTest {
                     partway++
                 }
             }
-            val hits = motion.beats.filter { it.event is GameEvent.SurvivorHurt }.map { it.at }
+            val hits = motion.beats.filter { it.event is GameEvent.SurvivorHurt || it.event is GameEvent.EnemyMissed }.map { it.at }
             assertTrue(hits.zipWithNext().all { (first, second) -> second - first >= Ms.HIT })
             if (hits.size > 1) pairs++
             assertEquals(one.before.view.health.value - motion.damageTaken(motion.busy) + motion.beats.sumOf { (it.event as? GameEvent.SurvivorRestored)?.health ?: 0 }, one.after.view.health.value)

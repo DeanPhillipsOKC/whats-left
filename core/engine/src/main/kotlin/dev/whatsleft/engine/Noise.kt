@@ -28,7 +28,7 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
         setTurn(turn)
         record(GameEvent.TurnPassed(turn))
         raid.lures.filter { it.from == turn }.forEach { goOff(it, rules) }
-        enemiesAct(allRules.enemies)
+        enemiesAct(allRules.enemies, random)
         if (raid.status == RaidStatus.DIED) return
         raid.arrivals.filter { it.turn == turn }.forEach { arrive(it, allRules, random) }
         if (raid.status == RaidStatus.ACTIVE) expectWanderer(allRules.wanderers)

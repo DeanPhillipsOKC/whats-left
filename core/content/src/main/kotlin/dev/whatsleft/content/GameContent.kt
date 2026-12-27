@@ -41,7 +41,9 @@ data class ThreatWeights(val shambler: Int, val sleeper: Int)
 
 /** Any whole number from [min] to [max], both included. */
 @Serializable
-data class Span(val min: Int, val max: Int)
+data class Span(val min: Int, val max: Int) {
+    override fun toString() = if (min == max) "$min" else "$min–$max"
+}
 
 /** How to lay out one kind of building. Sizes are in map squares. */
 @Serializable

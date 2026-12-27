@@ -287,7 +287,7 @@ class RaidGameTest {
         val view = raidView(equipped, engine, content)
         assertEquals(listOf(StatView("Strength", 4, true), StatView("Aim", 3, false), StatView("Stealth", 3, false)), view.stats)
         assertEquals(listOf("Kitchen knife (in hand)", "Work gloves (worn)", "Bandage", "Pistol"), view.packItems.map { it.title })
-        assertEquals("Strikes: 85% for 2, +4 noise", view.packItems.first().detail)
+        assertEquals("Strikes: 85% for 2–3, +4 noise", view.packItems.first().detail)
         assertEquals("+1 strength while worn", view.packItems[1].detail)
         assertEquals(listOf("Hold", "Drop"), view.packItems.last().choices.map { it.name })
     }
@@ -354,19 +354,31 @@ class RaidGameTest {
     }
 
     @Test
+    fun `the news tells who missed, after every hit`() {
+        val state = raidWith(dead(), dead(), dead(EnemyKind.RUNNER))
+        fun news(vararg events: GameEvent) = describe(state, Step(state, events.toList()), content)
+        assertEquals(listOf("The runner misses you."), news(GameEvent.EnemyMissed(EnemyId(3))))
+        assertEquals(
+            listOf("The runner hits you for 2.", "2 of the dead miss you."),
+            news(GameEvent.EnemyMissed(EnemyId(1)), GameEvent.SurvivorHurt(EnemyId(3), 2), GameEvent.EnemyMissed(EnemyId(2))),
+        )
+    }
+
+    @Test
     fun `the news accounts for all the health lost`() {
         val random = RandomStreams(RaidGenerator(content).start(1, content.buildings.keys.first()).random)
         val state = raidWith(dead(waits = 1), dead(waits = 1), dead(waits = 1))
-        val step = engine.reduce(state, GameAction.Strike(EnemyId(1)), random)
+        // The first time that all three hit, and hard enough together.
+        val step = generateSequence { engine.reduce(state, GameAction.Strike(EnemyId(1)), random) }
+            .first { step -> step.state.survivor.health == 0 && step.events.count { it is GameEvent.SurvivorHurt } == 3 }
         assertEquals(0, step.state.survivor.health)
-        // The last hit takes only what was left.
-        assertEquals("You take 5 damage: shambler 2, shambler 2, shambler 1.", describe(state, step, content).first())
+        assertEquals("You take 5 damage: shambler 1, shambler 2, shambler 2.", describe(state, step, content).first())
     }
 
     @Test
     fun `an enemy's next hit tells a free turn from none`() {
         val view = raidView(raidWith(dead(waits = 2), dead(waits = 1)), engine, content)
-        assertEquals(listOf("1 free turn, then it hits · has 3 health", "About to hit you · has 3 health"), view.subjects.map { it.detail })
+        assertEquals(listOf("1 free turn, then it strikes · has 3 health", "About to strike · has 3 health"), view.subjects.map { it.detail })
         assertEquals(listOf(false, true), view.subjects.map { it.urgent })
         assertEquals("2", view.subjects.minBy { it.foe!!.wait }.label)
     }

@@ -4,6 +4,7 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.ItemType
 import dev.whatsleft.content.Product
+import dev.whatsleft.content.Span
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.model.Area
@@ -168,7 +169,7 @@ data class Choice(
     val action: GameAction,
     val name: String,
     val chance: Int?,
-    val damage: Int?,
+    val damage: Span?,
     val turns: Int,
     val noise: Int,
     val stamina: Int,
@@ -440,8 +441,8 @@ private class RaidViewBuilder(
             is EnemyMove.StrikeBoards -> "Pounds in ${turns(move.inTurns)}"
             is EnemyMove.Recover -> "Off balance for ${turns(move.inTurns)}"
             is EnemyMove.Hit -> when (val free = move.inTurns - 1) {
-                0 -> "About to hit you"
-                else -> "$free free ${if (free == 1) "turn" else "turns"}, then it hits"
+                0 -> "About to strike"
+                else -> "$free free ${if (free == 1) "turn" else "turns"}, then it strikes"
             }
             is EnemyMove.Walk -> when (move.to) {
                 raid.room -> "Comes in here in ${turns(move.inTurns)}"

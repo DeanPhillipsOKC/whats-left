@@ -139,16 +139,25 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 ArrivalKind.SWARM -> swarmNews
             }
             is GameEvent.TurnPassed, is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
-            is GameEvent.NoiseChanged, is GameEvent.ArrivalReached, is GameEvent.SurvivorHurt,
+            is GameEvent.NoiseChanged, is GameEvent.ArrivalReached, is GameEvent.SurvivorHurt, is GameEvent.EnemyMissed,
             is GameEvent.ItemUsed, is GameEvent.EnemyStaggered, is GameEvent.EnemyRecovered, is GameEvent.EnemyHurt,
             is GameEvent.SurvivorDied, is GameEvent.SurvivorLeft,
             is GameEvent.BuildingEntered,
             -> null
         }
     }
-    return listOfNotNull(damageTaken(step.events.filterIsInstance<GameEvent.SurvivorHurt>(), ::name)) +
+    return listOfNotNull(
+        damageTaken(step.events.filterIsInstance<GameEvent.SurvivorHurt>(), ::name),
+        misses(step.events.filterIsInstance<GameEvent.EnemyMissed>(), ::name),
+    ) +
         // A swarm is expected at every exit, which is still one piece of news.
         lines.filterIndexed { index, line -> line != swarmNews || index == lines.indexOf(swarmNews) }
+}
+
+private fun misses(misses: List<GameEvent.EnemyMissed>, name: (EnemyId) -> String): String? = when (misses.size) {
+    0 -> null
+    1 -> "The ${name(misses.single().by)} misses you."
+    else -> "${misses.size} of the dead miss you."
 }
 
 /** Every hit, and what they add up to. */

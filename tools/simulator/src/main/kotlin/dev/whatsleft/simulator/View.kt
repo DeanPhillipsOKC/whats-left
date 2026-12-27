@@ -14,7 +14,7 @@ import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Survivor
 
 /**
- * What a player could know: the rooms seen so far with their doors and windows, and the dead in this room.
+ * What a player could know: the rooms seen so far, with their doors and windows and the dead in them.
  * A bot is only ever given this, so it cannot win by looking through walls.
  */
 class View(private val state: GameState, private val engine: Engine) {
@@ -36,6 +36,9 @@ class View(private val state: GameState, private val engine: Engine) {
     }
 
     private val seenRooms = state.raid.building.rooms.filter { it.seen }.associateBy { it.id }
+
+    /** The dead in every room seen so far, as the map shows them. */
+    val deadSeen: List<Enemy> = state.raid.enemies.filter { it.room in seenRooms }
 
     /** Every door and window of the rooms seen so far. */
     val passages: List<Passage> =

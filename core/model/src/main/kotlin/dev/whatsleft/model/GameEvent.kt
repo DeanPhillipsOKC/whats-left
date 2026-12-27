@@ -142,6 +142,10 @@ sealed interface GameEvent {
     data class SurvivorHurt(val by: EnemyId, val damage: Int) : GameEvent
 
     @Serializable
+    @SerialName("enemy_missed")
+    data class EnemyMissed(val by: EnemyId) : GameEvent
+
+    @Serializable
     @SerialName("survivor_died")
     data class SurvivorDied(val survivor: SurvivorId, val room: RoomId) : GameEvent
 

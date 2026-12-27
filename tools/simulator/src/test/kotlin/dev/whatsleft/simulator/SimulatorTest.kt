@@ -109,7 +109,7 @@ class SimulatorTest {
         }
     }
 
-    /** Takes away the dead in other rooms, all loot, what is behind doors between unseen rooms, and the buildings ahead. */
+    /** Takes away the dead in unseen rooms, all loot, what is behind doors between unseen rooms, and the buildings ahead. */
     private fun GameState.withoutTheUnseen(): GameState {
         val seen = raid.building.rooms.filter { it.seen }.map { it.id }.toSet()
         val building = raid.building.copy(
@@ -120,7 +120,7 @@ class SimulatorTest {
             passages = raid.building.passages.filter { it.from in seen || it.to in seen },
         )
         return copy(
-            raid = raid.copy(building = building, enemies = raid.enemies.filter { it.room == raid.room }),
+            raid = raid.copy(building = building, enemies = raid.enemies.filter { it.room in seen }),
             // The survivor knows where to go next and how risky it is, but not what is inside.
             run = run.copy(ahead = run.ahead.map { raid.copy(building = raid.building.copy(it.building.id), risky = it.risky) }),
         )

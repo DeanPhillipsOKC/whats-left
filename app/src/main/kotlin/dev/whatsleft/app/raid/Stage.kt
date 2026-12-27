@@ -92,6 +92,11 @@ internal class Stage(
                 at += if (attack.shot) (pose.at - target.at).unit() * (4 * dp * out) else (target.at - pose.at) * (0.28f * out)
                 if (!attack.shot) reach += 6 * out
             }
+            // Out of the way, just in time.
+            (beat.event as? GameEvent.EnemyMissed)?.let { miss ->
+                val from = deadAt(miss.by, now) ?: return@let
+                at += (pose.at - from.at).unit().sideways() * (KNOCK * dp * sin(share(now, beat.at - Ms.HIT / 3, Ms.HIT) * PI.toFloat()))
+            }
             if (beat.turn == null && (beat.event is GameEvent.DoorChanged || beat.event is GameEvent.WindowBroken) && motion.action !is GameAction.UnlockDoor) {
                 at += Offset(cos(pose.angle), sin(pose.angle)) * (swing(now - beat.at) * dp)
             }
@@ -118,7 +123,7 @@ internal class Stage(
                     attack.shove -> Offset.Zero
                     else -> away.unit().sideways() * (KNOCK * dp * sin(passed * PI.toFloat()))
                 }
-                event is GameEvent.SurvivorHurt && event.by == dead.enemy.id -> lunge(now, beat.at).let {
+                (event is GameEvent.SurvivorHurt && event.by == dead.enemy.id) || (event is GameEvent.EnemyMissed && event.by == dead.enemy.id) -> lunge(now, beat.at).let {
                     by += away * (-0.5f * it)
                     reach += 5 * it
                 }

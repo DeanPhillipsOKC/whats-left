@@ -374,7 +374,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         var now = start
         for (event in events) {
             when (event) {
-                is GameEvent.SurvivorHurt -> {
+                is GameEvent.SurvivorHurt, is GameEvent.EnemyMissed -> {
                     beat(now + Ms.LUNGE, event)
                     now += Ms.LUNGE + Ms.HIT
                 }
@@ -389,7 +389,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
                 else -> Unit
             }
         }
-        val rest = events.filter { it !is GameEvent.SurvivorHurt && it !is GameEvent.BoardsStruck && it !is GameEvent.SurvivorDied }
+        val rest = events.filter { it !is GameEvent.SurvivorHurt && it !is GameEvent.EnemyMissed && it !is GameEvent.BoardsStruck && it !is GameEvent.SurvivorDied }
         rest.forEachIndexed { index, event ->
             beat(now, event)
             val lure = rest.getOrNull(index - 1) as? GameEvent.LureWentOff

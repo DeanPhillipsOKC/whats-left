@@ -126,7 +126,7 @@ class CraftingTest : RaidTest() {
     @Test
     fun `a lure does not draw what is in front of the survivor, nor what cannot get to it`() {
         val loud = listOf(Lure(RoomId(3), noise = 0, from = 0, until = 9))
-        assertEquals(EnemyMove.Hit(shambler.hit, inTurns = 2), start(1, lures = loud, enemies = listOf(awake(1, room = 1))).nextMove())
+        assertEquals(EnemyMove.Hit(inTurns = 2), start(1, lures = loud, enemies = listOf(awake(1, room = 1))).nextMove())
         val shutAway = listOf(Lure(RoomId(4), noise = 0, from = 0, until = 9))
         assertEquals(
             EnemyMove.Walk(kitchenDoor, RoomId(1), inTurns = 2),

@@ -79,6 +79,7 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     is GameEvent.EnemyMoved -> if (beat.far) listOf(Moment.DRAG) else listOf(Moment.DRAG, Moment.GROAN)
     is GameEvent.EnemyDied -> listOf(Moment.KILL)
     is GameEvent.SurvivorHurt -> listOf(Moment.HURT)
+    is GameEvent.EnemyMissed -> listOf(Moment.MISS)
     is GameEvent.SurvivorDied -> listOf(Moment.DEATH)
     is GameEvent.SurvivorLeft -> listOf(Moment.ESCAPE)
     is GameEvent.NoiseThresholdCrossed -> listOf(Moment.DANGER)

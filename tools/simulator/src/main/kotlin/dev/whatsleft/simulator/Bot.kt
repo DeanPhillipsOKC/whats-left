@@ -143,7 +143,7 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
         val best = view.survivor.pack.map { content.items.getValue(it.item) }
             .filter { item -> item.attack != null && (item.ammo == null || view.survivor.pack.any { it.item == item.ammo }) }
             .maxWithOrNull(
-                compareBy({ (it.ammo == null) == style.guards }, { it.attack!!.chance * it.attack!!.damage }, { it.id.value }),
+                compareBy({ (it.ammo == null) == style.guards }, { it.attack!!.run { chance * (damage.min + damage.max) } }, { it.id.value }),
             )
         return best?.let { GameAction.HoldItem(it.id) }?.takeIf { it in view.legal }
     }
@@ -173,11 +173,15 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
         return openDoor(view, ::unlock) ?: openDoor(view, ::force)
     }
 
-    private fun worthSearching(view: View, room: RoomId): Boolean = room !in leftAlone && when (view.search(room)) {
+    private fun worthSearching(view: View, room: RoomId): Boolean = room !in leftAlone && !isAvoided(view, room) && when (view.search(room)) {
         null, SearchState.UNTOUCHED -> true
         SearchState.SEARCHED_FAST -> style.search == SearchCare.CAREFUL
         SearchState.SEARCHED_CAREFULLY -> false
     }
+
+    /** One that leaves sleepers alone does not walk in on the dead it can see from here either. */
+    private fun isAvoided(view: View, room: RoomId) =
+        style.sleepers == Sleepers.LEAVE_ALONE && room != view.here && view.deadSeen.any { it.room == room }
 
     /** Goes to the nearest door to an unseen room that [open] can deal with, and opens it. */
     private fun openDoor(view: View, open: (View, Door) -> GameAction?): GameAction? {

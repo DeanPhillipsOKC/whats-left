@@ -16,6 +16,7 @@ import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RoomId
 
 /** What an enemy does next if the survivor stays put. [inTurns] is how many turns pass until it happens. */
@@ -36,8 +37,8 @@ sealed interface EnemyMove {
     /** In the room with something loud, and staying there. */
     data class Listen(val turnsLeft: Int) : EnemyMove
 
-    /** A hit always lands, unless the enemy is stopped or the survivor gets away first. */
-    data class Hit(val damage: Int, val inTurns: Int) : EnemyMove
+    /** It may miss, and never comes at all if the enemy is stopped or the survivor gets away first. */
+    data class Hit(val inTurns: Int) : EnemyMove
 }
 
 /**
@@ -48,7 +49,7 @@ sealed interface EnemyMove {
 internal fun nextMove(enemy: Enemy, raid: Raid, rules: EnemyRules, actsAt: Int): EnemyMove {
     if (!enemy.awake) return EnemyMove.LieStill
     if (enemy.staggered) return EnemyMove.Recover(enemy.waits)
-    if (enemy.room == raid.room) return EnemyMove.Hit(rules.of(enemy.kind).hit, enemy.waits)
+    if (enemy.room == raid.room) return EnemyMove.Hit(enemy.waits)
 
     val lure = raid.nearestLure(enemy.room, actsAt)
     if (lure?.room == enemy.room) return EnemyMove.Listen(turnsLeft = lure.until - (actsAt - enemy.waits))
@@ -86,7 +87,7 @@ private fun Raid.stepTo(room: RoomId, enemy: Enemy, canPass: (Passage) -> Boolea
 internal fun Raid.enemiesInTheWay(): List<Enemy> = enemies.filter { it.room == room && it.awake && !it.staggered }
 
 /** One turn passes for every enemy that is awake. */
-internal fun Draft.enemiesAct(rules: EnemyRules) {
+internal fun Draft.enemiesAct(rules: EnemyRules, random: RandomStream) {
     for (id in raid.enemies.filter { it.awake }.map { it.id }) {
         if (raid.status != RaidStatus.ACTIVE) return
         val enemy = raid.enemy(id)
@@ -108,7 +109,10 @@ internal fun Draft.enemiesAct(rules: EnemyRules) {
                 changeEnemy(id) { it.copy(room = move.to) }
                 record(GameEvent.EnemyMoved(id, enemy.room, move.to, move.through))
             }
-            is EnemyMove.Hit -> hurtSurvivor(id, move.damage)
+            is EnemyMove.Hit -> {
+                val (_, chance, hit) = rules.of(enemy.kind)
+                if (random.nextInt(100) < chance) hurtSurvivor(id, random.within(hit)) else record(GameEvent.EnemyMissed(id))
+            }
         }
     }
 }
@@ -143,5 +147,5 @@ internal fun Raid.enemy(id: EnemyId): Enemy = enemies.first { it.id == id }
 internal fun EnemyRules.of(kind: EnemyKind): WalkerRules = when (kind) {
     EnemyKind.SHAMBLER -> shambler
     EnemyKind.SLEEPER -> sleeper
-    EnemyKind.RUNNER -> WalkerRules(runner.health, runner.hit, runner.turnsPerMove)
+    EnemyKind.RUNNER -> WalkerRules(runner.health, runner.chance, runner.hit, runner.turnsPerMove)
 }

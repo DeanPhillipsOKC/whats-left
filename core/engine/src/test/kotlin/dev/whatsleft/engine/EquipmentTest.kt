@@ -1,6 +1,7 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
+import dev.whatsleft.content.Span
 import dev.whatsleft.model.*
 import kotlin.math.abs
 import kotlin.test.Test
@@ -28,9 +29,9 @@ class EquipmentTest : RaidTest() {
     @Test
     fun `the weapon in hand sets the odds, damage and noise of a strike`() {
         fun strikeWith(item: ItemTypeId?) = start(pack = packOf(listOf(knife, axe, gun)), inHand = item, enemies = fight).shown(strike)
-        assertEquals(listOf<Int?>(60, 1, 10), strikeWith(null))
-        assertEquals(listOf<Int?>(85, 1, 4), strikeWith(knife))
-        assertEquals(listOf<Int?>(65, 3, 14), strikeWith(axe))
+        assertEquals(listOf<Any?>(65, Span(1, 2), 10), strikeWith(null))
+        assertEquals(listOf<Any?>(85, Span(1, 2), 4), strikeWith(knife))
+        assertEquals(listOf<Any?>(65, Span(2, 4), 14), strikeWith(axe))
         assertEquals(strikeWith(null), strikeWith(gun))
     }
 
@@ -49,20 +50,20 @@ class EquipmentTest : RaidTest() {
     fun `each stat changes its own number`() {
         fun wearing(gear: List<ItemTypeId>) =
             start(pack = pistol + packOf(listOf(knife) + gear), inHand = knife, worn = gear.toSet(), enemies = fight)
-        assertEquals(listOf<Int?>(85, 1, 4), wearing(emptyList()).shown(strike))
-        assertEquals(listOf<Int?>(85, 2, 4), wearing(listOf(gloves)).shown(strike))
-        assertEquals(listOf<Int?>(95, 1, 4), wearing(listOf(headlamp)).shown(strike))
-        assertEquals(listOf<Int?>(85, 1, 3), wearing(listOf(shoes)).shown(strike))
+        assertEquals(listOf<Any?>(85, Span(1, 2), 4), wearing(emptyList()).shown(strike))
+        assertEquals(listOf<Any?>(85, Span(2, 3), 4), wearing(listOf(gloves)).shown(strike))
+        assertEquals(listOf<Any?>(95, Span(1, 2), 4), wearing(listOf(headlamp)).shown(strike))
+        assertEquals(listOf<Any?>(85, Span(1, 2), 3), wearing(listOf(shoes)).shown(strike))
         assertEquals(Stats(4, 4, 4), engine.stats(wearing(listOf(gloves, headlamp, shoes))))
         // Strength does not make a bullet hit harder.
         val armed = wearing(listOf(gloves, headlamp, shoes)).let { it.copy(survivor = it.survivor.copy(inHand = gun)) }
-        assertEquals(listOf<Int?>(95, 3, 34), armed.shown(shoot))
+        assertEquals(listOf<Any?>(95, Span(2, 4), 34), armed.shown(shoot))
     }
 
     @Test
     fun `stats below the start make things worse, within limits`() {
         val weak = start(enemies = fight).let { it.copy(survivor = it.survivor.copy(stats = Stats(0, 0, 0))) }
-        assertEquals(listOf<Int?>(30, 1, 18), weak.shown(strike))
+        assertEquals(listOf<Any?>(35, Span(1, 1), 18), weak.shown(strike))
     }
 
     @Test
@@ -103,6 +104,6 @@ class EquipmentTest : RaidTest() {
         val random = RandomStreams.fromSeed(3)
         val hits = (1..10_000).flatMap { engine.reduce(state, strike, random).all<GameEvent.EnemyHurt>() }
         assertTrue(abs(hits.size / 100.0 - 95) <= 2, "${hits.size} of 10,000 hit")
-        assertEquals(setOf(2), hits.map { it.damage }.toSet())
+        assertEquals(setOf(2, 3), hits.map { it.damage }.toSet())
     }
 }
