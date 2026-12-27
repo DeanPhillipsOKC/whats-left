@@ -30,7 +30,7 @@ Covers milestones 0 and 1, and the first step outdoors. The rest of milestone 2 
 | W-22 | More uses for stamina | 2 | 4 | W-26 | Todo |
 | W-23 | Armor | 2 | 4 | W-18, W-22 | Todo |
 | W-24 | Crafting during a raid | 4 | 5 | W-27 | Todo |
-| W-25 | Clear, fair fights | 2 | 5 | W-18 | Todo |
+| W-25 | Clear, fair fights | 2 | 5 | W-18 | Done |
 | W-26 | Better loot, tuning and a raid log | 3 | 5 | W-25 | Todo |
 | W-27 | Three linked buildings | 3 | 5 | W-26 | Todo |
 | W-28 | Second playtest | 1 | 5 | W-20, W-25, W-26, W-27 | Todo |

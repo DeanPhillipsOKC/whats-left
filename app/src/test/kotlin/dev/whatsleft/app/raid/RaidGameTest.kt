@@ -3,6 +3,7 @@ package dev.whatsleft.app.raid
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Step
+import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.*
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.test.Test
@@ -33,7 +34,7 @@ class RaidGameTest {
         }
     }
 
-    private fun RaidView.choices() = (subjects + packItems).flatMap { it.choices }
+    private fun RaidView.choices() = (subjects + ways + packItems).flatMap { it.choices }
 
     @Test
     fun `a whole raid can be played from the buttons alone`() {
@@ -44,7 +45,7 @@ class RaidGameTest {
                 val choices = game.view.choices()
                 game = game.after(choices[dice.nextInt(choices.size)].action)
             }
-            assertTrue(game.view.subjects.isEmpty())
+            assertTrue((game.view.subjects + game.view.ways).isEmpty())
             game.view.status
         }
         assertEquals(setOf(RaidStatus.LEFT, RaidStatus.DIED), endings.toSet())
@@ -139,11 +140,94 @@ class RaidGameTest {
 
         assertEquals(emptyList(), news(GameEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, unseen)))
         assertEquals(
-            listOf("A runner gets in from the street.", "The runner hits you for 2."),
+            listOf("The runner hits you for 2.", "A runner gets in from the street."),
             news(GameEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, here), GameEvent.SurvivorHurt(EnemyId(9), 2)),
+        )
+        assertEquals(
+            listOf("2 runners get in from the street."),
+            news(*listOf(8, 9).map { GameEvent.EnemyAppeared(EnemyId(it), EnemyKind.RUNNER, here) }.toTypedArray()),
         )
         val swarm = GameEvent.ArrivalExpected(Arrival(ArrivalKind.SWARM, door, 5))
         assertEquals(1, news(swarm, swarm).size)
         assertContains(news(GameEvent.RoomSearched(here, SearchCare.FAST)), "You find nothing.")
+        assertEquals(listOf("Loud enough to wake any sleepers nearby."), news(GameEvent.NoiseThresholdCrossed(30)))
+    }
+
+    /** The first room of a raid with these dead in it, numbered from 1. */
+    private fun raidWith(vararg dead: Enemy, pack: List<String> = emptyList()): GameState {
+        val state = RaidGenerator(content).start(1, content.buildings.keys.first()).state
+        return state.copy(
+            survivor = state.survivor.copy(pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) }, health = 5),
+            raid = state.raid.copy(
+                enemies = dead.mapIndexed { index, enemy -> enemy.copy(id = EnemyId(index + 1), room = state.raid.room) },
+            ),
+        )
+    }
+
+    private fun dead(kind: EnemyKind = EnemyKind.SHAMBLER, waits: Int = 2, awake: Boolean = true) =
+        Enemy(EnemyId(0), kind, RoomId(0), health = 3, awake, waits, staggered = false)
+
+    @Test
+    fun `the news starts with every hit and their total`() {
+        val state = raidWith(dead(), dead(), dead(EnemyKind.RUNNER))
+        val hits = listOf(1, 2, 3).map { GameEvent.SurvivorHurt(EnemyId(it), 2) }
+        val miss = GameEvent.OddsRolled(GameAction.Strike(EnemyId(1)), 60, success = false)
+        assertEquals(
+            listOf("You take 6 damage: shambler 2, shambler 2, runner 2.", "You miss."),
+            describe(state, Step(state, listOf(miss) + hits), content),
+        )
+    }
+
+    @Test
+    fun `the news accounts for all the health lost`() {
+        val random = RandomStreams(RaidGenerator(content).start(1, content.buildings.keys.first()).random)
+        val state = raidWith(dead(waits = 1), dead(waits = 1), dead(waits = 1))
+        val step = engine.reduce(state, GameAction.Strike(EnemyId(1)), random)
+        assertEquals(0, step.state.survivor.health)
+        // The last hit takes only what was left.
+        assertEquals("You take 5 damage: shambler 2, shambler 2, shambler 1.", describe(state, step, content).first())
+    }
+
+    @Test
+    fun `an enemy's next hit tells a free turn from none`() {
+        val view = raidView(raidWith(dead(waits = 2), dead(waits = 1)), engine, content)
+        assertEquals(listOf("1 free turn, then hits you for 2 · 3 health", "Hits you for 2 this turn · 3 health"), view.subjects.map { it.detail })
+        assertEquals(listOf(false, true), view.subjects.map { it.urgent })
+    }
+
+    @Test
+    fun `a search says whom it wakes and a shove what it stops`() {
+        fun effects(state: GameState, name: String) =
+            raidView(state, engine, content).choices().filter { it.name.startsWith(name) }.map { it.effect }.distinct()
+        val asleep = dead(EnemyKind.SLEEPER, awake = false)
+        assertEquals(listOf(null), effects(raidWith(), "Search"))
+        assertEquals(listOf("wakes the sleeper"), effects(raidWith(asleep), "Search"))
+        assertEquals(listOf("wakes 2 sleepers"), effects(raidWith(asleep, asleep), "Search"))
+        assertEquals(listOf("stops its next hit"), effects(raidWith(dead()), "Shove"))
+    }
+
+    @Test
+    fun `the view says which of the dead a walk outruns`() {
+        fun outrun(vararg dead: Enemy) = raidView(raidWith(*dead), engine, content).outrun
+        assertEquals(null, outrun(dead(EnemyKind.SLEEPER, awake = false)))
+        assertEquals("Walking outruns a shambler.", outrun(dead(), dead()))
+        assertEquals("Walking does not outrun a runner.", outrun(dead(EnemyKind.RUNNER)))
+        assertEquals("Walking outruns a shambler, but not a runner.", outrun(dead(), dead(EnemyKind.RUNNER)))
+    }
+
+    @Test
+    fun `items that have to wait for the end of a fight say so`() {
+        val pack = listOf("bandage", "work_gloves", "kitchen_knife", "pistol_rounds")
+        fun blocked(state: GameState) = raidView(state, engine, content).packItems.filter { it.blocked != null }.map { it.title }
+        assertEquals(listOf("Bandage", "Work gloves"), blocked(raidWith(dead(), pack = pack)))
+        assertEquals(emptyList(), blocked(raidWith(pack = pack)))
+    }
+
+    @Test
+    fun `in a fight each open way out has exactly one button`() = forEveryMoment(raids = 50) { state, view ->
+        if (view.fighting) {
+            val open = state.raid.building.passages.count { (it.from == state.raid.room || it.to == state.raid.room) && it.isOpen() }
+            assertEquals(List(open) { 1 }, view.ways.map { it.choices.size })
+        }
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -91,19 +92,32 @@ private fun Status(view: RaidView) {
 }
 
 @Composable
-private fun NoiseMeter(noise: Meter, marks: List<Int>) {
+private fun NoiseMeter(noise: Meter, marks: List<NoiseMark>) {
     val ink = colorResource(R.color.ink)
     val danger = colorResource(R.color.danger)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Words("Noise ${noise.value}", bold = true)
-        Canvas(Modifier.weight(1f).height(16.dp)) {
-            fun across(value: Int) = size.width * value / noise.max
-            val passed = marks.any { noise.value >= it }
-            drawRect(if (passed) danger else ink, size = Size(across(noise.value), size.height))
-            drawRect(ink, style = Stroke(1.dp.toPx()))
-            for (mark in marks) {
-                val x = across(mark)
-                drawLine(ink, Offset(x, -3.dp.toPx()), Offset(x, size.height + 3.dp.toPx()), 2.dp.toPx())
+        Column(Modifier.weight(1f)) {
+            Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+                fun across(value: Int) = size.width * value / noise.max
+                val passed = marks.any { noise.value >= it.at }
+                drawRect(if (passed) danger else ink, size = Size(across(noise.value), size.height))
+                drawRect(ink, style = Stroke(1.dp.toPx()))
+                for (mark in marks) {
+                    val x = across(mark.at)
+                    drawLine(ink, Offset(x, -3.dp.toPx()), Offset(x, size.height + 3.dp.toPx()), 2.dp.toPx())
+                }
+            }
+            // Each label ends under its own mark.
+            Row(Modifier.fillMaxWidth()) {
+                marks.forEachIndexed { index, mark ->
+                    val width = mark.at - if (index == 0) 0 else marks[index - 1].at
+                    Box(Modifier.weight(width.toFloat()), contentAlignment = Alignment.CenterEnd) {
+                        Words("${mark.at} ${mark.what}", size = 11, lines = 1)
+                    }
+                }
+                val rest = noise.max - marks.last().at
+                if (rest > 0) Spacer(Modifier.weight(rest.toFloat()))
             }
         }
     }
@@ -111,8 +125,8 @@ private fun NoiseMeter(noise: Meter, marks: List<Int>) {
 
 @Composable
 private fun News(news: List<String>) {
-    Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.CenterStart) {
-        Words(news.joinToString(" "), lines = 2)
+    Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.CenterStart) {
+        Words(news.joinToString(" "), lines = 3)
     }
 }
 
@@ -122,7 +136,7 @@ private fun Actions(view: RaidView, onChoose: (Choice) -> Unit) {
     var packOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomStart) {
-            key(packOpen) { if (packOpen) Pack(view.packItems, onChoose) else Subjects(view.subjects, onChoose) }
+            key(packOpen) { if (packOpen) Pack(view.packItems, onChoose) else Subjects(view, onChoose) }
         }
         // Another weapon can nearly always be taken in hand, so counting those would say nothing.
         val usable = view.packItems.count { item -> item.choices.any { it.action !is GameAction.HoldItem } }
@@ -152,23 +166,57 @@ private fun Pack(items: List<Subject>, onChoose: (Choice) -> Unit) {
                     Words(item.detail, size = 12)
                 }
                 item.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f)) { onChoose(choice) } }
+                item.blocked?.let { Box(Modifier.weight(1f)) { Words(it, size = 12) } }
             }
         }
     }
 }
 
-/** Short lists sit at the bottom, near the thumb. Long ones scroll. */
+/** Short lists sit at the bottom, near the thumb. A long list of the dead scrolls, but the ways out never do. */
 @Composable
-private fun Subjects(subjects: List<Subject>, onChoose: (Choice) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        for (subject in subjects) if (subject.isWay) WayRow(subject, onChoose) else SubjectRow(subject, onChoose)
+private fun Subjects(view: RaidView, onChoose: (Choice) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (subject in view.subjects) SubjectRow(subject, onChoose)
+        }
+        view.outrun?.let { Words(it, size = 12) }
+        // The most ways a room can have in a fight take less than this. Outside one, a rare room scrolls here too.
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            // The ways to the street are all narrow, so they come first and never scroll away.
+            val (wide, narrow) = view.ways.partition { it.choices.size > 1 }
+            for (pair in narrow.chunked(2)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    pair.forEach { NarrowWay(it, Modifier.weight(1f), onChoose) }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            for (way in wide) WayRow(way, onChoose)
+        }
     }
 }
 
-/** One line for each door or window, so that the exits stay in view during a fight. */
+/** A way with one thing to do at most, as all of them are during a fight. Two fit side by side. */
+@Composable
+private fun NarrowWay(way: Subject, modifier: Modifier, onChoose: (Choice) -> Unit) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Badge(way.label.orEmpty(), colorResource(R.color.ink))
+        if (way.choices.isEmpty()) {
+            Column {
+                Words(way.title, bold = true)
+                Words(way.detail, size = 12)
+            }
+        }
+        way.choices.forEach { choice -> ChoiceButton(choice, Modifier.weight(1f), to = way.title) { onChoose(choice) } }
+    }
+}
+
+/** A way with several things to do takes a whole line. */
 @Composable
 private fun WayRow(way: Subject, onChoose: (Choice) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -208,7 +256,7 @@ private fun Badge(label: String, color: Color) {
 }
 
 @Composable
-private fun ChoiceButton(choice: Choice, modifier: Modifier, onClick: () -> Unit) {
+private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null, onClick: () -> Unit) {
     Column(
         modifier
             .heightIn(min = 48.dp)
@@ -222,7 +270,9 @@ private fun ChoiceButton(choice: Choice, modifier: Modifier, onClick: () -> Unit
         val damage = choice.damage?.let { "$it damage · " }.orEmpty()
         val stamina = if (choice.stamina > 0) " · −${choice.stamina} stamina" else ""
         val noise = if (choice.noise > 0) "+${choice.noise} noise" else "silent"
-        Words("$damage${turns(choice.turns)} · $noise$stamina", size = 12)
+        val target = to?.let { "$it · " }.orEmpty()
+        Words("$target$damage${turns(choice.turns)} · $noise$stamina", size = 12)
+        choice.effect?.let { Words(it, size = 12, bold = true) }
     }
 }
 

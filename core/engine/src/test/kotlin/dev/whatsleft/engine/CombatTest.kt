@@ -135,6 +135,33 @@ class CombatTest : RaidTest() {
     }
 
     @Test
+    fun `a shove that works stops the next hit of every kind`() {
+        for (kind in EnemyKind.entries) {
+            val state = start(enemies = listOf(awake(1, room = 0, kind, waits = 1)))
+            val shoved = state.afterRoll(true, shove)
+            assertEquals(emptyList(), shoved.all<GameEvent.SurvivorHurt>(), "$kind")
+            assertEquals(emptyList(), shoved.state.after(GameAction.Search(SearchCare.FAST)).all<GameEvent.SurvivorHurt>(), "$kind")
+        }
+    }
+
+    @Test
+    fun `walking outruns the slow and not the runner`() {
+        for (kind in EnemyKind.entries) {
+            // From the kitchen through the living room to the entry, with one close behind.
+            val met = start(room = 3, enemies = listOf(awake(1, room = 3, kind)))
+            val away = met.afterRoll(true, GameAction.SlipPast(kitchenDoor)).state
+            val behind = if (engine.walkingOutruns(kind)) {
+                away.after(GameAction.Move(hallDoor, Pace.WALK)).state
+            } else {
+                assertTrue(engine.isFight(away), "$kind")
+                continue
+            }
+            assertTrue(behind.raid.enemies.none { it.room == behind.raid.room }, "$kind")
+        }
+        assertEquals(listOf(EnemyKind.SHAMBLER, EnemyKind.SLEEPER), EnemyKind.entries.filter(engine::walkingOutruns))
+    }
+
+    @Test
     fun `slipping past gets away, and failing leaves the survivor to be hit`() {
         val state = start(room = 1, enemies = listOf(awake(1, room = 1, waits = 1)))
         val slip = GameAction.SlipPast(kitchenDoor)

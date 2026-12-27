@@ -10,6 +10,7 @@ import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
@@ -39,13 +40,18 @@ data class RaidView(
     /** What is in hand or worn comes first. */
     val pack: List<String>,
     val noise: Meter,
-    /** The noise levels at which something happens. */
-    val noiseMarks: List<Int>,
+    val noiseMarks: List<NoiseMark>,
     /** What noise has drawn here, or null. */
     val warning: String?,
     val plan: PlanView,
-    /** Everything that can be acted on, or is worth watching. */
+    /** One of the dead is in the way. */
+    val fighting: Boolean,
+    /** The dead who are worth watching, and the room when it can be searched. */
     val subjects: List<Subject>,
+    /** Which of the dead awake here a walk outruns, or null when none are. */
+    val outrun: String?,
+    /** The doors and windows of this room. During a fight, only the open ones. */
+    val ways: List<Subject>,
     /** Everything carried, with what it is for. */
     val packItems: List<Subject>,
     val status: RaidStatus,
@@ -55,6 +61,9 @@ data class RaidView(
 data class StatView(val name: String, val value: Int, val raised: Boolean)
 
 data class Meter(val value: Int, val max: Int)
+
+/** The noise level at which something happens, and what. */
+data class NoiseMark(val at: Int, val what: String)
 
 /** The floor plan. The size is that of the whole building, which can be seen from the street. */
 data class PlanView(
@@ -95,7 +104,8 @@ data class Subject(
     val detail: String,
     val urgent: Boolean,
     val choices: List<Choice>,
-    val isWay: Boolean = false,
+    /** Why this item cannot be used now, or null. */
+    val blocked: String? = null,
 )
 
 /** [chance] is a percentage, or null when it always works. [damage] is null for anything but an attack. */
@@ -107,6 +117,8 @@ data class Choice(
     val turns: Int,
     val noise: Int,
     val stamina: Int,
+    /** What else it does that the player should know before choosing it. */
+    val effect: String?,
 )
 
 fun raidView(state: GameState, engine: Engine, content: GameContent): RaidView =
@@ -122,6 +134,7 @@ private class RaidViewBuilder(
     private val rooms = raid.building.rooms.associateBy { it.id }
     private val seen = rooms.values.filter { it.seen }.map { it.id }.toSet()
     private val moves = engine.nextMoves(state)
+    private val fighting = engine.isFight(state)
     private val choices = engine.legalActions(state).map(::choice)
 
     /** The dead in rooms the map shows. The rest stay unknown. */
@@ -150,10 +163,17 @@ private class RaidViewBuilder(
         ),
         pack = pack.map(::carried),
         noise = Meter(raid.noise, rules.noise.max),
-        noiseMarks = listOf(rules.noise.wakeSleepers.at, rules.noise.drawGroup.at, rules.noise.swarm.at),
+        noiseMarks = listOf(
+            NoiseMark(rules.noise.wakeSleepers.at, "wakes sleepers"),
+            NoiseMark(rules.noise.drawGroup.at, "draws a group"),
+            NoiseMark(rules.noise.swarm.at, "draws a swarm"),
+        ),
         warning = warning(),
         plan = plan(),
+        fighting = fighting,
         subjects = if (raid.status == RaidStatus.ACTIVE) subjects() else emptyList(),
+        outrun = if (raid.status == RaidStatus.ACTIVE) outrun() else null,
+        ways = if (raid.status == RaidStatus.ACTIVE) ways() else emptyList(),
         packItems = pack.map { stack ->
             Subject(
                 label = null,
@@ -161,10 +181,17 @@ private class RaidViewBuilder(
                 detail = purposeOf(content.items.getValue(stack.item)),
                 urgent = false,
                 choices = choices.filter { it.action.item() == stack.item },
+                blocked = if (fighting && stack.item.needsTime()) "Not in a fight: one of the dead is in your way" else null,
             )
         },
         status = raid.status,
     )
+
+    /** Using it or putting it on has to wait until nothing is in the way. */
+    private fun ItemTypeId.needsTime(): Boolean {
+        val item = content.items.getValue(this)
+        return item.use != null || (item.wear != null && this !in state.survivor.worn)
+    }
 
     private fun stats(): List<StatView> {
         val own = state.survivor.stats
@@ -216,14 +243,24 @@ private class RaidViewBuilder(
     }
 
     private fun subjects(): List<Subject> {
-        val fighting = enemies.any { it.room == raid.room && it.awake && !it.staggered }
-        val ways = waysHere.map(::wayOut)
         return buildList {
             enemies.sortedBy { it.room != raid.room }.forEach { add(enemy(it.id)) }
             val searches = choices.filter { it.action is GameAction.Search }
             // During a fight only what can be done is worth the space.
             if (!fighting) add(room(searches))
-            addAll(if (fighting) ways.filter { it.choices.isNotEmpty() } else ways)
+        }
+    }
+
+    private fun ways(): List<Subject> = waysHere.map(::wayOut).filter { !fighting || it.choices.isNotEmpty() }
+
+    private fun outrun(): String? {
+        val (slow, fast) = enemies.filter { it.awake }.map { it.kind }.distinct().sorted().partition(engine::walkingOutruns)
+        fun List<EnemyKind>.names(joint: String) = joinToString(" $joint ") { "a ${it.title.lowercase()}" }
+        return when {
+            fast.isEmpty() && slow.isEmpty() -> null
+            fast.isEmpty() -> "Walking outruns ${slow.names("and")}."
+            slow.isEmpty() -> "Walking does not outrun ${fast.names("or")}."
+            else -> "Walking outruns ${slow.names("and")}, but not ${fast.names("or")}."
         }
     }
 
@@ -235,7 +272,10 @@ private class RaidViewBuilder(
             EnemyMove.LieStill -> "Asleep"
             EnemyMove.Wait -> "Cannot reach you"
             is EnemyMove.Recover -> "Off balance for ${turns(move.inTurns)}"
-            is EnemyMove.Hit -> "Hits you for ${move.damage} in ${turns(move.inTurns)}"
+            is EnemyMove.Hit -> when (val free = move.inTurns - 1) {
+                0 -> "Hits you for ${move.damage} this turn"
+                else -> "$free free ${if (free == 1) "turn" else "turns"}, then hits you for ${move.damage}"
+            }
             is EnemyMove.Walk -> when (move.to) {
                 raid.room -> "Comes in here in ${turns(move.inTurns)}"
                 in seen -> "Goes to the ${nameOf(move.to)} in ${turns(move.inTurns)}"
@@ -246,7 +286,7 @@ private class RaidViewBuilder(
             label = enemyLabels.getValue(id),
             title = "${enemy.kind.title}$where",
             detail = "$next · ${enemy.health} health",
-            urgent = move is EnemyMove.Hit,
+            urgent = move is EnemyMove.Hit && move.inTurns == 1,
             choices = choices.filter { it.action.target() == id },
         )
     }
@@ -271,7 +311,7 @@ private class RaidViewBuilder(
             else -> "Unseen room"
         }
         val kind = if (way.id == raid.building.frontDoor) "Front door" else way.look().title
-        return Subject(wayLabels.getValue(way.id), to, kind, urgent = false, choices.filter { it.action.way() == way.id }, isWay = true)
+        return Subject(wayLabels.getValue(way.id), to, kind, urgent = false, choices.filter { it.action.way() == way.id })
     }
 
     private fun purposeOf(item: ItemType): String {
@@ -296,8 +336,18 @@ private class RaidViewBuilder(
         val cost = engine.cost(state, action)
         return Choice(
             action, action.title, engine.chance(state, action), engine.damage(state, action),
-            cost.turns, cost.noise, engine.staminaCost(action),
+            cost.turns, cost.noise, engine.staminaCost(action), effectOf(action),
         )
+    }
+
+    private fun effectOf(action: GameAction): String? = when (action) {
+        is GameAction.Shove -> "stops its next hit"
+        is GameAction.Search -> when (val woken = engine.wokenBySearch(state)) {
+            0 -> null
+            1 -> "wakes the sleeper"
+            else -> "wakes $woken sleepers"
+        }
+        else -> null
     }
 
     private fun nameOf(room: RoomId) = content.rooms.getValue(rooms.getValue(room).type).name

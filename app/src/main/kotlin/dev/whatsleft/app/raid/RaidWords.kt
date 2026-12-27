@@ -33,7 +33,7 @@ internal val EnemyKind.title: String
         EnemyKind.RUNNER -> "Runner"
     }
 
-/** What the player notices of one action, in order. Anything in an unseen room goes unmentioned. */
+/** What the player notices of one action: first the damage taken, then the rest in order. Anything in an unseen room goes unmentioned. */
 fun describe(before: GameState, step: Step, content: GameContent): List<String> {
     val after = step.state.raid
     val seen = after.building.rooms.filter { it.seen }.map { it.id }.toSet()
@@ -41,6 +41,16 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
         step.events.filterIsInstance<GameEvent.EnemyAppeared>().associate { it.enemy to it.kind }
     val rooms = (before.raid.enemies + after.enemies).associate { it.id to it.room }
     fun name(enemy: EnemyId) = kinds.getValue(enemy).title.lowercase()
+
+    /** Two of the same kind doing the same thing share a line that counts them. */
+    fun counted(enemies: List<EnemyId>, one: (String) -> String, more: (String) -> String): String =
+        enemies.groupBy(::name).map { (name, same) -> if (same.size == 1) one(name) else more("${same.size} ${name}s") }
+            .joinToString(" ")
+
+    val cameIn = step.events.filterIsInstance<GameEvent.EnemyMoved>().filter { it.to == after.room }.map { it.enemy }
+    val gotIn = step.events.filterIsInstance<GameEvent.EnemyAppeared>().filter { it.room in seen }.map { it.enemy }
+    val woke = step.events.filterIsInstance<GameEvent.EnemyWoke>().map { it.enemy }.filter { rooms[it] in seen }
+    val swarmNews = "Every one of them heard that."
 
     val found = step.events.filterIsInstance<GameEvent.ItemFound>().map { content.nameOf(it.found) }
     val left = step.events.filterIsInstance<GameEvent.ItemLeftBehind>().map { content.nameOf(it.left) }
@@ -71,19 +81,40 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
             is GameEvent.ItemHeld -> "In hand: ${content.items.getValue(event.item).name}."
             is GameEvent.ItemWorn -> "Now worn: ${content.items.getValue(event.item).name}."
             is GameEvent.EnemyDied -> "The ${name(event.enemy)} goes down."
-            is GameEvent.EnemyWoke -> if (rooms[event.enemy] in seen) "The ${name(event.enemy)} wakes." else null
-            is GameEvent.EnemyMoved -> if (event.to == after.room) "A ${name(event.enemy)} comes in." else null
-            is GameEvent.EnemyAppeared -> if (event.room in seen) "A ${name(event.enemy)} gets in from the street." else null
-            is GameEvent.SurvivorHurt -> "The ${name(event.by)} hits you for ${event.damage}."
+            // The first of a group speaks for all of it.
+            is GameEvent.EnemyWoke ->
+                if (event.enemy == woke.firstOrNull()) counted(woke, { "The $it wakes." }, { "$it wake." }) else null
+            is GameEvent.EnemyMoved ->
+                if (event.enemy == cameIn.firstOrNull() && event.to == after.room) {
+                    counted(cameIn, { "A $it comes in." }, { "$it come in." })
+                } else {
+                    null
+                }
+            is GameEvent.EnemyAppeared ->
+                if (event.enemy == gotIn.firstOrNull()) {
+                    counted(gotIn, { "A $it gets in from the street." }, { "$it get in from the street." })
+                } else {
+                    null
+                }
+            is GameEvent.NoiseThresholdCrossed ->
+                if (event.threshold == content.rules.noise.wakeSleepers.at) "Loud enough to wake any sleepers nearby." else null
             is GameEvent.ArrivalExpected ->
-                if (event.arrival.kind == ArrivalKind.SWARM) "Every one of them heard that." else "Something outside heard that."
+                if (event.arrival.kind == ArrivalKind.SWARM) swarmNews else "Something outside heard that."
             is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
-            is GameEvent.NoiseChanged, is GameEvent.NoiseThresholdCrossed, is GameEvent.ArrivalReached,
+            is GameEvent.NoiseChanged, is GameEvent.ArrivalReached, is GameEvent.SurvivorHurt,
             is GameEvent.ItemUsed, is GameEvent.EnemyStaggered, is GameEvent.EnemyRecovered, is GameEvent.EnemyHurt,
             is GameEvent.SurvivorDied, is GameEvent.SurvivorLeft,
             -> null
         }
     }
-    // A swarm is expected at every exit, which is still one piece of news.
-    return lines.distinct()
+    return listOfNotNull(damageTaken(step.events.filterIsInstance<GameEvent.SurvivorHurt>(), ::name)) +
+        // A swarm is expected at every exit, which is still one piece of news.
+        lines.filterIndexed { index, line -> line != swarmNews || index == lines.indexOf(swarmNews) }
+}
+
+/** Every hit, and what they add up to. */
+private fun damageTaken(hits: List<GameEvent.SurvivorHurt>, name: (EnemyId) -> String): String? = when (hits.size) {
+    0 -> null
+    1 -> "The ${name(hits.single().by)} hits you for ${hits.single().damage}."
+    else -> "You take ${hits.sumOf { it.damage }} damage: ${hits.joinToString { "${name(it.by)} ${it.damage}" }}."
 }

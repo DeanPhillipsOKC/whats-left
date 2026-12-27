@@ -8,6 +8,7 @@ import dev.whatsleft.engine.combat.chanceOf
 import dev.whatsleft.engine.combat.combatActions
 import dev.whatsleft.engine.combat.enemiesInTheWay
 import dev.whatsleft.engine.combat.nextMove
+import dev.whatsleft.engine.combat.of
 import dev.whatsleft.engine.combat.shoot
 import dev.whatsleft.engine.combat.shove
 import dev.whatsleft.engine.combat.slipPast
@@ -19,6 +20,7 @@ import dev.whatsleft.engine.movement.move
 import dev.whatsleft.engine.movement.movementActions
 import dev.whatsleft.engine.movement.unlockDoor
 import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
@@ -100,6 +102,17 @@ class Engine(private val content: GameContent) {
      */
     fun nextMoves(state: GameState): Map<EnemyId, EnemyMove> =
         state.raid.enemies.associate { it.id to nextMove(it, state.raid, content.rules.enemies) }
+
+    /** One of the dead is in the way, so only a fight, a way past or another weapon is possible. */
+    fun isFight(state: GameState): Boolean =
+        state.raid.status == RaidStatus.ACTIVE && state.raid.enemiesInTheWay().isNotEmpty()
+
+    /** How many sleepers any search of this room would wake. */
+    fun wokenBySearch(state: GameState): Int = state.raid.sleepersHere().size
+
+    /** A survivor who walks from room to room gets farther ahead of this kind with each one. */
+    fun walkingOutruns(kind: EnemyKind): Boolean =
+        content.rules.actions.walk.turns < content.rules.enemies.of(kind).turnsPerMove
 
     /**
      * The only way the game changes. [random] moves as it is drawn from.

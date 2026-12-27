@@ -3,10 +3,13 @@ package dev.whatsleft.engine
 import dev.whatsleft.content.ActionRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.SearchCost
+import dev.whatsleft.model.Enemy
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
@@ -19,6 +22,9 @@ internal fun searchActions(state: GameState): List<GameAction> =
         SearchState.SEARCHED_CAREFULLY -> emptyList()
     }.map(GameAction::Search)
 
+/** Those who lie in the survivor's room, and wake if it is searched. */
+internal fun Raid.sleepersHere(): List<Enemy> = enemies.filter { it.room == room && it.kind == EnemyKind.SLEEPER && !it.awake }
+
 internal fun Draft.search(action: GameAction.Search, content: GameContent, random: RandomStream) {
     val here = raid.room
     val findsPercent = content.rules.actions.of(action.care).findsPercent
@@ -27,7 +33,8 @@ internal fun Draft.search(action: GameAction.Search, content: GameContent, rando
         SearchCare.FAST -> SearchState.SEARCHED_FAST
     }
     record(GameEvent.RoomSearched(here, action.care))
-    wakeSleepers { it.room == here }
+    val waking = raid.sleepersHere()
+    wakeSleepers { it in waking }
 
     var pack = state.survivor.pack
     val remaining = mutableListOf<ItemStack>()
