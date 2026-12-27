@@ -159,7 +159,11 @@ Never use a number or a digit, except to count the five buildings.
 **Question:** can it retell a raid without making things up? One message, about 3 minutes.
 
 ```text
-Write a page from a survivor's journal about this raid in a zombie survival game. 90 to 130 words, first person, past tense, plain and tired, no drama. Use only what is in the events. Never add an item, a room, a person, an injury or a sound that is not there. Leave things out if the page reads better. Do not mention turns, points or percentages.
+Write a page from a survivor's journal, written the night after this raid in a zombie survival game. 90 to 130 words, first person.
+
+Make it sound like a tired person writing by flashlight, not a report. Pick the two or three moments that mattered most and skip the rest. Say what the survivor felt, regretted or keeps thinking about. A little dark humor is fine. End on a line that sticks.
+
+Everything that happened must come from the events below. Never add an item, a room, a person, an injury or a sound that is not there. Feelings and thoughts are yours to add, facts are not.
 
 1. Entered a diner by the front door, into the dining room.
 2. Searched the dining room carefully. Found crackers.
@@ -174,7 +178,7 @@ Write a page from a survivor's journal about this raid in a zombie survival game
 11. Left through the back door of the kitchen.
 ```
 
-**You judge:** would you share this page with someone?
+**You judge:** is it a good read, one you would show to a friend?
 
 **The agent checks:** every item, room, sound and injury against the events.
 
