@@ -4,6 +4,8 @@ Nobody has committed to these. One line each, no IDs. An idea becomes an item wh
 
 - The AI picks a situation that changes how a raid plays.
 - Dead survivors turn up in later runs.
+- One journal page when a survivor dies, from the few moments that mattered most. Haiku can write it (W-32). For milestone 3.
+- From Dean, 2026-12-27: skills or leveling, and a game that goes on until you die instead of ending after three buildings.
 
 From Dean after the second playtest, 2026-12-27. To keep in mind, not to tune yet:
 

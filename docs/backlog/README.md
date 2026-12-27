@@ -4,7 +4,7 @@
 
 ## Waiting on Dean
 
-- **[W-21](items/W-21.md) Can AI invent a building worth raiding, [W-31](items/W-31.md) Talk to a survivor behind a door, [W-32](items/W-32.md) Journal page from a raid** (3 to 15 minutes for each of the four, whenever you feel like it)
+- **[W-21](items/W-21.md) Can AI invent a building worth raiding, [W-31](items/W-31.md) Talk to a survivor behind a door** (3 to 15 minutes for each of the four, whenever you feel like it)
   1. Open [Checking the AI ideas by hand](https://github.com/DeanPhillipsOKC/whats-left/blob/main/docs/manual-ai-checks.md) and pick a check. They cost no API money, and you can skip any.
   2. Copy its block into a new chat in the Claude app, on Haiku if it is offered.
   3. Paste the reply here, with the name of the model and what you thought of it.
@@ -34,7 +34,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 6 | [W-30](items/W-30.md) Understand a typed action | poc | Done | 2 | 4 |
 | 7 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Needs Dean | 2 | 5 |
 | 8 | [W-21](items/W-21.md) Can AI invent a building worth raiding | poc | Needs Dean | 3 | 4 |
-| 9 | [W-32](items/W-32.md) Journal page from a raid | poc | Needs Dean | 2 | 3 |
+| 9 | [W-32](items/W-32.md) Journal page from a raid | poc | Done | 2 | 3 |
 
 ## Later
 
@@ -44,4 +44,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-25 done, 0 dropped.
+26 done, 0 dropped.

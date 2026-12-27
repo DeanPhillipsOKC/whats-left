@@ -161,7 +161,7 @@ Never use a number or a digit, except to count the five buildings.
 ```text
 Write a page from a survivor's journal, written the night after this raid in a zombie survival game. 90 to 130 words, first person.
 
-Make it sound like a tired person writing by flashlight, not a report. Pick the two or three moments that mattered most and skip the rest. Say what the survivor felt, regretted or keeps thinking about. A little dark humor is fine. End on a line that sticks.
+Make it sound like a tired person at the end of the day, not a report. Pick the two or three moments that mattered most and skip the rest. Say what the survivor felt, regretted or keeps thinking about. A little dark humor is fine. End on a line that sticks.
 
 Everything that happened must come from the events below. Never add an item, a room, a person, an injury or a sound that is not there. Feelings and thoughts are yours to add, facts are not.
 
