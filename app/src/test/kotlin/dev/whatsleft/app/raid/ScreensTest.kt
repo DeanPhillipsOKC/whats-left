@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -18,6 +19,8 @@ import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import java.io.File
 import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +44,7 @@ private const val NAVIGATION_BAR = 24
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 // The shape of a Pixel 10 Pro XL, at two thirds of its pixels to keep the files small.
 @Config(sdk = [36], qualifiers = "w448dp-h997dp-xhdpi")
-class ScreensTest {
+open class ScreensTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
@@ -96,6 +99,20 @@ class ScreensTest {
         picture("log") { LogScreen(runs, onShare = {}, onClose = {}) }
     }
 
+    @Test
+    fun `the map looks the same and stays in place when only the rest changes`() {
+        val (before, after) = (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (before, after) ->
+            before.view.plan == after.view.plan && before.view.noise != after.view.noise && before.view.stats != after.view.stats
+        }
+        val maps = listOf(before, after).map { game ->
+            show { Raid(game) }
+            val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
+            map.fetchSemanticsNode().boundsInRoot to map.captureToImage().asAndroidBitmap()
+        }
+        assertEquals(maps[0].first, maps[1].first)
+        assertNull(differenceBetween(maps[0].second, maps[1].second))
+    }
+
     @Composable
     private fun Raid(game: RaidGame) = RaidScreen(game, onGoIn = {}, onChoose = {}, onNewRun = {}, onOpenLog = {})
 
@@ -113,19 +130,11 @@ class ScreensTest {
     private fun firstMoment(wanted: (RaidGame) -> Boolean): RaidGame =
         (1L..5_000L).asSequence().flatMap(::play).first(wanted)
 
-    private fun picture(name: String, before: () -> Unit = {}, screen: @Composable () -> Unit) {
-        compose.runOnUiThread { compose.activity.setContent(content = screen) }
-        compose.waitForIdle()
-        compose.runOnUiThread {
-            // Robolectric has no clock or navigation bar, and on the phone they take room from the map.
-            val density = compose.activity.resources.displayMetrics.density
-            val bars = Insets.of(0, (STATUS_BAR * density).toInt(), 0, (NAVIGATION_BAR * density).toInt())
-            val insets = WindowInsets.Builder().setInsets(WindowInsets.Type.systemBars(), bars).build()
-            compose.activity.window.decorView.dispatchApplyWindowInsets(insets)
-        }
-        compose.waitForIdle()
+    private fun picture(moment: String, before: () -> Unit = {}, screen: @Composable () -> Unit) {
+        show(screen)
         before()
         val drawn = compose.onRoot().captureToImage().asAndroidBitmap()
+        val name = if (compose.activity.resources.configuration.isNightModeActive) "$moment-dark" else moment
         val file = File(System.getProperty("screens.dir"), "$name.png")
         if (System.getProperty("screens.draw").toBoolean()) return drawn.save(file)
 
@@ -136,6 +145,19 @@ class ScreensTest {
             drawn.save(now)
             throw AssertionError("docs/screens/$name.png $difference. The screen as it is now: app/$now. If that is right, redraw it: see CLAUDE.md.")
         }
+    }
+
+    private fun show(screen: @Composable () -> Unit) {
+        compose.runOnUiThread { compose.activity.setContent(content = screen) }
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            // Robolectric has no clock or navigation bar, and on the phone they take room from the map.
+            val density = compose.activity.resources.displayMetrics.density
+            val bars = Insets.of(0, (STATUS_BAR * density).toInt(), 0, (NAVIGATION_BAR * density).toInt())
+            val insets = WindowInsets.Builder().setInsets(WindowInsets.Type.systemBars(), bars).build()
+            compose.activity.window.decorView.dispatchApplyWindowInsets(insets)
+        }
+        compose.waitForIdle()
     }
 
     private fun Bitmap.save(file: File) {
@@ -158,3 +180,7 @@ class ScreensTest {
         return "differs in ${changed.size} pixels, between lines ${changed.first() / saved.width} and ${changed.last() / saved.width}"
     }
 }
+
+/** The same moments with the phone set to dark. */
+@Config(qualifiers = "+night")
+class DarkScreensTest : ScreensTest()

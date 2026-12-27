@@ -1,0 +1,250 @@
+package dev.whatsleft.app.raid
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import dev.whatsleft.model.Area
+import dev.whatsleft.model.Side
+import dev.whatsleft.model.WallSpot
+import kotlin.math.abs
+import kotlin.math.ceil
+
+/** Measures a name, which can have two lines, in letters of [size] sp. */
+internal fun interface Measure {
+    fun of(name: String, size: Int, bold: Boolean): Size
+}
+
+/** The letter of a way. */
+internal data class LetterSpot(val label: String, val at: Offset)
+
+internal data class DeadSpot(val enemy: PlanEnemy, val at: Offset, val radius: Float)
+
+/** [pointer] leads from a name in the margin to its room, or is null when the name is inside. */
+internal data class NameSpot(val room: PlanRoom, val text: String, val size: Int, val area: Rect, val pointer: Pair<Offset, Offset>?)
+
+/**
+ * Where everything on the floor plan goes, so that nothing covers anything else. A small room cannot hold its name,
+ * four of the dead and three letters. So when it gets crowded, the name moves to the margin beside the building.
+ */
+internal class PlanLayout(private val plan: PlanView, canvas: Size, private val dp: Float, private val measure: Measure) {
+    val letterRadius = 7 * dp
+    private val edge = 4 * dp
+    val square = minOf((canvas.width - 2 * edge) / plan.width, (canvas.height - 2 * edge) / plan.height)
+    val corner = Offset((canvas.width - square * plan.width) / 2, (canvas.height - square * plan.height) / 2)
+    private val canvasArea = Rect(Offset.Zero, canvas)
+    private val building = screen(Area(0, 0, plan.width, plan.height))
+
+    val letters: List<LetterSpot> = placeLetters()
+    var survivor: Pair<Offset, Float> = Offset.Zero to 0f
+        private set
+    val dead = mutableListOf<DeadSpot>()
+    val names = mutableListOf<NameSpot>()
+
+    init {
+        // Names in the margin come last, so that their pointers can keep clear of everybody.
+        plan.rooms.filterNot(::fill).forEach { names += nameOutside(it) }
+    }
+
+    fun screen(area: Area) =
+        Rect(corner + Offset(area.x * square, area.y * square), Size(area.width * square, area.height * square))
+
+    /** The two ends of the opening. */
+    fun gap(spot: WallSpot): Pair<Offset, Offset> {
+        val (start, end) = when (spot.side) {
+            Side.TOP -> Offset(GAP_START, 0f) to Offset(GAP_END, 0f)
+            Side.BOTTOM -> Offset(GAP_START, 1f) to Offset(GAP_END, 1f)
+            Side.LEFT -> Offset(0f, GAP_START) to Offset(0f, GAP_END)
+            Side.RIGHT -> Offset(1f, GAP_START) to Offset(1f, GAP_END)
+        }
+        val origin = corner + Offset(spot.x * square, spot.y * square)
+        return origin + start * square to origin + end * square
+    }
+
+    fun middle(spot: WallSpot) = gap(spot).let { (start, end) -> (start + end) / 2f }
+
+    private fun placeLetters(): List<LetterSpot> {
+        val here = screen(plan.rooms.first { it.here }.area).deflate(letterRadius + 2 * dp)
+        val placed = mutableListOf<LetterSpot>()
+        for (way in plan.ways) {
+            val label = way.label ?: continue
+            val inward = if (way.labelInside) way.spot.inward() else way.spot.inward() * -1f
+            val door = middle(way.spot) + inward * (letterRadius + 3 * dp)
+            // Two doors in one corner: the second letter slides along its own wall.
+            val free = (0..60).asSequence().map { if (it % 2 == 0) it / 2 else -(it + 1) / 2 }
+                .map { (door + inward.sideways() * (it * dp)).within(here) }
+                .firstOrNull { at -> placed.none { (it.at - at).getDistance() < 2 * letterRadius + dp } }
+            placed += LetterSpot(label, free ?: door)
+        }
+        return placed
+    }
+
+    /** Places everybody in the room, and its name if that fits too. False when the name has to go outside. */
+    private fun fill(room: PlanRoom): Boolean {
+        val inside = screen(room.area).deflate(3 * dp)
+        val dead = plan.enemies.filter { it.room == room.area }
+        val count = dead.size + if (room.here) 1 else 0
+        val letters = if (room.here) letters.map { Rect(it.at, letterRadius) } else emptyList()
+
+        fun settle(spots: List<Offset>, radius: Float) {
+            if (room.here) survivor = spots.first() to radius
+            dead.zip(spots.takeLast(dead.size)) { enemy, at -> this.dead += DeadSpot(enemy, at, radius) }
+        }
+
+        val inRoom = namesInside(room, inside, letters, sideways = count == 0).toList()
+        for (radius in listOf(8f, 7f)) {
+            for (name in inRoom) {
+                val spots = stand(count, radius * dp, inside, letters + name.area) ?: continue
+                val crossed = dead.zip(spots.takeLast(dead.size)).any { (enemy, at) ->
+                    enemy.heading != null && crosses(at, middle(enemy.heading), name.area)
+                }
+                if (crossed) continue
+                settle(spots, radius * dp)
+                names += name
+                return true
+            }
+        }
+        for (radius in listOf(8f, 7f, 6f, 5f)) {
+            val spots = stand(count, radius * dp, inside, letters) ?: continue
+            settle(spots, radius * dp)
+            return false
+        }
+        // More than any room can hold side by side. They overlap, but each number still shows.
+        val spots = List(count) { index ->
+            val columns = ceil(count / 2f).toInt()
+            Offset(
+                inside.left + inside.width * (index % columns + 0.5f) / columns,
+                inside.top + inside.height * (index / columns + 0.5f) / 2,
+            )
+        }
+        settle(spots, 5 * dp)
+        return false
+    }
+
+    /** From the best place for the name to the worst: large before small, one line before two, and high up before low. */
+    private fun namesInside(room: PlanRoom, inside: Rect, letters: List<Rect>, sideways: Boolean): Sequence<NameSpot> = sequence {
+        val broken = room.name.replaceFirst(' ', '\n')
+        val ways = listOf(room.name to 14, room.name to 13, room.name to 12, broken to 13, broken to 12).distinct() +
+            // A pointer to a room in the middle runs through its neighbor, so there small letters are better.
+            if (room.area.x > 0 && room.area.x + room.area.width < plan.width) listOf(room.name to 11, room.name to 10) else emptyList()
+        for ((text, size) in ways) {
+            val needs = measure.of(text, size, room.here)
+            if (needs.width > inside.width || needs.height > inside.height) continue
+            val columns = listOf(
+                inside.center.x - needs.width / 2, inside.left, inside.right - needs.width,
+            ).take(if (sideways || letters.isNotEmpty()) 3 else 1)
+            for (left in columns) {
+                var top = inside.top + 2 * dp
+                while (top + needs.height <= inside.bottom) {
+                    val area = Rect(Offset(left, top), needs)
+                    if (letters.none(area::overlaps)) yield(NameSpot(room, text, size, area, null))
+                    top += 4 * dp
+                }
+            }
+        }
+    }
+
+    /** Beside the building, wherever the pointer crosses the least. */
+    private fun nameOutside(room: PlanRoom): NameSpot {
+        val area = screen(room.area)
+        val margin = building.left - 14 * dp
+        val broken = room.name.replaceFirst(' ', '\n')
+        val text = if (measure.of(room.name, 13, room.here).width <= margin) room.name else broken
+        val needs = measure.of(text, 13, room.here)
+        val figures = dead.map { Rect(it.at, it.radius) } + Rect(survivor.first, survivor.second) + letters.map { Rect(it.at, letterRadius) }
+
+        fun spot(left: Boolean, target: Float, shift: Int): NameSpot {
+            val to = Offset(if (left) area.left + 3 * dp else area.right - 3 * dp, area.top + area.height * target)
+            val x = if (left) building.left - 12 * dp - needs.width else building.right + 12 * dp
+            val beside = Rect(Offset(x, to.y - needs.height / 2 + shift * 4 * dp), needs)
+            val from = Offset(if (left) beside.right + 2 * dp else beside.left - 2 * dp, beside.center.y)
+            return NameSpot(room, text, 13, beside, from to to)
+        }
+
+        fun cost(spot: NameSpot, shift: Int): Float {
+            val (from, to) = spot.pointer!!
+            val covered = names.count { it.area.overlaps(spot.area) } +
+                if (spot.area.top < canvasArea.top || spot.area.bottom > canvasArea.bottom) 1 else 0
+            val crossed = figures.count { crosses(from, to, it) } + names.count { crosses(from, to, it.area) } +
+                names.count { it.pointer != null && crosses(it.pointer.first, it.pointer.second, spot.area) }
+            return covered * 1000f + crossed * 100f + (to - from).getDistance() / dp / 4 + abs(shift)
+        }
+        return listOf(area.center.x < building.center.x, area.center.x >= building.center.x).flatMap { left ->
+            listOf(0.5f, 0.3f, 0.7f, 0.15f, 0.85f).flatMap { target -> (-20..20).map { spot(left, target, it) to it } }
+        }.minBy { (spot, shift) -> cost(spot, shift) }.first
+    }
+
+    /** The survivor and the dead stand in a row below the name if they can, and otherwise wherever there is space. */
+    private fun stand(count: Int, radius: Float, inside: Rect, taken: List<Rect>): List<Offset>? {
+        if (count == 0) return emptyList()
+        val space = 2 * radius + dp
+        val floor = inside.deflate(radius)
+        if (floor.width < 0 || floor.height < 0) return null
+        val free = inside.width * inside.height - taken.sumOf { (it.width * it.height).toDouble() }
+        if (free < count * space * space * 0.8) return null
+
+        fun isFree(at: Offset) = taken.none { (at - at.within(it)).getDistance() < radius + dp }
+        val step = 2 * dp
+        val grid = buildList {
+            for (row in 0..(floor.height / step).toInt()) for (column in 0..(floor.width / step).toInt()) {
+                val at = floor.topLeft + Offset(column * step, row * step)
+                if (isFree(at)) add(at)
+            }
+        }
+        val apart = minOf(space + 2 * dp, floor.width / (count - 1).coerceAtLeast(1)).coerceAtLeast(space)
+        val first = Offset(inside.center.x - apart * (count - 1) / 2, inside.top + inside.height * 0.62f)
+        val row = mutableListOf<Offset>()
+        for (index in 0 until count) {
+            val wanted = first + Offset(apart * index, 0f)
+            row += (sequenceOf(wanted).filter { floor.contains(it) && isFree(it) } + grid)
+                .filter { at -> row.none { (it - at).getDistance() < space } }
+                .minByOrNull { (it - wanted).getDistanceSquared() } ?: break
+        }
+        if (row.size == count) return row
+
+        // Packed tightly from one corner, which fits more than starting in the middle.
+        val packed = mutableListOf<Offset>()
+        for (at in grid) {
+            if (packed.size < count && packed.none { (it - at).getDistance() < space }) packed += at
+        }
+        return packed.takeIf { it.size == count }
+    }
+
+    companion object {
+        const val GAP_START = 0.2f
+        const val GAP_END = 0.8f
+    }
+}
+
+/** One step from the wall into the square that the spot belongs to. */
+internal fun WallSpot.inward() = when (side) {
+    Side.TOP -> Offset(0f, 1f)
+    Side.BOTTOM -> Offset(0f, -1f)
+    Side.LEFT -> Offset(1f, 0f)
+    Side.RIGHT -> Offset(-1f, 0f)
+}
+
+/** The closest point inside [area]. */
+private fun Offset.within(area: Rect) = Offset(
+    if (area.width < 0) area.center.x else x.coerceIn(area.left, area.right),
+    if (area.height < 0) area.center.y else y.coerceIn(area.top, area.bottom),
+)
+
+/** Whether the line between two points touches [area]. */
+internal fun crosses(from: Offset, to: Offset, area: Rect): Boolean {
+    val along = to - from
+    var enters = 0f
+    var leaves = 1f
+    for ((start, move, low, high) in listOf(
+        listOf(from.x, along.x, area.left, area.right),
+        listOf(from.y, along.y, area.top, area.bottom),
+    )) {
+        if (abs(move) < 0.001f) {
+            if (start < low || start > high) return false
+        } else {
+            val (one, other) = (low - start) / move to (high - start) / move
+            enters = maxOf(enters, minOf(one, other))
+            leaves = minOf(leaves, maxOf(one, other))
+        }
+    }
+    return enters <= leaves
+}

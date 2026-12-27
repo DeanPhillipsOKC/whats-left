@@ -1,7 +1,15 @@
 <resources>
-    <color name="paper">#F3ECDC</color>
-    <color name="ink">#23211D</color>
-    <!-- The room you are in, and buttons. -->
-    <color name="paper_lit">#FFFBF0</color>
-    <color name="danger">#9E2A1F</color>
+    <!-- The Wash style, from docs/ink-study. values-night has the same names. -->
+    <color name="paper">#F1EFE9</color>
+    <color name="ink">#25252A</color>
+    <!-- Buttons. -->
+    <color name="paper_lit">#FBFAF6</color>
+    <color name="danger">#B4311F</color>
+    <!-- Thinned ink: soft edges and furniture. -->
+    <color name="tone">#5B616B</color>
+    <!-- The lamp in the room you are in. -->
+    <color name="lamp">#FFD98A</color>
+    <color name="floor">#F1EFE9</color>
+    <!-- What unseen and searched rooms sink into. -->
+    <color name="sink">#5B616B</color>
 </resources>

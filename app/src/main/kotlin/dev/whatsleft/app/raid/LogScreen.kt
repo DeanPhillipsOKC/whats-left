@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,9 +26,12 @@ fun LogScreen(runs: List<String>, onShare: () -> Unit, onClose: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Words("Raid log", size = 22, bold = true)
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (runs.isEmpty()) item { Words("No run has ended yet") }
-            items(runs.asReversed()) { Words(it) }
+            items(runs.asReversed()) { run ->
+                Words(run)
+                Spacer(Modifier.fillMaxWidth().height(12.dp).inkRule(run))
+            }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (runs.isNotEmpty()) PlainButton("Share", Modifier.weight(1f), onClick = onShare)

@@ -1,0 +1,10 @@
+<resources>
+    <color name="paper">#14161B</color>
+    <color name="ink">#D3D7DE</color>
+    <color name="paper_lit">#22262E</color>
+    <color name="danger">#FF7D66</color>
+    <color name="tone">#8B95A6</color>
+    <color name="lamp">#C98F35</color>
+    <color name="floor">#3A404B</color>
+    <color name="sink">#0D0E12</color>
+</resources>

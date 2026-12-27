@@ -2,7 +2,6 @@ package dev.whatsleft.app.raid
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -32,12 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,6 +45,9 @@ import dev.whatsleft.app.R
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RaidStatus
 import kotlinx.coroutines.delay
+
+/** Height of a line of text, as a share of the size of its letters. */
+private const val LINE = 1.05f
 
 /** Status at the top to read, the floor plan in the middle, and every button within reach of a thumb. */
 @Composable
@@ -87,8 +90,13 @@ private fun Status(view: RaidView) {
         Words("Stamina ${view.stamina.words()}")
         Words("Pack ${view.packSlots.words()}")
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        for (stat in view.stats) Words("${stat.name} ${stat.value}${if (stat.raised) " ↑" else ""}", bold = stat.raised)
+    // The arrow comes from another font with taller lines. A fixed height keeps that from pushing the map down.
+    val line = with(LocalDensity.current) { (14 * LINE).sp.toDp() }
+    Row(Modifier.fillMaxWidth().height(line), horizontalArrangement = Arrangement.SpaceBetween) {
+        for (stat in view.stats) {
+            val arrow = if (stat.raised) " ↑" else ""
+            Words("${stat.name} ${stat.value}$arrow", Modifier.alignByBaseline().wrapContentHeight(unbounded = true), bold = stat.raised)
+        }
     }
     Box(Modifier.height(34.dp)) { Words(view.pack.joinToString().ifEmpty { "Nothing in the pack yet" }, size = 12, lines = 2) }
     NoiseMeter(view.noise, view.noiseMarks)
@@ -103,14 +111,13 @@ private fun NoiseMeter(noise: Meter, marks: List<NoiseMark>) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Words("Noise ${noise.value}", bold = true)
         Column(Modifier.weight(1f)) {
-            Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(16.dp).inkBox("Noise")) {
                 fun across(value: Int) = size.width * value / noise.max
                 val passed = marks.any { noise.value >= it.at }
-                drawRect(if (passed) danger else ink, size = Size(across(noise.value), size.height))
-                drawRect(ink, style = Stroke(1.dp.toPx()))
+                inkBar(Size(across(noise.value), size.height), if (passed) danger else ink)
                 for (mark in marks) {
                     val x = across(mark.at)
-                    drawLine(ink, Offset(x, -3.dp.toPx()), Offset(x, size.height + 3.dp.toPx()), 2.dp.toPx())
+                    brush(Hand(mark.at), listOf(Offset(x, -3.dp.toPx()), Offset(x, size.height + 3.dp.toPx())), 2.2.dp.toPx(), ink)
                 }
             }
             // Each label ends under its own mark.
@@ -273,8 +280,7 @@ private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null,
     Column(
         modifier
             .heightIn(min = 48.dp)
-            .background(colorResource(R.color.paper_lit))
-            .border(1.dp, colorResource(R.color.ink))
+            .inkBox(choice.name, fill = colorResource(R.color.paper_lit))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalArrangement = Arrangement.Center,
@@ -292,7 +298,7 @@ private fun ChoiceButton(choice: Choice, modifier: Modifier, to: String? = null,
 @Composable
 internal fun PlainButton(text: String, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        modifier.heightIn(min = 48.dp).border(1.dp, colorResource(R.color.ink))
+        modifier.heightIn(min = 48.dp).inkBox("Plain button")
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Words(text, bold = true) }
@@ -344,7 +350,7 @@ private fun readyToTap(): Boolean {
 @Composable
 private fun BigButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).background(colorResource(R.color.ink))
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).inkFill("Big button")
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Words(text, size = 18, color = colorResource(R.color.paper), bold = true) }
@@ -353,13 +359,23 @@ private fun BigButton(text: String, enabled: Boolean, onClick: () -> Unit) {
 private fun Meter.words() = "$value/$max"
 
 @Composable
-internal fun Words(text: String, size: Int = 14, bold: Boolean = false, color: Color? = null, lines: Int = Int.MAX_VALUE) {
+internal fun Words(
+    text: String,
+    modifier: Modifier = Modifier,
+    size: Int = 14,
+    bold: Boolean = false,
+    color: Color? = null,
+    lines: Int = Int.MAX_VALUE,
+) {
     BasicText(
         text = text,
+        modifier = modifier,
         style = TextStyle(
             color = color ?: colorResource(R.color.ink),
             fontSize = size.sp,
-            fontFamily = FontFamily.Serif,
+            lineHeight = (size * LINE).sp,
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+            fontFamily = Newsreader,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
         ),
         maxLines = lines,

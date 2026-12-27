@@ -4,7 +4,13 @@
 
 ## Waiting on Dean
 
-Nothing right now.
+- **[W-28](items/W-28.md) Second playtest** (5 minutes to install, then five runs of about 10 minutes over several days)
+  1. On GitHub, open Actions, then the newest green `build` run on `main` called "W-29: The raid screen in the Wash style". Download `whats-left-debug-apk`, unzip it and install it over the old app. Do not uninstall first, because that deletes the raid log.
+  2. Stay on this build until all five runs are done, even if newer ones appear.
+  3. On the first run, try the phone in light and in dark, and notice whether every tap feels instant.
+  4. Play five runs over several days, only when you feel like it. Notice whether you start them without being asked.
+  5. Let two or three other people play one run each. Watch, and say nothing.
+  6. Send back: whether you started runs by yourself, whether you ever risked a building for something you needed, whether taps felt instant, what the others got stuck on, and the raid log (Log, then Share).
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -17,8 +23,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [W-33](items/W-33.md) Pictures of every screen in the repo | build | Done | 2 | 4 |
-| 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Todo | 3 | 4 |
-| 3 | [W-28](items/W-28.md) Second playtest | playtest | Todo, waits for W-29 | 1 | 5 |
+| 2 | [W-29](items/W-29.md) Draw the raid screen in the Wash style | build | Done | 3 | 4 |
+| 3 | [W-28](items/W-28.md) Second playtest | playtest | Needs Dean | 1 | 5 |
 | 4 | [W-13](items/W-13.md) Structured output and short replies | poc | Todo | 2 | 3 |
 | 5 | [W-30](items/W-30.md) Understand a typed action | poc | Todo | 2 | 4 |
 | 6 | [W-31](items/W-31.md) Talk to a survivor behind a door | poc | Todo | 2 | 5 |
@@ -33,4 +39,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-20 done, 0 dropped.
+21 done, 0 dropped.

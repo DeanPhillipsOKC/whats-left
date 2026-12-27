@@ -21,6 +21,7 @@ import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Stats
@@ -84,7 +85,7 @@ data class PlanView(
     val enemies: List<PlanEnemy>,
 )
 
-data class PlanRoom(val name: String, val area: Area, val search: SearchState, val here: Boolean)
+data class PlanRoom(val type: RoomTypeId, val name: String, val area: Area, val search: SearchState, val here: Boolean)
 
 /** [label] matches a [Subject], and is null when the way is not in the survivor's room. */
 data class PlanWay(
@@ -253,7 +254,7 @@ private class RaidViewBuilder(
             width = areas.maxOf { it.x + it.width },
             height = areas.maxOf { it.y + it.height },
             rooms = rooms.values.filter { it.id in seen }
-                .map { PlanRoom(nameOf(it.id), it.area, it.search, here = it.id == raid.room) },
+                .map { PlanRoom(it.type, nameOf(it.id), it.area, it.search, here = it.id == raid.room) },
             ways = raid.building.passages.filter { it.from in seen || it.to in seen }
                 .map { PlanWay(it.spot, it.look(), wayLabels[it.id], labelInside = it.from == raid.room) },
             enemies = enemies.map { enemy ->
