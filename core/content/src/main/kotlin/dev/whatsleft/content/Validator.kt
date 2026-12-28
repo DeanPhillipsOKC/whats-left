@@ -493,11 +493,15 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
     val biteSteps = rules.bite.steps.coerceIn(1, 100)
     val hordeMax = rules.horde.maxLevel.coerceIn(1, 100)
 
-    at("time") {
-        val time = rules.time
-        range("minutesPerTurn", time.minutesPerTurn, 1..60)
-        range("daylightTurns", time.daylightTurns, 1..1440)
-        range("crossBlockTurns", time.crossBlockTurns, 1..time.daylightTurns.coerceIn(1, 1440))
+    at("hour") {
+        val hour = rules.hour
+        range("turns", hour.turns, 2..turns.last)
+        range("energy", hour.energy, 0..energyMax)
+        range("deadFrom", hour.deadFrom, 1..100)
+        range("dead", hour.dead, 0..10)
+        // Nobody can notice them before the hour has begun.
+        range("noticedTurnsAhead", hour.noticedTurnsAhead, 1..<hour.turns.coerceIn(2, turns.last))
+        range("hidesUnder", hour.hidesUnder, 1..noiseMax)
     }
     at("run") {
         val run = rules.run
@@ -547,13 +551,6 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
             range("lastsDays", noise.swarm.lastsDays, 0..30)
         }
     }
-    at("wanderers") {
-        val wanderers = rules.wanderers
-        range("noticedTurnsAhead", wanderers.noticedTurnsAhead, turns)
-        // Nobody can notice one before the raid starts.
-        range("firstAtTurn", wanderers.firstAtTurn, wanderers.noticedTurnsAhead.coerceIn(turns) + 1..1000)
-        range("everyTurns", wanderers.everyTurns, 1..1000)
-    }
     at("actions") {
         fun cost(field: String, cost: ActionCost) = at(field) {
             range("turns", cost.turns, turns)
@@ -589,7 +586,6 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         cost("take", actions.take)
         cost("openDoor", actions.openDoor)
         cost("takeDownBoards", actions.takeDownBoards)
-        cost("lieLow", actions.lieLow)
     }
     at("survivor") {
         range("health", rules.survivor.health, health)
@@ -609,7 +605,6 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         range("forceDoor", rules.energyCosts.forceDoor, 0..energyMax)
         range("sleep", rules.energyCosts.sleep, 0..energyMax)
         range("road", rules.energyCosts.road, 0..energyMax)
-        range("clockTurns", rules.energyCosts.clockTurns, 1..100)
     }
     at("supplies") {
         range("foodPerDawn", rules.supplies.foodPerDawn, 0..10)

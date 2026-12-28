@@ -18,6 +18,8 @@ import dev.whatsleft.app.R
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.RoughSpot
+import dev.whatsleft.engine.inSight
+import dev.whatsleft.engine.outOfSight
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.Area
@@ -53,10 +55,10 @@ data class RaidView(
     /** Which building of the run this is, from 1. */
     val place: Int,
     val turn: Int,
-    /** Turns until more of the dead come in, however quiet it is. */
-    val moreDeadIn: Int,
-    /** Turns until the time in here takes a point of energy. */
-    val tollIn: Int,
+    /** The only clock. */
+    val hour: HourView,
+    /** What noise has drawn and when it gets here, in a word or two. Null for nothing. */
+    val drawn: String?,
     val health: Meter,
     val energy: Meter,
     /** There is something in the pack that gives energy. */
@@ -121,7 +123,7 @@ private val OUTFITS = mapOf("item.leather_jacket" to Outfit.JACKET, "item.police
 /** With this much energy left or less, it is time to eat. */
 internal const val TIRED = 2
 
-/** With this many turns left or fewer, more of the dead are close. */
+/** With this many turns left or fewer, the hour is about to strike, or the dead are close. */
 internal const val CLOSE = 3
 
 private const val NOT_IN_A_FIGHT = "Not in a fight: one of the dead is in your way"
@@ -143,6 +145,12 @@ data class Lesson(val name: String, val detail: String, val picture: Int, val ch
 
 /** One building to go to next, with what is known about it from outside. */
 data class NextPlace(val type: BuildingTypeId, val building: String, val dead: IntRange, val detail: String, val risky: Boolean, val prize: String, val choice: Choice, val go: Deed)
+
+/** The hour strikes in this many turns [left] of all its [turns]. It takes [energy], and [dead] walk in. */
+data class HourView(val left: Int, val turns: Int, val energy: Int, val dead: Int) {
+    /** Time to get ready for it. */
+    val isClose: Boolean get() = left <= CLOSE
+}
 
 /** [raised] while something worn adds to it. */
 data class StatView(val name: String, val value: Int, val raised: Boolean)
@@ -275,12 +283,6 @@ private fun waysHere(raid: Raid): List<Passage> =
 internal fun wayLetters(raid: Raid): Map<PassageId, String> =
     waysHere(raid).withIndex().associate { (index, way) -> way.id to "${'A' + index}" }
 
-/** In the cellar, the room above it is out of sight. Anywhere else, the cellar is. */
-internal fun Raid.outOfSight(): RoomId? = building.rooms.firstOrNull { it.under != null }?.let { if (it.id == room) it.under else it.id }
-
-/** The rooms that can be seen now, which are all those that have been seen, but for one. */
-internal fun Raid.inSight(): Set<RoomId> = building.rooms.filter { it.seen }.map { it.id }.toSet() - setOfNotNull(outOfSight())
-
 private class RaidViewBuilder(
     private val state: GameState,
     private val engine: Engine,
@@ -322,8 +324,8 @@ private class RaidViewBuilder(
         building = content.buildings.getValue(raid.building.type).name,
         place = state.run.behind.size + 1,
         turn = state.turn,
-        moreDeadIn = (coming.map { it.turn } + engine.nextWanderer(state)).min() - state.turn,
-        tollIn = engine.nextToll(state) - state.turn,
+        hour = HourView(engine.nextHour(state) - state.turn, rules.hour.turns, rules.hour.energy, engine.deadWithTheHour(state)),
+        drawn = drawn(),
         health = Meter(state.survivor.health, limits.health),
         energy = Meter(state.survivor.energy, limits.energy),
         hasFood = state.survivor.pack.any { (content.items.getValue(it.item).use?.energy ?: 0) > 0 },
@@ -453,6 +455,16 @@ private class RaidViewBuilder(
         return if (raid.arrivals.any { it.kind == ArrivalKind.SWARM }) "The dead are outside every exit" else null
     }
 
+    /** The dead who come with the hour are on the clock already. */
+    private fun drawn(): String? = coming.filter { it.kind != ArrivalKind.WANDERER }.minByOrNull { it.turn }?.let {
+        val who = when (it.kind) {
+            ArrivalKind.RUNNER -> "Runner"
+            ArrivalKind.GROUP -> "Group"
+            else -> "Swarm"
+        }
+        "$who in ${it.turn - state.turn}"
+    }
+
     /** Only at doors and windows of rooms that have been seen. A swarm stays outside after it has come. */
     private fun alarms(): List<PlanAlarm> {
         val close = coming.filter { it.turn - state.turn <= CLOSE }.sortedBy { it.turn } +
@@ -565,7 +577,7 @@ private class RaidViewBuilder(
                     EnemyMove.LieStill -> "Asleep"
                     EnemyMove.Wait -> "Shut out"
                     is EnemyMove.Listen -> "Lured"
-                    is EnemyMove.StrikeBoards -> "Pounds"
+                    is EnemyMove.StrikeBoards -> "Bangs"
                     is EnemyMove.Recover -> "Reels"
                     is EnemyMove.Hit -> if (move.inTurns == 1) "Now" else turns(move.inTurns)
                     is EnemyMove.Walk -> if (move.to == raid.room) "Comes" else "Away"

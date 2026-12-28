@@ -246,9 +246,9 @@ class ContentTest {
     }
 
     @Test
-    fun `a wanderer has to be noticed after the raid starts`() = assertOnly(
-        problemsAfter("rules.json", "\"firstAtTurn\": 20", "\"firstAtTurn\": 5"),
-        "rules.json", "wanderers.firstAtTurn", "5 is out of range, expected 6 to 1000",
+    fun `whoever comes with the hour is noticed after it has begun`() = assertOnly(
+        problemsAfter("rules.json", "\"noticedTurnsAhead\": 5", "\"noticedTurnsAhead\": 10"),
+        "rules.json", "hour.noticedTurnsAhead", "10 is out of range, expected 1 to 9",
     )
 
     @Test

@@ -14,6 +14,7 @@ import dev.whatsleft.content.Recipe
 import dev.whatsleft.content.Skill
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Step
+import dev.whatsleft.engine.inSight
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
@@ -205,9 +206,10 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
             is GameEvent.ArrivalExpected -> when (event.arrival.kind) {
                 ArrivalKind.GROUP -> "Something outside heard that."
                 ArrivalKind.RUNNER -> "A runner outside heard that."
-                ArrivalKind.WANDERER -> "One of the dead has found this place."
+                ArrivalKind.WANDERER -> null
                 ArrivalKind.SWARM -> swarmNews
             }
+            is GameEvent.ArrivalPassed -> if (event === step.events.first { it is GameEvent.ArrivalPassed }) "Something shuffles past. It doesn’t find you." else null
             is GameEvent.EnergySpent, is GameEvent.DoorShut, is GameEvent.EnemyFreed, is GameEvent.TurnPassed, is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
             is GameEvent.NoiseChanged, is GameEvent.ArrivalReached, is GameEvent.SurvivorHurt, is GameEvent.EnemyMissed,
             is GameEvent.ItemUsed, is GameEvent.EnemyStaggered, is GameEvent.EnemyRecovered, is GameEvent.EnemyHurt,

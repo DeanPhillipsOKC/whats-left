@@ -1,9 +1,9 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
+import dev.whatsleft.content.HourRules
 import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.content.Rules
-import dev.whatsleft.content.WandererRules
 import dev.whatsleft.engine.combat.arrive
 import dev.whatsleft.engine.combat.enemiesAct
 import dev.whatsleft.engine.combat.enemiesInTheWay
@@ -24,17 +24,21 @@ import dev.whatsleft.model.RoomId
 /**
  * Moves the clock and changes the noise. On each turn the enemies act, time takes its toll, and then whatever is due comes in.
  * The building quietens while the turns pass, and the action's own noise lands at the end.
+ *
+ * Nobody finds a survivor who [hides]: the dead stay where they are, and those outside go past. One who lies low without
+ * being hidden stops as soon as one of the dead stands in the room.
  */
-internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream, armor: Int, alarm: Int, hush: Int) {
+internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream, armor: Int, alarm: Int, hush: Int, hides: Boolean) {
     val rules = allRules.noise
     val before = state.turn
-    val now = before + cost.turns
-    for (turn in before + 1..now) {
+    var passed = 0
+    for (turn in before + 1..before + cost.turns) {
+        passed++
         setTurn(turn)
         record(GameEvent.TurnPassed(turn))
         raid.lures.filter { it.from == turn }.forEach { goOff(it, rules) }
-        enemiesAct(allRules.enemies, random, armor)
-        feelTheTime(allRules.energyCosts)
+        if (!hides) enemiesAct(allRules.enemies, random, armor)
+        feelTheHour(allRules.hour)
         if (raid.status == RaidStatus.DIED) return
         for (enemy in raid.watchers()) allRules.enemies.of(enemy.kind).screams.takeIf { it > 0 }?.let { screams ->
             record(GameEvent.EnemyScreamed(enemy.id))
@@ -45,11 +49,12 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
             record(GameEvent.AlarmRang(room))
             changeNoise((raid.noise + alarm).coerceAtMost(rules.max), room, rules)
         }
-        raid.arrivals.filter { it.turn == turn }.forEach { arrive(it, allRules, random) }
-        if (raid.status == RaidStatus.ACTIVE) expectWanderer(allRules.wanderers)
+        raid.arrivals.filter { it.turn == turn }.forEach { if (hides) record(GameEvent.ArrivalPassed(it)) else arrive(it, allRules, random) }
+        if (raid.status == RaidStatus.ACTIVE) expectTheHour(allRules.hour)
+        if (hush > 0 && !hides && raid.enemiesInTheWay().isNotEmpty()) break
     }
 
-    changeNoise(rules.after(raid.noise, before, cost, hush), raid.room, rules)
+    changeNoise(rules.after(raid.noise, before, cost.copy(turns = passed), hush), raid.room, rules)
 }
 
 /** The dead who look right at the survivor. */
@@ -137,17 +142,15 @@ private fun Raid.nearestExit(room: RoomId): Passage? {
         .minWithOrNull(compareBy({ distances.getValue(it.from) }, { it.id.value }))
 }
 
-private fun Draft.expectWanderer(rules: WandererRules) {
-    val comesAt = state.turn + rules.noticedTurnsAhead
-    val turnsHere = comesAt - raid.startedAt
-    if (rules.nextAfter(turnsHere - 1) == turnsHere) {
-        raid.nearestExit(raid.room)?.let { expect(Arrival(ArrivalKind.WANDERER, it.id, comesAt)) }
-    }
+/** The dead who come with the hour are on their way a little before it. */
+private fun Draft.expectTheHour(hour: HourRules) {
+    val strikes = state.nextHour(hour)
+    if (strikes - state.turn != hour.noticedTurnsAhead) return
+    raid.nearestExit(raid.room)?.let { exit -> repeat(state.deadWithTheHour(hour)) { expect(Arrival(ArrivalKind.WANDERER, exit.id, strikes)) } }
 }
 
-/** The first turn after [turn] on which a wanderer comes in. Both are counted from when the raid started. */
-internal fun WandererRules.nextAfter(turn: Int): Int =
-    if (turn < firstAtTurn) firstAtTurn else firstAtTurn + ((turn - firstAtTurn) / everyTurns + 1) * everyTurns
+/** How many of the dead walk in when the hour strikes next, unless they find nobody. */
+internal fun GameState.deadWithTheHour(hour: HourRules): Int = if (hoursInside(hour) + 1 >= hour.deadFrom) hour.dead else 0
 
 private fun Draft.expect(arrival: Arrival) {
     changeRaid { it.copy(arrivals = it.arrivals + arrival) }

@@ -115,6 +115,7 @@ class SavedGameTest {
         GameEvent.NoiseThresholdCrossed(30),
         GameEvent.ArrivalExpected(Arrival(ArrivalKind.GROUP, PassageId(0), turn = 17)),
         GameEvent.ArrivalReached(Arrival(ArrivalKind.SWARM, PassageId(0), turn = 17)),
+        GameEvent.ArrivalPassed(Arrival(ArrivalKind.SWARM, PassageId(0), turn = 17)),
         GameEvent.EnemyAppeared(EnemyId(2), EnemyKind.RUNNER, RoomId(0), PassageId(0)),
         GameEvent.EnemyWoke(EnemyId(1)),
         GameEvent.EnemyMoved(EnemyId(1), RoomId(2), RoomId(1), PassageId(2)),

@@ -149,12 +149,11 @@ class Bot(private val style: Style, private val content: GameContent, private va
         return leave(view)
     }
 
-    /** Waits for the noise to die down when one more fight would draw somebody, as long as nobody seen is up and none come in soon. */
+    /** Lies low when one more fight would draw somebody, or somebody is about to walk in, as long as the button says that nobody will. */
     private fun lieLow(view: View): GameAction? {
         val marks = content.rules.noise.run { listOf(wakeSleepers.at, drawRunner.at, drawGroup.at, swarm.at) }
-        val close = marks.any { view.noise in it - NOISE_OF_A_FIGHT..<it }
-        val calm = view.deadSeen.none { it.awake } && view.turnsToWanderer > content.rules.actions.lieLow.turns
-        return GameAction.LieLow.takeIf { style.guards && close && calm && it in view.legal }
+        val close = marks.any { view.noise in it - NOISE_OF_A_FIGHT..<it } || (view.deadWithTheHour > 0 && view.turnsToHour <= SOON)
+        return GameAction.LieLow.takeIf { style.guards && close && it in view.legal && view.hides }
     }
 
     private fun wantsOut(view: View, awake: Int): Boolean {
@@ -359,6 +358,9 @@ class Bot(private val style: Style, private val content: GameContent, private va
     private companion object {
         /** About what one more strike adds. */
         const val NOISE_OF_A_FIGHT = 10
+
+        /** When the screen turns the clock red. */
+        const val SOON = 3
 
         /** What the game itself advises to shoot. */
         val SHOT_AT_ONCE = setOf(EnemyKind.RIOT_DEAD, EnemyKind.BLOATER)

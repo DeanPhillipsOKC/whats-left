@@ -158,7 +158,7 @@ class RaidGameTest {
             for (deed in deeds.filter { it.choice != null }) {
                 val after = before.after(deed.choice!!.action)
                 // The clock, the dead and what helps come on top, so only a moment without them can be compared.
-                if (deed.turns >= before.view.tollIn || deed.choice.action is GameAction.UseItem || deed.choice.action is GameAction.Sleep) continue
+                if (deed.turns >= before.view.hour.left || deed.choice.action is GameAction.UseItem || deed.choice.action is GameAction.Sleep) continue
                 if (after.view.building == before.view.building || before.view.next != null) assertEquals(before.view.energy.value - deed.price.energy, after.view.energy.value, "$deed")
                 if (deed.price.health > 0) {
                     bled++
@@ -340,12 +340,43 @@ class RaidGameTest {
                     assertTrue((alarm.turns ?: 1) in 1..CLOSE)
                     arrows++
                 }
-                if (view.plan.alarms.isEmpty() && view.moreDeadIn <= CLOSE) hidden++
-                val choice = (view.subjects + view.ways).flatMap { it.choices }.firstOrNull() ?: view.next!!.choices.first()
+                if (view.plan.alarms.isEmpty() && view.hour.isClose && view.hour.dead > 0) hidden++
+                val choice = (view.subjects + view.ways).flatMap { it.choices }.firstOrNull { it.action != GameAction.LieLow } ?: view.next!!.choices.first()
                 game = game.after(choice.action).goIn()
             }
         }
         assertTrue(arrows > 10 && hidden > 0, "$arrows arrows and $hidden without one")
+    }
+
+    /** Done when, W-74: announced before it strikes, nobody follows a promise of the button, and the button says when it won't help. */
+    @Test
+    fun `the clock tells what the hour brings, and the button for lying low keeps its word`() {
+        var struck = 0
+        val lines = mutableSetOf<String>()
+        for (seed in 1L..400L) playToTheEnd(seed) { before, now ->
+            val hour = before.view.hour
+            if (before.view.status == RaidStatus.ACTIVE && now.view.status == RaidStatus.ACTIVE && now.view.turn - before.view.turn == hour.left) {
+                struck++
+                val passed = now.news.any { "shuffles past" in it }
+                val came = now.motion!!.beats.any { it.event is GameEvent.EnemyAppeared }
+                if (hour.dead == 0 && before.view.drawn == null) assertTrue(!passed && !came)
+            }
+            val deed = before.view.offerFor(Pick.Here)?.right?.takeIf { it.name == "Lie low" } ?: return@playToTheEnd
+            if (deed.choice == null) return@playToTheEnd run { lines += deed.line }
+            val after = before.after(deed.choice.action)
+            if (after.view.status != RaidStatus.ACTIVE) return@playToTheEnd
+            val came = after.motion!!.beats.any { it.event is GameEvent.EnemyAppeared || it.event is GameEvent.SurvivorHurt || it.event is GameEvent.EnemyMoved }
+            assertEquals(hour.left, deed.turns)
+            if (!deed.warning) {
+                assertEquals("Until the hour. Nobody finds you", deed.line)
+                assertTrue(!came && after.view.noise.value < content.rules.hour.hidesUnder)
+            } else {
+                assertTrue(deed.line.startsWith("Too loud: "))
+            }
+            lines += deed.line.substringBefore(':')
+        }
+        assertTrue(struck > 100)
+        assertEquals(setOf("One of them is up", "Until the hour. Nobody finds you", "Too loud"), lines)
     }
 
     @Test
@@ -400,10 +431,10 @@ class RaidGameTest {
         )
         val swarm = GameEvent.ArrivalExpected(Arrival(ArrivalKind.SWARM, door, 5))
         assertEquals(1, news(swarm, swarm).size)
-        assertEquals(
-            listOf("One of the dead has found this place."),
-            news(GameEvent.ArrivalExpected(Arrival(ArrivalKind.WANDERER, door, 5))),
-        )
+        // The clock has said so already.
+        assertEquals(emptyList(), news(GameEvent.ArrivalExpected(Arrival(ArrivalKind.WANDERER, door, 5))))
+        val passed = GameEvent.ArrivalPassed(Arrival(ArrivalKind.WANDERER, door, 5))
+        assertEquals(listOf("Something shuffles past. It doesn’t find you."), news(passed, passed.copy()))
         assertContains(news(GameEvent.RoomSearched(here, SearchCare.FAST)), "You find nothing.")
         assertEquals(listOf("Loud enough to wake any sleepers nearby."), news(GameEvent.NoiseThresholdCrossed(30)))
     }
@@ -473,8 +504,8 @@ class RaidGameTest {
         }
         assertEquals("Fast search", second(SearchState.UNTOUCHED, noise = 40).name)
         assertEquals("Lie low", second(SearchState.SEARCHED_FAST, noise = 40).name)
-        assertEquals("Noise down 10", second(SearchState.SEARCHED_CAREFULLY, noise = 40).line)
-        assertEquals("It is quiet", second(SearchState.SEARCHED_CAREFULLY, noise = 0).line)
+        assertEquals("Until the hour. Nobody finds you", second(SearchState.SEARCHED_CAREFULLY, noise = 40).line)
+        assertEquals("Too loud: 55 noise by the hour", second(SearchState.SEARCHED_CAREFULLY, noise = 90).line)
     }
 
     @Test
@@ -574,6 +605,8 @@ class RaidGameTest {
             val deed = ((view.chips + view.packItems + view.floorItems).mapNotNull { it.offer } + view.plans.map { it.offer }).flatMap { it.deeds }.first { it.choice?.action == action }
             // Whoever screams may be killed first, or come in while the action takes its time.
             if (before.view.plan.enemies.any { it.kind == EnemyKind.SCREAMER } || now.view.plan.enemies.any { it.kind == EnemyKind.SCREAMER }) return@play
+            // Lying low ends early when somebody comes.
+            if (action == GameAction.LieLow && now.view.turn - before.view.turn < deed.turns) return@play
             assertEquals(now.view.noise.value, deed.noiseAfter)
             val passed = now.motion!!.beats.filter { it.event is GameEvent.NoiseThresholdCrossed }
             if (passed.isNotEmpty()) warned++

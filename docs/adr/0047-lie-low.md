@@ -1,7 +1,7 @@
 # 0047: Lying low brings the noise down
 
 Date: 2026-12-28
-Status: Accepted
+Status: Replaced by 0050
 
 **Context.** Dean did not reach a prize in two runs, because the noise kept climbing until the swarm came (W-51). Bots show why. About half of all noise is strikes, and a survivor with bare hands needs about three of them for one of the dead, at 10 noise each. Noise only fell by 1 every two turns, and nothing in the game let the player wait.
 

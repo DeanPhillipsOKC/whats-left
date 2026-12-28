@@ -8,6 +8,7 @@ import kotlin.test.assertTrue
 
 class EnergyTest : RaidTest() {
     private val costs = rules.energyCosts
+    private val hour = rules.hour
     private val walk = GameAction.Move(hallDoor, Pace.WALK)
     private val goOn = GameAction.GoOn(BuildingId(2))
 
@@ -20,15 +21,15 @@ class EnergyTest : RaidTest() {
     }
 
     @Test
-    fun `every ten turns in a building take a point, and each building counts from its own door`() {
+    fun `every hour in a building takes a point, and each building counts from its own door`() {
         var state = start().let { it.copy(turn = 7, raid = it.raid.copy(startedAt = 7)) }
         for (turn in 8..60) {
-            assertEquals(7 + (turn - 8) / costs.clockTurns * costs.clockTurns + costs.clockTurns, engine.nextToll(state))
+            assertEquals(7 + (turn - 8) / hour.turns * hour.turns + hour.turns, engine.nextHour(state))
             val step = state.copy(raid = state.raid.copy(noise = 0, enemies = emptyList(), arrivals = emptyList())).after(walk)
-            assertEquals(if ((turn - 7) % costs.clockTurns == 0) 1 else 0, step.tolls().size, "turn $turn")
+            assertEquals(if ((turn - 7) % hour.turns == 0) 1 else 0, step.tolls().size, "turn $turn")
             state = step.state
         }
-        assertEquals(10 - 53 / costs.clockTurns, state.survivor.energy)
+        assertEquals(10 - 53 / hour.turns, state.survivor.energy)
     }
 
     @Test

@@ -12,7 +12,9 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
+import dev.whatsleft.model.Snapshot
 import dev.whatsleft.worldgen.RaidGenerator
+import java.util.stream.LongStream
 
 /** One way to deal with one of the dead, and nothing else. */
 enum class Way(internal val weapon: String?, internal val ammo: String? = null) {
@@ -36,13 +38,20 @@ data class DuelResult(val health: Double, val noise: Double) {
 }
 
 /** A survivor by the front door, with one of the [kind] awake in the same room. It ends when one of them is gone. */
-fun duel(content: GameContent, kind: EnemyKind, way: Way, duels: Int): DuelResult {
-    val generator = RaidGenerator(content)
-    val engine = Engine(content, generator)
-    var health = 0
-    var noise = 0
-    for (seed in 1L..duels) {
-        val start = generator.start(seed, BuildingTypeId("building.house"))
+class Duels(content: GameContent, private val duels: Int) {
+    private val generator = RaidGenerator(content)
+    private val engine = Engine(content, generator)
+
+    /** The same for every kind and way, because making a building takes far longer than the fight in it. */
+    private val starts = LongStream.rangeClosed(1, duels.toLong()).parallel().mapToObj { generator.start(it, BuildingTypeId("building.house")) }.toList()
+
+    fun fight(kind: EnemyKind, way: Way): DuelResult {
+        val results = starts.parallelStream().map { fight(it, kind, way) }.toList()
+        return DuelResult(results.sumOf { it.first }.toDouble() / duels, results.sumOf { it.second }.toDouble() / duels)
+    }
+
+    /** The health it took, and the loudest it got. */
+    private fun fight(start: Snapshot, kind: EnemyKind, way: Way): Pair<Int, Int> {
         val random = RandomStreams(start.random)
         val pack = listOfNotNull(way.weapon?.let { ItemStack(ItemTypeId(it), 1) }, way.ammo?.let { ItemStack(ItemTypeId(it), 12) })
         var state = start.state.let { state ->
@@ -68,10 +77,8 @@ fun duel(content: GameContent, kind: EnemyKind, way: Way, duels: Int): DuelResul
             state = engine.reduce(state, action, random).state
             loudest = maxOf(loudest, state.raid.noise)
         }
-        health += before - state.survivor.health
-        noise += loudest
+        return before - state.survivor.health to loudest
     }
-    return DuelResult(health.toDouble() / duels, noise.toDouble() / duels)
 }
 
 /** Bare hands hardly get through riot armor, so somebody has to stop them. */

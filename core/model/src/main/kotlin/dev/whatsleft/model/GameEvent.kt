@@ -113,6 +113,11 @@ sealed interface GameEvent {
     @SerialName("arrival_reached")
     data class ArrivalReached(val arrival: Arrival) : GameEvent
 
+    /** They were here, and found nobody. */
+    @Serializable
+    @SerialName("arrival_passed")
+    data class ArrivalPassed(val arrival: Arrival) : GameEvent
+
     @Serializable
     @SerialName("enemy_appeared")
     data class EnemyAppeared(val enemy: EnemyId, val kind: EnemyKind, val room: RoomId, val through: PassageId) : GameEvent

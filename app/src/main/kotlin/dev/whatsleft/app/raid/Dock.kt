@@ -193,6 +193,9 @@ internal fun One(button: @Composable (Modifier) -> Unit) {
 }
 
 private val EDGE = 3.dp
+
+/** A line with more letters than this goes on two. */
+private const val LONG = 24
 private val CARD = RoundedCornerShape(16.dp)
 
 @Composable
@@ -265,7 +268,7 @@ internal fun BigButton(
                     Painted(deed.picture, Modifier.size(50.dp.grown()))
                     Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                         Words(deed.name, size = 19, bold = true, lines = 1, least = 12)
-                        Words(deed.line, size = 15, color = if (deed.warning) Look.danger else Look.soft, bold = deed.warning, lines = 1, least = 9)
+                        Words(deed.line, size = 15, color = if (deed.warning) Look.danger else Look.soft, bold = deed.warning, lines = if (deed.line.length > LONG) 2 else 1, least = 9)
                     }
                 }
                 Price(deed)

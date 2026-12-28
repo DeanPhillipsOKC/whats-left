@@ -63,7 +63,11 @@ class View(private val state: GameState, private val engine: Engine) {
     /** How many rooms have been searched, well or badly. */
     val roomsSearched: Int = seenRooms.values.count { it.search != SearchState.UNTOUCHED }
 
-    val turnsToWanderer: Int = engine.nextWanderer(state) - state.turn
+    val turnsToHour: Int = engine.nextHour(state) - state.turn
+    val deadWithTheHour: Int = engine.deadWithTheHour(state)
+
+    /** The button says that nobody would come. */
+    val hides: Boolean = engine.hides(state)
 
     val hasPrize: Boolean = state.raid.building.prize.opened
 

@@ -1,7 +1,7 @@
 # 0048: Turns cost energy, and health pays the rest
 
 Date: 2026-12-28
-Status: Accepted. Replaces the meal between buildings in ADR 0034, the numbers for food in ADR 0043, and "too tired" in ADR 0039.
+Status: Accepted, but the clock is replaced by 0050. Replaces the meal between buildings in ADR 0034, the numbers for food in ADR 0043, and "too tired" in ADR 0039.
 
 **Context.** Since ADR 0047 the survivor can wait for the noise to fall. A turn cost nothing but the time to watch it, so "everybody would just lie low" (Dean). Stamina had little to do in a run, and its name said nothing about food. The rules come from [the survival plan](../survival/PLAN.md), step 1.
 

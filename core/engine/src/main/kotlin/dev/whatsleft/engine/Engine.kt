@@ -89,8 +89,14 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     fun sleepHealth(state: GameState): Int = content.sleepHealth(state.survivor)
         .coerceAtMost(limits(state).health - state.survivor.health + price(state, GameAction.Sleep).health)
 
-    /** The next turn on which the time in this building takes a point. */
-    fun nextToll(state: GameState): Int = nextToll(state, content.rules.energyCosts)
+    /** The turn on which the hour strikes next. */
+    fun nextHour(state: GameState): Int = state.nextHour(content.rules.hour)
+
+    /** How many of the dead walk in at the next hour, unless they find nobody. */
+    fun deadWithTheHour(state: GameState): Int = state.deadWithTheHour(content.rules.hour)
+
+    /** Whoever lies low now is not found before the hour strikes. */
+    fun hides(state: GameState): Boolean = noiseAhead(state, GameAction.LieLow).to < content.rules.hour.hidesUnder
 
     /** The most health and energy the survivor can have, and their pack slots. */
     fun limits(state: GameState): Limits = content.limitsOf(state.survivor)
@@ -124,7 +130,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
                 costs.of(action.care).let { ActionCost((it.turns - quicker).coerceAtLeast(1), it.noise) }
             }
             is GameAction.OpenPrize -> content.forcedPrize(state.raid) ?: costs.openPrize
-            is GameAction.LieLow -> costs.lieLow
+            is GameAction.LieLow -> return ActionCost(state.nextHour(content.rules.hour) - state.turn, noise = 0)
             is GameAction.UseFeature -> return content.featureCost(state)
             is GameAction.UnlockDoor -> if (hasKey(state, action.door)) costs.unlockDoor else costs.pickLock
             is GameAction.ForceDoor -> costs.forceDoor
@@ -202,10 +208,6 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** How many sleepers any search of this room would wake. */
     fun wokenBySearch(state: GameState): Int = state.raid.sleepersHere().size
 
-    /** The next turn on which one of the dead comes in just because the survivor is still here. */
-    fun nextWanderer(state: GameState): Int =
-        state.raid.startedAt + content.rules.wanderers.nextAfter(state.turn - state.raid.startedAt)
-
     /** A survivor who walks from room to room gets farther ahead of this kind with each one. */
     fun walkingOutruns(kind: EnemyKind): Boolean =
         content.rules.actions.walk.turns < content.rules.enemies.of(kind).turnsPerMove
@@ -220,7 +222,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         draft.pay(price(state, action), if (action is GameAction.GoOn) Toll.ROAD else Toll.DEED)
         draft.perform(action, random, state)
         draft.lightUp(content)
-        draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state), content.alarmDuring(state.raid, action), hush(action))
+        draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state), content.alarmDuring(state.raid, action), hush(action), hides = action is GameAction.LieLow && hides(state))
         return Step(draft.state, draft.events)
     }
 

@@ -1,5 +1,5 @@
 {
-  "time": { "minutesPerTurn": 5, "daylightTurns": 168, "crossBlockTurns": 4 },
+  "hour": { "turns": 10, "energy": 1, "deadFrom": 2, "dead": 1, "noticedTurnsAhead": 5, "hidesUnder": 30 },
   "run": {
     "roomsToCount": 2, "lessonsOffered": 3,
     "moreDeadEvery": 2, "mostMoreDead": 6, "strangers": { "fromPlace": 3, "moreEvery": 4 },
@@ -16,7 +16,6 @@
     "drawGroup": { "at": 70, "arrivesInTurns": 5, "size": 2 },
     "swarm": { "at": 90, "arrivesInTurns": 5, "comeInPerExit": 1, "holdEachExit": 2, "lastsDays": 3 }
   },
-  "wanderers": { "firstAtTurn": 20, "everyTurns": 10, "noticedTurnsAhead": 5 },
   "actions": {
     "sneak": { "turns": 3, "noise": 1 },
     "walk": { "turns": 1, "noise": 3 },
@@ -37,12 +36,11 @@
     "drop": { "turns": 0, "noise": 0 },
     "take": { "turns": 1, "noise": 0 },
     "openDoor": { "turns": 1, "noise": 1 },
-    "takeDownBoards": { "turns": 2, "noise": 8 },
-    "lieLow": { "turns": 3, "noise": 0 }
+    "takeDownBoards": { "turns": 2, "noise": 8 }
   },
   "survivor": { "health": 10, "energy": 10, "traits": 2, "stats": { "strength": 3, "aim": 3, "stealth": 3 } },
   "stats": { "damagePerStrength": 1, "chancePerAim": 10, "quieterPercentPerStealth": 25 },
-  "energyCosts": { "shove": 2, "sureStrike": 2, "sprintPast": 5, "forceDoor": 2, "sleep": 4, "road": 1, "clockTurns": 10 },
+  "energyCosts": { "shove": 2, "sureStrike": 2, "sprintPast": 5, "forceDoor": 2, "sleep": 4, "road": 1 },
   "supplies": { "foodPerDawn": 1, "waterPerDawn": 1, "missingCutsMaxEnergyBy": 2 },
   "pack": { "slots": 12, "heavyItemSlots": 2 },
   "bite": { "steps": 6, "stepsPerDawn": 1, "medicineTurnsBack": 2 },

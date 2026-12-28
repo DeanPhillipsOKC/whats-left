@@ -14,6 +14,7 @@ import dev.whatsleft.content.Product
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Price
+import dev.whatsleft.engine.inSight
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.Enemy
@@ -154,10 +155,14 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
         )
     }
 
+    /** The button promises that nobody comes, or says what is in the way of that. */
     private fun lieLow(): Deed {
-        val now = raid.noise
         val then = engine.noiseAhead(state, GameAction.LieLow).to
-        return deed(GameAction.LieLow, "Lie low", if (then < now) "Noise down ${now - then}" else "The noise goes on", blocked = if (now == 0) "It is quiet" else null)
+        val safe = engine.hides(state)
+        return deed(
+            GameAction.LieLow, "Lie low", if (safe) "Until the hour. Nobody finds you" else "Too loud: $then noise by the hour",
+            blocked = if (allowed(GameAction.LieLow)) null else "One of them is up", warning = !safe,
+        )
     }
 
     fun prize(head: String, where: String): Offer {

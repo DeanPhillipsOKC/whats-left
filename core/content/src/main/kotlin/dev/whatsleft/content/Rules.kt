@@ -6,10 +6,9 @@ import kotlinx.serialization.Serializable
 /** The numbers from "Core rules" in docs/architecture.md, as loaded from rules.json. */
 @Serializable
 data class Rules(
-    val time: TimeRules,
+    val hour: HourRules,
     val run: RunRules,
     val noise: NoiseRules,
-    val wanderers: WandererRules,
     val actions: ActionRules,
     val survivor: SurvivorRules,
     val stats: StatRules,
@@ -22,8 +21,13 @@ data class Rules(
     val horde: HordeRules,
 )
 
+/**
+ * The only clock. An hour has this many [turns], counted from the door of the building. Each time it strikes it costs
+ * [energy], and from hour [deadFrom] on, [dead] of them walk in. The survivor notices them [noticedTurnsAhead] turns before.
+ * Whoever lies low until then is not found, as long as the noise is less than [hidesUnder] by that time.
+ */
 @Serializable
-data class TimeRules(val minutesPerTurn: Int, val daylightTurns: Int, val crossBlockTurns: Int)
+data class HourRules(val turns: Int, val energy: Int, val deadFrom: Int, val dead: Int, val noticedTurnsAhead: Int, val hidesUnder: Int)
 
 /**
  * A building counts for the score once [roomsToCount] of its rooms were searched and the survivor got out alive.
@@ -60,13 +64,6 @@ data class StrangerRules(val fromPlace: Int, val moreEvery: Int) {
 /** One of the two buildings to choose from has [moreDead] inside, and [moreFinds] in each room that holds anything. With its prize it counts [prizeCounts] times. */
 @Serializable
 data class RiskyRules(val moreDead: Int, val moreFinds: Int, val prizeCounts: Int)
-
-/**
- * What staying costs, however quiet the survivor is. One of the dead comes in on [firstAtTurn] and then once every
- * [everyTurns], and the survivor notices each one [noticedTurnsAhead] turns before.
- */
-@Serializable
-data class WandererRules(val firstAtTurn: Int, val everyTurns: Int, val noticedTurnsAhead: Int)
 
 /** Noise falls by [fallsBy] once every [fallsEveryTurns] turns, and by [fallsLyingLow] more on each turn that the survivor lies low. */
 @Serializable
@@ -128,7 +125,6 @@ data class ActionRules(
     val take: ActionCost,
     val openDoor: ActionCost,
     val takeDownBoards: ActionCost,
-    val lieLow: ActionCost,
 )
 
 @Serializable
@@ -149,7 +145,7 @@ data class SurvivorRules(val health: Int, val energy: Int, val traits: Int, val 
 data class StatRules(val damagePerStrength: Int, val chancePerAim: Int, val quieterPercentPerStealth: Int)
 
 @Serializable
-data class EnergyCosts(val shove: Int, val sureStrike: Int, val sprintPast: Int, val forceDoor: Int, val sleep: Int, val road: Int, val clockTurns: Int)
+data class EnergyCosts(val shove: Int, val sureStrike: Int, val sprintPast: Int, val forceDoor: Int, val sleep: Int, val road: Int)
 
 @Serializable
 data class SupplyRules(val foodPerDawn: Int, val waterPerDawn: Int, val missingCutsMaxEnergyBy: Int)

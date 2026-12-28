@@ -316,6 +316,13 @@ class ScreensTest {
         picture("lie-low", before = { chip("This room, ").performClick() }) { Raid(game) }
     }
 
+    /** The clock is red, and says what the hour brings. */
+    @Test
+    fun hour() {
+        val game = firstMoment { !it.view.fighting && it.view.hour.left == 2 && it.view.hour.dead > 0 && it.view.plan.rooms.size >= 4 && it.view.plan.alarms.isNotEmpty() && it.view.offerFor(Pick.Here)?.right?.let { deed -> deed.name == "Lie low" && !deed.warning && deed.choice != null } == true }
+        picture("hour", before = { chip("This room, ").performClick() }) { Raid(game) }
+    }
+
     @Test
     fun wayOutInAFight() {
         val game = firstMoment { it.view.fighting && it.view.ways.any { way -> way.offer?.left?.choice != null && way.offer?.right?.choice != null } }
@@ -395,7 +402,7 @@ class ScreensTest {
 
     @Test
     fun `the pack stays open while it is sorted out, and closes for anything else`() {
-        val start = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 2 && it.view.plan.enemies.isEmpty() && it.view.moreDeadIn > 5 && it.view.floorItems.isEmpty() && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } && it.view.packItems.all { item -> item.tag == null && item.count == 1 } &&
+        val start = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 2 && it.view.plan.enemies.isEmpty() && it.view.hour.left > 5 && it.view.floorItems.isEmpty() && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } && it.view.packItems.all { item -> item.tag == null && item.count == 1 } &&
             it.view.packItems.first().pick.let { pick -> pick is Pick.Thing && !it.after(GameAction.DropItem(pick.item)).after(GameAction.TakeItem(pick.item)).view.fighting } }
         var game by mutableStateOf(start)
         show { RaidScreen(game, onGoIn = {}, onChoose = { game = game.after(it.action) }, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}) }
@@ -444,7 +451,7 @@ class ScreensTest {
     /** The prize is in this room, and the big button opens it. */
     @Test
     fun prize() {
-        val game = firstMoment { it.view.prize?.choices?.isNotEmpty() == true && !it.view.fighting && it.view.plan.rooms.size >= 4 && it.view.moreDeadIn > 5 }
+        val game = firstMoment { it.view.prize?.choices?.isNotEmpty() == true && !it.view.fighting && it.view.plan.rooms.size >= 4 && it.view.hour.left > 5 }
         picture("prize") { Raid(game) }
     }
 
@@ -610,7 +617,7 @@ class ScreensTest {
         show { Raid(game) }
         for (words in listOf(
             "Health ${view.health.value} of 10", "Energy ${view.energy.value} of 10", "Noise ${view.noise.value} of 100", view.warning!!,
-            "Turn ${view.turn}", "Time takes 1 energy in ${turns(view.tollIn)}",
+            "Turn ${view.turn}", "The hour strikes in ${turns(view.hour.left)}: ${if (view.hour.dead > 0) "1 more dead and " else ""}takes 1 energy",
         )) {
             compose.onNodeWithContentDescription(words, substring = true).assertExists()
         }

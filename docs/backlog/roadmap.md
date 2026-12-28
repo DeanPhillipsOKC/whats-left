@@ -79,6 +79,8 @@ From P7 on there are five steps: features first, balance once, and only then the
 - **Status:** Later
 - **Goal:** Numbers only, for everything at once.
 - **Exit question:** Did you lose, and know why?
+- **Written down for it:**
+  - Since the hour (W-74), energy runs out in 16% of the raids of the fighting bot. It was meant to be 20 to 40%. The check for that is gone.
 
 ## P9 Finish and sell
 

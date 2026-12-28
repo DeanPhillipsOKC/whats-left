@@ -1,7 +1,7 @@
 package dev.whatsleft.engine
 
-import dev.whatsleft.content.EnergyCosts
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.HourRules
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
@@ -39,16 +39,18 @@ internal fun Draft.pay(price: Price, toll: Toll) {
     record(GameEvent.EnergySpent(price.energy, price.health, toll))
 }
 
-/** The time in a building wears the survivor down, and one who has nothing left dies of it. */
-internal fun Draft.feelTheTime(costs: EnergyCosts) {
-    if (raid.status != RaidStatus.ACTIVE || (state.turn - raid.startedAt) % costs.clockTurns != 0) return
-    pay(priceOf(1, state.survivor), Toll.CLOCK)
+/** An hour in the building wears the survivor down, and one who has nothing left dies of it. */
+internal fun Draft.feelTheHour(hour: HourRules) {
+    if (raid.status != RaidStatus.ACTIVE || (state.turn - raid.startedAt) % hour.turns != 0) return
+    pay(priceOf(hour.energy, state.survivor).let { it.copy(health = it.health.coerceAtMost(state.survivor.health)) }, Toll.CLOCK)
     if (state.survivor.health == 0) die()
 }
 
-/** The turn on which time takes the next point. */
-internal fun nextToll(state: GameState, costs: EnergyCosts): Int =
-    state.raid.startedAt + ((state.turn - state.raid.startedAt) / costs.clockTurns + 1) * costs.clockTurns
+/** How many hours have passed since the door. */
+internal fun GameState.hoursInside(hour: HourRules): Int = (turn - raid.startedAt) / hour.turns
+
+/** The turn on which the hour strikes next. */
+internal fun GameState.nextHour(hour: HourRules): Int = raid.startedAt + (hoursInside(hour) + 1) * hour.turns
 
 internal fun Draft.die() {
     changeRaid { it.copy(status = RaidStatus.DIED) }

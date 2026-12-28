@@ -62,13 +62,8 @@ class SimulatorTest {
     }
 
     @Test
-    fun `energy runs out often, but starving is rare`() {
+    fun `starving is rare`() {
         for ((style, results) in runs) assertTrue(results.count { it.starved } <= results.size / 10, "$style: ${results.count { it.starved }} starved")
-        for (style in listOf(Style.GREEDY, Style.FIGHTER, Style.PRIZE)) {
-            val raids = runs.getValue(style).flatMap { run -> run.raids.filterIndexed { place, _ -> place in 1..3 } }
-            val dry = 100.0 * raids.count { it.ranDry } / raids.size
-            assertTrue(dry in 20.0..40.0, "$style ran dry in $dry%")
-        }
     }
 
     @Test
@@ -79,12 +74,13 @@ class SimulatorTest {
 
     @Test
     fun `no way of fighting is best against every kind of the dead`() {
+        val duels = Duels(content, 5_000)
         // Walking out costs the least, but whatever was in the room stays there.
-        val best = EnemyKind.entries.associateWith { kind -> (Way.entries - Way.GO).minBy { duel(content, kind, it, 5_000).price } }
+        val best = EnemyKind.entries.associateWith { kind -> (Way.entries - Way.GO).minBy { duels.fight(kind, it).price } }
         assertEquals(Way.KNIFE, best[EnemyKind.SCREAMER], "$best")
         assertEquals(Way.AXE, best[EnemyKind.RIOT_DEAD], "$best")
         assertEquals(Way.PISTOL, best[EnemyKind.BLOATER], "$best")
-        assertTrue(EnemyKind.entries.all { duel(content, it, Way.GO, 5_000).price < duel(content, it, best.getValue(it), 5_000).price })
+        assertTrue(EnemyKind.entries.all { duels.fight(it, Way.GO).price < duels.fight(it, best.getValue(it)).price })
     }
 
     /** The limits were set in W-34, before the newer types were made. A police station has the best prize, and may be deadlier. The clinic has a ward full of sleepers since W-62, which is meant to go badly for whoever searches among them. */

@@ -6,11 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -39,19 +40,19 @@ internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modif
     val tired by remember(motion) { derivedStateOf { motion?.energySpent(show.now) ?: 0 } }
     val turns by remember(motion) { derivedStateOf { motion?.turnsOver(show.now) ?: 0 } }
     val view = before.copy(
-        turn = before.turn + turns, moreDeadIn = (before.moreDeadIn - turns).coerceAtLeast(0), tollIn = (before.tollIn - turns).coerceAtLeast(0),
+        turn = before.turn + turns, hour = before.hour.copy(left = (before.hour.left - turns).coerceAtLeast(0)),
         energy = before.energy.copy(value = (before.energy.value - tired).coerceAtLeast(0)), health = before.health.copy(value = before.health.value - damage),
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Words("${view.place}. ${view.building}", Modifier.weight(1f), size = 21, bold = true, color = Look.paper, lines = 1, least = 15)
-            if (view.status == RaidStatus.ACTIVE) MoreDead(view)
+            if (view.status == RaidStatus.ACTIVE) Hour(view)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
             Health(view, Modifier.weight(1f))
             Energy(view, Modifier.weight(1f))
         }
-        NoiseBar(view.noise, view.noiseMarks, noiseAfter)
+        NoiseBar(view.noise, view.noiseMarks, view.drawn, noiseAfter)
     }
 }
 
@@ -61,22 +62,42 @@ internal fun Health(view: RaidView, modifier: Modifier, onPaper: Boolean = false
 @Composable
 internal fun Energy(view: RaidView, modifier: Modifier, onPaper: Boolean = false) = Points("Energy", Icons.bolt, view.energy, view.energy.value <= TIRED, modifier, onPaper)
 
-/** The clock: when more of the dead come in, and when the time takes the next point. */
+/** The only clock: a ring that fills until the hour strikes. Just before, it says what that brings. */
 @Composable
-private fun MoreDead(view: RaidView) {
-    val close = view.moreDeadIn <= CLOSE
-    val words = listOfNotNull("Turn ${view.turn}", "More dead in ${turns(view.moreDeadIn)}", view.warning, "Time takes ${if (view.energy.value > 0) "1 energy" else "1 health"} in ${turns(view.tollIn)}").joinToString(". ")
+private fun Hour(view: RaidView) {
+    val hour = view.hour
+    val tired = view.energy.value < hour.energy
+    val brings = listOfNotNull(if (hour.dead > 0) "${hour.dead} more dead" else null, "takes ${hour.energy} ${if (tired) "health" else "energy"}").joinToString(" and ")
+    val words = listOfNotNull("Turn ${view.turn}", "The hour strikes in ${turns(hour.left)}: $brings", view.warning).joinToString(". ")
     Row(
-        Modifier.clip(RoundedCornerShape(15.dp)).background(if (close) Look.danger else Look.paper.copy(alpha = 0.14f))
-            .padding(horizontal = 12.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = words },
-        Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+        Modifier.clip(RoundedCornerShape(15.dp)).background(if (hour.isClose) Look.danger else Look.paper.copy(alpha = 0.14f))
+            .padding(horizontal = 10.dp, vertical = 5.dp).clearAndSetSemantics { contentDescription = words },
+        Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
     ) {
-        Words("More dead in ${view.moreDeadIn}", color = Look.paper, lines = 1)
-        Spacer(Modifier.width(5.dp))
-        // Without energy it is health that goes next.
-        val color = if (view.energy.value > 0 || close) Look.paper else Look.alarm
-        Picture(if (view.energy.value > 0) Icons.bolt else Icons.heart, 15.dp, color)
-        Words("${view.tollIn}", color = color, lines = 1)
+        Ring(hour, if (hour.isClose) Look.paper else Look.lamp)
+        Words("Hour in ${hour.left}", color = Look.paper, lines = 1)
+        if (hour.isClose) {
+            if (hour.dead > 0) Words("+${hour.dead} dead", color = Look.paper, bold = true, lines = 1)
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Words("−${hour.energy}", color = Look.paper, bold = true, lines = 1)
+                // Without energy it is health that goes next.
+                Picture(if (tired) Icons.heart else Icons.bolt, 14.dp, Look.paper)
+            }
+        }
+    }
+}
+
+/** One part for each turn that has passed, around the sun. */
+@Composable
+private fun Ring(hour: HourView, color: Color) = Canvas(Modifier.size(20.dp)) {
+    val wide = 3.dp.toPx()
+    val part = 360f / hour.turns
+    drawCircle(color, size.width * 0.2f)
+    for (turn in 0 until hour.turns) {
+        drawArc(
+            if (turn < hour.turns - hour.left) color else Look.paper.copy(alpha = 0.28f), -90 + turn * part + 4, part - 8, useCenter = false,
+            Offset(wide, wide) / 2f, Size(size.width - wide, size.height - wide), style = Stroke(wide),
+        )
     }
 }
 
@@ -105,9 +126,9 @@ private fun Points(name: String, icon: Icon, meter: Meter, few: Boolean, modifie
 }
 
 @Composable
-private fun NoiseBar(noise: Meter, marks: List<NoiseMark>, after: Int?) {
+private fun NoiseBar(noise: Meter, marks: List<NoiseMark>, drawn: String?, after: Int?) {
     val color = if (marks.any { noise.value >= it.at }) Look.alarm else Look.paper
-    val words = "Noise ${noise.value} of ${noise.max}. " + marks.joinToString { "${it.at} ${it.what}" }
+    val words = "Noise ${noise.value} of ${noise.max}. " + marks.joinToString { "${it.at} ${it.what}" } + drawn?.let { ". $it" }.orEmpty()
     Row(
         Modifier.clearAndSetSemantics { contentDescription = words },
         verticalAlignment = Alignment.CenterVertically,
@@ -121,7 +142,7 @@ private fun NoiseBar(noise: Meter, marks: List<NoiseMark>, after: Int?) {
             drawRoundRect(color, size = Size(across(noise.value), size.height), cornerRadius = CornerRadius(5.dp.toPx()))
             for (mark in marks) drawRect(Look.night, Offset(across(mark.at) - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
         }
-        val next = marks.firstOrNull { noise.value < it.at }?.what ?: "${marks.last().what} here"
-        Words(next, Modifier.width(110.dp), size = 14, color = Look.paper, lines = 1, least = 10, align = TextAlign.End)
+        val next = drawn ?: marks.firstOrNull { noise.value < it.at }?.what ?: "${marks.last().what} here"
+        Words(next, Modifier.width(110.dp), size = 14, bold = drawn != null, color = if (drawn != null) Look.alarm else Look.paper, lines = 1, least = 10, align = TextAlign.End)
     }
 }

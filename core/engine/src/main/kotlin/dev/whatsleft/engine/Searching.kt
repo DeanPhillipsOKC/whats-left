@@ -12,6 +12,7 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
 
@@ -23,9 +24,17 @@ internal fun searchActions(state: GameState): List<GameAction> =
         SearchState.SEARCHED_CAREFULLY -> emptyList()
     }.map(GameAction::Search)
 
-/** Only where the survivor knows their way around, and only while there is noise to wait for. */
+/** Only where the survivor knows their way around, and never while one of the dead that they can see is awake. */
 internal fun lieLowActions(state: GameState): List<GameAction> =
-    if (state.raid.noise > 0 && state.raid.room(state.raid.room).search != SearchState.UNTOUCHED) listOf(GameAction.LieLow) else emptyList()
+    if (state.raid.room(state.raid.room).search != SearchState.UNTOUCHED && !state.raid.seesTheDead()) listOf(GameAction.LieLow) else emptyList()
+
+private fun Raid.seesTheDead(): Boolean = inSight().let { rooms -> enemies.any { it.awake && it.room in rooms } }
+
+/** In the cellar, the room above it is out of sight. Anywhere else, the cellar is. */
+fun Raid.outOfSight(): RoomId? = building.rooms.firstOrNull { it.under != null }?.let { if (it.id == room) it.under else it.id }
+
+/** The rooms that can be seen now, which are all those that have been seen, but for one. */
+fun Raid.inSight(): Set<RoomId> = building.rooms.filter { it.seen }.map { it.id }.toSet() - setOfNotNull(outOfSight())
 
 /** Those the survivor can see asleep in this room, who wake if it is searched. */
 internal fun Raid.sleepersHere(): List<Enemy> = enemies.filter { it.room == room && it.kind == EnemyKind.SLEEPER && !it.awake }

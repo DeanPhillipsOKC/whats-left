@@ -238,7 +238,7 @@ class CombatTest : RaidTest() {
     @Test
     fun `one that is shoved through a door stands on the other side of it, and the door holds for a while`() {
         val out = GameAction.Shove(enemy, kitchenDoor)
-        val state = start(room = 1, enemies = listOf(awake(1, room = 1, waits = 1)), noise = 30).let { it.withRooms { room -> room.copy(seen = true, search = SearchState.SEARCHED_FAST) } }
+        val state = start(room = 1, enemies = listOf(awake(1, room = 1, waits = 1)), noise = 30, pack = bat + pistol).let { it.withRooms { room -> room.copy(seen = true, search = SearchState.SEARCHED_CAREFULLY) } }
         val step = state.afterRoll(true, out)
         assertEquals(10 - rules.energyCosts.shove, step.state.survivor.energy)
         assertEquals(RoomId(3) to true, step.state.raid.enemies.single().let { it.room to it.awake })
@@ -250,7 +250,8 @@ class CombatTest : RaidTest() {
         // It pounds its way back in, and breaks the door.
         var now = step.state
         while (now.raid.enemies.single().room == RoomId(3)) {
-            now = now.after(GameAction.LieLow).state
+            // Anything but lying low, which would hide the survivor from it.
+            now = now.after(engine.legalActions(now).first { it is GameAction.Search || it is GameAction.HoldItem }).state
         }
         assertTrue(now.turn - step.state.turn in 4..6, "${now.turn - step.state.turn} turns")
         assertEquals(DoorState.BROKEN to false, (now.raid.building.passages.first { it.id == kitchenDoor } as Door).let { it.state to it.shut })

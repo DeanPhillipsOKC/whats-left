@@ -77,18 +77,18 @@ class RunTest : RaidTest() {
 
     @Test
     fun `the dead drawn by time are counted from the door of each building`() {
-        val wanderers = rules.wanderers
+        val hour = rules.hour
         var state = between().after(goOn).state
-        val due = 41 + wanderers.firstAtTurn
-        assertEquals(due, engine.nextWanderer(state))
+        val due = 41 + hour.deadFrom * hour.turns
+        assertEquals(41 + hour.turns, engine.nextHour(state))
         while (state.turn < due) {
             val step = state.after(GameAction.Move(hallDoor, Pace.WALK))
-            val expected = if (step.state.turn == due - wanderers.noticedTurnsAhead) 1 else 0
+            val expected = if (step.state.turn == due - hour.noticedTurnsAhead) 1 else 0
             assertEquals(expected, step.all<GameEvent.ArrivalExpected>().size, "turn ${step.state.turn}")
             assertEquals(if (step.state.turn == due) 1 else 0, step.all<GameEvent.ArrivalReached>().size)
             state = step.state.copy(raid = step.state.raid.copy(noise = 0))
         }
-        assertEquals(due + wanderers.everyTurns, engine.nextWanderer(state))
+        assertEquals(due + hour.turns, engine.nextHour(state))
     }
 
     @Test

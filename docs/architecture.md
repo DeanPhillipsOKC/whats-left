@@ -66,7 +66,7 @@ Every number here is a starting value. They live in content files, and the simul
 
 ### Noise and time
 
-A raid turn is five minutes. Daylight is 168 turns, and crossing a city block takes 4. Building noise runs from 0 to 100 and falls by 1 every two turns.
+An hour is 10 turns, counted from the door of the building, and it is the only clock. Building noise runs from 0 to 100 and falls by 1 every two turns.
 
 | Action | Turns | Noise |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Walk to the next room | 1 | 3 |
 | Search carefully | 3 | 2 |
 | Search fast (finds half) | 1 | 8 |
-| Lie low in a searched room | 3 | Falls by 9 more |
+| Lie low in a searched room | Until the hour | Falls by 3 more each turn |
 | Open the prize | 1 | 2 |
 | Unlock a door with its key | 1 | 1 |
 | Pick a lock with a screwdriver | 3 | 2 |
@@ -97,14 +97,15 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 - **At 30:** sleepers within two rooms wake.
 - **At 45:** one runner comes in at the nearest entrance in 5 turns.
 - **At 70:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
-- **Over time:** however quiet it is, one of the dead comes in at the nearest entrance on turn 20 in the building, and then every 10 turns. Each is noticed 5 turns ahead.
+- **When the hour strikes:** it costs 1 energy, and from the second one on, one of the dead walks in at the nearest entrance, however quiet it is. It is noticed 5 turns ahead.
+- **Lying low** hides the survivor if the noise will be under 30 when the hour strikes. Then nobody comes in and nobody inside finds them. It is not possible while one of the dead that can be seen is awake.
 - **At 90:** every exit is contested in 5 turns: one enemy comes in at each, and leaving means slipping past the rest. The building stays swarmed for 3 days.
 
 ### Runs
 
 Until there is a city, a run is one building after another until the survivor dies.
 
-- **What carries over:** the pack, what is equipped, health, energy and stats. Noise starts again at 0, and the turns until one of the dead comes in are counted from the door of each building.
+- **What carries over:** the pack, what is equipped, health, energy and stats. Noise starts again at 0, and the hours are counted from the door of each building.
 - **Between buildings:** the survivor picks a usual building or a risky one, which has more of the dead and more to find. This takes no time.
 - **The road:** going on costs 1 energy. Before that the survivor can eat, use medicine, and sleep once: 4 energy for 4 health. Nobody dies between buildings, so a run always ends in a room. Every building has something to eat.
 - **Harder:** every 2 buildings, one more of the dead is inside, up to 6 more.
@@ -128,7 +129,6 @@ Until there is a city, a run is one building after another until the survivor di
 ### The survivor
 
 - **Body:** 10 health and 10 energy. Shoving and forcing doors cost 2 energy, sprinting past the dead costs 5, a sure strike 2 more than usual, and each strike with a heavy weapon 1 or 2.
-- **The clock:** every 10 turns in a building cost 1 energy, counted from its door, also while lying low.
 - **Running on nothing:** what energy can't pay, health pays, one for one. Nothing is locked at 0 energy. A price that the player chooses never takes the last health, but the clock can. A weapon too heavy for somebody with 1 health left is swung as bare hands.
 - **Supplies:** 1 food and 1 water each dawn. Missing either cuts maximum energy by 2 until fixed.
 - **Pack:** 12 slots. Heavy items take 2. What does not fit lies on the floor of the room. Anything can be dropped or picked up, except while an enemy is in the way.

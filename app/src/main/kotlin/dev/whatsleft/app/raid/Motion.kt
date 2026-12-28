@@ -2,6 +2,7 @@ package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.FeatureType
 import dev.whatsleft.engine.Step
+import dev.whatsleft.engine.inSight
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
