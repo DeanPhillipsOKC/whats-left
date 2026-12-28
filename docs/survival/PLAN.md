@@ -7,13 +7,14 @@ Answers `BRIEF.md`. Dean decided the points marked **Dean** on 2026-12-28. The r
 Step 1 is built, and its playtest is answered: the price was not felt (W-69, `BRIEF-2.md`). **Step 2 starts now.**
 
 1. Record Dean's answers in W-69, close P7 with "No", and make P8 the current phase. Its goal is now the [first complete version](#the-first-complete-version).
-2. Add the items in [Step 2](#step-2-a-home-worth-raiding-for) with the next free IDs, in that order. Merge that, then work them.
-3. The AI lab stays "Work ahead".
-4. Don't wait for Dean before the playtest at the end of the step. Decide gaps yourself.
+2. Add the items in [Step 2](#step-2-a-safe-place-to-come-home-to) with the next free IDs, in that order. Merge that, then work them.
+3. The mockup of the home screen, the streets and the herd is in `docs/survival/mockup/`. Open `index.html` in a browser. It shows the look and the feel. Where it and this plan differ, the plan wins.
+4. The AI lab stays "Work ahead".
+5. Don't wait for Dean before the playtest at the end of the step. Decide gaps yourself.
 
 # What Dean decided
 
-- **The game:** "Keep one home alive. Raid by day, hold the door at night, build it up."
+- **The game:** "Keep one home alive. Raid by day, hold the door at night, build it up." Later the same day he narrowed the night: **home is safe.** See [step 2](#what-dean-decided-for-this-step).
 - **When a survivor dies:** home and stash stay, and a new stranger moves in. The dead never come back. So **the Former is dropped**, from the design and from `rules.json`. A body and its pack may lie where they fell, but it never gets up.
 - **AI:** tested in a lab outside the game first. It goes in only if it is clearly better than a written version. See `docs/ai-lab/PLAN.md`.
 - **Turns** cost something. Otherwise "everybody would just lie low".
@@ -23,29 +24,34 @@ Step 1 is built, and its playtest is answered: the price was not felt (W-69, `BR
 
 # Roadmap
 
-Four steps. Each has one question that only playing can answer. Only the current one is planned in detail.
+Five steps. Features first, balance once, and only then the finish. Only the current one is planned in detail.
 
 | Step | What is new | Question for Dean |
 | --- | --- | --- |
-| 1. Turns cost something | Energy, food, two moves | Did you feel the price of staying? |
-| 2. A home worth raiding for: **the first complete version** | Days, a stash, a bed, a door to hold at night, a home that outlives you | Did you pick a building because home needed something? |
-| 3. A city that remembers | A map, streets, places that stay empty, where you died | Did something from days ago change what you did today? |
-| 4. Finish and sell | An ending, levels of difficulty, painted art | Would a stranger pay for this? |
+| 1. Turns cost something | Energy, food, two moves | Did you feel the price of staying? **No** |
+| 2. A safe place to come home to: **the first complete version** | Days, a home with things to do in it, noise at home, the herd, a home that outlives you | Did you pick a building because home needed something? |
+| 3. Outside | A map of the streets, two ways to every place, places that stay empty, where you died | Did you choose a way, and not only a place? |
+| 4. One round of balance | Numbers only, for everything at once | Did you lose, and know why? |
+| 5. Finish and sell | Levels of difficulty, painted art | Would a stranger pay for this? |
 
 **On the side:** the AI lab, marked "Work ahead". It is a test app and never holds up a step.
 
 What moves:
 
 - W-64, W-35, W-36, W-37 and W-65 leave the current phase and wait for the verdict of the lab.
-- W-19 (streets) goes to step 3. Without a home, a street is today's choice of buildings drawn outdoors.
-- W-58 stays open. The playtest of step 1 can answer it too.
+- W-19 (streets) goes to step 3.
+- W-58 stays open.
 
-**Between playtests,** use this rule. It is put aside during step 2, until the first complete version can be played:
+## Adding features without balancing them
 
-1. Dean plays the newest build twice and finishes the sentence "I stopped because...". Nothing new is built on a guess about it.
-2. "Too hard" or "too slow": change numbers. The same complaint after two tries: change the mechanic.
-3. At most one new mechanic for each playtest, and only if it changes what he would tap.
-4. "Nothing to play for": stop fixing and go to the next step.
+Dean: "I would almost rather keep adding cool features", but would that "just produce too many variables when nothing has been balanced"? It would, unless these four rules hold in steps 2 and 3:
+
+1. **Easy on purpose.** Every new number is set so that the player can afford it. A game that is too easy still shows whether a feature is fun. One that is too hard hides it.
+2. **No new meters.** A feature uses health, energy, hours, noise or scrap. Five variables stay five, however many features there are.
+3. **Every number is in the content JSON,** so step 4 can change all of them without touching a rule.
+4. **Each feature must work alone.** Dean may play any build for ten minutes. The only question is "would you do that again?" If not, the feature is changed or cut, not tuned.
+
+Bots check only that nothing is broken: no crash, no endless loop, nothing that wins every time.
 
 **Not doing:** real time, thirst as a second need, food that spoils, weather and morale as bars, wounds that each need their own treatment.
 
@@ -139,112 +145,123 @@ What bots can't tell: whether paying with health is exciting or mean. They also 
 
 If the noise is still what stops Dean, the lever that worked best in tests was quieter strikes: bare hands 5, kitchen knife 3, hammer 5, bat 6, crowbar 7, fire axe 9.
 
-# Step 2: A home worth raiding for
+# Step 2: A safe place to come home to
 
-Planned on 2026-12-28, after the playtest of step 1. It answers `BRIEF-2.md`.
+Planned on 2026-12-28, after the playtest of step 1, and changed the same day when Dean had read the first version. It answers `BRIEF-2.md`.
 
 ## Too hard, or something missing
 
 **Something is missing.** Dean: "It might just be that we need to get more of the features built", so that a mostly incomplete system isn't tweaked before it resembles an MVP.
 
-The numbers agree. In a trial with days and a home, hits of 1 to 2 in place of 1 to 3 changed how long a survivor lasts by a day at most. A home changed what a bad day means: after a night in bed, the bots start the next day with about 9 of 10 health.
+The numbers agree. In a trial with days and a home, hits of 1 to 2 in place of 1 to 3 changed how long a survivor lasts by a day at most. A bed changed what a bad day means.
 
 | Complaint | What answers it |
 | --- | --- |
 | Armor is luck | A workbench that makes some |
-| Food and healing are rare | A stash, a bed, a garden box, and a meal that the map shows |
+| Food and healing are rare | A stash, a bed, a garden, a stove, and a meal that the map shows |
 | Lying low doesn't help | It hides you, and daylight is the price |
 | They keep coming in | One of them each hour, seen coming, and avoidable |
 | The clock went unnoticed | One clock, the sun, that everything hangs on |
 | Searching first rooms only | A short trip is allowed, but it brings home nothing to build with |
+| No place to lick your wounds | Home is safe |
 
-**So step 1 is not repaired on its own.** Its two broken parts, the clock and lying low, are fixed here, because the day needs them.
+**So step 1 is not repaired on its own.** Its two broken parts, the clock and lying low, are fixed here.
 
-## What Dean decided
+## What Dean decided for this step
 
-- **At night,** boards stop some of the dead, and the player fights the rest.
+- **Home is safe.** The first version had a fight nearly every night. Dean: "There's no place to lick your wounds safely. Zombie encounters at home should be fairly rare except for certain events."
+- **Noise at home decides it.** Loud things, like forging or a campfire, bring them. "Quietly tending to crops or sleeping or studying a book" doesn't.
+- **Better gear is quieter gear.** Wood first, then a propane grill, then an electric hot plate: "the best find in that regard".
 - **There is no last day.** The game counts the days.
-- **If the night is lost,** the survivor dies and the home is damaged. A stranger moves in.
-- **Lying low:** nobody finds you if it's quiet. It still uses up daylight and energy.
+- **If the herd wins,** the survivor dies and the home is damaged. A stranger moves in.
+- **Lying low in a raid:** nobody finds you if it's quiet. It still uses up daylight and energy.
 
 ## The first complete version
 
-This step ends in one: wake up, choose a place, raid it, get home before dark, build, hold the door, sleep, and do it again. A stranger takes over when somebody dies.
+This step ends in one: wake up, choose a place, raid it, get home, do things there, sleep safely, and get ready for the herd. A stranger takes over when somebody dies.
 
-**Until all of that works, there is no playtest about balance and no tuning for one.** The rule of one new mechanic for each playtest is put aside for this step only. The bots keep the numbers sane. Dean may play any build, and what he says about balance is written down for the end of the step.
+**Until all of that works, there is no playtest about balance and no tuning for one.** What Dean says about balance is written down for step 4.
 
 ## The rules
 
 ### The clock
 
-1. **Everything counts in hours.** An hour is 10 turns. A day has 8 hours of light. The road takes 1 hour each way, and 1 hour between two places. There is no other clock: "More dead in 15" and the bolt are gone.
+1. **Everything counts in hours.** An hour is 10 turns. A day has 10 hours of light, for the raid and for home together. The road takes 1 hour each way. There is no other clock: "More dead in 15" and the bolt are gone.
 2. **Each time the hour strikes in a building,** it costs 1 energy, and from the second one on, one of the dead walks in. Hours in a building are counted from the door, as now. A started hour counts as a whole one for the day.
 3. **Lying low lasts until the hour strikes.** If the noise is under 30 then, nobody comes in, and the noise falls as it does now. It is not possible with one of the dead awake in a room you can see. The button says "Until the hour. Nobody finds you", or what is in the way of that.
-4. **After dark** two walk in each hour in place of one, and one more comes to the door that night.
+4. **After dark** two walk in each hour in place of one, and coming home late adds 15 noise there.
 
 ### Places
 
-5. **Each morning there are three places** to choose from. Each card shows the kind, the dead, the prize and the meal. A place that was searched doesn't come back for 5 days.
-6. **The map marks two things from the start:** roughly where the prize is, as now, and the room with the meal that every building has. So the player sees that both are further in.
+5. **Each morning there are three places** to choose from. Each card shows the kind, the dead, the meal, and what is said to be there ("A propane grill out front"). A place that was searched doesn't come back for 5 days.
+6. **The map marks two things from the start:** roughly where the prize is, as now, and the room with the meal that every building has.
 7. **Scrap** is new. Each searched room past the first has it 3 times out of 4. Five pieces take one slot. Boards and a box of nails can be broken up for 2 each at home.
+8. **Things for home** are prizes: a propane grill, a hot plate, a hand drill. A grill or a plate can't be found twice.
 
 ### Home
 
-8. **The stash** holds everything, without a limit. Food, medicine and gear are taken from it in the morning. It starts with 2 cans of beans, a bottle of water, a bandage, a kitchen knife and 2 scrap.
-9. **Building takes 2 hours of light,** so it competes with one more raid.
+9. **Left is quiet, right is loud.** Every thing at home offers two ways, like a room in a raid: slow and silent, or fast and heard. This is the one rule to learn.
 
-| Build | Scrap | What it does |
+| Thing | Quiet, on the left | Loud, on the right |
 | --- | --- | --- |
-| Door | 2 | 3 more strength, up to 9. It starts at 2 |
-| Bed | 4 | Sleep gives 7 health in place of 4 |
-| Garden box | 4 | 3 energy each morning |
-| Workbench | 4 | Makes board armor for 3 scrap, and makes one weapon hit 1 harder for 3 scrap |
+| Bed | Sleep: 5 health, costs 2 energy, until morning | Nap: 1 health, 2 h. Also quiet |
+| Books | A book: 2 h, twice. Then it is learned | Another book. Also quiet |
+| Garden | Tend: 2 h, +1 growth | Pump: 1 h, +2 growth, 20 noise |
+| Stove | Eat cold: 3 energy | Cook: 1 h, 6 energy and 1 health. Noise as below |
+| Workbench | File: 4 h | Forge: 1 h, 35 noise |
+| Fence | Screws: 3 h, or 1 h with a hand drill | Hammer: 1 h, 30 noise |
 
-10. **Sleep** comes once a night. It costs 2 energy and gives 4 health. Sleeping on the road goes away.
+10. **The garden** grows 1 each night by itself and is ready at 4. It gives 4 meals.
+11. **The stove has three stages.** Cooking gives the same meal on all of them.
 
-### The night
+| Stove | Noise for a meal | Where |
+| --- | --- | --- |
+| Wood fire | 25 | There from the start |
+| Propane grill | 8 | A prize |
+| Hot plate with a solar panel | 0 | A rare prize, further out |
 
-11. **How many come:** 1, and 1 more for every 3 days, and 1 more if the noise passed 45 that day, or 2 if it passed 90. The evening shows the sum, and what each part came from.
-12. **The door stops as many as its strength.** It loses 1 strength for every 2 it stopped, rounded up.
-13. **The rest get in,** one after another, 3 turns apart. They are fought at home with the usual rules, on a small floor plan of three rooms with doors that can be shut. Lures and boards work there.
-14. **The last way out is the back door.** Whoever leaves lives, and the home is damaged as if they had died. They don't sleep that night.
+12. **The workbench** is built for 3 scrap: 4 h quietly, or 2 h with 30 noise. It makes board armor for 3 scrap, and makes one weapon hit 1 harder for 1 scrap, twice at most.
+13. **The fence** has four sides with up to 6 boards each and starts at 3. One scrap puts one board on every side.
+14. **The first two books:** Carpentry (every board counts double) and First aid (sleep heals 2 more). What was read dies with the survivor. The books stay.
+15. **The stash** holds everything, without a limit. It starts with 2 cans of beans, a bottle of water, a bandage, a kitchen knife and 2 scrap.
+
+### Noise at home
+
+16. **One number, from 0 to 100,** shown like the noise in a raid. Jobs add to it, and so does coming home from a raid that passed 45 noise (15). It falls by 30 every night.
+17. **Under 40, nobody comes.** The bar says "nobody hears you", and sleep is safe.
+18. **From 40, two come at night, and from 75, four.** The player sees them at the fence before going to bed. Each takes one board and leaves. They wake nobody and hurt nobody. Only on a side without boards does one get in, and it is met in the yard in the morning.
+
+### The herd
+
+19. **Every 7th night the herd comes past.** The days until then are always on the screen. It brings 6, and 1 more for every 20 noise at home, and 2 more for each herd this home has seen. That number is shown all day.
+20. **The night has 10 turns.** They come at the four sides, and the screen shows where the next ones will be. Each of them breaks one board every turn. Where there are none left, they hurt the survivor for 1.
+21. **Each turn** the player goes to one side, which is free, and does one thing: strike (1 energy, always hits), nail a board (1 energy, 1 scrap, +2), or catch their breath (+2 energy). A propane tank clears one side, once. Lures and boards from the raid work here too.
+22. **At dawn they leave,** and something is left behind that can't be found in any building. Then it is quiet for a week.
+23. **The last way out is the back door.** Whoever leaves lives, and the home is damaged as if they had died.
 
 ### Death, and the end
 
-15. **A damaged home** loses all strength of the door and one thing that was built, the newest first. The stash stays.
-16. **A stranger moves in** the next morning with full health and no skills. The first night is quiet. The days that count for the dead are halved, in raids and at night.
-17. **The home is lost** when it is damaged with nothing left to lose. Then the game ends. It shows two numbers: how long this home stood, and the longest that one person lived in it.
+24. **A damaged home** loses all its boards and one thing that was built or found, the newest first. The stash stays.
+25. **A stranger moves in** the next morning with full health. The next herd is at least 4 days away. The days that count for the dead are halved.
+26. **The home is lost** when it is damaged with nothing left to lose. Then the game ends. It shows two numbers: how long this home stood, and the longest that one person lived in it.
 
-Rule 17 is needed because Dean chose a game without a last day. Without it nothing could ever end.
+Rule 26 is needed because Dean chose a game without a last day.
 
-## One day, from the player who has nothing
+## The ladder
 
-Day 2. No armor, a kitchen knife, 4 health, 3 energy. The door is at 2. In the stash: crackers, a bandage, 1 scrap.
+This is what makes a week from now better than today, and it is one sentence: **getting better means getting quieter.** Each thing at home has a loud start and a silent end, and the steps are found in raids. So a place is worth a trip because of something the player wants, and not because of a random box.
 
-| Hour | What happens | Health | Energy |
-| --- | --- | --- | --- |
-| 8 left | Crackers and the bandage. Three places: a clinic, a school, a house. The house shows a meal in the kitchen, and 2 of the dead | 6 | 7 |
-| 7 | The road | 6 | 6 |
-| | Search the hall: nothing. Sneak on. Search the living room: 1 scrap | 6 | 6 |
-| 6 | The hour strikes. Into the kitchen. One of the dead, not looking. A sure strike puts it down | 6 | 3 |
-| | Search the kitchen: beans and 1 scrap | 6 | 3 |
-| 5 | Noise is 22, and the next hour would bring somebody. Lie low. The steps outside go past | 6 | 2 |
-| | The prize is two rooms further, behind a locked door. Not today | 6 | 2 |
-| 4 | Out, and the road | 6 | 1 |
-| 2 | Beans. 2 scrap go on the door, which is now at 5 | 6 | 7 |
-| Dusk | "Tonight: 1. Your door: 5." Nobody gets in | 6 | 7 |
-| Night | Sleep | 10 | 5 |
-
-A bad start, a short trip, one good decision, and full health the next morning. Yesterday that run was over.
+Later steps can add rungs without a new rule: a rain barrel in place of the pump, a hand crank for the forge, sandbags against the sound, a generator that is strong and very loud. None of them is part of this step.
 
 ## What the player sees
 
-- **The sun** is where "More dead in" was: hours of light left, and a ring that fills until the hour strikes. In the last 3 turns before it strikes the ring turns red, with "+1 dead" and "-1" energy beside it. The map gets a little darker with each hour.
-- **Home** is a room drawn like the others, by lamplight, seen from above. Tap the bed, the door, the stash, the garden box, the bench or the front door, and the dock offers its two buttons.
-- **What isn't built yet** is drawn as an outline on the floor, with its price. That is the wish list.
-- **The evening** is one line: "Tonight: 3. Your door: 2. One gets in." With two or more it is red. In the trial, one was usually survived, two killed nearly half of the time, and three nearly always.
+- **The mockup** shows the home, the streets and the herd: `docs/survival/mockup/`. Streets are step 3. In step 2 the three places stay cards.
+- **The sun** is where "More dead in" was: hours of light left, and in a raid a ring that fills until the hour strikes. In the last 3 turns the ring turns red, with "+1 dead" and "-1" energy beside it. The picture gets a little darker with each hour.
+- **Home** is seen from above, with the yard and the fence. Tap a thing, and the dock offers its two buttons with hours, scrap and noise on them. "Quiet" is written in green.
+- **What isn't built yet** is an outline on the floor. The stove, the bench, the garden and the boards change their picture when they get better or worse.
+- **A loud job** shows rings that go out over the fence.
 - **The morning after a death:** the stranger's name, one line, and the home as it was left.
-- No new bars, and no tutorial. The first day has one short line at each new thing.
+- No tutorial. The first day has one short line at each new thing.
 
 ## The items, in order
 
@@ -254,51 +271,55 @@ Each can be played when it is done, and each leaves a game that works.
    Done when: there is one clock on the screen; the hour is announced before it strikes; lying low under 30 noise is never followed by somebody walking in at that hour; the button says when it won't help.
 2. **A save that lasts** (build, effort 3). The home, the stash and the days are saved apart from the raid, with a version number, and later versions read earlier ones.
    Done when: a test opens a home saved by each earlier version; a change of the rules restarts the raid at most, and never the home.
-3. **Home and the day** (build, effort 5). Rules 5, 6, 8 and 10, and the road. The home screen with stash, bed and front door. The score of buildings goes away and days take its place.
-   Done when: ten days can be played in a row; every item can be put away and taken along; the meal is where the map says.
-4. **Scrap and building** (build, effort 4). Rules 7 and 9.
-   Done when: each build does what its line says; the price and the hours are on the button; what isn't built shows as an outline.
-5. **The night** (build, effort 5). Rules 4 and 11 to 14.
-   Done when: the number shown in the evening is the number that comes; the fight uses the same buttons as in a raid; leaving by the back door always works for the usual price.
-6. **The next stranger** (build, effort 3). Rules 15 to 17.
+3. **Home and the day** (build, effort 5). Rules 4 to 6 and 15, the bed, and eating cold. The home screen. The score of buildings goes away and days take its place.
+   Done when: ten days can be played in a row; every item can be put away and taken along; the meal is where the map says; every night is safe.
+4. **Quiet and loud** (build, effort 4). Rules 9 to 11, 14 and 16 to 18, and the grill and the hot plate of rule 8.
+   Done when: a player who does only quiet things is never visited; the bar says who will come before the player goes to bed; the hot plate cooks without a sound.
+5. **Scrap and building** (build, effort 4). Rules 7, 12 and 13, and the hand drill.
+   Done when: the price, the hours and the noise are on every button; what isn't built shows as an outline.
+6. **The herd** (build, effort 5). Rules 19 to 23.
+   Done when: the number shown in the day is the number that comes; where the next ones come is always shown; leaving by the back door always works.
+7. **The next stranger** (build, effort 3). Rules 24 to 26.
    Done when: a home can go through three survivors; the end shows both numbers; nobody dead ever comes back.
-7. **Bots that live through days** (build, effort 3), and one round of tuning to the goals below.
-8. **Ten days** (playtest, effort 1, `Needs Dean`). Below.
+8. **Bots that live through days** (build, effort 2). Only the checks below.
+9. **Seven days** (playtest, effort 1, `Needs Dean`). Below.
 
-Skills stay as they are: a prize teaches one, and they die with the survivor. Bites, the city map, streets, AI and levels of difficulty are not part of this step.
+Bites, the map of the streets, AI and levels of difficulty are not part of this step.
 
-## Goals for the bots
+## Checks for the bots
 
-Measured on 2026-12-28 with a rough model of days and nights around the real raids, 300 to 400 homes for each bot. The model is not in the repo. Its bots choose places at random and build in a fixed order, so expect to land near these and not on them.
+These find what is broken. They are not balance goals. All numbers in this step are first guesses, set to be easy.
 
-| Bot | First survivor lives (days, middle) | Home stands (days, middle) |
-| --- | --- | --- |
-| Fights whatever it meets | 5 | 13 |
-| Goes for the prize | 7 to 8 | 11 |
-| Careful | 9 | 12 |
-| **Hopper**, new: searches the first room and leaves | 6 | 6 |
+- **The homebody,** who never goes out, must lose to the third herd at the latest. If a garden and a bed are enough, nobody has a reason to raid.
+- **The hopper,** who searches first rooms and leaves, must not do better than the careful bot. In an earlier trial he did as well as the best when every room had scrap. That is why the first room has none.
+- **The quiet one,** who does only quiet things at home, is never visited before a herd.
+- **The first herd** is survived by the careful bot nearly always. In the mockup, a script that went to the worst side each turn lived, with 1 health left when badly prepared and 8 to 10 when well prepared. One that stayed on one side died.
 
-- **The hopper must do worse than the careful bot.** When every room had scrap, it did as well as the best. That is why the first room has none.
-- **Lying low** at every hour is no better than doing it now and then. In the trial the home stood 10 days with it and 11 to 13 without.
-- Somebody gets in on 10 to 25% of nights.
-- Nobody dies in the first two nights without having been loud.
-- After a night in bed, health is 8 or more on most mornings.
+## Seven days: the playtest
 
-## Ten days: the playtest
-
-One evening, or a few short sittings. Play until day 10 or until the home is lost.
+One evening, or a few short sittings. Play until the first herd is over.
 
 1. "I stopped because..."
 2. Did you pick a place because home needed something?
-3. What did you want to build next when you stopped?
-4. Was there a night you were afraid of?
+3. Did you ever do something slowly, to keep it quiet?
+4. What did you want for home when you stopped?
 
-If the answer to 2 is yes, the step is done. Only then is balance worth a round, with everything that was written down on the way.
+If the answer to 2 is yes, step 3 starts. Complaints about numbers wait for step 4.
+
+# Step 3: Outside
+
+A sketch. It is planned in detail when step 2 has been played.
+
+- The three cards become **a map of the streets** around home, seen from above. The mockup has a first picture of it.
+- **Two ways to every place,** by the rule of home: back yards are slow and quiet, the main road is fast, and some follow you back.
+- **The map grows.** It is dark at the edge, and each trip shows more. Places stay searched, wrecks and bodies stay where they are, and so does the pack of a survivor who died out there.
+- W-19 is part of it: a fight in the street, with cars and fences in place of walls.
 
 # What else survival games have
 
 | System | When |
 | --- | --- |
-| Bites and infection, the dark, wear and repair, one stove for cooking | With days and home |
+| A stove, fuel, books, a garden | Step 2 |
+| Bites and infection, the dark, wear and repair | After step 3, if the game still needs them |
 | Weight | As it is: 12 slots |
 | Wounds with their own treatment, spoiling, weather, morale | Not planned |
