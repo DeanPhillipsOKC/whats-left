@@ -59,6 +59,8 @@ class View(private val state: GameState, private val engine: Engine) {
     /** How many rooms have been searched, well or badly. */
     val roomsSearched: Int = seenRooms.values.count { it.search != SearchState.UNTOUCHED }
 
+    val turnsToWanderer: Int = engine.nextWanderer(state) - state.turn
+
     val hasPrize: Boolean = state.raid.building.prize.opened
 
     /** The room with the prize, once it has been seen. */

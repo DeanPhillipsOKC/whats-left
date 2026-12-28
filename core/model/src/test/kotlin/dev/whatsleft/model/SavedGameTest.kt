@@ -70,6 +70,7 @@ class SavedGameTest {
         GameAction.Search(SearchCare.CAREFUL),
         GameAction.OpenPrize,
         GameAction.UseFeature,
+        GameAction.LieLow,
         GameAction.UnlockDoor(PassageId(2)),
         GameAction.ForceDoor(PassageId(2)),
         GameAction.BreakWindow(PassageId(4)),

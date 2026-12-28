@@ -223,6 +223,25 @@ class EngineTest : RaidTest() {
     }
 
     @Test
+    fun `lying low quietens a searched room much faster than waiting, and the button says how much`() {
+        fun searched(noise: Int, enemies: List<Enemy> = emptyList()) = start(1, noise = noise, enemies = enemies).let { state ->
+            state.copy(raid = state.raid.copy(building = state.raid.building.copy(rooms = state.raid.building.rooms.map { it.copy(search = SearchState.SEARCHED_FAST) })))
+        }
+        val cost = rules.actions.lieLow
+        val state = searched(noise = 40)
+        val falls = cost.turns / rules.noise.fallsEveryTurns + cost.turns * rules.noise.fallsLyingLow
+        val step = state.after(GameAction.LieLow)
+        assertEquals(40 - falls, step.state.raid.noise)
+        assertEquals(engine.noiseAhead(state, GameAction.LieLow).to, step.state.raid.noise)
+        assertEquals(state.turn + cost.turns, step.state.turn)
+        assertEquals(0, searched(noise = 2).after(GameAction.LieLow).state.raid.noise)
+
+        assertTrue(GameAction.LieLow !in engine.legalActions(start(1, noise = 40)), "The room was never searched")
+        assertTrue(GameAction.LieLow !in engine.legalActions(searched(noise = 0)), "It is quiet already")
+        assertTrue(GameAction.LieLow !in engine.legalActions(searched(noise = 40, enemies = listOf(awake(1, room = 1)))), "One of the dead is here")
+    }
+
+    @Test
     fun `noise stops at its maximum`() =
         assertEquals(rules.noise.max, start(room = 1, noise = 95).after(GameAction.ForceDoor(lockedDoor)).state.raid.noise)
 

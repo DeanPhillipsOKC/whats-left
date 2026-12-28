@@ -25,7 +25,7 @@ import dev.whatsleft.model.RoomId
  * Moves the clock and changes the noise. On each turn the enemies act, and then whatever is due comes in.
  * The building quietens while the turns pass, and the action's own noise lands at the end.
  */
-internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream, armor: Int, alarm: Int) {
+internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream, armor: Int, alarm: Int, hush: Int) {
     val rules = allRules.noise
     val before = state.turn
     val now = before + cost.turns
@@ -48,17 +48,17 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
         if (raid.status == RaidStatus.ACTIVE) expectWanderer(allRules.wanderers)
     }
 
-    changeNoise(rules.after(raid.noise, before, cost), raid.room, rules)
+    changeNoise(rules.after(raid.noise, before, cost, hush), raid.room, rules)
 }
 
 /** The dead who look right at the survivor. */
 private fun Raid.watchers() = enemiesInTheWay()
 
 /** The noise once an action that starts on turn [before] is over. */
-private fun NoiseRules.after(noise: Int, before: Int, cost: ActionCost): Int {
+private fun NoiseRules.after(noise: Int, before: Int, cost: ActionCost, hush: Int): Int {
     // Counted on the game's clock, so ten short actions quieten the building as much as one long one.
     val falls = (before + cost.turns) / fallsEveryTurns - before / fallsEveryTurns
-    return ((noise - falls * fallsBy).coerceAtLeast(0) + cost.noise).coerceAtMost(max)
+    return ((noise - falls * fallsBy - hush * cost.turns).coerceAtLeast(0) + cost.noise).coerceAtMost(max)
 }
 
 /** What an action does to the noise. [passes] is the highest mark it sets off, or null for none. */
@@ -68,14 +68,14 @@ data class NoiseAhead(val to: Int, val passes: Int?)
  * The same sums as [spend], without doing anything. Screamers in the room where the [action] ends make themselves heard,
  * even the one it is aimed at, because that might fail. One in a room not seen yet is left out, or this would give it away.
  */
-internal fun noiseAhead(state: GameState, action: GameAction, cost: ActionCost, all: Rules, alarm: Int): NoiseAhead {
+internal fun noiseAhead(state: GameState, action: GameAction, cost: ActionCost, all: Rules, alarm: Int, hush: Int): NoiseAhead {
     val rules = all.noise
     val room = state.raid.roomAfter(action)
     val isSeen = state.raid.building.rooms.any { it.id == room && it.seen }
     val screams = if (isSeen) state.raid.enemies.filter { it.room == room && it.awake && !it.staggered }.sumOf { all.enemies.of(it.kind).screams } else 0
     val louder = (state.turn + 1..state.turn + cost.turns).flatMap { turn -> state.raid.lures.filter { it.from == turn }.map { it.noise } + screams + alarm }
     val levels = louder.runningFold(state.raid.noise) { noise, more -> (noise + more).coerceAtMost(rules.max) }
-    val to = rules.after(levels.last(), state.turn, cost)
+    val to = rules.after(levels.last(), state.turn, cost, hush)
     val marks = listOf(rules.wakeSleepers.at, rules.drawRunner.at, rules.drawGroup.at, rules.swarm.at)
     val passed = (levels + to).zipWithNext().flatMap { (from, next) -> marks.filter { it in from + 1..next } }
     return NoiseAhead(to, passed.maxOrNull())

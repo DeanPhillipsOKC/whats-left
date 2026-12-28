@@ -10,6 +10,7 @@
     "max": 100,
     "fallsBy": 1,
     "fallsEveryTurns": 2,
+    "fallsLyingLow": 3,
     "wakeSleepers": { "at": 30, "withinRooms": 2 },
     "drawRunner": { "at": 45, "arrivesInTurns": 5 },
     "drawGroup": { "at": 70, "arrivesInTurns": 5, "size": 2 },
@@ -35,7 +36,8 @@
     "takeOff": { "turns": 1, "noise": 0 },
     "drop": { "turns": 0, "noise": 0 },
     "take": { "turns": 1, "noise": 0 },
-    "takeDownBoards": { "turns": 2, "noise": 8 }
+    "takeDownBoards": { "turns": 2, "noise": 8 },
+    "lieLow": { "turns": 3, "noise": 0 }
   },
   "survivor": { "health": 10, "stamina": 10, "traits": 2, "stats": { "strength": 3, "aim": 3, "stealth": 3 } },
   "stats": { "damagePerStrength": 1, "chancePerAim": 10, "quieterPercentPerStealth": 25 },
@@ -44,7 +46,7 @@
   "pack": { "slots": 12, "heavyItemSlots": 2 },
   "bite": { "steps": 6, "stepsPerDawn": 1, "medicineTurnsBack": 2 },
   "combat": {
-    "strikeUnarmed": { "turns": 1, "noise": 10, "chance": 65, "damage": { "min": 1, "max": 2 } },
+    "strikeUnarmed": { "turns": 1, "noise": 7, "chance": 65, "damage": { "min": 1, "max": 2 } },
     "shove": { "chance": 80, "staggersTurns": 2 },
     "slipPast": { "chance": 75, "lessPerExtraEnemy": 15, "lowestChance": 10 },
     "ambush": { "moreDamage": 2, "chance": 60, "chancePerStealth": 10 }

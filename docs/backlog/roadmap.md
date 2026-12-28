@@ -1,6 +1,6 @@
 # Roadmap
 
-The only plan. One phase is current at a time, and it closes only when Dean answers its exit question. Its items are planned in detail when it starts, not before. P4 comes before P3, because Dean wants more in the game before the AI (2026-12-27). P6 comes between them, and nothing in it depends on AI. If everything left in it waits for Dean, work goes on in the phase marked "Work ahead", with items that do not depend on his answer.
+The only plan. One phase is current at a time, and it closes only when Dean answers its exit question. Its items are planned in detail when it starts, not before. P4 comes before P3, because Dean wants more in the game before the AI (2026-12-27). P6 was built between them, and nothing in it depends on AI. If everything left in it waits for Dean, work goes on in the phase marked "Work ahead", with items that do not depend on his answer.
 
 Exit questions marked "draft" are suggestions. They are settled when the phase starts.
 
@@ -20,9 +20,10 @@ Exit questions marked "draft" are suggestions. They are settled when the phase s
 
 ## P4 Depth
 
-- **Status:** Current
+- **Status:** Done
 - **Goal:** Enough in the game to keep playing: a run that goes on until you die, a survivor who gets better, fairer fights, and more uses for each thing.
 - **Exit question:** After three runs, does it still get boring quickly?
+- **Answer:** Not in two runs, 2026-12-28, but he expects it to: "I think it would get boring pretty quick because we haven't added the other features like the outside map and the home base" (W-51). What he misses is planned in P5, so nothing more is added here.
 
 ## P6 Look like a game
 
@@ -33,9 +34,11 @@ Exit questions marked "draft" are suggestions. They are settled when the phase s
 
 ## P3 Build the hook
 
-- **Status:** Later
-- **Goal:** Build the AI ideas that got a "go", and nothing else. If none did, this phase is skipped.
-- **Exit question:** Draft: with the hook in, do I start more runs than before?
+- **Status:** Current
+- **Goal:** Find out as cheaply as possible whether AI makes the game fun and original. One idea first, then Dean's verdict, and the other two only if it is a yes.
+- **Why now:** Dean, 2026-12-28: "I'm thinking maybe move forward with the AI. If it doesn't make the game fun, it'll be a no-brainer to remove it."
+- **If it stays:** he would sell the game at one fixed price, with tight limits on AI use and something without AI to fall back on.
+- **Exit question:** Does the AI make the game fun and original enough to keep?
 
 ## P5 Outdoors and the city
 

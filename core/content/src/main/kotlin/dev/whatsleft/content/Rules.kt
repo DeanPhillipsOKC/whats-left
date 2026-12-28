@@ -71,12 +71,13 @@ data class RiskyRules(val moreDead: Int, val moreFinds: Int, val prizeCounts: In
 @Serializable
 data class WandererRules(val firstAtTurn: Int, val everyTurns: Int, val noticedTurnsAhead: Int)
 
-/** Noise falls by [fallsBy] once every [fallsEveryTurns] turns. */
+/** Noise falls by [fallsBy] once every [fallsEveryTurns] turns, and by [fallsLyingLow] more on each turn that the survivor lies low. */
 @Serializable
 data class NoiseRules(
     val max: Int,
     val fallsBy: Int,
     val fallsEveryTurns: Int,
+    val fallsLyingLow: Int,
     val wakeSleepers: WakeSleepers,
     val drawRunner: DrawRunner,
     val drawGroup: DrawGroup,
@@ -129,6 +130,7 @@ data class ActionRules(
     val drop: ActionCost,
     val take: ActionCost,
     val takeDownBoards: ActionCost,
+    val lieLow: ActionCost,
 )
 
 @Serializable

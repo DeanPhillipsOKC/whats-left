@@ -136,11 +136,17 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
                 GameAction.Search(SearchCare.CAREFUL), "Slow search", if (sleepers > 0) wakes else if (search == SearchState.UNTOUCHED) "Finds it all" else "Finds the rest",
                 blocked = done, warning = sleepers > 0,
             ),
-            deed(
+            if (search != SearchState.UNTOUCHED) lieLow() else deed(
                 GameAction.Search(SearchCare.FAST), "Fast search", if (sleepers > 0) wakes else findsAbout(rules.actions.searchFast.findsPercent),
-                blocked = done ?: if (search == SearchState.UNTOUCHED) null else "Done already", warning = sleepers > 0,
+                warning = sleepers > 0,
             ),
         )
+    }
+
+    private fun lieLow(): Deed {
+        val now = raid.noise
+        val then = engine.noiseAhead(state, GameAction.LieLow).to
+        return deed(GameAction.LieLow, "Lie low", if (then < now) "Noise down ${now - then}" else "The noise goes on", blocked = if (now == 0) "It is quiet" else null)
     }
 
     fun prize(head: String, where: String): Offer {

@@ -77,7 +77,7 @@ class CarryingTest : RaidTest() {
     @Test
     fun `an item is never lost or in two places`() {
         var moved = 0
-        for (seed in 1L..300L) {
+        for (seed in 1L..400L) {
             val dice = Random(seed)
             val random = RandomStreams.fromSeed(seed)
             var state = start(

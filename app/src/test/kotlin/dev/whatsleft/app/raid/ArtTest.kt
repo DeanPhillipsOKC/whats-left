@@ -37,7 +37,7 @@ class ArtTest {
     private val actions = Pace.entries.map { GameAction.Move(door, it) } + SearchCare.entries.map { GameAction.Search(it) } +
         listOf(
             GameAction.UnlockDoor(door), GameAction.ForceDoor(door), GameAction.BreakWindow(door), GameAction.Leave(door),
-            GameAction.Shove(foe), GameAction.SlipPast(door), GameAction.SprintPast(door), GameAction.DropItem(knife), GameAction.TakeDownBoards(door),
+            GameAction.LieLow, GameAction.Shove(foe), GameAction.SlipPast(door), GameAction.SprintPast(door), GameAction.DropItem(knife), GameAction.TakeDownBoards(door),
         ) + content.recipes.keys.map { GameAction.Craft(it, null) }
 
     @Test

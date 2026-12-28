@@ -23,6 +23,10 @@ internal fun searchActions(state: GameState): List<GameAction> =
         SearchState.SEARCHED_CAREFULLY -> emptyList()
     }.map(GameAction::Search)
 
+/** Only where the survivor knows their way around, and only while there is noise to wait for. */
+internal fun lieLowActions(state: GameState): List<GameAction> =
+    if (state.raid.noise > 0 && state.raid.room(state.raid.room).search != SearchState.UNTOUCHED) listOf(GameAction.LieLow) else emptyList()
+
 /** Those the survivor can see asleep in this room, who wake if it is searched. */
 internal fun Raid.sleepersHere(): List<Enemy> = enemies.filter { it.room == room && it.kind == EnemyKind.SLEEPER && !it.awake }
 

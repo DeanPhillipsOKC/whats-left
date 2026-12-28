@@ -74,6 +74,7 @@ internal object Art {
     fun of(action: GameAction, weapon: ItemTypeId? = null): Int = when (action) {
         is GameAction.Move -> if (action.pace == Pace.SNEAK) R.drawable.icon_sneak else R.drawable.icon_walk
         is GameAction.Search -> if (action.care == SearchCare.CAREFUL) R.drawable.icon_search_slow else R.drawable.icon_search_fast
+        is GameAction.LieLow -> R.drawable.icon_slip_past
         is GameAction.OpenPrize -> R.drawable.icon_loot
         is GameAction.UseFeature -> weapon?.let { of(it) } ?: R.drawable.icon_build
         is GameAction.UnlockDoor -> R.drawable.icon_key

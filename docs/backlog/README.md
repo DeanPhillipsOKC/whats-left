@@ -4,10 +4,6 @@
 
 ## Waiting on Dean
 
-- **[W-51](items/W-51.md) Short playtest of the deeper game** (under an hour, in one sitting or more.)
-  1. Install the newest build over the old app. Do not uninstall first, so that nothing saved is lost.
-  2. Play three runs. They can be split over several sittings, because a run is saved when the app closes.
-  3. Answer three questions: did it still get boring quickly, and where? Did you ever risk a building for something you needed? Did fights feel fair?
 - **[W-58](items/W-58.md) One look from Dean** (10 minutes.)
   1. Install the newest build over the old app. Do not uninstall first, so that nothing saved is lost.
   2. Play two buildings. Search a room slowly at least once, get into one fight, and open the pack.
@@ -16,32 +12,25 @@
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
-## Now: P4 Depth
+## Now: P3 Build the hook
 
-**Goal:** Enough in the game to keep playing: a run that goes on until you die, a survivor who gets better, fairer fights, and more uses for each thing.
+**Goal:** Find out as cheaply as possible whether AI makes the game fun and original. One idea first, then Dean's verdict, and the other two only if it is a yes.
 
-**Exit question:** After three runs, does it still get boring quickly?
+**Exit question:** Does the AI make the game fun and original enough to keep?
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-12](items/W-12.md) Choose what to carry when the pack is full | build | Done | 2 | 3 |
-| 2 | [W-24](items/W-24.md) Crafting during a raid | build | Done | 4 | 5 |
-| 3 | [W-46](items/W-46.md) A run that goes on until you die | build | Done | 4 | 5 |
-| 4 | [W-47](items/W-47.md) Pick up where you left off | build | Done | 2 | 4 |
-| 5 | [W-15](items/W-15.md) Let the bots see what the player sees | build | Done | 1 | 2 |
-| 6 | [W-48](items/W-48.md) Fairer fights | build | Done | 3 | 5 |
-| 7 | [W-49](items/W-49.md) Strike first | build | Done | 3 | 5 |
-| 8 | [W-50](items/W-50.md) Get better at it | build | Done | 3 | 5 |
-| 9 | [W-22](items/W-22.md) More uses for stamina | build | Done | 2 | 4 |
-| 10 | [W-23](items/W-23.md) Armor | build | Done | 2 | 4 |
-| 11 | [W-51](items/W-51.md) Short playtest of the deeper game | playtest | Needs Dean | 1 | 5 |
+| 1 | [W-64](items/W-64.md) The game can ask Claude, within a limit | build | Todo | 3 | 4 |
+| 2 | [W-37](items/W-37.md) Talk to a survivor behind a door | build | Todo, waits for W-64 | 5 | 5 |
+| 3 | [W-65](items/W-65.md) Is talking to a survivor fun | playtest | Todo, waits for W-37 | 1 | 5 |
+| 4 | [W-35](items/W-35.md) Type an action that has no button | build | Todo, waits for W-65 | 4 | 4 |
+| 5 | [W-36](items/W-36.md) Buildings that follow from what you did | build | Todo, waits for W-65 | 4 | 4 |
 
 ## Later
 
 - **P6 Look like a game:** [W-58](items/W-58.md) One look from Dean
-- **P3 Build the hook:** [W-35](items/W-35.md) Type an action that has no button, [W-36](items/W-36.md) Buildings that follow from what you did, [W-37](items/W-37.md) Talk to a survivor behind a door
 - **P5 Outdoors and the city:** [W-19](items/W-19.md) Streets between buildings
 
 ## Finished
 
-55 done, 1 dropped.
+57 done, 1 dropped.

@@ -522,6 +522,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         range("max", noise.max, 4..1000)
         range("fallsBy", noise.fallsBy, 0..noiseMax)
         range("fallsEveryTurns", noise.fallsEveryTurns, turns)
+        range("fallsLyingLow", noise.fallsLyingLow, 1..noise.max)
         // Each threshold sits above the one before it, and all of them can be reached.
         val wakeAt = noise.wakeSleepers.at.coerceIn(1, noiseMax - 3)
         val runnerAt = noise.drawRunner.at.coerceIn(wakeAt + 1, noiseMax - 2)
@@ -588,6 +589,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         }
         cost("take", actions.take)
         cost("takeDownBoards", actions.takeDownBoards)
+        cost("lieLow", actions.lieLow)
     }
     at("survivor") {
         range("health", rules.survivor.health, health)

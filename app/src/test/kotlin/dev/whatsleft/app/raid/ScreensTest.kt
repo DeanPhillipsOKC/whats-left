@@ -286,6 +286,13 @@ class ScreensTest {
         picture("locked-door", before = { chip("${way.title}, ${way.label}").performClick() }) { Raid(game) }
     }
 
+    /** The room is searched and the building is loud, so waiting pays. */
+    @Test
+    fun lieLow() {
+        val game = firstMoment { !it.view.fighting && it.view.noise.value in 25..60 && it.view.plan.rooms.size >= 4 && it.view.offerFor(Pick.Here)?.right?.let { deed -> deed.name == "Lie low" && deed.choice != null } == true }
+        picture("lie-low", before = { chip("This room, ").performClick() }) { Raid(game) }
+    }
+
     @Test
     fun wayOutInAFight() {
         val game = firstMoment { it.view.fighting && it.view.ways.any { way -> way.offer?.left?.choice != null && way.offer?.right?.choice != null } }

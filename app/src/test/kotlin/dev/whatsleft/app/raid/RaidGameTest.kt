@@ -427,6 +427,20 @@ class RaidGameTest {
     }
 
     @Test
+    fun `a searched room offers to lie low in place of the fast search`() {
+        fun second(search: SearchState, noise: Int): Deed {
+            val state = raidWith()
+            val rooms = state.raid.building.rooms.map { it.copy(search = search) }
+            val raid = state.raid.copy(noise = noise, building = state.raid.building.copy(rooms = rooms))
+            return raidView(state.copy(raid = raid), engine, content).offerFor(Pick.Here)!!.right!!
+        }
+        assertEquals("Fast search", second(SearchState.UNTOUCHED, noise = 40).name)
+        assertEquals("Lie low", second(SearchState.SEARCHED_FAST, noise = 40).name)
+        assertEquals("Noise down 10", second(SearchState.SEARCHED_CAREFULLY, noise = 40).line)
+        assertEquals("It is quiet", second(SearchState.SEARCHED_CAREFULLY, noise = 0).line)
+    }
+
+    @Test
     fun `a search says whom it wakes and a shove what it stops`() {
         fun effects(state: GameState, name: String) =
             raidView(state, engine, content).choices().filter { it.name.startsWith(name) }.map { it.effect }.distinct()

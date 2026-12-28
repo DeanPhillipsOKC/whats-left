@@ -124,6 +124,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
         makeRoom(view)?.let { return it }
         val awake = view.deadHere.filter { it.awake }
         if (style.sleepers == Sleepers.LEAVE_ALONE && view.deadHere.any { !it.awake }) leftAlone += view.here
+        if (!leaving) lieLow(view)?.let { return it }
         leaving = leaving || wantsOut(view, awake.size)
         if (!leaving) {
             if (awake.isNotEmpty()) return fight(view, awake)
@@ -137,6 +138,14 @@ class Bot(private val style: Style, private val content: GameContent, private va
         }
         if (awake.isEmpty() && view.feature is Alarm && GameAction.UseFeature in view.legal) return GameAction.UseFeature
         return leave(view)
+    }
+
+    /** Waits for the noise to die down when one more fight would draw somebody, as long as nobody seen is up and none come in soon. */
+    private fun lieLow(view: View): GameAction? {
+        val marks = content.rules.noise.run { listOf(wakeSleepers.at, drawRunner.at, drawGroup.at, swarm.at) }
+        val close = marks.any { view.noise in it - NOISE_OF_A_FIGHT..<it }
+        val calm = view.deadSeen.none { it.awake } && view.turnsToWanderer > content.rules.actions.lieLow.turns
+        return GameAction.LieLow.takeIf { style.guards && close && calm && it in view.legal }
     }
 
     private fun wantsOut(view: View, awake: Int): Boolean {
@@ -326,6 +335,9 @@ class Bot(private val style: Style, private val content: GameContent, private va
             ?: GameAction.SlipPast(through)
 
     private companion object {
+        /** About what one more strike adds. */
+        const val NOISE_OF_A_FIGHT = 10
+
         /** What the game itself advises to shoot. */
         val SHOT_AT_ONCE = setOf(EnemyKind.RIOT_DEAD, EnemyKind.BLOATER)
 

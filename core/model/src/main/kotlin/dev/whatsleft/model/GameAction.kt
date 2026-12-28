@@ -19,6 +19,11 @@ sealed interface GameAction {
     @SerialName("open_prize")
     data object OpenPrize : GameAction
 
+    /** Keeps still in a room that was searched, so that the noise dies down sooner. */
+    @Serializable
+    @SerialName("lie_low")
+    data object LieLow : GameAction
+
     /** Uses what only this kind of building has. */
     @Serializable
     @SerialName("use_feature")

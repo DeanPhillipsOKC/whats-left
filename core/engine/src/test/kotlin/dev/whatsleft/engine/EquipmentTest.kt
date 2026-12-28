@@ -31,7 +31,7 @@ class EquipmentTest : RaidTest() {
     @Test
     fun `the weapon in hand sets the odds, damage and noise of a strike`() {
         fun strikeWith(item: ItemTypeId?) = start(pack = packOf(listOf(knife, axe, gun)), inHand = item, enemies = fight).shown(strike)
-        assertEquals(listOf<Any?>(65, Span(1, 2), 10), strikeWith(null))
+        assertEquals(listOf<Any?>(65, Span(1, 2), 7), strikeWith(null))
         assertEquals(listOf<Any?>(85, Span(1, 2), 4), strikeWith(knife))
         assertEquals(listOf<Any?>(65, Span(3, 5), 14), strikeWith(axe))
         assertEquals(strikeWith(null), strikeWith(gun))
@@ -85,7 +85,7 @@ class EquipmentTest : RaidTest() {
     @Test
     fun `stats below the start make things worse, within limits`() {
         val weak = start(enemies = fight).let { it.copy(survivor = it.survivor.copy(stats = Stats(0, 0, 0))) }
-        assertEquals(listOf<Any?>(35, Span(1, 1), 18), weak.shown(strike))
+        assertEquals(listOf<Any?>(35, Span(1, 1), 12), weak.shown(strike))
     }
 
     @Test

@@ -203,7 +203,9 @@ class MotionTest {
         var onTheMove = 0
         for (one in played.filter { it.action is GameAction.Search }) {
             val motion = one.after.motion!!
-            val here = one.before.view.plan.run { rooms.first { it.here }.area.let { room -> enemies.any { it.room == room } } }
+            // Someone who wakes at once was hiding here.
+            val here = one.before.view.plan.run { rooms.first { it.here }.area.let { room -> enemies.any { it.room == room } } } ||
+                motion.beats.any { it.at == 0 && it.event is GameEvent.EnemyWoke }
             if (here) assertTrue(motion.digs.isEmpty()) else assertEquals(0, motion.digs.first().stop)
             // It ends early when the dead come in.
             val comes = motion.beats.firstOrNull { !it.far && (it.event is GameEvent.EnemyAppeared || it.event is GameEvent.EnemyMoved) }

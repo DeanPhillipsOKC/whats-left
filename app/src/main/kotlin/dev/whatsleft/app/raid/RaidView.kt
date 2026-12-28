@@ -505,7 +505,7 @@ private class RaidViewBuilder(
     private fun subjects(): List<Subject> {
         return buildList {
             enemies.sortedBy { it.room != raid.room }.forEach { add(enemy(it.id)) }
-            val inHere = choices.filter { it.action is GameAction.Search || (it.action is GameAction.Craft && it.action.door == null) }
+            val inHere = choices.filter { it.action is GameAction.Search || it.action is GameAction.LieLow || (it.action is GameAction.Craft && it.action.door == null) }
             // During a fight only what can be done is worth the space.
             if (!fighting) add(room(inHere))
             if (!fighting && !raid.building.prize.opened && raid.building.prize.room == raid.room) add(prize())
@@ -748,6 +748,7 @@ private val GameAction.title: String
     get() = when (this) {
         is GameAction.Move -> if (pace == Pace.SNEAK) "Sneak" else "Walk"
         is GameAction.Search -> if (care == SearchCare.CAREFUL) "Search carefully" else "Search fast"
+        is GameAction.LieLow -> "Lie low"
         is GameAction.OpenPrize -> "Open it"
         is GameAction.UseFeature -> "Use it"
         is GameAction.UnlockDoor -> "Unlock"
