@@ -107,11 +107,14 @@ class RaidGame private constructor(
             val view = raidView(door.snapshot.state, engine, content)
             // The door is saved without the advice, so it is given again after a restart.
             val (advice, met) = view.introduce(door.tally, content)
+            val isFirst = door.snapshot.state.home.run { day == 1 && former.isEmpty() }
             return RaidGame(
-                content, engine, view, door.snapshot, story, door.opening, advice + door.news, met,
+                content, engine, view, door.snapshot, story, door.opening, listOfNotNull(FIRST_DAY.takeIf { isFirst }) + advice + door.news, met,
                 Traces(building.passages.first { it.id == building.frontDoor }.spot, visited = setOf(door.snapshot.state.raid.room)), motion = null, door,
             )
         }
+
+        private const val FIRST_DAY = "The ring at the top is the hour. When it is full, you lose 1 energy, and more of them may come in."
 
         /** A line for each new kind of the dead that can be seen, and the tally with all of them in it. */
         private fun RaidView.introduce(tally: Tally, content: GameContent): Pair<List<String>, Tally> {

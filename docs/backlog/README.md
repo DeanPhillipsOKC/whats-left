@@ -19,6 +19,13 @@
   3. Play "With AI, and maybe something is broken" three times. The end of each says what was broken.
   4. Say which version was more fun, and whether you would miss the other. Then keep or drop. "A bit better" is a drop.
   5. Say whether you ever got stuck, or noticed that something was broken.
+- **[W-82](items/W-82.md) Seven days** (one evening, or a few short sittings.)
+  1. Install the newest build over the old app. Do not uninstall first.
+  2. Play until the first herd is over. It comes on the seventh night. If somebody dies before that, go on with the next one.
+  3. Finish the sentence "I stopped because...".
+  4. Did you pick a place because home needed something?
+  5. Did you ever do something slowly, to keep it quiet?
+  6. What did you want for home when you stopped?
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -38,7 +45,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 6 | [W-79](items/W-79.md) The herd | build | Done | 5 | 5 |
 | 7 | [W-80](items/W-80.md) The next stranger | build | Done | 3 | 5 |
 | 8 | [W-81](items/W-81.md) Bots that live through days | build | Done | 2 | 4 |
-| 9 | [W-82](items/W-82.md) Seven days | playtest | Todo | 1 | 5 |
+| 9 | [W-82](items/W-82.md) Seven days | playtest | Needs Dean | 1 | 5 |
 
 ## Later
 

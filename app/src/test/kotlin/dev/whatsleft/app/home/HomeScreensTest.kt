@@ -73,6 +73,15 @@ class HomeScreensTest : Drawn() {
     @Test
     fun build() = picture("home-build", before = { tab("Build") }) { Screen(morning.with(change = workshop)) }
 
+    @Test
+    fun firstDay() = picture("home-first-day", before = { station("Fence") }) { Screen(morning) }
+
+    @Test
+    fun `everything at home has one line on the first day, and none after it`() {
+        assertEquals(Spot.entries.toSet(), morning.view.hints.keys)
+        assertEquals(emptyMap<Spot, String>(), morning.after(GameAction.Sleep).view.hints)
+    }
+
     private val herdDay = { home: Home -> loud(home).copy(day = 7, danger = 7, noise = 45, boards = mapOf(FenceSide.BACK to 4, FenceSide.RIGHT to 2, FenceSide.FRONT to 3, FenceSide.LEFT to 1), stash = home.stash + ItemStack(ItemTypeId("item.propane_tank"), 1) + ItemStack(ItemTypeId("item.duct_tape"), 1) + ItemStack(ItemTypeId("item.nails"), 1)) }
 
     @Test
@@ -181,6 +190,7 @@ class HomeScreensTest : Drawn() {
                 compose.waitForIdle()
             }
             check { Screen(morning) }
+            for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning) }
             for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning.with(hour = 11, health = 4, energy = 3)) }
             check({ press("Go outside") }) { Screen(morning) }
             for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning.with(hour = 3, health = 4, energy = 3, change = loud)) }

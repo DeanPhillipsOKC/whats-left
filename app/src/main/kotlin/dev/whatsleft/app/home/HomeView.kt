@@ -82,9 +82,21 @@ data class HomeView(
     val isHerdDay: Boolean,
     /** Set in the night it comes, and then nothing else counts. */
     val herd: HerdView?,
+    /** One line about each thing, on the very first day only. */
+    val hints: Map<Spot, String>,
 ) {
     val deeds: List<Deed> get() = herd?.deeds ?: against?.deeds ?: (stations.map { it.offer } + (pack.items + pack.others).mapNotNull { it.offer }).flatMap { it.deeds } + plans.flatMap { it.offer.deeds } + places.map { it.go } + lessons.map { it.learn }
 }
+
+private val HINTS = mapOf(
+    Spot.BED to "Sleep ends the day. The bar at the top says who hears you at night.",
+    Spot.BOOKS to "A book you have finished helps for as long as you live.",
+    Spot.GARDEN to "Vegetables are food you don’t have to go out for.",
+    Spot.STOVE to "A hot meal gives twice as much, but smoke is heard. A grill would be quieter.",
+    Spot.BENCH to "Everything here is built from scrap. Look for it in rooms behind the first.",
+    Spot.FENCE to "Every one of the dead takes a board. The herd brings many.",
+    Spot.GATE to "The road takes light too, there and back. Be home before the light is gone.",
+)
 
 /** The night of the herd: what is at each side of the fence, and what can be done there. */
 data class HerdView(val turnsLeft: Int, val sides: List<HerdSide>, val flee: Deed) {
@@ -172,6 +184,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         herdNews = nights.let { if (it > 0) "Herd in ${count(it, "night")}" else "Herd tonight: ${engine.herdSize(state)}" },
         isHerdDay = nights == 0,
         herd = home.herd?.let(::herd),
+        hints = if (home.day == 1 && home.former.isEmpty()) HINTS else emptyMap(),
     )
 
     private val nights get() = engine.nightsToHerd(state)

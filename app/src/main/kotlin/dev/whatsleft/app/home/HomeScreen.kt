@@ -143,6 +143,8 @@ private fun Ended(summary: RunSummary, onGoOn: () -> Unit, onOpenJournal: () -> 
 private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction.GoOut) -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
     val view = game.view
     var spot by remember { mutableStateOf(Spot.GATE) }
+    // What the last tap was about, until something is done.
+    var asked by remember(game) { mutableStateOf<Spot?>(null) }
     var out by remember { mutableStateOf(false) }
     var pack by remember { mutableStateOf(false) }
     var build by remember { mutableStateOf(false) }
@@ -159,6 +161,11 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
         ready = false
         delay(AFTER_SCREEN / if (page == 0) 3 else 1)
         ready = true
+    }
+
+    fun choose(next: Spot) {
+        spot = next
+        asked = next
     }
 
     fun act(deed: Deed) {
@@ -180,7 +187,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
     Column(Modifier.fillMaxSize().background(Look.night)) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             val top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            HomePicture(view, walker, spot.takeIf { !walker.busy }, Modifier.fillMaxSize(), top, NEWS.grown()) { if (walker.busy) walker.finish() else spot = it }
+            HomePicture(view, walker, spot.takeIf { !walker.busy }, Modifier.fillMaxSize(), top, NEWS.grown()) { if (walker.busy) walker.finish() else choose(it) }
             when (page) {
                 1 -> Lessons(view.lessons, option) { option = it }
                 2 -> Places(view.places, view.herdNews, option) { option = it }
@@ -191,7 +198,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
                 else -> {
                     DayHud(view, touched?.noiseAfter)
                     Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 8.dp).heightIn(max = 78.dp.grown()), contentAlignment = Alignment.BottomCenter) {
-                        if (!walker.busy) Words(game.news.joinToString(" "), size = 17, color = Look.paper, lines = 4, least = 11, align = TextAlign.Center, glow = true)
+                        if (!walker.busy) Words(view.hints[asked] ?: game.news.joinToString(" "), size = 17, color = Look.paper, lines = 4, least = 11, align = TextAlign.Center, glow = true)
                     }
                 }
             }
@@ -208,7 +215,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
                 else -> view.against ?: station.offer
             }
             Head(offer.head, offer.line)
-            if (page == 0 && view.against == null) Stations(view.stations, spot) { if (!walker.busy) spot = it } else Spacer(Modifier.height(if (page == 0) TILE.grown() + 20.dp else 10.dp))
+            if (page == 0 && view.against == null) Stations(view.stations, spot) { if (!walker.busy) choose(it) } else Spacer(Modifier.height(if (page == 0) TILE.grown() + 20.dp else 10.dp))
             val canAct = ready && !walker.busy
             @Composable
             fun button(deed: Deed?, place: Modifier) = if (deed == null) NoButton(place) else BigButton(deed, place, canAct, null, { touched = deed.takeIf { _ -> it } }) { act(deed) }
