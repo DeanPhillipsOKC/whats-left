@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
+import kotlin.random.Random
 
 class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val model = NanoModel()
@@ -72,6 +73,66 @@ class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
     /** One test of the lab again, such as after the connection was lost. Its speed is written down too. */
     fun runOne(name: String) = runProofs(name) { bench -> proofs(bench).filter { it.name == name || it is FirstWords } }
 
+    /** What missed in the first run of the lab gets one more. See ADR 0049. */
+    fun runSecond() = runProofs("The second run") { bench -> proofs(bench).filter { it.name in secondRun || it is FirstWords } }
+
+    /** The scene that is being played, or null. [turn] changes whenever the scene did. */
+    var scene by mutableStateOf<TryAnything?>(null)
+        private set
+    var turn by mutableStateOf(0)
+        private set
+    var thinking by mutableStateOf(false)
+        private set
+    private var how = Break.OFF
+    private var paid: HaikuModel? = null
+
+    /** With [mayBreak], one of the settings of "Break it" is on, and only the end says which. */
+    fun play(ai: Boolean, mayBreak: Boolean = false) {
+        if (running != null || scene != null) return
+        val key = key
+        how = if (mayBreak) Break.entries.random() else Break.OFF
+        add("== Try anything, ${if (!ai) "written" else if (mayBreak) "with AI, break it" else "with AI"} ==")
+        val model = if (ai && key != null && budget.hasRoomFor(TryAnything.MOST_CALLS * Price.most(TryAnything.requestFor("x".repeat(MOST_LETTERS), "")))) {
+            BrokenAi(PaidModel(HaikuModel(key).also { paid = it }, budget), how)
+        } else {
+            null
+        }
+        scene = TryAnything(model, Random.Default, ::add)
+        turn = 0
+    }
+
+    fun choose(choice: WrittenChoice) {
+        scene?.choose(choice)
+        turn++
+    }
+
+    fun type(words: String) {
+        val scene = scene ?: return
+        val clean = words.trim().replace('\n', ' ').take(MOST_LETTERS)
+        if (thinking || clean.isEmpty()) return
+        thinking = true
+        job = viewModelScope.launch {
+            try {
+                scene.type(clean)
+            } finally {
+                thinking = false
+                turn++
+            }
+        }
+    }
+
+    /** What was broken, once the scene is over. */
+    fun wasBroken(): String = how.words
+
+    fun leaveScene() {
+        job?.cancel()
+        scene?.let { add("End: ${it.kitchen.end ?: "left"}, ${it.kitchen.turns} turns, ${how.words}") }
+        add("")
+        scene = null
+        paid?.close()
+        paid = null
+    }
+
     fun haikuCheck() = runProofs("Haiku speed and format") { listOf(HaikuCheck(it)) }
 
     private fun runProofs(name: String, choose: (Bench) -> List<Proof>) {
@@ -118,7 +179,10 @@ class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
         text = report.text
     }
 
-    override fun onCleared() = model.close()
+    override fun onCleared() {
+        paid?.close()
+        model.close()
+    }
 
     private fun run(name: String, test: suspend () -> Unit) {
         if (running != null) return
@@ -171,6 +235,11 @@ class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
     companion object {
         /** Add the next proof here. The speed test of W-13 has its answer, so it only runs from its own button. */
         fun proofs(bench: Bench): List<Proof> = Lab.proofs(bench)
+
+        /** An action is one line. */
+        const val MOST_LETTERS = 140
+
+        private val secondRun = listOf("Behind the door", "Buildings")
 
         /** The tests of the lab with the most calls each sends, for the buttons. */
         val tests: List<Pair<String, Int>> =

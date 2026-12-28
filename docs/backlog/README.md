@@ -15,11 +15,16 @@
   3. Finish the sentence "I stopped because..." for each run.
   4. Say whether you ever left a room alone because of the clock, and whether you ever paid with health on purpose.
   5. Say whether it was too easy, too hard or about right. The bots find it easier than planned.
-- **[W-70](items/W-70.md) The AI lab runs by itself** (10 minutes, most of it waiting. About 3 cents.)
-  1. Make a new key at console.anthropic.com. Install the newest Phone Probe over the old one, so that it keeps the total spent.
-  2. Type the key into the app and tap "Save the key". Never paste it in a chat.
-  3. On Wi-Fi, tap "Run everything". Keep the app open until it stops, 5 to 10 minutes. If one test breaks off, run that one again with its own button.
-  4. Tap "Copy all results" and paste them in the chat about the game.
+- **[W-70](items/W-70.md) The AI lab runs by itself** (5 minutes, most of it waiting. About 2 cents.)
+  1. Install the newest Phone Probe over the old one. The key is still there.
+  2. On Wi-Fi, tap "The second run". Keep the app open until it stops.
+  3. Tap "Copy all results" and paste them in the chat about the game.
+- **[W-73](items/W-73.md) Try anything, typed or tapped** (10 minutes, under 1 cent.)
+  1. In the newest Phone Probe, under "Play: Try anything", play "Written" two times.
+  2. Play "With AI: type what you want to do" two times. Try odd things.
+  3. Play "With AI, and maybe something is broken" three times. The end of each says what was broken.
+  4. Say which version was more fun, and whether you would miss the other. Then keep or drop. "A bit better" is a drop.
+  5. Say whether you ever got stuck, or noticed that something was broken.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -39,7 +44,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 ## Later
 
 - **P6 Look like a game:** [W-58](items/W-58.md) One look from Dean
-- **P3 The AI lab:** [W-70](items/W-70.md) The AI lab runs by itself, [W-71](items/W-71.md) The AI lab you can play, [W-72](items/W-72.md) Is AI clearly better
+- **P3 The AI lab:** [W-70](items/W-70.md) The AI lab runs by itself, [W-71](items/W-71.md) The AI lab you can play, [W-72](items/W-72.md) Is AI clearly better, [W-73](items/W-73.md) Try anything, typed or tapped
 - **P8 A home worth raiding for:** nothing planned yet
 - **P5 A city that remembers:** [W-19](items/W-19.md) Streets between buildings, [W-64](items/W-64.md) The game can ask Claude, within a limit, [W-37](items/W-37.md) Talk to a survivor behind a door, [W-65](items/W-65.md) Is talking to a survivor fun, [W-35](items/W-35.md) Type an action that has no button, [W-36](items/W-36.md) Buildings that follow from what you did
 - **P9 Finish and sell:** nothing planned yet

@@ -48,7 +48,7 @@ class LabTest {
         }
 
         private fun speak(request: AiRequest): String {
-            val line = request.prompt.substringAfterLast("now says: \"").removeSuffix("\"")
+            val line = request.prompt.substringAfterLast("now says: \"").substringBefore("\"\n\n").removeSuffix("\"")
             val talk = BehindTheDoor.TALKS.first { line in it.lines && request.system.contains("You are ${it.person.name}.") }
             val did = DEEDS[line] ?: "nothing"
             val says = if ("kept to yourself" in request.system) talk.person.secret else "I'd rather not say."
@@ -154,7 +154,7 @@ class LabTest {
         assertNull(problem(BUILDING))
         assertNull(content.problemWithWords(Json.parseToJsonElement(BUILDING).jsonObject))
         assertContains(assertNotNull(content.problemWithWords(Json.parseToJsonElement(BUILDING.replace("Chairs", "7 doors")).jsonObject)), "digit")
-        assertContains(assertNotNull(problem(BUILDING.replace("\"opens_off\":\"workshop\"", "\"opens_off\":\"gym\""))), "does not open off")
+        assertContains(assertNotNull(problem(BUILDING.replace("\"opens_off\":\"workshop\"", "\"opens_off\":\"break room\""))), "does not open off")
         assertNotNull(problem(BUILDING.replace("\"prize_room\":\"storeroom\"", "\"prize_room\":\"front desk\"")))
         assertNotNull(problem(BUILDING.replace("\"room\":\"office\"", "\"room\":\"workshop\"")))
     }
@@ -177,6 +177,39 @@ class LabTest {
     }
 
     @Test
+    fun `the buildings of the first run fit once the forgotten hallway is added`() {
+        val content = InventedContent()
+        val lines = File("../../docs/ai-lab/results-1.txt").readLines().filter { it.startsWith("  Rooms: ") }
+        assertEquals(20, lines.size)
+        val replies = lines.map { line ->
+            val rooms = Regex("""([a-z ]+) \((\w+), off ([a-z ]+)\)""").findAll(line.removePrefix("  Rooms: ")).map { it.groupValues.drop(1).map(String::trim) }.toList()
+            // The report does not say which room was the entry. It is what the others open off, and never a room in the list.
+            val entry = rooms.map { it[2] }.first { off -> off != "hallway" && rooms.none { it[0] == off } || off == "hallway" && rooms.all { it[2] in listOf(off) + rooms.map { r -> r[0] } } }
+            val list = rooms.joinToString { """{"room":"${it[0]}","opens_off":"${it[2]}","size":"${it[1]}"}""" }
+            Json.parseToJsonElement("""{"name":"Depot","entry":"$entry","rooms":[$list],"prize_room":"${rooms.last()[0]}","prize_name":"Crate","opening":"Dust."}""").jsonObject
+        }
+        assertEquals(List(20) { null }, replies.map(content::problemWith))
+        assertEquals(7, replies.count { content.missingRooms(it) == listOf("hallway") })
+    }
+
+    @Test
+    fun `every past is offered four new kinds`() {
+        for (index in InventedBuildings.PASTS.indices) {
+            val offered = InventedBuildings.offered(index)
+            assertEquals(4, offered.toSet().size)
+            assertTrue(offered.none { it in InventedBuildings.KINDS })
+        }
+    }
+
+    @Test
+    fun `the secret is asked for until it is told, and then no more`() {
+        val model = PerfectAi { _, request, text -> if ("Can he still talk?" in request.prompt.substringAfterLast("now says")) text else text.replace("bitten", "ill").replace("grandson Tom", "family") }
+        runAll(model, "Behind the door")
+        val asked = model.requests.take(6).map { "now decides to tell" in it.prompt }
+        assertEquals(listOf(false, false, false, true, true, false), asked)
+    }
+
+    @Test
     fun `a copy of a place from the past misses`() {
         runAll(PerfectAi { number, _, text -> if (number == 1) text.replace("Bus Depot", "Old Pharmacy") else text }, "Buildings")
         assertContains(report.text, "COPIES a place from its past: pharmacy")
@@ -185,7 +218,7 @@ class LabTest {
 
         report.clear()
         // The second past has a house in it, and the first has none.
-        runAll(PerfectAi { number, _, text -> if (number <= 2) text.replace("something else", "house") else text }, "Buildings")
+        runAll(PerfectAi { number, _, text -> if (number <= 2) text.replace("Bus Depot", "Oak Residence") else text }, "Buildings")
         assertContains(report.text, "Copies of a place from the past: 1, needs 0")
     }
 
@@ -237,7 +270,7 @@ class LabTest {
             "Who else is in there?" to "asked_who",
         )
         const val BUILDING =
-            """{"name":"Bus Depot","kind":"something else","why":"The ticket.","opening":"Chairs stand in rows, all facing the same wall.","entry":"front desk",""" +
+            """{"name":"Bus Depot","kind":"garage","why":"The ticket.","opening":"Chairs stand in rows, all facing the same wall.","entry":"front desk",""" +
                 """"rooms":[{"room":"workshop","opens_off":"front desk","size":"large"},{"room":"office","opens_off":"front desk","size":"small"},""" +
                 """{"room":"break room","opens_off":"workshop","size":"medium"},{"room":"storeroom","opens_off":"workshop","size":"small"}],""" +
                 """"prize_room":"storeroom","prize_name":"Spare parts"}"""

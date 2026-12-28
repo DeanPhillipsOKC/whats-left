@@ -38,6 +38,9 @@ class Budget(private val file: File) {
         return true
     }
 
+    /** Whether [most] still fits. Asked before a talk or a scene begins, so that nobody is cut off in the middle. */
+    fun hasRoomFor(most: NanoDollars): Boolean = spent + most <= LIMIT
+
     /** Replaces what was reserved with what it really cost. */
     fun settle(reserved: NanoDollars, cost: NanoDollars) = save(spent - reserved + cost)
 

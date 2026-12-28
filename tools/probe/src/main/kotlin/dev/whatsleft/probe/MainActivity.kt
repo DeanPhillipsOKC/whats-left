@@ -21,11 +21,14 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -81,12 +84,23 @@ private fun ProbeScreen(probe: ProbeViewModel, copy: (String) -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        probe.scene?.let {
+            ScenePlay(probe, it)
+            return@Column
+        }
         Words("Spent: ${probe.spent} of ${dollars(Budget.LIMIT)}")
         if (running == null) {
             KeyField(probe)
             if (probe.hasKey) {
                 val calls = ProbeViewModel.tests.sumOf { it.second }
+                Choice("The second run: talks and buildings, 80 calls, about 2 cents, 4 minutes") { probe.runSecond() }
                 Choice("Run everything, $calls calls, a few cents, 5 to 10 minutes") { probe.runEverything() }
+            }
+            Words("Play: Try anything")
+            Choice("Written") { probe.play(ai = false) }
+            if (probe.hasKey) {
+                Choice("With AI: type what you want to do") { probe.play(ai = true) }
+                Choice("With AI, and maybe something is broken") { probe.play(ai = true, mayBreak = true) }
             }
             if (probe.text.isNotEmpty()) {
                 Choice("Copy all results") { copy(probe.text) }
@@ -112,6 +126,39 @@ private fun ProbeScreen(probe: ProbeViewModel, copy: (String) -> Unit) {
             Choice("Copy results so far") { copy(probe.text) }
         }
         Words(probe.text.ifEmpty { "No results yet." }, small = true)
+    }
+}
+
+@Composable
+private fun ScenePlay(probe: ProbeViewModel, scene: TryAnything) {
+    val typed = remember(scene) { TextFieldState() }
+    // Read here, so that the whole scene is drawn again after each turn.
+    key(probe.turn, probe.thinking) {
+        Words(scene.story.joinToString("\n\n"))
+        val kitchen = scene.kitchen
+        if (kitchen.end != null) {
+            Words("Over, after ${kitchen.turns} turns. In this one, ${probe.wasBroken()}.")
+        } else {
+            Words("${kitchen.situation()} Health ${kitchen.health} of ${Kitchen.MOST_HEALTH}.")
+            if (scene.written) {
+                for (choice in kitchen.choices()) Choice(choice.label) { probe.choose(choice) }
+            } else {
+                Words("What do you do?")
+                BasicTextField(
+                    state = typed,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).border(1.dp, colorResource(R.color.ink)).padding(12.dp)
+                        .semantics { contentDescription = "What do you do?" },
+                    textStyle = TextStyle(color = colorResource(R.color.ink), fontSize = 16.sp),
+                )
+                Choice(if (probe.thinking) "..." else "Do it") {
+                    if (!probe.thinking) {
+                        probe.type(typed.text.toString())
+                        typed.clearText()
+                    }
+                }
+            }
+        }
+        Choice("Leave") { probe.leaveScene() }
     }
 }
 

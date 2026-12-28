@@ -21,3 +21,12 @@ Status: Accepted. Replaces the checks by hand of 0029 for typed actions, the voi
 - `:tools:probe` may use `:core:content`, `:core:model` and `:core:worldgen`. Nothing depends on the probe.
 
 **Consequences.** A run is 200 calls and about 3 cents. Made-up facts still need a reader, so the results hold every talk, and everything each person knows.
+
+## The second run, 2026-12-28
+Typed actions and speed passed. The talks and the buildings missed, and get the one retry of the plan. The pass marks, talks, pasts and facts stay the same.
+
+- **Talks.** Answers are shorter, the prompt says that every extra detail is a mistake, and shows three examples about somebody who is in none of the talks. Once the secret is given, the request asks for it until it is told. The report now says what counts as made up.
+- **Buildings, rooms.** If rooms open off one that is not in the list, code adds it next to the entry, and the report says so. What is meant is clear, and code draws the plan anyway.
+- **Buildings, kinds.** Code offers four kinds that the game does not have, and the model takes the one that fits best. Left to itself it chose clinics. This also makes copies less likely, so a pass says less about the model alone, and more about the two together. That is how the game would use it.
+
+**Try anything (W-73).** The model names the kind of action, how hard and how loud it is, and writes one sentence for each outcome. Code decides everything else. The way out has odds of its own. A typed action that is not possible costs no turn. "Break it" is part of this scene too, because "Behind the door" may be dropped.

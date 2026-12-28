@@ -33,7 +33,7 @@ class InventedBuildings(private val lab: Lab) : Proof {
         return lab.runTest({ summary(done) }) {
             val game = withContext(Dispatchers.Default) { InventedContent() }
             PASTS.forEachIndexed { index, past ->
-                val answer = lab.ask(name, game.request(past))
+                val answer = lab.ask(name, game.request(past, offered(index)))
                 val fields = answer.fields
                 val outcome = if (fields == null) {
                     Outcome(answer.wrong, null, null)
@@ -49,6 +49,8 @@ class InventedBuildings(private val lab: Lab) : Proof {
                     lab.bench.log("  Past: ${past.words}")
                     lab.bench.log("  Why: ${fields.word("why")}")
                     lab.bench.log("  ${fields.word("opening")}${outcome.wordsProblem?.let { " (the game would not show this: $it)" }.orEmpty()}")
+                    game.missingRooms(fields).ifEmpty { null }?.let { lab.bench.log("  Code added a room it forgot to list: ${it.joinToString()}") }
+                    lab.bench.log("  Kind: ${fields.word("kind")}, from ${offered(index).joinToString()}")
                     lab.bench.log("  Rooms: ${fields.rooms().joinToString { "${it.word("room")} (${it.word("size")}, off ${it.word("opens_off")})" }}")
                 }
             }
@@ -84,14 +86,24 @@ class InventedBuildings(private val lab: Lab) : Proof {
         /** The kinds of buildings that ship, each with the words that give one away in a name. */
         val KINDS = mapOf(
             "house" to listOf("residence", "cottage"),
-            "pharmacy" to listOf("pharmacy", "drugstore", "drug store"),
+            "pharmacy" to listOf("pharmacy", "drugstore", "drug store", "dispensary"),
             "hardware store" to listOf("hardware"),
             "diner" to listOf("diner"),
-            "clinic" to listOf("clinic"),
+            "clinic" to listOf("clinic", "medical", "health"),
             "school" to listOf("school"),
             "police station" to listOf("police", "sheriff"),
-            "church" to listOf("church", "chapel"),
+            "church" to listOf("church", "chapel", "parish"),
         )
+
+        /** What the model can choose from. None of these is a kind of building that ships. */
+        val NEW_KINDS = listOf(
+            "library", "motel", "bank", "bakery", "fire station", "theater", "garage", "town hall", "laundry", "radio station",
+            "bar", "post office", "supermarket", "funeral home", "train station", "farm", "museum", "bowling alley", "factory", "nursing home",
+        )
+        private const val OFFERED = 4
+
+        /** Left to itself, the model chose a clinic for 11 of 20 pasts. So code offers a few kinds, and the model takes the one that fits best. */
+        fun offered(past: Int): List<String> = List(OFFERED) { NEW_KINDS[(past + it * NEW_KINDS.size / OFFERED) % NEW_KINDS.size] }
 
         val PASTS = listOf(
             Past("Searched a pharmacy that was already emptied, with its back door taped shut from the inside. Left with one bandage.", "pharmacy"),
@@ -135,8 +147,8 @@ class InventedContent {
     private val entries = rooms.filter { room -> room.finds.min >= 1 && room.loot.all { shipped.items.getValue(it.item).worksOnItsOwn } }
 
     private val shape = Fields(
+        "kind" to OneOf(InventedBuildings.NEW_KINDS),
         "name" to Text("The name of the building, at most four words"),
-        "kind" to OneOf(InventedBuildings.KINDS.keys.toList() + "something else"),
         "why" to Text("One sentence: how it follows from what happened"),
         "opening" to Text("One or two short sentences, at most 20 words: what the survivor sees on coming in"),
         "entry" to OneOf(entries.map { it.name.lowercase() }),
@@ -148,19 +160,46 @@ class InventedContent {
         "prize_name" to Text("What is worth going in for, at most three words, such as Relief crate"),
     )
 
-    fun request(past: InventedBuildings.Past) = AiRequest(RULES, "What happened so far:\n${past.words}", shape, maxOutputTokens = 900)
+    fun request(past: InventedBuildings.Past, kinds: List<String>) = AiRequest(
+        RULES,
+        "What happened so far:\n${past.words}\n\nThe kind is one of these: ${kinds.joinToString()}.\n" +
+            "The survivor has already been in a ${past.seen.joinToString(" and a ")}, so it is not one, and it is not part of one.",
+        shape,
+        maxOutputTokens = 900,
+    )
 
     private val RULES: String
         get() = "You invent one building for a zombie survival game, set in one ordinary town. It follows from what happened to the survivor so " +
             "far, and it is somewhere they have not been yet: never the same kind of place as one they were in.\n" +
-            "- kind: what it is. Take something else when no other word on the list fits.\n" +
+            "- kind: the one of the kinds you are given that follows best from what happened.\n" +
+            "- name: what people in town called it. Not after a street, a road or a saint.\n" +
             "- entry: the room behind the front door.\n" +
             "- rooms: 3 to 7 other rooms, each kind at most once, and never the entry again. The building must make sense: pick rooms such a place has.\n" +
             "- opens_off: the room you come from. It is the entry or another room in your list, so that every room can be reached from the entry. " +
+            "If rooms open off a hallway, the hallway is in the list too, with the room it opens off itself. " +
             "At most three rooms open off the same one.\n" +
             "- prize_room: one of your rooms, not the entry, as deep inside as you can.\n" +
             "- opening: what was left behind, never explained. No digits. Say nothing about the dead, sounds, smells, doors, windows or anything " +
-            "that can be taken, because the game decides those. Name no room."
+            "that can be taken, because the game decides those. Name no room. Use none of these words: ${unwanted.joinToString()}."
+
+    private val unwanted = shipped.stories.neverSay + shipped.items.values.map { it.name.substringAfterLast(' ').lowercase() }.distinct()
+
+    /**
+     * Rooms that others open off, but that are not in the list. In the first run this was the only reason a building was turned
+     * away, always for a hallway. What is meant is clear, so code puts them next to the entry.
+     */
+    fun missingRooms(reply: JsonObject): List<String> {
+        val listed = reply.rooms().map { it.word("room") } + reply.word("entry")
+        return reply.rooms().map { it.word("opens_off") }.distinct() - listed.toSet()
+    }
+
+    private fun allRooms(reply: JsonObject): List<JsonObject> = reply.rooms() + missingRooms(reply).map { room ->
+        buildJsonObject {
+            put("room", room)
+            put("opens_off", reply.word("entry"))
+            put("size", Size.MEDIUM.id)
+        }
+    }
 
     /** What the game would do with a reply that fits the format. Null when the generator accepts it. */
     fun problemWith(reply: JsonObject): String? {
@@ -208,7 +247,7 @@ class InventedContent {
 
     private fun buildingFrom(reply: JsonObject) = buildJsonObject {
         val entry = idOf.getValue(reply.word("entry"))
-        val others = reply.rooms()
+        val others = allRooms(reply)
         val count = others.size + 1
         put("id", ID)
         put("name", reply.word("name"))
