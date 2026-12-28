@@ -2,16 +2,19 @@
 
 The only plan. One phase is current at a time, and it closes only when Dean answers its exit question. Its items are planned in detail when it starts, not before. If everything left in it waits for Dean, work goes on in the phase marked "Work ahead", with items that do not depend on his answer.
 
-**The game, in Dean's words (2026-12-28):** "Keep one home alive. Raid by day, hold the door at night, build it up."
+**The game, in Dean's words (2026-12-28):** "Keep one home alive. Raid by day, hold the door at night, build it up." Later that day he made home safe, except when the herd comes.
 
-From P7 on there are four steps. Each has one question that only playing can answer. They come from [the survival plan](../survival/PLAN.md), which also says why.
+From P7 on there are five steps: features first, balance once, and only then the finish. Each has one question that only playing can answer. They come from [the survival plan](../survival/PLAN.md), which also says why.
 
 | Step | Phase | What is new |
 | --- | --- | --- |
 | 1 | P7 Turns cost something | Energy, food, two moves |
-| 2 | P8 A home worth raiding for | Days, a stash, a bed, a door to hold at night, a home that outlives you |
-| 3 | P5 A city that remembers | A map, streets, places that stay empty, where you died |
-| 4 | P9 Finish and sell | An ending, levels of difficulty, painted art |
+| 2 | P8 A safe place to come home to | Days, a home with things to do in it, noise at home, the herd, a home that outlives you |
+| 3 | P5 Outside | A map of the streets, two ways to every place, places that stay empty, where you died |
+| 4 | P10 One round of balance | Numbers only, for everything at once |
+| 5 | P9 Finish and sell | Levels of difficulty, painted art |
+
+**Until P10 nothing is balanced.** Four rules keep that safe: every new number is easy on purpose, no feature adds a new meter, every number is in the content JSON, and each feature works alone. What Dean says about balance is written down for P10.
 
 **Not doing:** real time, thirst as a second need, food that spoils, weather and morale as bars, wounds that each need their own treatment. The dead never come back as enemies.
 
@@ -45,9 +48,10 @@ From P7 on there are four steps. Each has one question that only playing can ans
 
 ## P7 Turns cost something
 
-- **Status:** Current
+- **Status:** Done
 - **Goal:** Staying has a price, so that every search, wait and fight is a choice. The plan is "Step 1" in `docs/survival/PLAN.md`.
 - **Exit question:** Did you feel the price of staying?
+- **Answer:** No, 2026-12-28. "I wasn't aware of the clock so no" (W-69). It was too hard, and he suspects that features are missing. P8 answers it, and nothing is repaired on its own.
 
 ## P3 The AI lab
 
@@ -57,21 +61,27 @@ From P7 on there are four steps. Each has one question that only playing can ans
 - **Exit question:** Is AI clearly better than the written version, scene by scene?
 - **If it is a "drop" for all three scenes:** W-64, W-35, W-36, W-37 and W-65 are dropped, and the AI rules leave `CLAUDE.md` and the architecture.
 
-## P8 A home worth raiding for
+## P8 A safe place to come home to
+
+- **Status:** Current
+- **Goal:** The first complete version: wake up, choose a place, raid it, get home, do things there, sleep safely, and get ready for the herd. A stranger takes over when somebody dies. The plan is "Step 2" in `docs/survival/PLAN.md`.
+- **Exit question:** Did you pick a place because home needed something?
+
+## P5 Outside
 
 - **Status:** Later
-- **Goal:** Home gives a reason to raid, and it outlives whoever lives there. The outline is "Step 2" in `docs/survival/PLAN.md`. A save of its own that survives updates comes first.
-- **Exit question:** Did you pick a building because home needed something?
-
-## P5 A city that remembers
-
-- **Status:** Later
-- **Goal:** A map and streets, places that stay empty, and the spot where you died.
-- **Exit question:** Did something from days ago change what you did today?
+- **Goal:** A map of the streets around home, two ways to every place, places that stay empty, and the spot where you died. The sketch is "Step 3" in `docs/survival/PLAN.md`.
+- **Exit question:** Did you choose a way, and not only a place?
 - **AI:** whatever the lab keeps goes in here, after P8.
+
+## P10 One round of balance
+
+- **Status:** Later
+- **Goal:** Numbers only, for everything at once.
+- **Exit question:** Did you lose, and know why?
 
 ## P9 Finish and sell
 
 - **Status:** Later
-- **Goal:** An ending, levels of difficulty and painted art. Levels come last, because earlier every new rule would have to be tuned for each of them.
+- **Goal:** Levels of difficulty and painted art. Levels come last, because earlier every new rule would have to be tuned for each of them.
 - **Exit question:** Would a stranger pay for this?

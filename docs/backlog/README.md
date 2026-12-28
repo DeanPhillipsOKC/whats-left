@@ -9,12 +9,6 @@
   2. Play two buildings. Search a room slowly at least once, get into one fight, and open the pack.
   3. Say whether anything is hard to read, hard to reach or slow.
   4. Watch the walking and the light while a room is searched. Is it smooth? Nobody could measure that without the phone.
-- **[W-69](items/W-69.md) Did you feel the price of staying** (20 minutes.)
-  1. Install the newest build over the old app. A run that was going on starts over, and the journal stays.
-  2. Play two runs, each until you die or stop. Try the small switch on Strike and the one on Shove at least once.
-  3. Finish the sentence "I stopped because..." for each run.
-  4. Say whether you ever left a room alone because of the clock, and whether you ever paid with health on purpose.
-  5. Say whether it was too easy, too hard or about right. The bots find it easier than planned.
 - **[W-70](items/W-70.md) The AI lab runs by itself** (5 minutes, most of it waiting. About 2 cents.)
   1. Install the newest Phone Probe over the old one. The key is still there.
   2. On Wi-Fi, tap "The second run". Keep the app open until it stops.
@@ -28,27 +22,32 @@
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
-## Now: P7 Turns cost something
+## Now: P8 A safe place to come home to
 
-**Goal:** Staying has a price, so that every search, wait and fight is a choice. The plan is "Step 1" in `docs/survival/PLAN.md`.
+**Goal:** The first complete version: wake up, choose a place, raid it, get home, do things there, sleep safely, and get ready for the herd. A stranger takes over when somebody dies. The plan is "Step 2" in `docs/survival/PLAN.md`.
 
-**Exit question:** Did you feel the price of staying?
+**Exit question:** Did you pick a place because home needed something?
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-66](items/W-66.md) Energy, food and the clock | build | Done | 4 | 5 |
-| 2 | [W-67](items/W-67.md) Sure strike and shoving through a door | build | Done | 3 | 5 |
-| 3 | [W-68](items/W-68.md) Bots and tuning for energy | build | Done | 2 | 4 |
-| 4 | [W-69](items/W-69.md) Did you feel the price of staying | playtest | Needs Dean | 1 | 5 |
+| 1 | [W-74](items/W-74.md) One clock | build | Todo | 3 | 5 |
+| 2 | [W-75](items/W-75.md) A save that lasts | build | Todo, waits for W-74 | 3 | 5 |
+| 3 | [W-76](items/W-76.md) Home and the day | build | Todo, waits for W-75 | 5 | 5 |
+| 4 | [W-77](items/W-77.md) Quiet and loud | build | Todo, waits for W-76 | 4 | 5 |
+| 5 | [W-78](items/W-78.md) Scrap and building | build | Todo, waits for W-77 | 4 | 5 |
+| 6 | [W-79](items/W-79.md) The herd | build | Todo, waits for W-78 | 5 | 5 |
+| 7 | [W-80](items/W-80.md) The next stranger | build | Todo, waits for W-79 | 3 | 5 |
+| 8 | [W-81](items/W-81.md) Bots that live through days | build | Todo, waits for W-80 | 2 | 4 |
+| 9 | [W-82](items/W-82.md) Seven days | playtest | Todo, waits for W-81 | 1 | 5 |
 
 ## Later
 
 - **P6 Look like a game:** [W-58](items/W-58.md) One look from Dean
 - **P3 The AI lab:** [W-70](items/W-70.md) The AI lab runs by itself, [W-71](items/W-71.md) The AI lab you can play, [W-72](items/W-72.md) Is AI clearly better, [W-73](items/W-73.md) Try anything, typed or tapped
-- **P8 A home worth raiding for:** nothing planned yet
-- **P5 A city that remembers:** [W-19](items/W-19.md) Streets between buildings, [W-64](items/W-64.md) The game can ask Claude, within a limit, [W-37](items/W-37.md) Talk to a survivor behind a door, [W-65](items/W-65.md) Is talking to a survivor fun, [W-35](items/W-35.md) Type an action that has no button, [W-36](items/W-36.md) Buildings that follow from what you did
+- **P5 Outside:** [W-19](items/W-19.md) Streets between buildings, [W-64](items/W-64.md) The game can ask Claude, within a limit, [W-37](items/W-37.md) Talk to a survivor behind a door, [W-65](items/W-65.md) Is talking to a survivor fun, [W-35](items/W-35.md) Type an action that has no button, [W-36](items/W-36.md) Buildings that follow from what you did
+- **P10 One round of balance:** nothing planned yet
 - **P9 Finish and sell:** nothing planned yet
 
 ## Finished
 
-60 done, 1 dropped.
+61 done, 1 dropped.
