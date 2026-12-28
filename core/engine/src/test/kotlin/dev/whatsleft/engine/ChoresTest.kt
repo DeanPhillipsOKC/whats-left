@@ -157,4 +157,98 @@ class ChoresTest : RaidTest() {
         assertEquals(listOf(beans), out.state.survivor.pack.map { it.item })
         assertEquals(listOf(grill), out.all<GameEvent.ThingAdded>().map { it.item })
     }
+
+    private val scrap = house.scrap.item
+    private val bench = house.bench.item
+
+    private fun shed(scraps: Int, things: List<ItemTypeId> = emptyList(), boards: Int = 3, pack: List<ItemStack> = emptyList(), read: Map<BookId, Int> = emptyMap(), hour: Int = 0): GameState =
+        yard(things = things, boards = boards, hour = hour).let {
+            it.copy(home = it.home.copy(stash = it.home.stash + if (scraps == 0) emptyList() else listOf(ItemStack(scrap, scraps))), survivor = it.survivor.copy(pack = pack, read = read))
+        }
+
+    private fun GameState.scraps() = (home.stash + survivor.pack).filter { it.item == scrap }.sumOf { it.count }
+
+    @Test
+    fun `everything that is built takes its hours and its scrap, and only the fast way is heard`() {
+        val knife = ItemTypeId("item.kitchen_knife")
+        val armor = ItemTypeId("item.board_armor")
+        for (way in Way.entries) for (action in listOf(GameAction.BuildBench(way), GameAction.Improve(knife, way), GameAction.Make(armor, way), GameAction.Fortify(way))) {
+            val home = shed(5, things = if (action is GameAction.BuildBench) emptyList() else listOf(bench), pack = listOf(ItemStack(knife, 1)))
+            assertTrue(action in legal(home), "$action")
+            val after = home.after(action).state
+            assertEquals(5 - engine.scrap(home, action), after.scraps(), "$action")
+            assertEquals(engine.hours(home, action) to engine.cost(home, action).noise, after.home.hour to after.home.noise, "$action")
+            assertTrue(engine.scrap(home, action) > 0 && engine.hours(home, action) > 0)
+            assertEquals(way == Way.QUIET, engine.cost(home, action).noise == 0, "$action")
+            // One less than it takes, and it can't be done.
+            val poor = shed(engine.scrap(home, action) - 1, things = home.home.things, pack = listOf(ItemStack(knife, 1)))
+            assertTrue(action !in legal(poor), "$action")
+        }
+    }
+
+    @Test
+    fun `scrap is taken from the pack and the stash alike`() {
+        val home = shed(1, pack = listOf(ItemStack(scrap, 2)))
+        val after = home.after(GameAction.BuildBench(Way.QUIET)).state
+        assertEquals(listOf(bench) to 0, after.home.things to after.scraps())
+        assertTrue(legal(after).none { it is GameAction.BuildBench })
+    }
+
+    @Test
+    fun `a weapon gets better twice, wherever it was worked on`() {
+        val knife = ItemTypeId("item.kitchen_knife")
+        val file = GameAction.Improve(knife, Way.LOUD)
+        val home = shed(5, things = listOf(bench), pack = listOf(ItemStack(knife, 1)))
+        val first = home.after(file).state
+        val second = first.after(file).state
+        assertEquals(listOf(0, 1, 2), listOf(home, first, second).map { engine.attackWith(it, knife).damage.min - engine.attackWith(home, knife).damage.min })
+        assertTrue(file !in legal(second))
+        assertTrue(legal(second).none { it is GameAction.Improve })
+    }
+
+    @Test
+    fun `one piece of work strengthens every side, the book counts double, and nothing gets past the most`() {
+        fun after(boards: Int, read: Map<BookId, Int> = emptyMap()) = shed(1, boards = boards, read = read).after(GameAction.Fortify(Way.QUIET)).state.home.boards.values.toSet()
+        val carpentry = house.books.first { it.boards > 0 }.let { mapOf(it.id to it.sittings) }
+        assertEquals(setOf(4), after(3))
+        assertEquals(setOf(5), after(3, carpentry))
+        assertEquals(setOf(house.fence.most), after(house.fence.most - 1, carpentry))
+        assertTrue(legal(shed(1, boards = house.fence.most)).none { it is GameAction.Fortify })
+    }
+
+    @Test
+    fun `the hand drill makes the quiet way as quick as the hammer`() {
+        val quiet = GameAction.Fortify(Way.QUIET)
+        val drilled = shed(1, things = listOf(house.fence.drill.item))
+        assertEquals(listOf(3, 1), listOf(shed(1), drilled).map { engine.hours(it, quiet) })
+        assertEquals(0, engine.cost(drilled, quiet).noise)
+    }
+
+    @Test
+    fun `boards and nails break up into scrap, and a weapon doesn't`() {
+        val boards = ItemTypeId("item.boards")
+        val home = shed(0, pack = listOf(ItemStack(boards, 1), ItemStack(ItemTypeId("item.kitchen_knife"), 1)))
+        assertEquals(listOf(GameAction.BreakUp(boards)), legal(home).filterIsInstance<GameAction.BreakUp>())
+        val after = home.after(GameAction.BreakUp(boards)).state
+        assertEquals(2 to 0, after.scraps() to after.home.hour)
+        assertTrue(after.survivor.pack.none { it.item == boards })
+    }
+
+    @Test
+    fun `five pieces of scrap share a slot, and a full slot starts the next`() {
+        for (count in 1..12) assertEquals((count + 4) / 5, engine.slotsUsed(ItemStack(scrap, count)))
+        val full = List(11) { ItemStack(ItemTypeId("item.${listOf("bandage", "jerky", "nails", "rope", "duct_tape")[it % 5]}"), 1) }.groupBy { it.item }.map { (item, all) -> ItemStack(item, all.size) }
+        val home = shed(3, pack = full + ItemStack(scrap, 4))
+        assertEquals(12, engine.slotsUsed(home))
+        val one = home.after(GameAction.TakeAlong(scrap)).state
+        assertEquals(12, engine.slotsUsed(one))
+        assertTrue(GameAction.TakeAlong(scrap) !in legal(one))
+    }
+
+    @Test
+    fun `scrap that was carried home goes to the stash`() {
+        val out = start(pack = listOf(ItemStack(scrap, 4), ItemStack(beans, 1))).after(GameAction.Leave(frontDoor)).state
+        assertEquals(listOf(beans), out.survivor.pack.map { it.item })
+        assertEquals(4, out.home.stash.first { it.item == scrap }.count)
+    }
 }

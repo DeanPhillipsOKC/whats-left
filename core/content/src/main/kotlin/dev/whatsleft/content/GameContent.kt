@@ -157,6 +157,10 @@ data class ItemType(
     val armor: Armor? = null,
     /** What it does just by being in the pack. */
     val help: ItemHelp? = null,
+    /** How many of these take the place of one. */
+    val perSlot: Int = 1,
+    /** How much scrap there is in it. */
+    val scrap: Int? = null,
     /** The noise of cooking on it, once it is at home. */
     val cooks: Int? = null,
 ) {

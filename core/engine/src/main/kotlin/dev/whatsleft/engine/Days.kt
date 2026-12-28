@@ -22,7 +22,7 @@ internal fun outActions(state: GameState, content: GameContent): List<GameAction
 internal fun Draft.goOut(action: GameAction.GoOut, content: GameContent) {
     val place = state.home.places.first { it.building.id == action.to }
     // One that was left behind is no longer the one that turns up later.
-    changeSurvivor { it.copy(honed = it.honed.filter { weapon -> it.pack.any { stack -> stack.item == weapon } || state.home.stash.any { stack -> stack.item == weapon } }.toSet()) }
+    changeSurvivor { it.copy(honed = it.honed.filterKeys { weapon -> it.pack.any { stack -> stack.item == weapon } || state.home.stash.any { stack -> stack.item == weapon } }) }
     changeRaid { place.copy(startedAt = state.turn) }
     changeHome { it.copy(places = it.places - place, searched = it.searched + (action.to to it.day)) }
     passHours(content.rules.day.road)

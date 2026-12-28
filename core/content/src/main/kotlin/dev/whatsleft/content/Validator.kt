@@ -1,5 +1,6 @@
 package dev.whatsleft.content
 
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.Stats
 
@@ -99,6 +100,8 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
             }
             if (!isClothing) problem("armor", "is only for clothing")
         }
+        range("perSlot", item.perSlot, 1..100)
+        if (item.scrap != null) range("scrap", item.scrap, 1..20)
         if (item.cooks != null) {
             range("cooks", item.cooks, 0..100)
             if (ItemTag.HOME !in item.tags) problem("cooks", "is only for something at home")
@@ -544,6 +547,35 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?): List<ContentPr
         fun job(job: Job) = at("job") {
             range("hours", job.hours, 1..rules.day.light)
             range("noise", job.noise, 0..rules.home.noise.max)
+            range("scrap", job.scrap, 0..20)
+        }
+        fun ways(field: String, ways: Ways) = at(field) {
+            for ((way, job) in listOf("quiet" to ways.quiet, "loud" to ways.loud)) at(way) {
+                range("hours", job.hours, 1..rules.day.light)
+                range("noise", job.noise, 0..rules.home.noise.max)
+                range("scrap", job.scrap, 0..20)
+                if (way == "quiet" && job.noise > 0) problem("noise", "the quiet way makes a sound")
+            }
+        }
+        fun homeThing(field: String, id: ItemTypeId) {
+            if (items != null && items.none { it.id == id && ItemTag.HOME in it.tags }) problem(field, "nothing for the home has the id \"${id.value}\"")
+        }
+        at("scrap") {
+            if (items != null && items.none { it.id == rules.home.scrap.item }) problem("item", "no item has the id \"${rules.home.scrap.item.value}\"")
+            range("percent", rules.home.scrap.percent, 0..100)
+        }
+        at("bench") {
+            val bench = rules.home.bench
+            homeThing("item", bench.item)
+            ways("build", bench.build)
+            ways("improve", bench.improve)
+            range("mostTimes", bench.mostTimes, 1..10)
+            at("makes") {
+                each(bench.makes) { made ->
+                    if (items != null && items.none { it.id == made.item }) problem("item", "no item has the id \"${made.item.value}\"")
+                    ways("work", made.work)
+                }
+            }
         }
         at("nap") {
             range("health", rules.home.nap.health, 1..100)
@@ -582,6 +614,12 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?): List<ContentPr
         at("fence") {
             range("most", rules.home.fence.most, 1..20)
             range("boards", rules.home.fence.boards, 0..rules.home.fence.most)
+            range("adds", rules.home.fence.adds, 1..20)
+            ways("work", rules.home.fence.work)
+            at("drill") {
+                homeThing("item", rules.home.fence.drill.item)
+                job(rules.home.fence.drill.job)
+            }
         }
         at("noise") {
             val noise = rules.home.noise
@@ -609,7 +647,7 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?): List<ContentPr
         }
         at("finds") {
             each(rules.home.finds) { find ->
-                if (items != null && items.none { it.id == find.item && ItemTag.HOME in it.tags }) problem("item", "nothing for the home has the id \"${find.item.value}\"")
+                homeThing("item", find.item)
                 range("percent", find.percent, 1..100)
             }
         }

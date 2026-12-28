@@ -75,8 +75,8 @@ data class Survivor(
     val worn: Set<ItemTypeId>,
     /** What was learned on this run, in order. The same one can be in here more than once. */
     val skills: List<SkillId> = emptyList(),
-    /** Weapons that were worked on at a bench. They hit harder for as long as they are in the pack. */
-    val honed: Set<ItemTypeId> = emptySet(),
+    /** How many times each weapon was worked on at a bench. Every time makes it hit harder, for as long as it isn't left behind. */
+    val honed: Map<ItemTypeId, Int> = emptyMap(),
     /** How many prizes they got out with. Each teaches something. */
     val prizes: Int = 0,
     /** How many times they sat down with each book. */

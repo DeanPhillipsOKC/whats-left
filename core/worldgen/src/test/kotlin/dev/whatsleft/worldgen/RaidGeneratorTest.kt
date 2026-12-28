@@ -126,6 +126,20 @@ class RaidGeneratorTest {
         assertEquals(finds.map { it.item to it.risky }.toSet(), offered)
     }
 
+    /** Done when, W-78. */
+    @Test
+    fun `there is scrap in most rooms of every kind, and never in the first`() {
+        val rules = content.rules.home.scrap
+        val rooms = starts.flatMap { (state, name) ->
+            assertTrue(state.raid.building.rooms.first { it.id == state.raid.room }.loot.none { it.item == rules.item }, name)
+            state.raid.building.rooms.filter { it.id != state.raid.room }
+        }
+        for ((type, all) in rooms.groupBy { it.type }) {
+            val percent = all.count { room -> room.loot.any { it.item == rules.item } } * 100.0 / all.size
+            assertTrue(percent in rules.percent - 3.0..rules.percent + 3.0, "$type: $percent")
+        }
+    }
+
     @Test
     fun `each morning there are three places of different types, one of them risky, and none that was searched lately`() {
         val rules = content.rules

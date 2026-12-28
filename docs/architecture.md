@@ -111,7 +111,9 @@ Until there is a city, there is one home with raids around it ([ADR 0051](adr/00
 - **At home:** the stash holds any number of items. Eating takes from it first. Sleep gives 5 health, costs 2 energy and lasts until the morning. Nobody is woken or hurt at night.
 - **Quiet and loud:** the button on the left is slow and silent, and the one on the right is fast and heard. Work takes hours of light. There is a garden, two books, and a stove that gets quieter in three stages ([ADR 0052](adr/0052-quiet-and-loud-at-home.md)).
 - **Noise at home** goes from 0 to 100 and falls by 30 a night. A raid that got as loud as 45 adds 15, and so does coming home in the dark. Under 40 nobody comes. From 40 two come at night, and from 75 four. They stand at the fence from the moment they are drawn. Each takes a board, and gets in where there is none.
-- **Things for the home** are the prize of some buildings: a propane grill, and a hot plate in risky ones.
+- **Things for the home** are the prize of some buildings: a propane grill, a hand drill, and a hot plate in risky ones.
+- **Scrap** is what everything at home is built from. It lies in three of four rooms behind the entry, 5 to a slot, and boards and nails break up into 2 each. What was carried home goes to the stash.
+- **The workbench** costs 3 scrap. It makes any blade or club hit 1 harder, twice at most, and board armor. **The fence** gets one more board on every side for 1 scrap, up to 6 ([ADR 0053](adr/0053-scrap-and-the-bench.md)).
 - **What carries over:** the pack, what is equipped, health, energy and skills. Noise starts again at 0, and the clock is counted from the door of each building.
 - **Harder:** every 2 days, one more of the dead is inside, up to 6 more.
 - **The prize:** every building has one named prize, such as a safe or a gun locker, in the room of its kind with the most doors between it and the way in. Opening it gives everything in it, and teaches one skill at home.

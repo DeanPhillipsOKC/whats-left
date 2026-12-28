@@ -231,6 +231,8 @@ data class Subject(
     val blocked: String? = null,
     /** What to draw beside it. */
     val item: ItemTypeId? = null,
+    /** How many places it takes in the pack. */
+    val slots: Int = 1,
     val foe: Foe? = null,
     val pick: Pick = Pick.Here,
     /** What the big buttons do while this is chosen. */
@@ -721,6 +723,8 @@ internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameCon
         item.armor != null -> item.armor!!.let { "Hits do ${it.blocks} less, moving is +${it.moreNoise} noise" }
         item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
         hits != null -> "Strikes: $hits"
+        id == content.rules.home.scrap.item -> "To build with at home. ${item.perSlot} fit in one place"
+        id == content.rules.home.fence.drill.item -> "For home. Puts up boards in no time"
         item.cooks != null -> if (item.cooks == 0) "For home. Cooks without a sound" else "For home. Cooks with little smoke"
         ItemTag.AMMO in item.tags ->
             "For the ${content.items.values.filter { it.ammo == item.id }.joinToString { it.name.lowercase() }}"
@@ -775,6 +779,7 @@ private val GameAction.title: String
         // The home has its own buttons.
         is GameAction.GoOut, is GameAction.PutAway, is GameAction.TakeAlong, is GameAction.Sleep, is GameAction.Learn,
         is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook, is GameAction.Defend,
+        is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
         -> ""
     }
 

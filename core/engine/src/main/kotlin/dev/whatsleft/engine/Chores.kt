@@ -12,6 +12,7 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Home
 import dev.whatsleft.model.Intruder
 import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Survivor
@@ -30,7 +31,18 @@ internal fun choreActions(state: GameState, content: GameContent): List<GameActi
         if (survivor.energy < most.energy || survivor.health < most.health) {
             (survivor.pack + state.home.stash).map { it.item }.distinct().filter { ItemTag.FOOD in content.items.getValue(it).tags }.forEach { add(GameAction.Cook(it)) }
         }
-    }.filter { content.jobOf(state, it).hours <= state.lightLeft(content.rules.day, content.rules.hour) }
+        if (rules.bench.item !in state.home.things) {
+            Way.entries.forEach { add(GameAction.BuildBench(it)) }
+        } else {
+            val weapons = (survivor.pack + state.home.stash).map { it.item }.distinct().filter { content.canImprove(survivor, it) }
+            for (way in Way.entries) {
+                weapons.forEach { add(GameAction.Improve(it, way)) }
+                rules.bench.makes.forEach { add(GameAction.Make(it.item, way)) }
+            }
+        }
+        if (FenceSide.entries.any { (state.home.boards[it] ?: 0) < rules.fence.most }) Way.entries.forEach { add(GameAction.Fortify(it)) }
+        (survivor.pack + state.home.stash).map { it.item }.distinct().filter { content.items.getValue(it).scrap != null }.forEach { add(GameAction.BreakUp(it)) }
+    }.filter { content.jobOf(state, it).scrap <= content.scrapAt(state) }.filter { content.jobOf(state, it).hours <= state.lightLeft(content.rules.day, content.rules.hour) }
 }
 
 /** The hours and the noise of anything that is done at home. */
@@ -42,6 +54,10 @@ internal fun GameContent.jobOf(state: GameState, action: GameAction): Job {
         is GameAction.Tend -> tending(action).job
         is GameAction.Harvest -> home.garden.harvest
         is GameAction.Cook -> home.stove.job.copy(noise = state.home.things.mapNotNull { items.getValue(it).cooks }.minOrNull() ?: home.stove.job.noise)
+        is GameAction.BuildBench -> home.bench.build.by(action.way)
+        is GameAction.Improve -> home.bench.improve.by(action.way)
+        is GameAction.Make -> home.bench.makes.first { it.item == action.item }.work.by(action.way)
+        is GameAction.Fortify -> if (action.way == Way.QUIET && home.fence.drill.item in state.home.things) home.fence.drill.job else home.fence.work.by(action.way)
         else -> Job(hours = 0)
     }
 }
@@ -68,12 +84,66 @@ internal fun Draft.doChore(action: GameAction, content: GameContent) {
             record(GameEvent.GardenHarvested(harvest))
         }
         is GameAction.Cook -> {
-            if (state.survivor.pack.any { it.item == action.item }) changeSurvivor { it.copy(pack = it.pack.minusOne(action.item)) } else changeHome { it.copy(stash = it.stash.minusOne(action.item)) }
+            takeOne(action.item)
             record(GameEvent.MealCooked(action.item))
             restore(rules.stove.health, checkNotNull(content.items.getValue(action.item).use).energy + rules.stove.energy, content)
         }
+        is GameAction.BuildBench -> addThing(rules.bench.item)
+        is GameAction.Improve -> improve(action.item)
+        is GameAction.Make -> {
+            changeHome { it.copy(stash = it.stash.plusStack(ItemStack(action.item, 1))) }
+            record(GameEvent.ItemMade(action.item))
+        }
+        is GameAction.Fortify -> {
+            val boards = content.boardsAdded(state.survivor)
+            changeHome { home -> home.copy(boards = FenceSide.entries.associateWith { ((home.boards[it] ?: 0) + boards).coerceAtMost(rules.fence.most) }) }
+            record(GameEvent.FenceBuilt(boards))
+        }
+        is GameAction.BreakUp -> {
+            takeOne(action.item)
+            changeScrap(checkNotNull(content.items.getValue(action.item).scrap), content)
+        }
         else -> Unit
     }
+}
+
+/** From the pack, or else from the stash. */
+private fun Draft.takeOne(item: ItemTypeId) =
+    if (state.survivor.pack.any { it.item == item }) {
+        changeSurvivor {
+            val pack = it.pack.minusOne(item)
+            it.copy(pack = pack, inHand = it.inHand.takeIf { held -> pack.any { stack -> stack.item == held } }, worn = it.worn.filter { gear -> pack.any { stack -> stack.item == gear } }.toSet())
+        }
+    } else {
+        changeHome { it.copy(stash = it.stash.minusOne(item)) }
+    }
+
+/** All the scrap in the house. */
+internal fun GameContent.scrapAt(state: GameState): Int = (state.survivor.pack + state.home.stash).filter { it.item == rules.home.scrap.item }.sumOf { it.count }
+
+/** It is kept in the stash, and what is in the pack goes first. */
+internal fun Draft.changeScrap(by: Int, content: GameContent) {
+    if (by == 0) return
+    val scrap = content.rules.home.scrap.item
+    if (by > 0) changeHome { it.copy(stash = it.stash.plusStack(ItemStack(scrap, by))) } else repeat(-by) { takeOne(scrap) }
+    record(GameEvent.ScrapChanged(by))
+}
+
+/** Every time makes it hit as much harder as a bench in a building does. */
+internal fun GameContent.canImprove(survivor: Survivor, weapon: ItemTypeId): Boolean =
+    ItemTag.MELEE in items.getValue(weapon).tags && (survivor.honed[weapon] ?: 0) < rules.home.bench.mostTimes
+
+internal fun Draft.improve(weapon: ItemTypeId) {
+    changeSurvivor { it.copy(honed = it.honed + (weapon to (it.honed[weapon] ?: 0) + 1)) }
+    record(GameEvent.WeaponImproved(weapon))
+}
+
+/** What one piece of work puts on every side of the fence. */
+internal fun GameContent.boardsAdded(survivor: Survivor): Int = rules.home.fence.adds + rules.home.books.filter(survivor::knows).sumOf { it.boards }
+
+private fun Draft.addThing(item: ItemTypeId) {
+    changeHome { it.copy(things = it.things + item) }
+    record(GameEvent.ThingAdded(item))
 }
 
 internal fun Draft.grow(by: Int, content: GameContent) {
@@ -148,14 +218,17 @@ internal fun Draft.defendYard(action: GameAction.Defend, content: GameContent) {
     }
 }
 
-/** What was carried here for the home gets its place, and no other building has the same any more. */
+/** What was carried here for the home gets its place, the scrap goes to the stash, and no other building has the same any more. */
 internal fun Draft.unpackForHome(content: GameContent, neighborhood: Neighborhood) {
     val before = state.home.things
     for (stack in state.survivor.pack.filter { ItemTag.HOME in content.items.getValue(it.item).tags }) {
         changeSurvivor { it.copy(pack = it.pack - stack) }
         if (stack.item in state.home.things) continue
-        changeHome { it.copy(things = it.things + stack.item) }
-        record(GameEvent.ThingAdded(stack.item))
+        addThing(stack.item)
+    }
+    state.survivor.pack.firstOrNull { it.item == content.rules.home.scrap.item }?.let { scrap ->
+        changeSurvivor { it.copy(pack = it.pack - scrap) }
+        changeHome { it.copy(stash = it.stash.plusStack(scrap)) }
     }
     if (state.home.things != before) changeHome { it.copy(places = neighborhood.placesFor(it)) }
 }

@@ -53,6 +53,7 @@ internal object Icons {
     val fire = Icon("M12 21a6 6 0 0 0 6-6c0-4-4-6-4-11-4 2-4 5-4 7-1-1-1.5-2-1.5-3C6.5 10 6 12.5 6 15a6 6 0 0 0 6 6z")
     val mallet = Icon("M4 20 13 11M9 6l5-3 6 6-3 3-2-2-2 1-3-3z")
     val plant = Icon("M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 15c0-3 2-5 7-5 0 4-3 5-7 5M7 21h10")
+    val scrap = Icon("M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", width = 2f)
     val fence = Icon("M4 21V7l2.5-3L9 7v14zM15 21V7l2.5-3L20 7v14zM9 10h6M9 16h6")
     val out = Icon("M13 4h6v16h-6M4 12h11M11 8l4 4-4 4")
     /** A strike that can't miss. */

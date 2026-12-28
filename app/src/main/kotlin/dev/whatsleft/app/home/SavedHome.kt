@@ -57,6 +57,7 @@ internal data class SavedSurvivor(
     val inHand: String? = null,
     val worn: List<String> = emptyList(),
     val skills: List<String> = emptyList(),
+    /** A weapon is in here once for each time it was worked on. */
     val honed: List<String> = emptyList(),
     val prizes: Int = 0,
     val turns: Int = 0,
@@ -90,7 +91,7 @@ private fun savedHome(state: GameState, tally: Tally): SavedHome {
         survivor = state.survivor.let {
             SavedSurvivor(
                 it.id.value, it.name, it.health, it.energy, it.pack.counts(), it.inHand?.value, it.worn.map(ItemTypeId::value),
-                it.skills.map(SkillId::value), it.honed.map(ItemTypeId::value), it.prizes, state.turn,
+                it.skills.map(SkillId::value), it.honed.flatMap { (weapon, times) -> List(times) { weapon.value } }, it.prizes, state.turn,
                 tally.peakNoise, tally.damage, tally.found.mapKeys { (item, _) -> item.value }, tally.hungry, tally.met.map(EnemyKind::name),
                 it.read.mapKeys { (book, _) -> book.value },
             )
@@ -128,7 +129,7 @@ private fun restore(saved: SavedHome, content: GameContent): HomeGame {
         Survivor(
             SurvivorId(id), name, health, energy, content.rules.survivor.stats, known(pack), has(inHand) { it.attack != null },
             worn.mapNotNull { item -> has(item) { it.wear != null || it.armor != null } }.toSet(),
-            skills.map(::SkillId).filter { it in content.skills }, honed.map(::ItemTypeId).filter { it in content.items }.toSet(), prizes,
+            skills.map(::SkillId).filter { it in content.skills }, honed.map(::ItemTypeId).filter { it in content.items }.groupingBy { it }.eachCount(), prizes,
             read.mapKeys { BookId(it.key) }.filterKeys { id -> rules.books.any { it.id == id } },
         )
     }

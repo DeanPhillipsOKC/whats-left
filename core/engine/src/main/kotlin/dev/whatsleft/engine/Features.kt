@@ -8,7 +8,6 @@ import dev.whatsleft.content.Cellar
 import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
-import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.combat.loadedAmmo
@@ -22,7 +21,6 @@ import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Raid
-import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.RoomTypeId
 
@@ -37,7 +35,7 @@ private fun canUse(state: GameState, content: GameContent): Boolean {
     return when (content.featureOf(raid)) {
         is Bell, is Lever -> here
         is Alarm -> here && raid.building.prize.opened
-        is Bench -> here && state.survivor.inHand.let { it != null && it !in state.survivor.honed && ItemTag.MELEE in content.items.getValue(it).tags }
+        is Bench -> here && state.survivor.inHand.let { it != null && content.canImprove(state.survivor, it) }
         is Gas -> canShootIn(state) && content.loadedAmmo(state.survivor) != null
         is SleepingWard, is Cellar, null -> false
     }
@@ -81,7 +79,7 @@ internal fun Draft.useFeature(content: GameContent) {
             wake { !it.isHidden }
         }
         is Lever -> repeat(feature.cells) { free(content, raid.roomOf(feature.frees)) }
-        is Bench -> changeSurvivor { it.copy(honed = it.honed + checkNotNull(it.inHand)) }
+        is Bench -> improve(checkNotNull(state.survivor.inHand))
         is Gas -> {
             takeOneFromPack(checkNotNull(content.loadedAmmo(state.survivor)))
             burn(room)

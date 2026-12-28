@@ -63,7 +63,9 @@ abstract class Drawn {
     /** Scrolls to it if it is in a list that scrolls. */
     protected fun chip(words: String) = compose.onNode(hasContentDescription(words, substring = true) and isSelectable()).also { runCatching { it.performScrollTo() } }
 
-    protected fun openPack() = compose.onNode(hasText("Pack ", substring = true) and isSelectable()).performClick()
+    protected fun openPack() = tab("Pack ")
+
+    protected fun tab(name: String) = compose.onNode(hasText(name, substring = true) and isSelectable()).performClick()
 
     /** Every moment of one run that is played by tapping any button. The same seed always gives the same run. One that is [careful] always opens the prize, and never pays with health if there is anything else to do. */
     protected fun play(seed: Long, drops: Boolean = true, careful: Boolean = false): Sequence<RaidGame> {

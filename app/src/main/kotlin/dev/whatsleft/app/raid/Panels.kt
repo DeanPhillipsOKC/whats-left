@@ -111,8 +111,8 @@ internal fun PackSheet(view: PackView, chosen: Pick, onPick: (Pick) -> Unit, sor
 @Composable
 private fun Grid(items: List<Subject>, slots: Int, chosen: Pick, onPick: (Pick) -> Unit) {
     val cells = items.flatMap { item -> List(if (item.heavy) item.count else 1) { Cell(item, if (item.heavy) 2 else 1) } }
-    // Several light ones share a square on the screen, but each takes a slot of its own.
-    val more = items.filter { !it.heavy }.sumOf { it.count - 1 }
+    // Several light ones share a square on the screen, whatever they take in the pack.
+    val more = items.filter { !it.heavy }.sumOf { it.slots - 1 }
     Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
         for (row in rows(cells, slots - more)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(GAP)) {
@@ -161,9 +161,9 @@ private fun Square(cell: Cell, chosen: Pick, modifier: Modifier, onPick: (Pick) 
 
 /** What can be built, and what is missing for the rest. */
 @Composable
-internal fun BuildSheet(view: RaidView, chosen: Pick, onPick: (Pick) -> Unit) = Sheet("Build") {
-    view.lures.forEach { Words("${it.title}. ${it.detail}.", color = Look.soft) }
-    view.plans.forEachIndexed { index, plan ->
+internal fun BuildSheet(plans: List<BuildPlan>, chosen: Pick, onPick: (Pick) -> Unit, above: @Composable () -> Unit = {}) = Sheet("Build") {
+    above()
+    plans.forEachIndexed { index, plan ->
         val pick = Pick.Plan(index)
         val picked = pick == chosen
         Row(

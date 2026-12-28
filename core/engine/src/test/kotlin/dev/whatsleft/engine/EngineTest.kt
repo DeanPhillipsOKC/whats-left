@@ -408,7 +408,7 @@ class EngineTest : RaidTest() {
             val opening = Snapshot(
                 start(room = (seed % 5).toInt(), pack = pistol + gear, loot = loot, enemies = enemies, places = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true))),
                 RandomStreams.fromSeed(seed).positions(),
-            ).let { it.copy(state = it.state.withFeature("hardware_store", room = 1)) }
+            ).let { it.copy(state = it.state.withFeature("hardware_store", room = 1).let { state -> state.copy(home = state.home.copy(stash = state.home.stash + ItemStack(rules.home.scrap.item, 20))) }) }
             val bot = Random(seed)
             val actions = mutableListOf<GameAction>()
             val played = play(opening) { state ->

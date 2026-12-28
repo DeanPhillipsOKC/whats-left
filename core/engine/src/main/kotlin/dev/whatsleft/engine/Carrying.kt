@@ -11,9 +11,8 @@ import dev.whatsleft.model.Survivor
 /** Anything can be dropped, and anything on the floor here can be taken if there is room for it. */
 internal fun carryActions(state: GameState, content: GameContent): List<GameAction> {
     val pack = state.survivor.pack
-    val free = content.slotsFree(state.survivor)
     return pack.map { GameAction.DropItem(it.item) } +
-        state.raid.room(state.raid.room).floor.filter { content.slotsFor(it.item) <= free }.map { GameAction.TakeItem(it.item) }
+        state.raid.room(state.raid.room).floor.filter { content.roomFor(state.survivor, it.item) > 0 }.map { GameAction.TakeItem(it.item) }
 }
 
 internal fun Draft.drop(item: ItemTypeId) {
@@ -37,11 +36,18 @@ internal fun Draft.take(item: ItemTypeId, content: GameContent) {
     fillEmptyHands(content)
 }
 
-internal fun GameContent.slotsFor(item: ItemTypeId): Int = if (items.getValue(item).heavy) rules.pack.heavyItemSlots else 1
+/** Small things share a slot. */
+internal fun GameContent.slotsUsed(stack: ItemStack): Int = items.getValue(stack.item).let { (stack.count + it.perSlot - 1) / it.perSlot * if (it.heavy) rules.pack.heavyItemSlots else 1 }
 
-internal fun GameContent.slotsUsed(pack: List<ItemStack>): Int = pack.sumOf { it.count * slotsFor(it.item) }
+internal fun GameContent.slotsUsed(pack: List<ItemStack>): Int = pack.sumOf(::slotsUsed)
 
-internal fun GameContent.slotsFree(survivor: Survivor): Int = (limitsOf(survivor).packSlots - slotsUsed(survivor.pack)).coerceAtLeast(0)
+/** How many more of these fit in the pack. The last slot with some of them can have room left. */
+internal fun GameContent.roomFor(survivor: Survivor, item: ItemTypeId): Int {
+    val type = items.getValue(item)
+    val free = (limitsOf(survivor).packSlots - slotsUsed(survivor.pack)).coerceAtLeast(0)
+    val has = survivor.pack.firstOrNull { it.item == item }?.count ?: 0
+    return free / (if (type.heavy) rules.pack.heavyItemSlots else 1) * type.perSlot + (type.perSlot - has % type.perSlot) % type.perSlot
+}
 
 internal fun List<ItemStack>.plusStack(added: ItemStack): List<ItemStack> =
     if (any { it.item == added.item }) {

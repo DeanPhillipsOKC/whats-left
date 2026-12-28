@@ -140,7 +140,7 @@ fun RaidScreen(
             if (lower == 0.dp) News(if (shown.opening != null) shown.opening else if (!show.busy && playing) game.news.joinToString(" ") else "", Modifier.align(Alignment.BottomCenter))
             when {
                 panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose)
-                panel == Panel.BUILD -> BuildSheet(view, seat.pick, seat::choose)
+                panel == Panel.BUILD -> BuildSheet(view.plans, seat.pick, seat::choose) { view.lures.forEach { Words("${it.title}. ${it.detail}.", color = Look.soft) } }
                 shown.isOut && !show.busy -> GotOut(view, shown.snapshot.state)
                 shown.summary != null && !show.busy -> RunOver(shown.summary)
             }

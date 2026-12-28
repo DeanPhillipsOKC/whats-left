@@ -59,6 +59,19 @@ class HomeScreensTest : Drawn() {
     @Test
     fun garden() = picture("home-garden", before = { station("Garden") }) { Screen(morning.with(hour = 2, health = 7, energy = 4, change = { it.copy(noise = 22, garden = 2, things = listOf(ItemTypeId("item.hot_plate"))) })) }
 
+    private val workshop = { home: Home ->
+        home.copy(things = listOf(ItemTypeId("item.workbench"), ItemTypeId("item.hand_drill")), stash = home.stash + ItemStack(ItemTypeId("item.crowbar"), 1), boards = FenceSide.entries.associateWith { 5 })
+    }
+
+    @Test
+    fun bench() = picture("home-bench", before = { station("Bench") }) { Screen(morning.with(change = workshop)) }
+
+    @Test
+    fun fence() = picture("home-fence", before = { station("Fence") }) { Screen(morning.with(change = workshop)) }
+
+    @Test
+    fun build() = picture("home-build", before = { tab("Build") }) { Screen(morning.with(change = workshop)) }
+
     @Test
     fun places() = picture("places", before = { press("Go outside") }) { Screen(offered) }
 
@@ -122,6 +135,8 @@ class HomeScreensTest : Drawn() {
             for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning.with(hour = 11, health = 4, energy = 3)) }
             check({ press("Go outside") }) { Screen(morning) }
             for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning.with(hour = 3, health = 4, energy = 3, change = loud)) }
+            for (spot in listOf("Bench", "Fence")) check({ station(spot) }) { Screen(morning.with(change = workshop)) }
+            check({ tab("Build") }) { Screen(morning.with(change = workshop)) }
             for (thing in listOf("propane_grill", "hot_plate")) check({ station("Stove") }) { Screen(morning.with(energy = 3, change = { it.copy(things = listOf(ItemTypeId("item.$thing"))) })) }
             check { Screen(morning.with(change = { it.copy(inYard = List(4) { Intruder(FenceSide.LEFT, 2) }) })) }
             check(::openPack) { Screen(morning.with(pack = listOf("fire_axe", "jerky"))) }

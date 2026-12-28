@@ -85,12 +85,12 @@ class FeaturesTest : RaidTest() {
         val state = start(pack = bat + pistol).withFeature("hardware_store", 0)
         val item = bat.single().item
         val step = state.after(GameAction.UseFeature)
-        assertEquals(setOf(item), step.state.survivor.honed)
+        assertEquals(mapOf(item to 1), step.state.survivor.honed)
         assertEquals(engine.attackWith(state, item).damage.more(), engine.attackWith(step.state, item).damage)
         assertEquals(engine.attackWith(state, pistol.first().item), engine.attackWith(step.state, pistol.first().item))
         assertTrue(!step.state.can())
         assertTrue(!start(pack = pistol).withFeature("hardware_store", 0).can() && !start().withFeature("hardware_store", 0).can())
-        assertTrue(!state.copy(survivor = state.survivor.copy(honed = setOf(item))).can())
+        assertTrue(!state.copy(survivor = state.survivor.copy(honed = mapOf(item to rules.home.bench.mostTimes))).can())
     }
 
     @Test

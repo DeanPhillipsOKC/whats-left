@@ -39,6 +39,7 @@ import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.Pace
@@ -94,6 +95,21 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
 
     /** The hours a legal [action] at home takes. */
     fun hours(state: GameState, action: GameAction): Int = content.jobOf(state, action).hours
+
+    /** The scrap that [action] takes, whether or not there is enough. */
+    fun scrap(state: GameState, action: GameAction): Int = content.jobOf(state, action).scrap
+
+    /** All the scrap in the house. */
+    fun scrapLeft(state: GameState): Int = content.scrapAt(state)
+
+    /** The boards that one piece of work puts on every side of the fence. */
+    fun boardsAdded(state: GameState): Int = content.boardsAdded(state.survivor)
+
+    /** A bench can still make this weapon better. */
+    fun canImprove(state: GameState, weapon: ItemTypeId): Boolean = content.canImprove(state.survivor, weapon)
+
+    /** The slots that so many of one item take up. */
+    fun slotsUsed(stack: ItemStack): Int = content.slotsUsed(stack)
 
     /** The sides of the fence where the dead will be tonight, if the survivor goes to bed now. */
     fun visitors(state: GameState): List<FenceSide> = visitors(state.home, content)
@@ -168,6 +184,7 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
             is GameAction.TakeDownBoards -> if ((state.raid.passage(action.door) as Door).shut) costs.openDoor else costs.takeDownBoards
             is GameAction.GoOut, is GameAction.Sleep, is GameAction.Learn, is GameAction.PutAway, is GameAction.TakeAlong,
             is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook, is GameAction.Defend,
+            is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
             -> error("$action is only possible at home")
         }
         val moves = action is GameAction.Move || action is GameAction.SlipPast || action is GameAction.SprintPast || action is GameAction.Leave
@@ -233,9 +250,10 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
         require(action in legalActions(state)) { "$action is not possible now" }
         val draft = Draft(state)
         draft.pay(price(state, action), if (action is GameAction.Sleep) Toll.NIGHT else Toll.DEED)
+        val job = content.jobOf(state, action).takeIf { state.isAtHome }
+        if (job != null) draft.changeScrap(-job.scrap, content)
         draft.perform(action, random, state)
-        if (state.isAtHome) {
-            val job = content.jobOf(state, action)
+        if (job != null) {
             draft.passHours(job.hours)
             draft.changeHomeNoise(job.noise, content)
         }
@@ -276,7 +294,9 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
             is GameAction.Craft -> craft(action, content)
             is GameAction.TakeDownBoards -> takeDownBoards(action)
             is GameAction.Sleep -> sleep(content, neighborhood)
-            is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook -> doChore(action, content)
+            is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook,
+            is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
+            -> doChore(action, content)
             is GameAction.Defend -> defendYard(action, content)
             is GameAction.GoOut -> goOut(action, content)
             is GameAction.PutAway -> putAway(action)

@@ -249,7 +249,25 @@ sealed interface GameEvent {
     @SerialName("meal_cooked")
     data class MealCooked(val item: ItemTypeId) : GameEvent
 
-    /** Something for the home came with the survivor and has its place now. */
+    /** Paid for work, or got out of something. */
+    @Serializable
+    @SerialName("scrap_changed")
+    data class ScrapChanged(val by: Int) : GameEvent
+
+    @Serializable
+    @SerialName("weapon_improved")
+    data class WeaponImproved(val item: ItemTypeId) : GameEvent
+
+    @Serializable
+    @SerialName("item_made")
+    data class ItemMade(val item: ItemTypeId) : GameEvent
+
+    /** On every side, as far as there was room for them. */
+    @Serializable
+    @SerialName("fence_built")
+    data class FenceBuilt(val boards: Int) : GameEvent
+
+    /** Something for the home came with the survivor and has its place now, or was built there. */
     @Serializable
     @SerialName("thing_added")
     data class ThingAdded(val item: ItemTypeId) : GameEvent

@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -41,6 +42,7 @@ data class HomeLook(
     val fire: Fire,
     /** How far the garden is, from 0 to 1. */
     val garden: Float,
+    val bench: Boolean,
 ) {
     enum class Fire { WOOD, GRILL, PLATE }
 }
@@ -62,6 +64,7 @@ internal class HomeArt(private val scope: DrawScope, private val frame: HomeFram
         house()
         bedroom()
         kitchen()
+        bench(look.bench)
         walls()
         fence(look.fence)
     }
@@ -212,6 +215,22 @@ internal class HomeArt(private val scope: DrawScope, private val frame: HomeFram
         disc(4.58f, 5.7f, 0.17f, 0x6B5140)
         disc(5.82f, 5.9f, 0.17f, 0x6B5140)
         disc(5.1f, 5.7f, 0.12f, 0xF0EBDD, flat = true)
+    }
+
+    /** Where nothing was built yet, chalk on the floor shows what could be. */
+    private fun bench(built: Boolean) = with(scope) {
+        if (!built) {
+            val dashes = PathEffect.dashPathEffect(floatArrayOf(7 * dp, 6 * dp))
+            drawRoundRect(Color(0xCCF0EBDD), at(4.95f, 3.68f), Size(1.75f * unit, 0.8f * unit), CornerRadius(0.06f * unit), Stroke(2 * dp, pathEffect = dashes))
+            return@with
+        }
+        box(4.95f, 3.68f, 1.75f, 0.8f, 0x9B7047, big = true)
+        for (row in 1..2) line(4.98f, 3.68f + row * 0.265f, 6.67f, 3.68f + row * 0.265f, 0x5F4229, 1f)
+        box(5.02f, 3.76f, 0.3f, 0.4f, 0x59636B, 0.03f)
+        line(5.17f, 3.7f, 5.17f, 4.26f, 0xB9C0C2, 2.4f)
+        line(6.24f, 3.84f, 6.56f, 4.28f, 0x7F5533, 3.4f)
+        box(6.13f, 3.74f, 0.28f, 0.13f, 0x8A9299, 0.03f, flat = true)
+        box(6.02f, 4.3f, 0.3f, 0.08f, 0xC9CDCB, 0.02f, flat = true)
     }
 
     private fun walls() {

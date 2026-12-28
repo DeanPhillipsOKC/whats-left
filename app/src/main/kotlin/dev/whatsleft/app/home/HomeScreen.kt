@@ -63,6 +63,7 @@ import dev.whatsleft.app.R
 import dev.whatsleft.app.raid.Art
 import dev.whatsleft.app.raid.Bar
 import dev.whatsleft.app.raid.BigButton
+import dev.whatsleft.app.raid.BuildSheet
 import dev.whatsleft.app.raid.Deed
 import dev.whatsleft.app.raid.Dock
 import dev.whatsleft.app.raid.Energy
@@ -116,6 +117,7 @@ fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction
     var spot by remember { mutableStateOf(Spot.GATE) }
     var out by remember { mutableStateOf(false) }
     var pack by remember { mutableStateOf(false) }
+    var build by remember { mutableStateOf(false) }
     var option by remember { mutableStateOf(0) }
     var pick by remember { mutableStateOf<Pick?>(null) }
     var touched by remember { mutableStateOf<Deed?>(null) }
@@ -124,7 +126,7 @@ fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction
     val scope = rememberCoroutineScope()
     val now by rememberUpdatedState(game)
     // Everything that covers the picture is a screen of its own to a finger.
-    val page = if (view.lessons.isNotEmpty()) 1 else if (out && view.places.isNotEmpty()) 2 else if (pack) 3 else 0
+    val page = if (view.lessons.isNotEmpty()) 1 else if (out && view.places.isNotEmpty()) 2 else if (pack) 3 else if (build && view.plans.isNotEmpty()) 4 else 0
     LaunchedEffect(page) {
         ready = false
         delay(AFTER_SCREEN / if (page == 0) 3 else 1)
@@ -157,6 +159,7 @@ fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction
                 3 -> PackSheet(view.pack, thing?.pick ?: Pick.Here, { pick = it }) {
                     if (view.pack.items.isNotEmpty()) PlainButton("Put everything away", Modifier.fillMaxWidth()) { for (item in view.pack.items) item.offer?.right?.choice?.let { onAct(it.action) } }
                 }
+                4 -> BuildSheet(view.plans, Pick.Plan(option), { option = (it as Pick.Plan).number }) { Words("${view.scrap} scrap, ${hours(view.light.value)} of light", color = Look.soft) }
                 else -> {
                     DayHud(view, touched?.noiseAfter)
                     Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 8.dp).heightIn(max = 78.dp.grown()), contentAlignment = Alignment.BottomCenter) {
@@ -172,6 +175,7 @@ fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction
             val offer = when (page) {
                 1 -> Offer(lesson?.name ?: "", "", null, lesson?.learn)
                 2 -> Offer(place?.building ?: "", place?.prize ?: "", null, place?.go)
+                4 -> view.plans.getOrNull(option)?.offer ?: Offer("Nothing here", "", null, null)
                 3 -> thing?.offer ?: Offer("Nothing here", "", null, null)
                 else -> view.against ?: station.offer
             }
@@ -197,11 +201,25 @@ fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction
                 },
             )
             Bar(
-                Panel.PACK.takeIf { page == 3 }, "${view.pack.slots.value}/${view.pack.slots.max}", hungry = view.energy.value <= TIRED && view.stations.any { it.spot == Spot.STOVE && it.offer.left?.choice != null },
-                allowed = { it != Panel.BUILD && (it != Panel.PACK || page == 0 || page == 3) }, onPackPlaced = {},
+                if (page == 3) Panel.PACK else if (page == 4) Panel.BUILD else null, "${view.pack.slots.value}/${view.pack.slots.max}", hungry = view.energy.value <= TIRED && view.stations.any { it.spot == Spot.STOVE && it.offer.left?.choice != null },
+                allowed = {
+                    when (it) {
+                        Panel.PACK -> page == 0 || page >= 3
+                        Panel.BUILD -> view.plans.isNotEmpty() && view.against == null && (page == 0 || page >= 3)
+                        else -> true
+                    }
+                }, onPackPlaced = {},
             ) {
                 when (it) {
-                    Panel.PACK -> pack = !pack
+                    Panel.PACK -> {
+                        pack = !pack
+                        build = false
+                    }
+                    Panel.BUILD -> {
+                        build = !build
+                        pack = false
+                        option = 0
+                    }
                     Panel.JOURNAL -> onOpenJournal()
                     else -> onOpenMore()
                 }
@@ -228,6 +246,10 @@ private fun DayHud(view: HomeView, noiseAfter: Int?) = Column(
         Words("Day ${view.day}", size = 24, bold = true, color = Look.paper, lines = 1)
         Picture(Icons.sun, 18.dp, if (view.light.value == 0) Look.soft else Look.lamp)
         Words(if (view.light.value == 0) "Dark outside" else "${view.light.value} h of light", Modifier.weight(1f), size = 18, color = Look.paper, lines = 1, least = 12)
+        Row(Modifier.clearAndSetSemantics { contentDescription = "${view.scrap} scrap" }, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+            Picture(Icons.scrap, 18.dp, Look.paper)
+            Words("${view.scrap}", size = 18, color = Look.paper, lines = 1)
+        }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         Health(view.health, Modifier.weight(1f))
@@ -269,7 +291,7 @@ private fun HomePicture(view: HomeView, walker: Walker, chosen: Spot?, modifier:
     val painted = remember { arrayOfNulls<Any>(1) }
     val picked by rememberUpdatedState(onPick)
     val ringed by rememberUpdatedState(chosen)
-    val look = HomeLook(view.fence.map { it.value * 6 / it.max }, view.fire, view.garden.value / view.garden.max.toFloat())
+    val look = HomeLook(view.fence.map { it.value * 6 / it.max }, view.fire, view.garden.value / view.garden.max.toFloat(), view.hasBench)
     val words = "Your home from above. " + if (view.light.value == 0) "It is dark." else "${hours(view.light.value)} of light left."
     val spots = view.stations.map { it.spot }
     Spacer(

@@ -6,8 +6,8 @@ import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
-import dev.whatsleft.content.Span
 import dev.whatsleft.content.Rules
+import dev.whatsleft.content.Span
 import dev.whatsleft.engine.combat.of
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.GameAction
@@ -66,7 +66,7 @@ internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): At
     val stats = statsOf(survivor)
     val usual = rules.survivor.stats
     val stronger = if (item != null && ItemTag.GUN in item.tags) 0 else stats.strength - usual.strength
-    val honed = if (weapon in survivor.honed) buildings.values.firstNotNullOf { it.feature as? Bench }.moreDamage else 0
+    val honed = survivor.honed[weapon]?.let { it * buildings.values.firstNotNullOf { type -> type.feature as? Bench }.moreDamage } ?: 0
     return attack.copy(
         noise = quietened(attack.noise, survivor),
         chance = (attack.chance + (stats.aim - usual.aim) * rules.stats.chancePerAim).coerceIn(1, 100),

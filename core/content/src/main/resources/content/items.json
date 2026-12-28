@@ -41,8 +41,8 @@
   { "id": "item.flashlight", "name": "Flashlight", "tags": ["tool"], "heavy": false, "help": "light" },
   { "id": "item.screwdriver", "name": "Screwdriver", "tags": ["tool"], "heavy": false, "help": "pick_lock" },
   { "id": "item.rope", "name": "Rope", "tags": ["tool"], "heavy": false },
-  { "id": "item.boards", "name": "Boards", "tags": ["material"], "heavy": true },
-  { "id": "item.nails", "name": "Box of nails", "tags": ["material"], "heavy": false },
+  { "id": "item.boards", "name": "Boards", "tags": ["material"], "heavy": true, "scrap": 2 },
+  { "id": "item.nails", "name": "Box of nails", "tags": ["material"], "heavy": false, "scrap": 2 },
   { "id": "item.duct_tape", "name": "Duct tape", "tags": ["material"], "heavy": false },
   { "id": "item.office_key", "name": "Office key", "tags": ["key"], "heavy": false },
   { "id": "item.storeroom_key", "name": "Storeroom key", "tags": ["key"], "heavy": false },
@@ -63,5 +63,8 @@
   { "id": "item.vegetables", "name": "Vegetables", "tags": ["food"], "heavy": false,
     "use": { "turns": 1, "noise": 1, "health": 0, "energy": 3 } },
   { "id": "item.propane_grill", "name": "Propane grill", "tags": ["home"], "heavy": true, "cooks": 8 },
-  { "id": "item.hot_plate", "name": "Hot plate", "tags": ["home"], "heavy": true, "cooks": 0 }
+  { "id": "item.hot_plate", "name": "Hot plate", "tags": ["home"], "heavy": true, "cooks": 0 },
+  { "id": "item.hand_drill", "name": "Hand drill", "tags": ["home"], "heavy": false },
+  { "id": "item.workbench", "name": "Workbench", "tags": ["home"], "heavy": true },
+  { "id": "item.scrap", "name": "Scrap", "tags": ["material"], "heavy": false, "perSlot": 5 }
 ]

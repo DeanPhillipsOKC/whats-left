@@ -73,6 +73,8 @@ data class Deed(
     val hours: Int = 0,
     /** This much work makes no sound at all, which is worth saying at home. */
     val quiet: Boolean = false,
+    /** Also only at home. */
+    val scrap: Int = 0,
 )
 
 /** What can be done with whatever is chosen: a [head] with one [line], and at most two buttons. */
@@ -194,7 +196,7 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
                     "Work on it", "${weapon?.name ?: ""} hits ${type.moreDamage} harder",
                     blocked = when {
                         weapon == null || ItemTag.MELEE !in weapon.tags -> "Hold a blade or a club"
-                        weapon.id in state.survivor.honed -> "Can’t get any better"
+                        !engine.canImprove(state, weapon.id) -> "Can’t get any better"
                         else -> null
                     },
                 ),

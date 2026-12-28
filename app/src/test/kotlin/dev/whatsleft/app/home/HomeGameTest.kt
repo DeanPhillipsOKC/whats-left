@@ -1,5 +1,6 @@
 package dev.whatsleft.app.home
 
+import dev.whatsleft.app.raid.Deed
 import dev.whatsleft.app.raid.RaidGame
 import dev.whatsleft.app.raid.lineAfter
 import dev.whatsleft.app.raid.resume
@@ -147,6 +148,37 @@ class HomeGameTest {
             assertContains(morning.news.single(), if (come == 0) "Nobody came" else "$come came")
         }
         assertContains(home.with(noise = 30).after(GameAction.Tend(Way.LOUD)).news, "Something has turned this way.")
+    }
+
+    /** Done when, W-78. */
+    @Test
+    fun `the price, the hours and the noise are on every button for building, and all of it is said aloud`() {
+        fun check(home: HomeGame, deed: Deed, hours: Int, noise: Int, scrap: Int) {
+            assertEquals(listOf(hours, noise, scrap), listOf(deed.hours, deed.noise, deed.scrap), deed.name)
+            assertEquals(noise == 0, deed.quiet)
+            assertContains(deed.words, "takes $scrap scrap")
+            assertEquals(home.view.scrap >= scrap, deed.choice != null)
+            if (home.view.scrap < scrap) assertEquals("Not enough scrap", deed.line)
+        }
+        val home = HomeGame.start(content, 1)
+        assertEquals(2, home.view.scrap)
+        home.deeds(Spot.BENCH).let { (slow, fast) -> check(home, slow, 4, 0, 3); check(home, fast, 2, 30, 3) }
+        home.deeds(Spot.FENCE).let { (slow, fast) -> check(home, slow, 3, 0, 1); check(home, fast, 1, 30, 1) }
+        val drill = home.with(things = listOf("hand_drill"))
+        drill.deeds(Spot.FENCE).let { (slow, _) -> check(drill, slow, 1, 0, 1); assertEquals("Use the drill", slow.name) }
+        val built = home.with(things = listOf("workbench"))
+        built.deeds(Spot.BENCH).let { (slow, fast) -> check(built, slow, 4, 0, 1); check(built, fast, 1, 35, 1) }
+        built.view.plans.last().offer.let { check(built, it.left!!, 4, 0, 3); check(built, it.right!!, 1, 35, 3) }
+        assertEquals(emptyList(), home.view.plans)
+    }
+
+    @Test
+    fun `work at the bench is still there after the app was closed`() {
+        var home = HomeGame.start(content, 1).with(things = listOf("workbench"))
+        home = home.after(GameAction.Improve(ItemTypeId("item.kitchen_knife"), Way.LOUD)).after(GameAction.Improve(ItemTypeId("item.kitchen_knife"), Way.LOUD))
+        val again = openHome(home.saved(), content)!!
+        assertEquals(mapOf(ItemTypeId("item.kitchen_knife") to 2), again.state.survivor.honed)
+        assertEquals(true to 0, again.view.hasBench to again.view.scrap)
     }
 
     @Test

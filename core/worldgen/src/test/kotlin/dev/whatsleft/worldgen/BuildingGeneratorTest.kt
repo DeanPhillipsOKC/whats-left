@@ -167,7 +167,7 @@ class BuildingGeneratorTest {
         var meals = 0
         for (room in building.rooms) {
             val roomType = content.rooms.getValue(room.type)
-            val finds = room.loot.filterNot { isKey(it.item) }
+            val finds = room.loot.filterNot { isKey(it.item) || it.item == content.rules.home.scrap.item }
             assertEquals(finds.size, finds.map { it.item }.toSet().size, name)
             val odd = finds.map { it.item } - (roomType.loot.map { it.item } + early).toSet()
             // A meal lies somewhere in every building, also where there usually is none.

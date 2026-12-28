@@ -68,6 +68,9 @@ internal object Art {
         "vegetables" to R.drawable.icon_vegetables,
         "propane_grill" to R.drawable.icon_propane_grill,
         "hot_plate" to R.drawable.icon_hot_plate,
+        "hand_drill" to R.drawable.icon_hand_drill,
+        "workbench" to R.drawable.icon_bench,
+        "scrap" to R.drawable.icon_scrap,
     ).mapKeys { ItemTypeId("item.${it.key}") }
 
     /** Null for an item that has no picture yet, which a test does not allow. */
@@ -90,6 +93,10 @@ internal object Art {
         is GameAction.Tend -> if (action.way == Way.QUIET) R.drawable.icon_work_gloves else R.drawable.icon_pump
         is GameAction.Harvest -> R.drawable.icon_vegetables
         is GameAction.Cook -> R.drawable.icon_cook
+        is GameAction.BreakUp -> R.drawable.icon_scrap
+        is GameAction.BuildBench -> if (action.way == Way.QUIET) R.drawable.icon_screwdriver else R.drawable.icon_hammer
+        is GameAction.Improve, is GameAction.Make -> if ((action as? GameAction.Improve)?.way == Way.QUIET || (action as? GameAction.Make)?.way == Way.QUIET) R.drawable.icon_file else R.drawable.icon_forge
+        is GameAction.Fortify -> if (action.way == Way.LOUD) R.drawable.icon_hammer else weapon?.let { of(it) } ?: R.drawable.icon_screwdriver
         is GameAction.Defend -> if (action.how == Defense.STRIKE) weapon?.let { of(it) } ?: R.drawable.icon_shove else R.drawable.icon_sleep
         is GameAction.Strike, is GameAction.Shoot -> weapon?.let { of(it) } ?: R.drawable.icon_shove
         is GameAction.Shove -> R.drawable.icon_shove

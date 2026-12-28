@@ -77,6 +77,7 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
         is GameAction.Craft, is GameAction.TakeDownBoards,
         is GameAction.GoOut, is GameAction.PutAway, is GameAction.TakeAlong, is GameAction.Sleep, is GameAction.Learn, is GameAction.SprintPast,
         is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook, is GameAction.Defend,
+        is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
         -> null
     }
 }

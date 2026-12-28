@@ -136,6 +136,30 @@ sealed interface GameAction {
     @SerialName("cook")
     data class Cook(val item: ItemTypeId) : GameAction
 
+    /** Turns something into scrap. */
+    @Serializable
+    @SerialName("break_up")
+    data class BreakUp(val item: ItemTypeId) : GameAction
+
+    @Serializable
+    @SerialName("build_bench")
+    data class BuildBench(val way: Way) : GameAction
+
+    /** Makes a weapon hit harder. */
+    @Serializable
+    @SerialName("improve")
+    data class Improve(val item: ItemTypeId, val way: Way) : GameAction
+
+    /** Makes something new at the bench. */
+    @Serializable
+    @SerialName("make")
+    data class Make(val item: ItemTypeId, val way: Way) : GameAction
+
+    /** Puts boards on every side of the fence. */
+    @Serializable
+    @SerialName("fortify")
+    data class Fortify(val way: Way) : GameAction
+
     /** Against the dead at home. */
     @Serializable
     @SerialName("defend")

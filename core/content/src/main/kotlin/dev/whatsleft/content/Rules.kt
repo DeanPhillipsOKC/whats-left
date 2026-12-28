@@ -3,6 +3,7 @@ package dev.whatsleft.content
 import dev.whatsleft.model.BookId
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Stats
+import dev.whatsleft.model.Way
 import kotlinx.serialization.Serializable
 
 /** The numbers from "Core rules" in docs/architecture.md, as loaded from rules.json. */
@@ -73,6 +74,8 @@ data class HomeRules(
     val books: List<Book>,
     val garden: Garden,
     val stove: Stove,
+    val scrap: Scrap,
+    val bench: HomeBench,
     val fence: Fence,
     val noise: HomeNoise,
     val intruders: IntruderRules,
@@ -80,9 +83,26 @@ data class HomeRules(
     val finds: List<Find>,
 )
 
-/** Work at home takes [hours] of light and is heard as [noise]. */
+/** Work at home takes [hours] of light and some [scrap], and is heard as [noise]. */
 @Serializable
-data class Job(val hours: Int, val noise: Int = 0)
+data class Job(val hours: Int, val noise: Int = 0, val scrap: Int = 0)
+
+/** The same work, slow and silent or fast and heard. */
+@Serializable
+data class Ways(val quiet: Job, val loud: Job) {
+    fun by(way: Way): Job = if (way == Way.QUIET) quiet else loud
+}
+
+/** What everything is built from. In [percent] of the rooms behind the entry of a building there is some. */
+@Serializable
+data class Scrap(val item: ItemTypeId, val percent: Int)
+
+/** It is an [item] like everything else for the home. At most [mostTimes] it can [improve] the same weapon. */
+@Serializable
+data class HomeBench(val item: ItemTypeId, val build: Ways, val improve: Ways, val mostTimes: Int, val makes: List<MadeAtHome>)
+
+@Serializable
+data class MadeAtHome(val item: ItemTypeId, val work: Ways)
 
 @Serializable
 data class Nap(val health: Int, val job: Job)
@@ -102,9 +122,12 @@ data class Tending(val growth: Int, val job: Job)
 @Serializable
 data class Stove(val energy: Int, val health: Int, val job: Job)
 
-/** Each of the four sides has [boards] at first, and [most] at most. */
+/** Each of the four sides has [boards] at first, and [most] at most. Work on it [adds] some to every side at once. The [drill] makes the quiet way quicker. */
 @Serializable
-data class Fence(val boards: Int, val most: Int)
+data class Fence(val boards: Int, val most: Int, val adds: Int, val work: Ways, val drill: Drill)
+
+@Serializable
+data class Drill(val item: ItemTypeId, val job: Job)
 
 /** It falls by [fallsPerNight]. Coming home adds [afterLoudRaid] when the raid was as loud as [loudFrom], and [afterDark] when the light was gone. */
 @Serializable

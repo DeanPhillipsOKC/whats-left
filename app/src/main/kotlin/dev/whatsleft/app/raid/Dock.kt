@@ -284,6 +284,7 @@ private fun Price(deed: Deed) {
     Row(Modifier.padding(start = 3.dp).height(20.dp.grown()), Arrangement.spacedBy(if (deed.price.energy > 0 && deed.price.health > 0) 9.dp else 13.dp), Alignment.CenterVertically) {
         if (deed.turns > 0) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(deed.turns) { Spacer(Modifier.size(8.dp).background(Look.ink, CircleShape)) } }
         if (deed.hours > 0) Amount(Icons.sun, "${deed.hours} h")
+        if (deed.scrap > 0) Amount(Icons.scrap, "−${deed.scrap}")
         if (deed.quiet) Amount(Icons.hush, "Quiet", Look.quiet)
         if (deed.noise > 0) Amount(Icons.sound, "+${deed.noise}")
         if (deed.price.energy > 0) Amount(Icons.bolt, "−${deed.price.energy}")
@@ -295,7 +296,7 @@ private fun Price(deed: Deed) {
 private fun Amount(icon: Icon, amount: String, color: Color = Look.ink) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Picture(icon, 17.dp, color)
-        Words(amount, color = color, bold = true, lines = 1)
+        Words(amount, color = color, bold = true, lines = 1, least = 11)
     }
 }
 

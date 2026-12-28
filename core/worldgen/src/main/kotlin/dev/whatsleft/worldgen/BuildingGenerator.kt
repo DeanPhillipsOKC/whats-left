@@ -64,8 +64,10 @@ class BuildingGenerator(private val content: GameContent) {
         // in the first room only when every other room is shut off.
         val meal = random.loot.pick(foods)
         val mealRoom = random.loot.pick(openRooms(upstairs.filterIsInstance<Door>()))
+        // The first room has none, or a look behind every door would be all that anybody needs.
+        fun scrapIn(room: Int) = content.rules.home.scrap.let { if (room != ENTRY && random.loot.chance(it.percent)) listOf(it.item) else emptyList() }
         val below = cellar?.let { (type, above) ->
-            Room(RoomId(types.size), type.id, seen = false, SearchState.UNTOUCHED, stacksOf(findsIn(type, moreFinds, random.loot)), floor = emptyList(), areas[above], under = RoomId(above))
+            Room(RoomId(types.size), type.id, seen = false, SearchState.UNTOUCHED, stacksOf(findsIn(type, moreFinds, random.loot) + scrapIn(types.size)), floor = emptyList(), areas[above], under = RoomId(above))
         }
         val prizeRoom = farthest(types.indices.filter { types[it].id in building.prize.rooms && it != ENTRY }, passages, random.loot)
 
@@ -75,7 +77,7 @@ class BuildingGenerator(private val content: GameContent) {
             rooms = areas.mapIndexed { index, area ->
                 val early = if (index == weaponRoom) listOf(weapon) else emptyList()
                 val food = if (index == mealRoom) listOf(meal) else emptyList()
-                val loot = keys[index].orEmpty() + stacksOf(finds[index] + early + food + parts[index].orEmpty())
+                val loot = keys[index].orEmpty() + stacksOf(finds[index] + early + food + parts[index].orEmpty() + scrapIn(index))
                 Room(RoomId(index), types[index].id, seen = false, SearchState.UNTOUCHED, loot, floor = emptyList(), area)
             } + listOfNotNull(below),
             passages = passages,

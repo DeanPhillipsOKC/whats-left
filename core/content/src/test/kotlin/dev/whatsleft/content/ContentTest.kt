@@ -44,7 +44,7 @@ class ContentTest {
     fun `the shipped content loads`() {
         val content = loadContent()
         assertEquals(27, content.rooms.size)
-        assertEquals(40, content.items.size)
+        assertEquals(43, content.items.size)
         assertEquals(8, content.buildings.size)
         assertEquals(3, content.recipes.size)
     }
@@ -55,7 +55,7 @@ class ContentTest {
         val loot = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
         val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }.toSet()
         val made = content.recipes.values.mapNotNull { (it.makes as? Product.Item)?.item }.toSet()
-        val home = content.rules.home.run { finds.map { it.item } + garden.gives.item }.toSet()
+        val home = content.rules.home.run { finds.map { it.item } + garden.gives.item + scrap.item + bench.item + fence.drill.item }.toSet()
         assertEquals(content.items.keys - ItemTypeId("item.antibiotics"), loot + keys + made + home)
     }
 
@@ -262,7 +262,7 @@ class ContentTest {
     fun `what is said about the home has to be true`() {
         assertOnly(problemsAfter("rules.json", "\"afterLoudRaid\": 15", "\"afterLoudRaid\": 25"), "rules.json", "home.noise.visits", "too low for somebody who is quiet")
         assertOnly(problemsAfter("rules.json", "\"sittings\": 2, \"sleep\": 2", "\"sittings\": 2"), "rules.json", "home.books[1].sleep", "teaches nothing")
-        assertOnly(problemsAfter("rules.json", "\"item\": \"item.hot_plate\"", "\"item\": \"item.hammer\""), "rules.json", "home.finds[1].item", "nothing for the home")
+        assertOnly(problemsAfter("rules.json", "\"item\": \"item.hot_plate\"", "\"item\": \"item.hammer\""), "rules.json", "home.finds[2].item", "nothing for the home")
     }
 
     @Test

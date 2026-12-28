@@ -8,9 +8,8 @@ import dev.whatsleft.model.ItemStack
 
 /** Anything can be put away, and whatever fits in the pack can be taken along. */
 internal fun stashActions(state: GameState, content: GameContent): List<GameAction> {
-    val free = content.slotsFree(state.survivor)
     return state.survivor.pack.map { GameAction.PutAway(it.item) } +
-        state.home.stash.filter { content.slotsFor(it.item) <= free }.map { GameAction.TakeAlong(it.item) }
+        state.home.stash.filter { content.roomFor(state.survivor, it.item) > 0 }.map { GameAction.TakeAlong(it.item) }
 }
 
 internal fun Draft.putAway(action: GameAction.PutAway) {

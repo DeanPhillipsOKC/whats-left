@@ -10,7 +10,8 @@
       { "item": "item.canned_beans", "count": 2 },
       { "item": "item.water_bottle", "count": 1 },
       { "item": "item.bandage", "count": 1 },
-      { "item": "item.kitchen_knife", "count": 1 }
+      { "item": "item.kitchen_knife", "count": 1 },
+      { "item": "item.scrap", "count": 2 }
     ],
     "sleep": { "health": 5, "energy": 2 },
     "nap": { "health": 1, "job": { "hours": 2 } },
@@ -24,7 +25,21 @@
       "pump": { "growth": 2, "job": { "hours": 1, "noise": 20 } }
     },
     "stove": { "energy": 3, "health": 1, "job": { "hours": 1, "noise": 25 } },
-    "fence": { "boards": 3, "most": 6 },
+    "scrap": { "item": "item.scrap", "percent": 75 },
+    "bench": {
+      "item": "item.workbench",
+      "build": { "quiet": { "hours": 4, "scrap": 3 }, "loud": { "hours": 2, "noise": 30, "scrap": 3 } },
+      "improve": { "quiet": { "hours": 4, "scrap": 1 }, "loud": { "hours": 1, "noise": 35, "scrap": 1 } },
+      "mostTimes": 2,
+      "makes": [
+        { "item": "item.board_armor", "work": { "quiet": { "hours": 4, "scrap": 3 }, "loud": { "hours": 1, "noise": 35, "scrap": 3 } } }
+      ]
+    },
+    "fence": {
+      "boards": 3, "most": 6, "adds": 1,
+      "work": { "quiet": { "hours": 3, "scrap": 1 }, "loud": { "hours": 1, "noise": 30, "scrap": 1 } },
+      "drill": { "item": "item.hand_drill", "job": { "hours": 1, "scrap": 1 } }
+    },
     "noise": {
       "fallsPerNight": 30, "loudFrom": 45, "afterLoudRaid": 15, "afterDark": 15, "max": 100,
       "visits": [{ "from": 40, "dead": 2 }, { "from": 75, "dead": 4 }]
@@ -32,6 +47,7 @@
     "intruders": { "health": 2, "hurts": 1, "strikeEnergy": 1, "breath": 2 },
     "finds": [
       { "item": "item.propane_grill", "percent": 25, "risky": false },
+      { "item": "item.hand_drill", "percent": 25, "risky": false },
       { "item": "item.hot_plate", "percent": 25, "risky": true }
     ]
   },
