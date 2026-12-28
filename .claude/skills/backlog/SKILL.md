@@ -67,9 +67,16 @@ Order decides what comes next. Effort and value only explain it. You may reorder
 - Never fill in a playtest or phone result, or guess a verdict.
 - Put his words and the evidence in the Outcome, with the date, and take out the "For Dean" section. Long phone reports go in `docs/m0-results.md`, with a link.
 - **Build or playtest:** set `Done` if the checks are met. Otherwise set `Todo` and note what is missing.
-- **Proof of concept, go:** set `Done`. Add the build items to P3, with titles and a line of why.
+- **Proof of concept, go:** set `Done`. Add the build items to the phase that needs them, with titles and a line of why.
 - **Proof of concept, change, or a first miss:** set `Todo` and note what to change. This is the one retry.
 - **Proof of concept, drop:** set `Dropped`. `check` then names any item it was blocking. Decide what happens to those, and say why in each.
+
+### Between playtests
+
+1. Dean plays the newest build twice and finishes the sentence "I stopped because...". Nothing new is built on a guess about it.
+2. "Too hard" or "too slow": change numbers. The same complaint after two tries: change the mechanic.
+3. At most one new mechanic for each playtest, and only if it changes what he would tap.
+4. "Nothing to play for": stop fixing and go to the next step of the roadmap.
 
 ## Close a phase
 

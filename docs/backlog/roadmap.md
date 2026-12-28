@@ -1,8 +1,19 @@
 # Roadmap
 
-The only plan. One phase is current at a time, and it closes only when Dean answers its exit question. Its items are planned in detail when it starts, not before. P4 comes before P3, because Dean wants more in the game before the AI (2026-12-27). P6 was built between them, and nothing in it depends on AI. If everything left in it waits for Dean, work goes on in the phase marked "Work ahead", with items that do not depend on his answer.
+The only plan. One phase is current at a time, and it closes only when Dean answers its exit question. Its items are planned in detail when it starts, not before. If everything left in it waits for Dean, work goes on in the phase marked "Work ahead", with items that do not depend on his answer.
 
-Exit questions marked "draft" are suggestions. They are settled when the phase starts.
+**The game, in Dean's words (2026-12-28):** "Keep one home alive. Raid by day, hold the door at night, build it up."
+
+From P7 on there are four steps. Each has one question that only playing can answer. They come from [the survival plan](../survival/PLAN.md), which also says why.
+
+| Step | Phase | What is new |
+| --- | --- | --- |
+| 1 | P7 Turns cost something | Energy, food, two moves |
+| 2 | P8 A home worth raiding for | Days, a stash, a bed, a door to hold at night, a home that outlives you |
+| 3 | P5 A city that remembers | A map, streets, places that stay empty, where you died |
+| 4 | P9 Finish and sell | An ending, levels of difficulty, painted art |
+
+**Not doing:** real time, thirst as a second need, food that spoils, weather and morale as bars, wounds that each need their own treatment. The dead never come back as enemies.
 
 ## P1 One raid
 
@@ -28,28 +39,39 @@ Exit questions marked "draft" are suggestions. They are settled when the phase s
 ## P6 Look like a game
 
 - **Status:** Later
-- **Work ahead:** Yes
 - **Goal:** It stops looking like a prototype, and there is a reason to go past the second room. The plan is in `docs/new-look/PLAN.md`.
 - **Exit question:** Would you hand it to a friend without saying it's only a prototype?
+- **Only W-58 is open.** The playtest of P7 can answer it too.
 
-## P3 Build the hook
+## P7 Turns cost something
 
 - **Status:** Current
-- **Goal:** Find out as cheaply as possible whether AI makes the game fun and original. One idea first, then Dean's verdict, and the other two only if it is a yes.
-- **Why now:** Dean, 2026-12-28: "I'm thinking maybe move forward with the AI. If it doesn't make the game fun, it'll be a no-brainer to remove it."
-- **If it stays:** he would sell the game at one fixed price, with tight limits on AI use and something without AI to fall back on.
-- **Exit question:** Does the AI make the game fun and original enough to keep?
+- **Goal:** Staying has a price, so that every search, wait and fight is a choice. The plan is "Step 1" in `docs/survival/PLAN.md`.
+- **Exit question:** Did you feel the price of staying?
 
-## P5 Outdoors and the city
+## P3 The AI lab
 
 - **Status:** Later
-- **Goal:** Streets first, and then a city that remembers.
-- **Exit question:** Draft: does what an earlier survivor did change how I play the next one?
+- **Work ahead:** Yes
+- **Goal:** Find out in a test app, and not in the game, whether AI is clearly better than a written version. It never holds up a step. The plan is in `docs/ai-lab/PLAN.md`.
+- **Exit question:** Is AI clearly better than the written version, scene by scene?
+- **If it is a "drop" for all three scenes:** W-64, W-35, W-36, W-37 and W-65 are dropped, and the AI rules leave `CLAUDE.md` and the architecture.
 
-After W-19, in this order, as titles only. `docs/architecture.md` says what each milestone means.
+## P8 A home worth raiding for
 
-1. City and days (milestone 2)
-2. Death and memory (milestone 3)
-3. The rest of the Director (milestone 4)
-4. The real-time decision
-5. Finish (milestone 5)
+- **Status:** Later
+- **Goal:** Home gives a reason to raid, and it outlives whoever lives there. The outline is "Step 2" in `docs/survival/PLAN.md`. A save of its own that survives updates comes first.
+- **Exit question:** Did you pick a building because home needed something?
+
+## P5 A city that remembers
+
+- **Status:** Later
+- **Goal:** A map and streets, places that stay empty, and the spot where you died.
+- **Exit question:** Did something from days ago change what you did today?
+- **AI:** whatever the lab keeps goes in here, after P8.
+
+## P9 Finish and sell
+
+- **Status:** Later
+- **Goal:** An ending, levels of difficulty and painted art. Levels come last, because earlier every new rule would have to be tuned for each of them.
+- **Exit question:** Would a stranger pay for this?

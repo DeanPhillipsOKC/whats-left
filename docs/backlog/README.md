@@ -12,24 +12,26 @@
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
-## Now: P3 Build the hook
+## Now: P7 Turns cost something
 
-**Goal:** Find out as cheaply as possible whether AI makes the game fun and original. One idea first, then Dean's verdict, and the other two only if it is a yes.
+**Goal:** Staying has a price, so that every search, wait and fight is a choice. The plan is "Step 1" in `docs/survival/PLAN.md`.
 
-**Exit question:** Does the AI make the game fun and original enough to keep?
+**Exit question:** Did you feel the price of staying?
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-64](items/W-64.md) The game can ask Claude, within a limit | build | Todo | 3 | 4 |
-| 2 | [W-37](items/W-37.md) Talk to a survivor behind a door | build | Todo, waits for W-64 | 5 | 5 |
-| 3 | [W-65](items/W-65.md) Is talking to a survivor fun | playtest | Todo, waits for W-37 | 1 | 5 |
-| 4 | [W-35](items/W-35.md) Type an action that has no button | build | Todo, waits for W-65 | 4 | 4 |
-| 5 | [W-36](items/W-36.md) Buildings that follow from what you did | build | Todo, waits for W-65 | 4 | 4 |
+| 1 | [W-66](items/W-66.md) Energy, food and the clock | build | Todo | 4 | 5 |
+| 2 | [W-67](items/W-67.md) Sure strike and shoving through a door | build | Todo, waits for W-66 | 3 | 5 |
+| 3 | [W-68](items/W-68.md) Bots and tuning for energy | build | Todo, waits for W-67 | 2 | 4 |
+| 4 | [W-69](items/W-69.md) Did you feel the price of staying | playtest | Todo, waits for W-68 | 1 | 5 |
 
 ## Later
 
 - **P6 Look like a game:** [W-58](items/W-58.md) One look from Dean
-- **P5 Outdoors and the city:** [W-19](items/W-19.md) Streets between buildings
+- **P3 The AI lab:** [W-70](items/W-70.md) The AI lab runs by itself, [W-71](items/W-71.md) The AI lab you can play, [W-72](items/W-72.md) Is AI clearly better
+- **P8 A home worth raiding for:** nothing planned yet
+- **P5 A city that remembers:** [W-19](items/W-19.md) Streets between buildings, [W-64](items/W-64.md) The game can ask Claude, within a limit, [W-37](items/W-37.md) Talk to a survivor behind a door, [W-65](items/W-65.md) Is talking to a survivor fun, [W-35](items/W-35.md) Type an action that has no button, [W-36](items/W-36.md) Buildings that follow from what you did
+- **P9 Finish and sell:** nothing planned yet
 
 ## Finished
 

@@ -23,6 +23,10 @@ You scavenge one ruined city, one survivor at a time. When a survivor dies, the 
 
 Here is the moment the whole game is built to produce. On day 9, Mara braces a pharmacy stairwell from the inside and dies there with two antibiotics in her pack. On day 14, your new survivor, Theo, finds the door braced. Inez is sitting against it, still waiting for the water Mara took from her. Behind the door, something is knocking.
 
+That something is one of the ordinary dead. A dead survivor never comes back as an enemy (Dean, 2026-12-28), but their body and pack lie where they fell.
+
+**In one line, by Dean:** "Keep one home alive. Raid by day, hold the door at night, build it up." The steps to get there are in `docs/survival/PLAN.md` and the roadmap.
+
 The feel to aim for is a turn-based Project Zomboid: many things to find, many uses for each, and deep crafting, with no need for quick hands.
 
 Five rules settle design arguments:
@@ -175,7 +179,6 @@ Each enemy shows its next move, and each choice shows its odds before you commit
 | Riot dead | 5 | 2 | Its armor takes 1 off every hit |
 | Bloater | 3 | 1.5 | Bursts for 2 damage if it is killed up close; moves every 3 turns |
 | Crawler | 2 | 2 | Not shown until its room is searched; moves every 4 turns |
-| Former | 5 | 3 | One of your dead survivors, still carrying their pack |
 
 ### Words and clues
 
@@ -481,17 +484,17 @@ The plan is in [`docs/backlog/roadmap.md`](backlog/roadmap.md): the phases, whic
 | Milestone | Builds | Done when | Phase now |
 | --- | --- | --- | --- |
 | 0. Phone probe | A tiny app that tests Gemini Nano on Dean’s phone | Model version, token limit, speed, usage limits and airplane mode results are in `docs/m0-results.md` | P1, done |
-| 1. One raid | Engine, one building generator, noise, all enemies except the Former, equipment, runs of linked buildings, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth | P1, done, with crafting added in P4 |
-| 2. City and days | Five districts, travel, home with a stash and workbench, the horde, save and resume, 40 template encounters | Dean plays 10 days in airplane mode and survives a forced app kill mid-raid | P5 |
-| 3. Death and memory | Ledger, facts, Formers, new survivors, journal | A second survivor finds the first one’s body, pack and consequences | P5 |
-| 4. The Director | Nano writer, queue, checks, on-phone test set | 90% of drafts are accepted, and a 10-day run has five true callbacks and no contradictions | Proofs of concept in P2, what gets a "go" in P3, and the rest in P5 |
-| 5. Finish | Relays, broadcast night, final ink style, sound, vibration, balance | Dean wins one city and loses another | P5. The raid screen gets its ink style in P2 |
+| 1. One raid | Engine, one building generator, noise, all enemies, equipment, runs of linked buildings, crafting during a raid, a rough map | World and rule tests pass, and Dean plays five raids and wants a sixth | P1, done, with crafting added in P4 |
+| 2. City and days | Five districts, travel, home with a stash and workbench, the horde, save and resume, 40 template encounters | Dean plays 10 days in airplane mode and survives a forced app kill mid-raid | Days and home in P8, the city in P5 |
+| 3. Death and memory | Ledger, facts, new survivors, journal | A second survivor finds the first one’s body, pack and consequences | P5 |
+| 4. The Director | Nano writer, queue, checks, on-phone test set | 90% of drafts are accepted, and a 10-day run has five true callbacks and no contradictions | Proofs of concept in P2, whether AI is worth it in the lab of P3, and what is kept in P5 |
+| 5. Finish | Relays, broadcast night, final ink style, sound, vibration, balance | Dean wins one city and loses another | P9 |
 
 **Prove the raid is fun before building the city around it.** No later work will fix a dull raid. If it stops being fun, tune noise, search times and room counts until it is.
 
 ### Real-time decision
 
-Decide in P5, after the rest of milestone 4 and before milestone 5, because final ink art would be wasted if the game moves to an engine. Go ahead with real time if the raid is still fun and the city’s memory lands. The first step would be one building in real time with placeholder art.
+Not planned (2026-12-28). If it ever comes back: the first step would be one building in real time with placeholder art.
 
 | Part | In a real-time version |
 | --- | --- |
