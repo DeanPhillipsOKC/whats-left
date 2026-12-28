@@ -69,7 +69,7 @@ class HomeGame internal constructor(
             val left = content.rules.day.light - state.home.hour
             val news = listOfNotNull(
                 if (left > 0) "Home, with ${hours(left)} of light left." else if (left == 0) "Home, with the last of the light." else "Home after dark. Something heard you come in.",
-                if (state.raid.loudest >= noise.loudFrom) "The noise of the raid followed you." else null,
+                if (state.raid.loudest >= noise.loudFrom && state.home.loudRaids == 1) "The noise of the raid followed you." else null,
             ) + raid.brought.map { "The ${content.items.getValue(it).name.lowercase()} has its place now." }
             return HomeGame(content, state, raid.tally, news)
         }

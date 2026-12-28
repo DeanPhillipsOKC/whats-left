@@ -57,6 +57,8 @@ data class Home(
     val former: List<Life> = emptyList(),
     /** Nobody can live here any more. */
     val isLost: Boolean = false,
+    /** How many raids of today were loud. Only the first is heard at home. */
+    val loudRaids: Int = 0,
 )
 
 /** The dead at the fence during that night. After so many turns it is dawn. */

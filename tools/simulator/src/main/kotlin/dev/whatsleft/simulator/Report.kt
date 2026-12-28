@@ -38,7 +38,7 @@ val RunResult.turns: Int get() = raids.sumOf { it.turns }
 private fun StringBuilder.appendRuns(results: Map<Style, List<RunResult>>) {
     val most = minOf(PLACES, results.values.flatten().maxOf { it.raids.size })
     val recipes = results.values.flatten().flatMap { it.couldMake }.distinct().sorted()
-    val headings = (2..most).map { "Entered $it" } + listOf("Entered", "Days", "Most days", "Alive", "Starved", "Health paid", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped") +
+    val headings = (2..most).map { "Entered $it" } + listOf("Entered", "Days", "Most days", "Herds held", "Alive", "Starved", "Health paid", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped") +
         recipes.map { "Could ${it.lowercase()}" }
     appendTable(listOf("Whole runs") + headings, results) { runs ->
         fun share(matches: (RunResult) -> Boolean) = percent(runs.count(matches), runs.size)
@@ -46,6 +46,7 @@ private fun StringBuilder.appendRuns(results: Map<Style, List<RunResult>>) {
             spread(runs.map { it.raids.size }),
             spread(runs.map { it.days }),
             number(runs.maxOf { it.days }),
+            average(runs.map { it.herdsHeld }),
             share { it.ending == Ending.ALIVE },
             share { it.starved },
             average(runs.map { it.bled }),

@@ -37,8 +37,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 5 | [W-78](items/W-78.md) Scrap and building | build | Done | 4 | 5 |
 | 6 | [W-79](items/W-79.md) The herd | build | Done | 5 | 5 |
 | 7 | [W-80](items/W-80.md) The next stranger | build | Done | 3 | 5 |
-| 8 | [W-81](items/W-81.md) Bots that live through days | build | Todo | 2 | 4 |
-| 9 | [W-82](items/W-82.md) Seven days | playtest | Todo, waits for W-81 | 1 | 5 |
+| 8 | [W-81](items/W-81.md) Bots that live through days | build | Done | 2 | 4 |
+| 9 | [W-82](items/W-82.md) Seven days | playtest | Todo | 1 | 5 |
 
 ## Later
 
@@ -50,4 +50,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-68 done, 1 dropped.
+69 done, 1 dropped.

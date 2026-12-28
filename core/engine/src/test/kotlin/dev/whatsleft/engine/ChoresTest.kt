@@ -95,6 +95,11 @@ class ChoresTest : RaidTest() {
     fun `whoever is quiet at home is never visited, not even after loud raids that end in the dark`() {
         var home = yard(health = 10, energy = 10, food = 200)
         repeat(60) {
+            // A short loud trip first, and then a late one on the same day.
+            run {
+                val early = home.after(GameAction.GoOut(home.home.places.first().building.id)).state
+                home = early.copy(raid = early.raid.copy(loudest = 100)).after(GameAction.Leave(frontDoor)).state
+            }
             val out = home.after(GameAction.GoOut(home.home.places.first().building.id)).state
             val late = out.copy(raid = out.raid.copy(loudest = 100), home = out.home.copy(hour = rules.day.light))
             home = late.after(GameAction.Leave(frontDoor)).state

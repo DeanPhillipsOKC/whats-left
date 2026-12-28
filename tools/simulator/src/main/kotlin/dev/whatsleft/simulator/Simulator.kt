@@ -65,6 +65,12 @@ data class RunResult(
     /** What armor took off the hits. */
     val damageBlocked: Int,
     val woreArmor: Boolean,
+    /** Herds that were held off until dawn. Leaving by the back door is not one of them. */
+    val herdsHeld: Int = 0,
+    /** Of the dead that came to the fence on other nights. */
+    val visitors: Int = 0,
+    /** Somebody lived here when a herd came. */
+    val herdsMet: Int = 0,
 )
 
 class Simulator(private val content: GameContent) {
@@ -72,10 +78,10 @@ class Simulator(private val content: GameContent) {
     private val generator = RaidGenerator(content)
 
     /** One run for each seed. */
-    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true, days: Int = MOST_DAYS): List<RunResult> = seeds.map { play(it, Bot(style, content, usesFeatures), days) }
+    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true, days: Int = MOST_DAYS, goesOut: Boolean = true): List<RunResult> = seeds.map { play(it, Bot(style, content, usesFeatures, goesOut), days) }
 
-    /** One life, from the first morning to the death or the end of the last of [days]. */
-    fun play(seed: Long, player: Player, days: Int = MOST_DAYS): RunResult {
+    /** One life, from the first morning to the death or the end of the last of [days]. With [strangers] it goes on until the home is lost. */
+    fun play(seed: Long, player: Player, days: Int = MOST_DAYS, strangers: Boolean = false): RunResult {
         val random = RandomStreams.fromSeed(seed)
         var state = generator.startHome(seed)
         val raids = mutableListOf<RaidResult>()
@@ -97,6 +103,9 @@ class Simulator(private val content: GameContent) {
         var blocked = 0
         var woreArmor = false
         var actions = 0
+        var held = 0
+        var met = 0
+        var visitors = 0
         var starved = false
         var bled = 0
         var ending: Ending? = null
@@ -104,7 +113,7 @@ class Simulator(private val content: GameContent) {
             val view = View(state, engine)
             couldMake += view.legal.filterIsInstance<GameAction.Craft>().map { content.recipes.getValue(it.recipe).name }
             ending = when {
-                state.isOver -> Ending.DIED
+                state.isOver && (!strangers || view.legal.isEmpty()) -> Ending.DIED
                 state.home.day > days -> Ending.ALIVE
                 view.legal.isEmpty() -> Ending.STUCK
                 actions == MOST_ACTIONS -> Ending.NEVER_ENDED
@@ -122,7 +131,10 @@ class Simulator(private val content: GameContent) {
                     damage += hit.damage
                     blocked += hit.blocked
                 }
-                val wasInside = !state.isAtHome
+                held += step.events.count { it is GameEvent.HerdLeft }
+                met += step.events.count { it is GameEvent.HerdCame }
+                visitors += step.events.sumOf { (it as? GameEvent.NightVisit)?.run { boards + gotIn } ?: 0 }
+                val wasInside = !state.isAtHome && !state.isOver
                 state = step.state
                 val isInside = !state.isAtHome
                 dry = dry || state.survivor.energy == 0 && isInside
@@ -134,7 +146,7 @@ class Simulator(private val content: GameContent) {
                 if (wasInside && (!isInside || state.isOver)) finishRaid()
             }
         }
-        return RunResult(seed, ending, raids, minOf(state.home.day, days), starved, bled, couldMake, damage, blocked, woreArmor)
+        return RunResult(seed, ending, raids, minOf(state.home.day, days), starved, bled, couldMake, damage, blocked, woreArmor, held, visitors, met)
     }
 
     private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int, dry: Boolean) = RaidResult(

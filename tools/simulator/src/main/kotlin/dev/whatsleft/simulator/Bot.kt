@@ -25,6 +25,7 @@ import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
+import dev.whatsleft.model.Way
 import dev.whatsleft.model.Window
 
 /** What a bot does about a sleeper in a room it wants to search. Searching wakes it. */
@@ -111,7 +112,7 @@ fun interface Player {
 }
 
 /** Plays one run in one style. It never rolls dice, so a run can be repeated from its seed. */
-class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true) : Player {
+class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true, private val goesOut: Boolean = true) : Player {
     /** Stays true until the next building, so noise that settles does not lure the bot back in. */
     private var leaving = false
     private val leftAlone = mutableSetOf<RoomId>()
@@ -120,6 +121,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
     private var cameInWith: Int? = null
 
     override fun choose(view: View): GameAction {
+        if (GameAction.MoveIn in view.legal) return GameAction.MoveIn
         if (view.isHome) {
             leaving = false
             leftAlone.clear()
@@ -158,10 +160,16 @@ class Bot(private val style: Style, private val content: GameContent, private va
         view.survivor.pack.firstOrNull { stays(view, it.item) }?.let { return GameAction.PutAway(it.item) }
         if (!hasFood(view)) view.legal.firstOrNull { it is GameAction.TakeAlong && isFood(it.item) }?.let { return it }
         val fit = view.survivor.health * 100 > style.leavesAtHealthPercent * view.limits.health
-        if (view.places.isEmpty() || view.lightLeft < SHORTEST_TRIP || !fit) return if (GameAction.FaceHerd in view.legal) GameAction.FaceHerd else GameAction.Sleep
+        if (view.places.isEmpty() || view.lightLeft < SHORTEST_TRIP || !fit || !goesOut) return chore(view) ?: if (GameAction.FaceHerd in view.legal) GameAction.FaceHerd else GameAction.Sleep
         val brave = view.survivor.health * 100 > style.takesRisksAbovePercent * view.limits.health
         return view.places.entries.firstOrNull { it.value == brave }?.key ?: view.places.keys.first()
     }
+
+    /** Whatever the light is still good for, always the quiet way. The fence comes first. */
+    private fun chore(view: View): GameAction? =
+        listOf(GameAction.Harvest, GameAction.Fortify(Way.QUIET), GameAction.BuildBench(Way.QUIET)).firstOrNull { it in view.legal }
+            ?: view.legal.firstOrNull { it is GameAction.Read }
+            ?: listOf(GameAction.Tend(Way.QUIET), GameAction.Nap).firstOrNull { it in view.legal }
 
     /** Goes to where most of them are, or where the fence is weakest, and leaves by the back door before it is too late. */
     private fun holdFence(view: View): GameAction? {

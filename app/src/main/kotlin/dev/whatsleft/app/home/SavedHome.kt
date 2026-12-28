@@ -55,6 +55,7 @@ internal data class SavedHome(
     val movedIn: Int = 1,
     val former: List<SavedLife> = emptyList(),
     val isLost: Boolean = false,
+    val loudRaids: Int = 0,
 )
 
 @Serializable
@@ -119,7 +120,7 @@ private fun savedHome(state: GameState, tally: Tally): SavedHome {
         },
         noise = home.noise, garden = home.garden, things = home.things.map(ItemTypeId::value),
         boards = home.boards.mapKeys { it.key.name }, inYard = home.inYard.saved(),
-        herdDay = home.herdDay, herds = home.herds, movedIn = home.movedIn, former = home.former.map { SavedLife(it.name, it.days) }, isLost = home.isLost,
+        herdDay = home.herdDay, herds = home.herds, movedIn = home.movedIn, former = home.former.map { SavedLife(it.name, it.days) }, isLost = home.isLost, loudRaids = home.loudRaids,
         herd = home.herd?.run { SavedHerd(turn, size, here.saved(), coming.map { SavedComer(it.side.name, it.turn) }, lured.mapKeys { it.key.name }) },
     )
 }
@@ -152,7 +153,7 @@ private fun restore(saved: SavedHome, content: GameContent): HomeGame {
         FenceSide.entries.associateWith { (saved.boards[it.name] ?: rules.fence.boards).coerceIn(0, rules.fence.most) },
         dead(saved.inYard), saved.herdDay ?: (saved.day + rules.herd.every - 1), saved.herds.coerceAtLeast(0),
         saved.herd?.run { Herd(turn, size, dead(here), coming.mapNotNull { dead -> side(dead.side)?.let { Comer(it, dead.turn) } }, lured.mapNotNull { (name, until) -> side(name)?.let { it to until } }.toMap()) },
-        saved.movedIn, saved.former.map { Life(it.name, it.days) }, saved.isLost,
+        saved.movedIn, saved.former.map { Life(it.name, it.days) }, saved.isLost, saved.loudRaids,
     )
     val survivor = saved.survivor.run {
         Survivor(

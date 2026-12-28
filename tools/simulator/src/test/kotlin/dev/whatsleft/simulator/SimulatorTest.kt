@@ -82,13 +82,44 @@ class SimulatorTest {
                 // Leaving at once would hide the later states, so it stays until nothing else is left.
                 val staying = view.legal.filter { it !is GameAction.Leave }.ifEmpty { view.legal }
                 staying[dice.nextInt(staying.size)].also { used += it::class.simpleName!!; (it as? GameAction.Craft)?.let { craft -> made += craft.recipe } }
-            }, days = 15)
+            }, days = 15, strangers = true)
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }
-        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOut", "PutAway", "TakeAlong", "UseFeature", "LieLow", "Sleep", "Nap", "Read", "Tend", "Harvest", "Cook", "Defend", "BreakUp", "BuildBench", "Improve", "Fortify", "FaceHerd", "HoldFence", "Flee")
+        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOut", "PutAway", "TakeAlong", "UseFeature", "LieLow", "Sleep", "Nap", "Read", "Tend", "Harvest", "Cook", "Defend", "BreakUp", "BuildBench", "Improve", "Fortify", "FaceHerd", "HoldFence", "Flee", "MoveIn")
         // Making armor takes more scrap than somebody who does anything at all ever saves up.
         assertEquals(all, used - setOf("Leave", "Make"))
         assertEquals(content.recipes.keys, made.toSet())
+    }
+
+    /** Done when, W-81. Without a reason to go out, there is no game. */
+    @Test
+    fun `a garden and a bed are not enough to hold off three herds`() {
+        val homebody = simulator.play(Style.CAREFUL, 1L..500L, days = 40, goesOut = false)
+        assertTrue(homebody.none { it.isBroken })
+        assertTrue(homebody.all { it.herdsMet > 0 && it.raids.isEmpty() })
+        assertTrue(homebody.all { it.herdsHeld < 3 }, "${homebody.groupingBy { it.herdsHeld }.eachCount()}")
+    }
+
+    /** Done when, W-81. */
+    @Test
+    fun `searching the first rooms and leaving is no better than being careful`() {
+        val (careful, hopper) = listOf(Style.CAREFUL, Style.QUICK).map { runs.getValue(it) }
+        assertTrue(hopper.map { it.days }.average() <= careful.map { it.days }.average(), "Days: ${hopper.map { it.days }.average()} and ${careful.map { it.days }.average()}")
+        assertTrue(hopper.map { it.herdsHeld }.average() <= careful.map { it.herdsHeld }.average(), "Herds: ${hopper.map { it.herdsHeld }.average()} and ${careful.map { it.herdsHeld }.average()}")
+    }
+
+    /** Done when, W-81. The bots only work the quiet way. */
+    @Test
+    fun `whoever is quiet at home is only ever visited by a herd`() {
+        for ((style, results) in runs) assertEquals(0, results.sumOf { it.visitors }, style.name)
+    }
+
+    /** Done when, W-81. */
+    @Test
+    fun `the careful bot nearly always holds off the first herd`() {
+        val met = runs.getValue(Style.CAREFUL).filter { it.herdsMet > 0 }
+        val held = 100.0 * met.count { it.herdsHeld > 0 } / met.size
+        assertTrue(met.size > 100 && held >= 95, "$held% of ${met.size}")
     }
 
     @Test
@@ -147,8 +178,8 @@ class SimulatorTest {
         ) { it.value.removePrefix("building.") }
 
         val rows = text.lines().map { it.trim().split(Regex(" {2,}")) }
-        assertContains(rows, listOf("Whole runs", "Entered 2", "Entered", "Days", "Most days", "Alive", "Starved", "Health paid", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped", "Could board up"))
-        assertContains(rows, listOf("Careful", "50.0%", "1.5 (1-1)", "5.0 (1-1)", "9", "50.0%", "50.0%", "1.00", "30.0 (30-30)", "4.0 (2-2)", "4.00", "100.0%", "1.00", "50.0%"))
+        assertContains(rows, listOf("Whole runs", "Entered 2", "Entered", "Days", "Most days", "Herds held", "Alive", "Starved", "Health paid", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped", "Could board up"))
+        assertContains(rows, listOf("Careful", "50.0%", "1.5 (1-1)", "5.0 (1-1)", "9", "0.00", "50.0%", "50.0%", "1.00", "30.0 (30-30)", "4.0 (2-2)", "4.00", "100.0%", "1.00", "50.0%"))
         assertContains(rows, listOf("shop", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For energy", "No use yet", "Energy spent", "Restored", "Ran dry"))
         assertContains(rows, listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00", "3.00", "2.00", "50.0%"))
         assertContains(rows, listOf("Greedy", "1", "0.0%", "3.0 (3-3)", "3.0 (3-3)", "3.0 (3-3)", "1.00", "0.00", "3.00", "2.00", "0.0%"))

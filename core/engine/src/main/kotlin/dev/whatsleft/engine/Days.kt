@@ -35,7 +35,11 @@ internal fun Draft.comeHome(content: GameContent, neighborhood: Neighborhood) {
     passHours((state.turn - raid.startedAt + turns - 1) / turns + content.rules.day.road)
     val noise = content.rules.home.noise
     val isLate = state.home.hour > content.rules.day.light
-    changeHomeNoise((if (raid.loudest >= noise.loudFrom) noise.afterLoudRaid else 0) + if (isLate) noise.afterDark else 0, content)
+    val isLoud = raid.loudest >= noise.loudFrom
+    // However many places somebody goes to, their noise alone never brings anybody to a quiet home.
+    val followed = if (isLoud && state.home.loudRaids == 0) noise.afterLoudRaid else 0
+    if (isLoud) changeHome { it.copy(loudRaids = it.loudRaids + 1) }
+    changeHomeNoise(followed + if (isLate) noise.afterDark else 0, content)
     unpackForHome(content, neighborhood)
 }
 
@@ -58,7 +62,7 @@ internal fun Draft.sleep(content: GameContent, neighborhood: Neighborhood) {
 internal fun Draft.newDay(content: GameContent, neighborhood: Neighborhood) {
     grow(content.rules.home.garden.perNight, content)
     changeHomeNoise(-content.rules.home.noise.fallsPerNight, content)
-    changeHome { it.copy(day = it.day + 1, danger = it.danger + 1, hour = 0) }
+    changeHome { it.copy(day = it.day + 1, danger = it.danger + 1, hour = 0, loudRaids = 0) }
     changeHome { it.copy(places = neighborhood.placesFor(it)) }
     record(GameEvent.DayBegan(state.home.day))
 }
