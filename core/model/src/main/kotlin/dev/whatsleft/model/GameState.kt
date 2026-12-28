@@ -35,7 +35,30 @@ data class Home(
     val searched: Map<BuildingId, Int>,
     /** Where the survivor can go today. Each is ready to start. */
     val places: List<Raid>,
+    /** What the dead have heard from here. It decides who comes at night. */
+    val noise: Int = 0,
+    /** How far the garden has grown. */
+    val garden: Int = 0,
+    /** What was found or built for this home, in that order. */
+    val things: List<ItemTypeId> = emptyList(),
+    /** The boards that are left on each side of the fence. */
+    val boards: Map<FenceSide, Int> = emptyMap(),
+    /** The dead who got in at night. Nothing else can be done here until they are gone. */
+    val inYard: List<Intruder> = emptyList(),
 )
+
+/** A side of the fence, seen from above. The gate is in front. */
+@Serializable
+enum class FenceSide {
+    @SerialName("back") BACK,
+    @SerialName("right") RIGHT,
+    @SerialName("front") FRONT,
+    @SerialName("left") LEFT,
+}
+
+/** One of the dead in the yard, who came in at this [side]. */
+@Serializable
+data class Intruder(val side: FenceSide, val health: Int)
 
 @Serializable
 data class Survivor(
@@ -56,6 +79,8 @@ data class Survivor(
     val honed: Set<ItemTypeId> = emptySet(),
     /** How many prizes they got out with. Each teaches something. */
     val prizes: Int = 0,
+    /** How many times they sat down with each book. */
+    val read: Map<BookId, Int> = emptyMap(),
 ) {
     init {
         val carried = pack.map { it.item }
@@ -96,6 +121,8 @@ data class Raid(
     /** Everything rigged to make noise, whether it still has to go off, is loud now, or is over. */
     val lures: List<Lure>,
     val status: RaidStatus,
+    /** The most noise there was so far. Too much of it follows the survivor home. */
+    val loudest: Int = 0,
 ) {
     val roomsSearched: Int get() = building.rooms.count { it.search != SearchState.UNTOUCHED }
 }

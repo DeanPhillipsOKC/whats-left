@@ -36,6 +36,9 @@ import dev.whatsleft.model.Window
 
 /** Builds one-story buildings. The plan and its keys come from the city stream, and other items from the loot stream. */
 class BuildingGenerator(private val content: GameContent) {
+    /** What somebody could have left in a building. The rest is grown at home. */
+    private val foods = content.items.values.filter { ItemTag.FOOD in it.tags && it.id != content.rules.home.garden.gives.item }.map { it.id }
+
     /** Every room that can hold anything gets [moreFinds] besides its usual number. */
     fun generate(id: BuildingId, type: BuildingTypeId, random: RandomStreams, moreFinds: Int = 0): Building {
         val building = content.buildings.getValue(type)
@@ -59,7 +62,7 @@ class BuildingGenerator(private val content: GameContent) {
         val parts = if (random.loot.chance(building.chances.recipePercent)) recipeParts(openRooms(upstairs.filterIsInstance<Door>()), random.loot) else emptyMap()
         // Going on without a meal costs health, so there always is one. It is behind no locked door, and
         // in the first room only when every other room is shut off.
-        val meal = random.loot.pick(content.items.values.filter { ItemTag.FOOD in it.tags }).id
+        val meal = random.loot.pick(foods)
         val mealRoom = random.loot.pick(openRooms(upstairs.filterIsInstance<Door>()))
         val below = cellar?.let { (type, above) ->
             Room(RoomId(types.size), type.id, seen = false, SearchState.UNTOUCHED, stacksOf(findsIn(type, moreFinds, random.loot)), floor = emptyList(), areas[above], under = RoomId(above))

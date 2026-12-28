@@ -105,6 +105,28 @@ class RaidGeneratorTest {
     }
 
     @Test
+    fun `something for the home is the prize of some places, and never when there is something as good`() {
+        val finds = content.rules.home.finds
+        fun things(raid: Raid) = raid.building.prize.holds.map { it.item }.filter { ItemTag.HOME in content.items.getValue(it).tags }
+        val offered = mutableSetOf<Pair<ItemTypeId, Boolean>>()
+        for (seed in 1L..200L) {
+            val home = generator.startHome(seed).home
+            for (day in 1..5) {
+                val places = generator.placesFor(home.copy(day = day))
+                places.forEach { raid ->
+                    offered += things(raid).map { it to raid.risky }
+                    // There is something to eat beside it, and nothing else in the building changes.
+                    if (things(raid).isNotEmpty()) assertTrue(raid.building.prize.holds.size > 1 || content.buildings.getValue(raid.building.type).prize.holds.none { ItemTag.FOOD in content.items.getValue(it.item).tags })
+                }
+                assertEquals(emptyList(), generator.placesFor(home.copy(day = day, things = finds.map { it.item })).flatMap(::things))
+                val plate = generator.placesFor(home.copy(day = day, things = listOf(ItemTypeId("item.hot_plate")))).flatMap(::things)
+                assertTrue(plate.none { content.items.getValue(it).cooks != null })
+            }
+        }
+        assertEquals(finds.map { it.item to it.risky }.toSet(), offered)
+    }
+
+    @Test
     fun `each morning there are three places of different types, one of them risky, and none that was searched lately`() {
         val rules = content.rules
         val seen = List(rules.day.places) { mutableSetOf<BuildingTypeId>() }

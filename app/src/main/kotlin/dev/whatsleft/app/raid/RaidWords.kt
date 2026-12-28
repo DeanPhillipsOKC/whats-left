@@ -128,7 +128,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
     val lines = step.events.mapNotNull { event ->
         when (event) {
             is GameEvent.RoomSearched, is GameEvent.PrizeOpened -> listOfNotNull(
-                if (event is GameEvent.PrizeOpened) "${content.buildings.getValue(after.building.type).prize.name}: open." else if (found.isEmpty() && left.isEmpty()) "You find nothing." else null,
+                if (event is GameEvent.PrizeOpened) "${content.prizeName(before.raid.building)}: open." else if (found.isEmpty() && left.isEmpty()) "You find nothing." else null,
                 if (found.isEmpty()) null else "You find ${found.joinToString()}.",
                 if (left.isEmpty()) null else "No room in the pack for ${left.joinToString()}.",
             ).joinToString(" ")
@@ -215,6 +215,8 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
             is GameEvent.ItemUsed, is GameEvent.EnemyStaggered, is GameEvent.EnemyRecovered, is GameEvent.EnemyHurt,
             is GameEvent.SurvivorDied, is GameEvent.SurvivorLeft,
             is GameEvent.BuildingEntered, is GameEvent.HoursPassed, is GameEvent.DayBegan, is GameEvent.ItemPutAway, is GameEvent.ItemTakenAlong,
+            is GameEvent.HomeNoiseChanged, is GameEvent.NightVisit, is GameEvent.BookRead, is GameEvent.GardenGrew, is GameEvent.GardenHarvested, is GameEvent.MealCooked,
+            is GameEvent.ThingAdded, is GameEvent.IntruderStruck, is GameEvent.HurtAtHome,
             -> null
         }
     }

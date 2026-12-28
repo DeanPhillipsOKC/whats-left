@@ -157,10 +157,12 @@ data class ItemType(
     val armor: Armor? = null,
     /** What it does just by being in the pack. */
     val help: ItemHelp? = null,
+    /** The noise of cooking on it, once it is at home. */
+    val cooks: Int? = null,
 ) {
     /** False for what only does something as part of a recipe, or waits on a later rule. */
     val worksOnItsOwn: Boolean
-        get() = use != null || attack != null || wear != null || armor != null || help != null || ItemTag.AMMO in tags || ItemTag.KEY in tags
+        get() = use != null || attack != null || wear != null || armor != null || help != null || ItemTag.AMMO in tags || ItemTag.KEY in tags || ItemTag.HOME in tags
 }
 
 /**
@@ -202,6 +204,9 @@ enum class ItemTag {
     @SerialName("clothing") CLOTHING,
     @SerialName("tool") TOOL,
     @SerialName("material") MATERIAL,
+
+    /** Something for the home. It is carried there once, and stays. */
+    @SerialName("home") HOME,
 
     /** Opens a door. The floor plan generator places these, so they are never random loot. */
     @SerialName("key") KEY,

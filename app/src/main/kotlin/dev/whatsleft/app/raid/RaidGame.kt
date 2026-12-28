@@ -6,7 +6,9 @@ import dev.whatsleft.director.BuildingStory
 import dev.whatsleft.director.StoryTeller
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
@@ -33,6 +35,8 @@ class RaidGame private constructor(
     val motion: Motion?,
     /** For saving. Only the first moment in a building has one. */
     val door: Door? = null,
+    /** What the survivor just got home with, for the home. */
+    internal val brought: List<ItemTypeId> = emptyList(),
 ) {
     /** How it ended, or null while they live. */
     val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, content) else null
@@ -81,6 +85,7 @@ class RaidGame private constructor(
             content, engine, next, moment, story, opening = null,
             advice + news + listOfNotNull(line), met,
             traces.after(state, step, view.plan, next.plan), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
+            brought = step.events.filterIsInstance<GameEvent.ThingAdded>().map { it.item },
         )
     }
 

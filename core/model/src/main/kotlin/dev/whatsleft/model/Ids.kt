@@ -45,3 +45,8 @@ value class RecipeId(val value: String)
 @Serializable
 @JvmInline
 value class SkillId(val value: String)
+
+/** Something to read at home. */
+@Serializable
+@JvmInline
+value class BookId(val value: String)

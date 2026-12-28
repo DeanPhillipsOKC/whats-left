@@ -109,7 +109,7 @@ private fun Draft.goOff(lure: Lure, rules: NoiseRules) {
 private fun Draft.changeNoise(to: Int, source: RoomId, rules: NoiseRules) {
     val from = raid.noise
     if (to == from) return
-    changeRaid { it.copy(noise = to) }
+    changeRaid { it.copy(noise = to, loudest = maxOf(it.loudest, to)) }
     record(GameEvent.NoiseChanged(from, to))
 
     // Compared across the whole action: noise that holds at a threshold has not crossed it again.

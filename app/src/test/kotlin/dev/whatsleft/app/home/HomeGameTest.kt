@@ -6,9 +6,13 @@ import dev.whatsleft.app.raid.resume
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.model.Defense
+import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.Way
 import dev.whatsleft.worldgen.RaidGenerator
 import java.io.File
 import kotlin.test.Test
@@ -65,7 +69,9 @@ class HomeGameTest {
         for (seed in 1L..150L) live(seed, days = 6) { home ->
             val deeds = home.view.deeds
             // Dropping something at home would only lose it.
-            assertEquals(engine.legalActions(home.state).toSet(), deeds.mapNotNull { it.choice?.action }.toSet())
+            fun hasButton(actions: Collection<GameAction>) = actions.filter { it !is GameAction.Cook }.toSet() to actions.any { it is GameAction.Cook }
+            // Every meal is as good, so the stove takes the first.
+            assertEquals(hasButton(engine.legalActions(home.state)), hasButton(deeds.mapNotNull { it.choice?.action }))
             assertTrue(deeds.all { it.choice != null || it.line.isNotBlank() })
             assertTrue(home.view.places.all { it.dead.first in 1..it.dead.last })
         }
@@ -96,6 +102,51 @@ class HomeGameTest {
             assertEquals(1, home.state.survivor.skills.size)
             assertEquals(2, home.state.survivor.prizes)
         }
+    }
+
+    @Test
+    fun `a home saved before there was noise starts quiet with a whole fence, and a later one keeps all of it`() {
+        fun open(version: Int) = assertNotNull(openHome(File("src/test/resources/homes/version-$version.json").readText(), content))
+        val rules = content.rules.home
+        assertEquals(listOf(0, rules.garden.start), open(1).view.run { listOf(noise.value, garden.value) })
+        assertEquals(List(4) { rules.fence.boards }, open(1).view.fence.map { it.value })
+        val second = open(2)
+        assertEquals(listOf(55, 3), second.view.run { listOf(noise.value, garden.value) })
+        assertEquals(listOf(3, 2, 0, 3), second.view.fence.map { it.value })
+        assertEquals(HomeLook.Fire.GRILL to listOf(FenceSide.FRONT), second.view.fire to second.view.inYard)
+        assertEquals("Learned", second.after(GameAction.Defend(Defense.STRIKE)).view.stations.first { it.spot == Spot.BOOKS }.offer.right!!.line)
+    }
+
+    private fun HomeGame.with(noise: Int = 0, things: List<String> = emptyList(), energy: Int = 3) = HomeGame(
+        content, state.copy(survivor = state.survivor.copy(energy = energy), home = state.home.copy(noise = noise, things = things.map { ItemTypeId("item.$it") })), tally, emptyList(),
+    )
+
+    private fun HomeGame.deeds(spot: Spot) = view.stations.first { it.spot == spot }.offer.let { listOf(it.left!!, it.right!!) }
+
+    /** Done when, W-77. */
+    @Test
+    fun `quiet work is on the left and says so, loud work is on the right with its noise, and a hot plate is silent`() {
+        val home = HomeGame.start(content, 1).with()
+        val (tend, pump) = home.deeds(Spot.GARDEN)
+        assertEquals(Triple(2, 0, true) to Triple(1, 20, false), Triple(tend.hours, tend.noise, tend.quiet) to Triple(pump.hours, pump.noise, pump.quiet))
+        assertContains(pump.words, "20 noise")
+        val cooking = listOf(emptyList(), listOf("propane_grill"), listOf("propane_grill", "hot_plate")).map { home.with(things = it).deeds(Spot.STOVE)[1] }
+        assertEquals(listOf(25 to false, 8 to false, 0 to true), cooking.map { it.noise to it.quiet })
+    }
+
+    /** Done when, W-77. */
+    @Test
+    fun `the bar says who will come before the player goes to bed`() {
+        val home = HomeGame.start(content, 1)
+        for (noise in 0..100) {
+            val evening = home.with(noise)
+            val come = if (noise < 40) 0 else if (noise < 75) 2 else 4
+            assertEquals(come, evening.view.visitors.size)
+            assertEquals(if (come == 0) "nobody hears you" else "$come come tonight", evening.view.tonight)
+            val morning = evening.after(GameAction.Sleep)
+            assertContains(morning.news.single(), if (come == 0) "Nobody came" else "$come came")
+        }
+        assertContains(home.with(noise = 30).after(GameAction.Tend(Way.LOUD)).news, "Something has turned this way.")
     }
 
     @Test

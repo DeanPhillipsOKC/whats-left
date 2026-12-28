@@ -63,7 +63,8 @@ class SavedGameTest {
             pack = listOf(ItemStack(bandage, 2), ItemStack(knife, 1), ItemStack(gloves, 1)), inHand = knife, worn = setOf(gloves),
         ),
         raid = raid,
-        home = Home(seed = 7, day = 3, hour = 2, danger = 3, stash = listOf(ItemStack(knife, 1)), searched = mapOf(BuildingId(4) to 3), places = listOf(raid.copy(noise = 0))),
+        home = Home(seed = 7, day = 3, hour = 2, danger = 3, stash = listOf(ItemStack(knife, 1)), searched = mapOf(BuildingId(4) to 3), places = listOf(raid.copy(noise = 0)),
+            noise = 45, garden = 2, things = listOf(knife), boards = mapOf(FenceSide.LEFT to 2, FenceSide.FRONT to 0), inYard = listOf(Intruder(FenceSide.FRONT, 2))),
     )
 
     private val actions = listOf(
@@ -94,6 +95,12 @@ class SavedGameTest {
         GameAction.TakeDownBoards(PassageId(1)),
         GameAction.GoOut(BuildingId(4)),
         GameAction.PutAway(bandage),
+        GameAction.Nap,
+        GameAction.Read(BookId("book.first_aid")),
+        GameAction.Tend(Way.LOUD),
+        GameAction.Harvest,
+        GameAction.Cook(bandage),
+        GameAction.Defend(Defense.STRIKE),
         GameAction.TakeAlong(bandage),
         GameAction.Learn(SkillId("skill.tough")),
     )
@@ -148,6 +155,15 @@ class SavedGameTest {
         GameEvent.HoursPassed(2),
         GameEvent.DayBegan(2),
         GameEvent.ItemPutAway(ItemStack(bandage, 2)),
+        GameEvent.HomeNoiseChanged(20, 45),
+        GameEvent.NightVisit(boards = 1, gotIn = 1),
+        GameEvent.BookRead(BookId("book.first_aid"), finished = false),
+        GameEvent.GardenGrew(3),
+        GameEvent.GardenHarvested(ItemStack(bandage, 4)),
+        GameEvent.MealCooked(bandage),
+        GameEvent.ThingAdded(knife),
+        GameEvent.IntruderStruck(1, died = false),
+        GameEvent.HurtAtHome(1),
         GameEvent.ItemTakenAlong(bandage),
         GameEvent.DoorShut(PassageId(1)),
         GameEvent.EnergySpent(energy = 1, health = 2, Toll.CLOCK),

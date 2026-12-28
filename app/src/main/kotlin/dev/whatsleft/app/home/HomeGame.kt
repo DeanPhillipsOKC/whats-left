@@ -29,7 +29,7 @@ class HomeGame internal constructor(
         if (action !in engine.legalActions(state)) return this
         // Nothing at home is left to chance.
         val step = engine.reduce(state, action, RandomStreams.fromSeed(state.home.seed))
-        return HomeGame(content, step.state, tally, homeNews(step, content))
+        return HomeGame(content, step.state, tally, homeNews(state, action, step, content))
     }
 
     /** Null when that place is not there any more, or it is too late. */
@@ -45,14 +45,19 @@ class HomeGame internal constructor(
     companion object {
         /** The first morning in a new home. */
         fun start(content: GameContent, seed: Long): HomeGame =
-            HomeGame(content, RaidGenerator(content).startHome(seed), Tally(), listOf("Day 1. This house is still standing. There is not much in it."))
+            HomeGame(content, RaidGenerator(content).startHome(seed), Tally(), listOf("Day 1. This house is still standing. Quiet work is on the left, and loud work on the right."))
 
         /** Back from a building, with everything that was found. */
         fun back(raid: RaidGame, content: GameContent): HomeGame {
             check(raid.isOut) { "Still in the building" }
             val state = raid.snapshot.state
-            val left = (content.rules.day.light - state.home.hour).coerceAtLeast(0)
-            return HomeGame(content, state, raid.tally, listOf(if (left == 0) "Home after dark. Nothing followed you in." else "Home, with ${hours(left)} of light left."))
+            val noise = content.rules.home.noise
+            val left = content.rules.day.light - state.home.hour
+            val news = listOfNotNull(
+                if (left > 0) "Home, with ${hours(left)} of light left." else if (left == 0) "Home, with the last of the light." else "Home after dark. Something heard you come in.",
+                if (state.raid.loudest >= noise.loudFrom) "The noise of the raid followed you." else null,
+            ) + raid.brought.map { "The ${content.items.getValue(it).name.lowercase()} has its place now." }
+            return HomeGame(content, state, raid.tally, news)
         }
     }
 }

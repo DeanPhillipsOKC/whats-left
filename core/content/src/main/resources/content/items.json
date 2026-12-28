@@ -59,5 +59,9 @@
   { "id": "item.board_armor", "name": "Board armor", "tags": ["clothing"], "heavy": true,
     "armor": { "blocks": 1, "moreNoise": 3 } },
   { "id": "item.police_vest", "name": "Police vest", "tags": ["clothing"], "heavy": true,
-    "armor": { "blocks": 2, "moreNoise": 3 } }
+    "armor": { "blocks": 2, "moreNoise": 3 } },
+  { "id": "item.vegetables", "name": "Vegetables", "tags": ["food"], "heavy": false,
+    "use": { "turns": 1, "noise": 1, "health": 0, "energy": 3 } },
+  { "id": "item.propane_grill", "name": "Propane grill", "tags": ["home"], "heavy": true, "cooks": 8 },
+  { "id": "item.hot_plate", "name": "Hot plate", "tags": ["home"], "heavy": true, "cooks": 0 }
 ]

@@ -113,6 +113,34 @@ sealed interface GameAction {
     @SerialName("sleep")
     data object Sleep : GameAction
 
+    /** A rest that doesn't last until the morning. */
+    @Serializable
+    @SerialName("nap")
+    data object Nap : GameAction
+
+    @Serializable
+    @SerialName("read")
+    data class Read(val book: BookId) : GameAction
+
+    /** Helps the garden to grow, by hand or with the pump. */
+    @Serializable
+    @SerialName("tend")
+    data class Tend(val way: Way) : GameAction
+
+    @Serializable
+    @SerialName("harvest")
+    data object Harvest : GameAction
+
+    /** A hot meal, on the best stove there is. */
+    @Serializable
+    @SerialName("cook")
+    data class Cook(val item: ItemTypeId) : GameAction
+
+    /** Against the dead at home. */
+    @Serializable
+    @SerialName("defend")
+    data class Defend(val how: Defense) : GameAction
+
     /** Takes the road to one of today's places, and goes in. */
     @Serializable
     @SerialName("go_out")
@@ -132,6 +160,19 @@ sealed interface GameAction {
     @Serializable
     @SerialName("learn")
     data class Learn(val skill: SkillId) : GameAction
+}
+
+/** The two ways to work at home. */
+@Serializable
+enum class Way {
+    @SerialName("quiet") QUIET,
+    @SerialName("loud") LOUD,
+}
+
+@Serializable
+enum class Defense {
+    @SerialName("strike") STRIKE,
+    @SerialName("breathe") BREATHE,
 }
 
 @Serializable

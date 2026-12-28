@@ -224,6 +224,46 @@ sealed interface GameEvent {
     data class DayBegan(val day: Int) : GameEvent
 
     @Serializable
+    @SerialName("home_noise_changed")
+    data class HomeNoiseChanged(val from: Int, val to: Int) : GameEvent
+
+    /** Those who came to the fence while the survivor slept. The first [boards] of them took a board each, and the others [gotIn]. */
+    @Serializable
+    @SerialName("night_visit")
+    data class NightVisit(val boards: Int, val gotIn: Int) : GameEvent
+
+    /** One more sitting. The book is [finished] or not. */
+    @Serializable
+    @SerialName("book_read")
+    data class BookRead(val book: BookId, val finished: Boolean) : GameEvent
+
+    @Serializable
+    @SerialName("garden_grew")
+    data class GardenGrew(val to: Int) : GameEvent
+
+    @Serializable
+    @SerialName("garden_harvested")
+    data class GardenHarvested(val stack: ItemStack) : GameEvent
+
+    @Serializable
+    @SerialName("meal_cooked")
+    data class MealCooked(val item: ItemTypeId) : GameEvent
+
+    /** Something for the home came with the survivor and has its place now. */
+    @Serializable
+    @SerialName("thing_added")
+    data class ThingAdded(val item: ItemTypeId) : GameEvent
+
+    @Serializable
+    @SerialName("intruder_struck")
+    data class IntruderStruck(val damage: Int, val died: Boolean) : GameEvent
+
+    /** By the dead who are in the yard. */
+    @Serializable
+    @SerialName("hurt_at_home")
+    data class HurtAtHome(val damage: Int) : GameEvent
+
+    @Serializable
     @SerialName("item_put_away")
     data class ItemPutAway(val stack: ItemStack) : GameEvent
 

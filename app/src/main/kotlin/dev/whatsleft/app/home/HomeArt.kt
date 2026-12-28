@@ -35,10 +35,12 @@ internal class HomeFrame(size: Size, top: Float, bottom: Float, density: Float) 
 }
 
 /** What stands in the picture. Whatever is null is not there. */
-internal data class HomeLook(
+data class HomeLook(
     /** How many boards of six each side of the fence has: back, right, front and left. */
     val fence: List<Int>,
     val fire: Fire,
+    /** How far the garden is, from 0 to 1. */
+    val garden: Float,
 ) {
     enum class Fire { WOOD, GRILL, PLATE }
 }
@@ -52,6 +54,7 @@ internal class HomeArt(private val scope: DrawScope, private val frame: HomeFram
 
     fun paint(look: HomeLook) {
         ground()
+        garden(look.garden)
         stove(look.fire)
         tree(7.35f, 3.05f, 0.42f)
         tree(0.6f, 7.9f, 0.52f)
@@ -103,6 +106,24 @@ internal class HomeArt(private val scope: DrawScope, private val frame: HomeFram
         blots(0.3f, 0.3f, 7.4f, 8.4f, 170, listOf(0x8A9463, 0x5A6743, 0x9AA06F), 0.4f)
         plain(3.5f, 7.05f, 1f, 2f, 0xA59A80)
         blots(3.7f, 7.2f, 0.6f, 1.6f, 18, listOf(0x7F765F, 0xC4B99C), 0.4f)
+    }
+
+    /** Three rows in the back yard. The plants get bigger, and what is ready has fruit. */
+    private fun garden(grown: Float) {
+        for (row in 0..2) {
+            box(0.55f, 0.55f + row * 0.62f, 2.3f, 0.46f, 0x5B4330, flat = true)
+            for (plant in 0..6) {
+                val (x, y) = 0.75f + plant * 0.31f to 0.78f + row * 0.62f
+                val size = 0.05f + grown * 0.144f
+                for (leaf in 0..2) {
+                    val angle = leaf * 2.1f
+                    val center = at(x + cos(angle) * size, y + sin(angle) * size)
+                    val oval = Size(size * 2.2f, size * 1.2f) * unit
+                    scope.rotate(angle * 57.3f, center) { drawOval(rgb(if (grown >= 1) 0x8FB04E else 0x6F9446), center - Offset(oval.width, oval.height) / 2f, oval) }
+                }
+                if (grown >= 1) disc(x + 0.03f, y, 0.055f, 0xC7452F, flat = true)
+            }
+        }
     }
 
     private fun tree(x: Float, y: Float, radius: Float) = with(scope) {

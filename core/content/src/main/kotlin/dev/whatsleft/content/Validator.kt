@@ -99,6 +99,10 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
             }
             if (!isClothing) problem("armor", "is only for clothing")
         }
+        if (item.cooks != null) {
+            range("cooks", item.cooks, 0..100)
+            if (ItemTag.HOME !in item.tags) problem("cooks", "is only for something at home")
+        }
         item.use?.let { use ->
             at("use") {
                 range("turns", use.turns, 1..20)
@@ -404,7 +408,8 @@ internal fun validateStories(
     items: List<ItemType>,
 ): List<ContentProblem> = Checker(STORIES_FILE).apply {
     // The last word is the thing itself: "Bottle of water" makes "water" a promise.
-    val itemWords = items.map { it.name.substringAfterLast(' ').removeSuffix("s") }
+    // Only a prize brings something for the home, so a plate on a table promises nothing.
+    val itemWords = items.filter { ItemTag.HOME !in it.tags }.map { it.name.substringAfterLast(' ').removeSuffix("s") }
     val roomNames = rooms.associate { it.id to it.name }
 
     fun text(field: String, text: String, longest: Int, never: List<String>, slots: Int = 0) {
@@ -535,6 +540,78 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?): List<ContentPr
         at("sleep") {
             range("health", rules.home.sleep.health, 1..rules.survivor.health.coerceIn(1, 100))
             range("energy", rules.home.sleep.energy, 0..energyMax)
+        }
+        fun job(job: Job) = at("job") {
+            range("hours", job.hours, 1..rules.day.light)
+            range("noise", job.noise, 0..rules.home.noise.max)
+        }
+        at("nap") {
+            range("health", rules.home.nap.health, 1..100)
+            job(rules.home.nap.job)
+        }
+        at("books") {
+            val seen = mutableSetOf<String>()
+            each(rules.home.books) { book ->
+                id(book.id.value, "book", seen)
+                name(book.name)
+                job(book.job)
+                range("sittings", book.sittings, 1..10)
+                range("sleep", book.sleep, 0..100)
+                range("boards", book.boards, 0..10)
+                if (book.sleep == 0 && book.boards == 0) problem("sleep", "the book teaches nothing")
+            }
+        }
+        at("garden") {
+            val garden = rules.home.garden
+            range("ready", garden.ready, 1..100)
+            range("start", garden.start, 0..garden.ready)
+            range("perNight", garden.perNight, 0..garden.ready)
+            if (items != null && items.none { it.id == garden.gives.item && ItemTag.FOOD in it.tags }) problem("gives", "no food has the id \"${garden.gives.item.value}\"")
+            range("gives.count", garden.gives.count, 1..20)
+            at("harvest") { range("hours", garden.harvest.hours, 1..rules.day.light) }
+            for ((way, tending) in listOf("tend" to garden.tend, "pump" to garden.pump)) at(way) {
+                range("growth", tending.growth, 1..garden.ready)
+                job(tending.job)
+            }
+        }
+        at("stove") {
+            range("energy", rules.home.stove.energy, 1..100)
+            range("health", rules.home.stove.health, 0..100)
+            job(rules.home.stove.job)
+        }
+        at("fence") {
+            range("most", rules.home.fence.most, 1..20)
+            range("boards", rules.home.fence.boards, 0..rules.home.fence.most)
+        }
+        at("noise") {
+            val noise = rules.home.noise
+            range("max", noise.max, 1..1000)
+            range("fallsPerNight", noise.fallsPerNight, 0..noise.max)
+            range("loudFrom", noise.loudFrom, 1..noiseMax)
+            range("afterLoudRaid", noise.afterLoudRaid, 0..noise.max)
+            range("afterDark", noise.afterDark, 0..noise.max)
+            at("visits") {
+                each(noise.visits) { visit ->
+                    range("from", visit.from, 1..noise.max)
+                    range("dead", visit.dead, 1..20)
+                }
+            }
+            if (noise.visits.isEmpty() || noise.visits.zipWithNext().any { (one, next) -> next.from <= one.from || next.dead <= one.dead }) problem("visits", "has to rise")
+            // One loud or late trip a day never brings anybody by itself.
+            if (noise.visits.any { it.from <= noise.afterLoudRaid + noise.afterDark }) problem("visits", "starts too low for somebody who is quiet at home")
+        }
+        at("intruders") {
+            val dead = rules.home.intruders
+            range("health", dead.health, 1..100)
+            range("hurts", dead.hurts, 1..10)
+            range("strikeEnergy", dead.strikeEnergy, 0..energyMax)
+            range("breath", dead.breath, 1..100)
+        }
+        at("finds") {
+            each(rules.home.finds) { find ->
+                if (items != null && items.none { it.id == find.item && ItemTag.HOME in it.tags }) problem("item", "nothing for the home has the id \"${find.item.value}\"")
+                range("percent", find.percent, 1..100)
+            }
         }
     }
     range("lessonsOffered", rules.lessonsOffered, 1..4)

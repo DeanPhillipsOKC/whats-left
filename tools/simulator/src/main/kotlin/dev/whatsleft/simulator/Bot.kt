@@ -146,6 +146,8 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
     /** Learns and eats, leaves at home what is of no use outside, and goes out again while there is time and health for it. */
     private fun atHome(view: View): GameAction {
+        // The dead in the yard come before everything else.
+        view.legal.firstOrNull { it is GameAction.Defend }?.let { return it }
         // All bots learn whatever comes first, which mixes everything over many runs.
         view.legal.firstOrNull { it is GameAction.Learn }?.let { return it }
         equip(view)?.let { return it }

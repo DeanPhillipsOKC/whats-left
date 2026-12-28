@@ -1,5 +1,7 @@
 package dev.whatsleft.content
 
+import dev.whatsleft.model.BookId
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Stats
 import kotlinx.serialization.Serializable
 
@@ -64,7 +66,61 @@ data class RiskyRules(val moreDead: Int, val moreFinds: Int)
 
 /** What is in the [stash] on the first day, and what can be done at home. */
 @Serializable
-data class HomeRules(val stash: List<ItemCount>, val sleep: SleepRules)
+data class HomeRules(
+    val stash: List<ItemCount>,
+    val sleep: SleepRules,
+    val nap: Nap,
+    val books: List<Book>,
+    val garden: Garden,
+    val stove: Stove,
+    val fence: Fence,
+    val noise: HomeNoise,
+    val intruders: IntruderRules,
+    /** Something for the home can be the prize of a building. The first that comes true is, and nothing is found twice. */
+    val finds: List<Find>,
+)
+
+/** Work at home takes [hours] of light and is heard as [noise]. */
+@Serializable
+data class Job(val hours: Int, val noise: Int = 0)
+
+@Serializable
+data class Nap(val health: Int, val job: Job)
+
+/** Read after so many [sittings]. Then sleep heals [sleep] more, and each board counts [boards] more, for as long as the reader lives. */
+@Serializable
+data class Book(val id: BookId, val name: String, val job: Job, val sittings: Int, val sleep: Int = 0, val boards: Int = 0)
+
+/** It grows by [perNight], and by more when somebody works in it. Once it is [ready] it [gives] a harvest and starts over at 0. */
+@Serializable
+data class Garden(val start: Int, val perNight: Int, val ready: Int, val gives: ItemCount, val harvest: Job, val tend: Tending, val pump: Tending)
+
+@Serializable
+data class Tending(val growth: Int, val job: Job)
+
+/** A hot meal gives back [energy] more than a cold one, and [health]. The noise is that of the fire, until something better was found. */
+@Serializable
+data class Stove(val energy: Int, val health: Int, val job: Job)
+
+/** Each of the four sides has [boards] at first, and [most] at most. */
+@Serializable
+data class Fence(val boards: Int, val most: Int)
+
+/** It falls by [fallsPerNight]. Coming home adds [afterLoudRaid] when the raid was as loud as [loudFrom], and [afterDark] when the light was gone. */
+@Serializable
+data class HomeNoise(val max: Int, val fallsPerNight: Int, val loudFrom: Int, val afterLoudRaid: Int, val afterDark: Int, val visits: List<Visit>)
+
+/** So many of the [dead] come at night once the noise is [from]. */
+@Serializable
+data class Visit(val from: Int, val dead: Int)
+
+/** The dead who are at home, whether at the fence or behind it. Each hurts for [hurts] every turn, and catching their breath gives the survivor [breath] energy. */
+@Serializable
+data class IntruderRules(val health: Int, val hurts: Int, val strikeEnergy: Int, val breath: Int)
+
+/** In [percent] of the buildings, and either only in risky ones or only in the others. */
+@Serializable
+data class Find(val item: ItemTypeId, val percent: Int, val risky: Boolean)
 
 /** A night gives back [health] and takes [energy]. */
 @Serializable

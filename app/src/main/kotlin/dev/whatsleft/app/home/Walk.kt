@@ -11,6 +11,12 @@ import androidx.compose.ui.geometry.Offset
 import kotlin.coroutines.coroutineContext
 import kotlin.math.atan2
 
+/** Something done at home by somebody at [stand], to the thing [at] this point. */
+internal data class Doing(val at: Offset, val stand: Offset, val sleeps: Boolean = false, /** Takes hours. */ val long: Boolean = false, val loud: Boolean = false, val cooks: Boolean = false)
+
+/** A few words that rise, in green when they are about something quiet. */
+internal data class Rise(val words: String, val loud: Boolean = false)
+
 /** The survivor in the picture of the home, and what moves while something is being done. It changes nothing in the game. */
 internal class Walker(at: Offset) {
     var at by mutableStateOf(at)
@@ -31,7 +37,11 @@ internal class Walker(at: Offset) {
         private set
 
     /** Words that rise from where they stand, and how far. */
-    var rising by mutableStateOf<Pair<String, Float>?>(null)
+    var rising by mutableStateOf<Pair<List<Rise>, Float>?>(null)
+        private set
+
+    /** What is being done, while it is. */
+    var doing by mutableStateOf<Doing?>(null)
         private set
 
     private var skip = false
@@ -41,25 +51,26 @@ internal class Walker(at: Offset) {
         skip = true
     }
 
-    /** Walks to the [spot], does what takes time there, and then lets the game go on. */
-    suspend fun act(spot: Spot?, sleeps: Boolean, then: () -> String?) {
+    /** Walks to where it is done, does what takes time there, and then lets the game go on. */
+    suspend fun act(doing: Doing, then: () -> List<Rise>) {
         if (busy) return
         busy = true
         skip = false
         try {
-            if (spot != null) {
-                for (next in pathTo(at, spot.stand)) walk(next)
-                (spot.at - at).let { angle = atan2(it.y, it.x) }
-            }
-            if (sleeps) over(900) { night = it } else if (spot != null) over(350) { work = it }
+            for (next in pathTo(at, doing.stand)) walk(next)
+            (doing.at - at).let { angle = atan2(it.y, it.x) }
+            this.doing = doing
+            if (doing.sleeps) over(900) { night = it } else over(if (doing.loud) 1500 else if (doing.long) 900 else 350) { work = it }
             work = 0f
+            this.doing = null
             val words = then()
-            if (sleeps) over(700) { night = 1 - it }
+            if (doing.sleeps) over(700) { night = 1 - it }
             night = 0f
             busy = false
-            if (words != null) over(900) { rising = words to it }
+            if (words.isNotEmpty()) over(1100) { rising = words to it }
         } finally {
             busy = false
+            this.doing = null
             work = 0f
             night = 0f
             rising = null

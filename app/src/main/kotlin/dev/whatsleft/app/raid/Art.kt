@@ -17,11 +17,13 @@ import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.SleepingWard
+import dev.whatsleft.model.Defense
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SkillId
+import dev.whatsleft.model.Way
 
 /** The icons that Dean painted, and those of [FeatureType], which were drawn to match them. Each is 256 pixels wide, whatever the phone. */
 internal object Art {
@@ -63,6 +65,9 @@ internal object Art {
         "leather_jacket" to R.drawable.icon_leather_jacket,
         "board_armor" to R.drawable.icon_board_armor,
         "police_vest" to R.drawable.icon_police_vest,
+        "vegetables" to R.drawable.icon_vegetables,
+        "propane_grill" to R.drawable.icon_propane_grill,
+        "hot_plate" to R.drawable.icon_hot_plate,
     ).mapKeys { ItemTypeId("item.${it.key}") }
 
     /** Null for an item that has no picture yet, which a test does not allow. */
@@ -80,7 +85,12 @@ internal object Art {
         is GameAction.UnlockDoor -> R.drawable.icon_key
         is GameAction.ForceDoor, is GameAction.BreakWindow -> R.drawable.icon_force_door
         is GameAction.Leave, is GameAction.GoOut -> R.drawable.icon_walk
-        is GameAction.Sleep -> R.drawable.icon_sleep
+        is GameAction.Sleep, is GameAction.Nap -> R.drawable.icon_sleep
+        is GameAction.Read -> R.drawable.icon_journal
+        is GameAction.Tend -> if (action.way == Way.QUIET) R.drawable.icon_work_gloves else R.drawable.icon_pump
+        is GameAction.Harvest -> R.drawable.icon_vegetables
+        is GameAction.Cook -> R.drawable.icon_cook
+        is GameAction.Defend -> if (action.how == Defense.STRIKE) weapon?.let { of(it) } ?: R.drawable.icon_shove else R.drawable.icon_sleep
         is GameAction.Strike, is GameAction.Shoot -> weapon?.let { of(it) } ?: R.drawable.icon_shove
         is GameAction.Shove -> R.drawable.icon_shove
         is GameAction.SlipPast -> R.drawable.icon_slip_past

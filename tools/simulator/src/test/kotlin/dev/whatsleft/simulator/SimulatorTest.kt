@@ -85,7 +85,7 @@ class SimulatorTest {
             }, days = 15)
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }
-        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOut", "PutAway", "TakeAlong", "UseFeature", "LieLow", "Sleep")
+        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOut", "PutAway", "TakeAlong", "UseFeature", "LieLow", "Sleep", "Nap", "Read", "Tend", "Harvest", "Cook", "Defend")
         assertEquals(all, used - "Leave")
         assertEquals(content.recipes.keys, made.toSet())
     }

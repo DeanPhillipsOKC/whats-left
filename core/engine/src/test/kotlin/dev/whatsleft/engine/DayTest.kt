@@ -15,10 +15,11 @@ class DayTest : RaidTest() {
     fun `at home there is somewhere to go and a bed, and nothing there takes a turn`() {
         val home = home()
         assertEquals(true to false, home.isAtHome to home.isOver)
-        assertEquals(setOf(GameAction.Sleep, goOut, GameAction.GoOut(BuildingId(3))), engine.legalActions(home).toSet())
+        assertEquals(setOf(goOut, GameAction.GoOut(BuildingId(3))), engine.legalActions(home).filterIsInstance<GameAction.GoOut>().toSet())
+        assertTrue(GameAction.Sleep in engine.legalActions(home))
         for (action in engine.legalActions(home)) {
             assertEquals(null, engine.chance(home, action))
-            assertEquals(0 to 0, engine.cost(home, action).let { it.turns to it.noise })
+            assertEquals(0, engine.cost(home, action).turns)
             assertEquals(home.turn, home.after(action).state.turn)
         }
     }

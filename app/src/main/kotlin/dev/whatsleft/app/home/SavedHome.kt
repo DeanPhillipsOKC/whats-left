@@ -2,12 +2,16 @@ package dev.whatsleft.app.home
 
 import dev.whatsleft.app.raid.Tally
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.ItemType
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.model.BookId
 import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Home
+import dev.whatsleft.model.Intruder
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.SkillId
@@ -35,6 +39,12 @@ internal data class SavedHome(
     /** The day on which each place was searched. */
     val searched: Map<Int, Int> = emptyMap(),
     val survivor: SavedSurvivor = SavedSurvivor(),
+    /** Since version 2. A garden or a fence that is missing is as it was on the first day. */
+    val noise: Int = 0,
+    val garden: Int? = null,
+    val things: List<String> = emptyList(),
+    val boards: Map<String, Int> = emptyMap(),
+    val inYard: List<SavedIntruder> = emptyList(),
 )
 
 @Serializable
@@ -55,9 +65,13 @@ internal data class SavedSurvivor(
     val found: Map<String, Int> = emptyMap(),
     val hungry: Boolean = false,
     val met: List<String> = emptyList(),
+    val read: Map<String, Int> = emptyMap(),
 )
 
-private const val VERSION = 1
+@Serializable
+internal data class SavedIntruder(val side: String, val health: Int)
+
+private const val VERSION = 2
 
 private val json = Json {
     ignoreUnknownKeys = true
@@ -78,8 +92,11 @@ private fun savedHome(state: GameState, tally: Tally): SavedHome {
                 it.id.value, it.name, it.health, it.energy, it.pack.counts(), it.inHand?.value, it.worn.map(ItemTypeId::value),
                 it.skills.map(SkillId::value), it.honed.map(ItemTypeId::value), it.prizes, state.turn,
                 tally.peakNoise, tally.damage, tally.found.mapKeys { (item, _) -> item.value }, tally.hungry, tally.met.map(EnemyKind::name),
+                it.read.mapKeys { (book, _) -> book.value },
             )
         },
+        noise = home.noise, garden = home.garden, things = home.things.map(ItemTypeId::value),
+        boards = home.boards.mapKeys { it.key.name }, inYard = home.inYard.map { SavedIntruder(it.side.name, it.health) },
     )
 }
 
@@ -98,15 +115,21 @@ internal fun openHome(text: String, content: GameContent): HomeGame? {
 private fun restore(saved: SavedHome, content: GameContent): HomeGame {
     fun known(items: Map<String, Int>) = items.filter { (item, count) -> ItemTypeId(item) in content.items && count > 0 }.map { (item, count) -> ItemStack(ItemTypeId(item), count) }
     fun has(item: String?, what: (ItemType) -> Boolean) = item?.let { content.items[ItemTypeId(it)] }?.takeIf { it.id.value in saved.survivor.pack && what(it) }?.id
+    val rules = content.rules.home
     val home = Home(
         saved.seed, saved.day.coerceAtLeast(1), saved.hour.coerceAtLeast(0), saved.danger.coerceAtLeast(1),
         known(saved.stash), saved.searched.mapKeys { BuildingId(it.key) }, places = emptyList(),
+        saved.noise.coerceIn(0, rules.noise.max), (saved.garden ?: rules.garden.start).coerceIn(0, rules.garden.ready),
+        saved.things.map(::ItemTypeId).filter { id -> content.items[id]?.let { ItemTag.HOME in it.tags } == true }.distinct(),
+        FenceSide.entries.associateWith { (saved.boards[it.name] ?: rules.fence.boards).coerceIn(0, rules.fence.most) },
+        saved.inYard.mapNotNull { dead -> FenceSide.entries.firstOrNull { it.name == dead.side }?.let { Intruder(it, dead.health.coerceAtLeast(1)) } },
     )
     val survivor = saved.survivor.run {
         Survivor(
             SurvivorId(id), name, health, energy, content.rules.survivor.stats, known(pack), has(inHand) { it.attack != null },
             worn.mapNotNull { item -> has(item) { it.wear != null || it.armor != null } }.toSet(),
             skills.map(::SkillId).filter { it in content.skills }, honed.map(::ItemTypeId).filter { it in content.items }.toSet(), prizes,
+            read.mapKeys { BookId(it.key) }.filterKeys { id -> rules.books.any { it.id == id } },
         )
     }
     val generator = RaidGenerator(content)

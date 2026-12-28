@@ -35,6 +35,7 @@ import dev.whatsleft.model.Building
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
@@ -58,7 +59,8 @@ data class RoughSpot(val column: Int, val row: Int)
 class Engine(private val content: GameContent, private val neighborhood: Neighborhood) {
     /** Everything the survivor can do now. Empty once they are dead. */
     fun legalActions(state: GameState): List<GameAction> = when {
-        state.isAtHome -> lessons(state, content).map(GameAction::Learn) + GameAction.Sleep + outActions(state, content) + itemActions(state, content) +
+        state.isAtHome && state.home.inYard.isNotEmpty() -> yardActions(state, content)
+        state.isAtHome -> lessons(state, content).map(GameAction::Learn) + GameAction.Sleep + choreActions(state, content) + outActions(state, content) + itemActions(state, content) +
             holdActions(state, content) + wearActions(state, content) + stashActions(state, content)
         state.isOver -> emptyList()
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
@@ -90,6 +92,15 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
     fun sleepHealth(state: GameState): Int = content.sleepHealth(state.survivor)
         .coerceAtMost(limits(state).health - state.survivor.health + price(state, GameAction.Sleep).health)
 
+    /** The hours a legal [action] at home takes. */
+    fun hours(state: GameState, action: GameAction): Int = content.jobOf(state, action).hours
+
+    /** The sides of the fence where the dead will be tonight, if the survivor goes to bed now. */
+    fun visitors(state: GameState): List<FenceSide> = visitors(state.home, content)
+
+    /** What a strike does to the dead at home. It always hits. */
+    fun homeStrike(state: GameState): Int = content.homeStrike(state.survivor)
+
     /** The turn on which the hour strikes next. */
     fun nextHour(state: GameState): Int = state.nextHour(content.rules.hour)
 
@@ -120,9 +131,9 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
     /** What attacking with [weapon] would be like for this survivor, whether or not it is in hand. */
     fun attackWith(state: GameState, weapon: ItemTypeId): AttackRules = content.attackWith(weapon, state.survivor)
 
-    /** The turns a legal [action] takes and the noise it makes, whether or not it works. At home only the hours count. */
+    /** The turns a legal [action] takes and the noise it makes, whether or not it works. At home there are [hours] in place of turns. */
     fun cost(state: GameState, action: GameAction): ActionCost {
-        if (state.isAtHome) return ActionCost(turns = 0, noise = 0)
+        if (state.isAtHome) return ActionCost(turns = 0, noise = content.jobOf(state, action).noise)
         val costs = content.rules.actions
         val survivor = state.survivor
         val usual = when (action) {
@@ -155,7 +166,9 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
             is GameAction.TakeItem -> costs.take
             is GameAction.Craft -> content.recipes.getValue(action.recipe).let { ActionCost(it.turns, it.noise) }
             is GameAction.TakeDownBoards -> if ((state.raid.passage(action.door) as Door).shut) costs.openDoor else costs.takeDownBoards
-            is GameAction.GoOut, is GameAction.Sleep, is GameAction.Learn, is GameAction.PutAway, is GameAction.TakeAlong -> error("$action is only possible at home")
+            is GameAction.GoOut, is GameAction.Sleep, is GameAction.Learn, is GameAction.PutAway, is GameAction.TakeAlong,
+            is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook, is GameAction.Defend,
+            -> error("$action is only possible at home")
         }
         val moves = action is GameAction.Move || action is GameAction.SlipPast || action is GameAction.SprintPast || action is GameAction.Leave
         val rattle = if (moves) content.armorOf(survivor)?.moreNoise ?: 0 else 0
@@ -221,9 +234,14 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
         val draft = Draft(state)
         draft.pay(price(state, action), if (action is GameAction.Sleep) Toll.NIGHT else Toll.DEED)
         draft.perform(action, random, state)
+        if (state.isAtHome) {
+            val job = content.jobOf(state, action)
+            draft.passHours(job.hours)
+            draft.changeHomeNoise(job.noise, content)
+        }
         draft.lightUp(content)
-        draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state), content.alarmDuring(state.raid, action), hush(action), hides = action is GameAction.LieLow && hides(state))
-        if (!state.isAtHome && draft.state.isAtHome) draft.comeHome(content)
+        if (!state.isAtHome) draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state), content.alarmDuring(state.raid, action), hush(action), hides = action is GameAction.LieLow && hides(state))
+        if (!state.isAtHome && draft.state.isAtHome) draft.comeHome(content, neighborhood)
         return Step(draft.state, draft.events)
     }
 
@@ -258,6 +276,8 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
             is GameAction.Craft -> craft(action, content)
             is GameAction.TakeDownBoards -> takeDownBoards(action)
             is GameAction.Sleep -> sleep(content, neighborhood)
+            is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook -> doChore(action, content)
+            is GameAction.Defend -> defendYard(action, content)
             is GameAction.GoOut -> goOut(action, content)
             is GameAction.PutAway -> putAway(action)
             is GameAction.TakeAlong -> takeAlong(action, content)

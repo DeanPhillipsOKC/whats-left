@@ -73,6 +73,7 @@ import dev.whatsleft.app.raid.Icons
 import dev.whatsleft.app.raid.Look
 import dev.whatsleft.app.raid.Newsreader
 import dev.whatsleft.app.raid.NoButton
+import dev.whatsleft.app.raid.NoiseBar
 import dev.whatsleft.app.raid.Offer
 import dev.whatsleft.app.raid.Outfit
 import dev.whatsleft.app.raid.PackSheet
@@ -80,20 +81,28 @@ import dev.whatsleft.app.raid.Panel
 import dev.whatsleft.app.raid.Pick
 import dev.whatsleft.app.raid.Picture
 import dev.whatsleft.app.raid.PlainButton
+import dev.whatsleft.app.raid.PlanEnemy
 import dev.whatsleft.app.raid.Pose
 import dev.whatsleft.app.raid.TIRED
 import dev.whatsleft.app.raid.Two
 import dev.whatsleft.app.raid.Words
+import dev.whatsleft.app.raid.deadFigure
 import dev.whatsleft.app.raid.grown
 import dev.whatsleft.app.raid.haloStroke
 import dev.whatsleft.app.raid.plainDeed
 import dev.whatsleft.app.raid.survivorFigure
+import dev.whatsleft.model.Area
+import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
+import kotlin.math.atan2
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Room for the day and the meters on top of the picture, and for the news under it. */
-private val HUD = 84.dp
+private val HUD = 106.dp
 private val NEWS = 66.dp
 private val TILE = 58.dp
 
@@ -109,6 +118,7 @@ fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction
     var pack by remember { mutableStateOf(false) }
     var option by remember { mutableStateOf(0) }
     var pick by remember { mutableStateOf<Pick?>(null) }
+    var touched by remember { mutableStateOf<Deed?>(null) }
     var ready by remember { mutableStateOf(false) }
     val walker = remember { Walker(Spot.GATE.stand) }
     val scope = rememberCoroutineScope()
@@ -126,10 +136,13 @@ fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction
         if (action is GameAction.GoOut) return onGoOut(action)
         if (page != 0) return onAct(action)
         scope.launch {
-            walker.act(spot, sleeps = action is GameAction.Sleep) {
+            val inYard = view.inYard.firstOrNull()?.let { intruderAt(it, 0) }
+            val doing = if (inYard != null) Doing(inYard, inYard + (Offset(4f, 4.6f) - inYard).let { it / it.getDistance() } * 0.8f)
+            else Doing(spot.at, spot.stand, sleeps = action is GameAction.Sleep, long = deed.hours > 0, loud = deed.noise > 0, cooks = action is GameAction.Cook)
+            walker.act(doing) {
                 val before = now.view
                 onAct(action)
-                before.gainedIn(now.view)
+                before.changesTo(now.view, deed)
             }
         }
     }
@@ -145,7 +158,7 @@ fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction
                     if (view.pack.items.isNotEmpty()) PlainButton("Put everything away", Modifier.fillMaxWidth()) { for (item in view.pack.items) item.offer?.right?.choice?.let { onAct(it.action) } }
                 }
                 else -> {
-                    DayHud(view)
+                    DayHud(view, touched?.noiseAfter)
                     Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 8.dp).heightIn(max = 78.dp.grown()), contentAlignment = Alignment.BottomCenter) {
                         if (!walker.busy) Words(game.news.joinToString(" "), size = 17, color = Look.paper, lines = 4, least = 11, align = TextAlign.Center, glow = true)
                     }
@@ -160,19 +173,19 @@ fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction
                 1 -> Offer(lesson?.name ?: "", "", null, lesson?.learn)
                 2 -> Offer(place?.building ?: "", place?.prize ?: "", null, place?.go)
                 3 -> thing?.offer ?: Offer("Nothing here", "", null, null)
-                else -> station.offer
+                else -> view.against ?: station.offer
             }
             Head(offer.head, offer.line)
-            if (page == 0) Stations(view.stations, spot) { if (!walker.busy) spot = it } else Spacer(Modifier.height(10.dp))
+            if (page == 0 && view.against == null) Stations(view.stations, spot) { if (!walker.busy) spot = it } else Spacer(Modifier.height(if (page == 0) TILE.grown() + 20.dp else 10.dp))
             val canAct = ready && !walker.busy
             @Composable
-            fun button(deed: Deed?, place: Modifier) = if (deed == null) NoButton(place) else BigButton(deed, place, canAct, null, {}) { act(deed) }
+            fun button(deed: Deed?, place: Modifier) = if (deed == null) NoButton(place) else BigButton(deed, place, canAct, null, { touched = deed.takeIf { _ -> it } }) { act(deed) }
             Two(
                 { place ->
                     if (page == 2) BigButton(plainDeed("Stay home", "", Art.of(GameAction.Sleep)), place, canAct, null, {}) { out = false } else button(offer.left, place)
                 },
                 { place ->
-                    if (page == 0 && spot == Spot.GATE) {
+                    if (page == 0 && spot == Spot.GATE && view.against == null) {
                         val go = plainDeed("Go outside", if (view.places.isEmpty()) "Wait for the morning" else "See where to", R.drawable.icon_walk)
                         BigButton(if (view.places.isEmpty()) go.copy(choice = null) else go, place, canAct, null, {}) {
                             option = 0
@@ -197,14 +210,17 @@ fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction
     }
 }
 
-/** What went up in one step, in a few words. */
-private fun HomeView.gainedIn(after: HomeView): String? = listOfNotNull(
-    (after.health.value - health.value).takeIf { it > 0 }?.let { "+$it health" },
-    (after.energy.value - energy.value).takeIf { it > 0 }?.let { "+$it energy" },
-).joinToString("  ").ifEmpty { null }
+/** What one thing changed, with its noise first. */
+private fun HomeView.changesTo(after: HomeView, deed: Deed): List<Rise> = listOfNotNull(
+    if (deed.noise > 0) Rise("+${deed.noise} noise", loud = true) else if (deed.quiet) Rise("Nobody heard") else null,
+    listOfNotNull(
+        (after.health.value - health.value).takeIf { it != 0 }?.let { "%+d health".format(it) },
+        (after.energy.value - energy.value).takeIf { it > 0 }?.let { "+$it energy" },
+    ).joinToString("  ").ifEmpty { null }?.let { Rise(it, loud = after.health.value < health.value) },
+)
 
 @Composable
-private fun DayHud(view: HomeView) = Column(
+private fun DayHud(view: HomeView, noiseAfter: Int?) = Column(
     Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Look.night.copy(alpha = 0.85f), Look.night.copy(alpha = 0f)))).statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
@@ -217,6 +233,7 @@ private fun DayHud(view: HomeView) = Column(
         Health(view.health, Modifier.weight(1f))
         Energy(view.energy, Modifier.weight(1f))
     }
+    NoiseBar(view.noise, view.noiseMarks, view.tonight, isDanger = view.visitors.isNotEmpty(), noiseAfter)
 }
 
 /** One tile for each thing at home. They are all as wide. */
@@ -252,7 +269,7 @@ private fun HomePicture(view: HomeView, walker: Walker, chosen: Spot?, modifier:
     val painted = remember { arrayOfNulls<Any>(1) }
     val picked by rememberUpdatedState(onPick)
     val ringed by rememberUpdatedState(chosen)
-    val look = HomeLook(fence = List(4) { 3 }, HomeLook.Fire.WOOD)
+    val look = HomeLook(view.fence.map { it.value * 6 / it.max }, view.fire, view.garden.value / view.garden.max.toFloat())
     val words = "Your home from above. " + if (view.light.value == 0) "It is dark." else "${hours(view.light.value)} of light left."
     val spots = view.stations.map { it.spot }
     Spacer(
@@ -272,16 +289,23 @@ private fun HomePicture(view: HomeView, walker: Walker, chosen: Spot?, modifier:
             val dark = if (view.light.value == 0) 0.72f else late * 0.5f
             onDrawBehind {
                 drawLayer(art)
+                view.visitors.forEachIndexed { index, side -> dead(frame, visitorAt(side, index), Offset(4f, 4.5f), index) }
+                view.inYard.forEachIndexed { index, side -> dead(frame, intruderAt(side, index), walker.at, index) }
+                walker.doing?.takeIf { it.cooks }?.let { smoke(frame, view.fire, walker.work) }
                 evening(frame, maxOf(dark, walker.night * 0.94f), late)
                 survivor(frame, walker, view.outfit)
-                if (walker.night == 0f) for (spot in spots) badge(spot, frame.screen(spot.at), spot == ringed)
-                walker.rising?.let { (line, share) ->
-                    val drawn = text.measure(line, TextStyle(fontFamily = Newsreader, fontSize = 22.sp, fontWeight = FontWeight.Bold))
-                    val at = frame.screen(walker.at) - Offset(drawn.size.width / 2f, (40 + 24 * share) * density)
-                    val inside = Offset(at.x.coerceIn(8 * density, size.width - drawn.size.width - 8 * density), at.y)
+                walker.doing?.takeIf { it.loud }?.let { rings(frame, it.at, walker.work) }
+                if (walker.night == 0f && view.against == null) for (spot in spots) badge(spot, frame.screen(spot.at), spot == ringed)
+                walker.rising?.let { (lines, share) ->
                     val alpha = 1 - (share - 0.5f).coerceAtLeast(0f) * 2
-                    drawText(drawn, Look.night, inside, alpha, drawStyle = haloStroke(5 * density))
-                    drawText(drawn, Color(0xFFBFE0B4), inside, alpha, drawStyle = Fill)
+                    var top = frame.screen(walker.at).y - (40 + 26 * lines.size + 24 * share) * density
+                    for (line in lines) {
+                        val drawn = text.measure(line.words, TextStyle(fontFamily = Newsreader, fontSize = 22.sp, fontWeight = FontWeight.Bold))
+                        val inside = Offset((frame.screen(walker.at).x - drawn.size.width / 2f).coerceIn(8 * density, size.width - drawn.size.width - 8 * density), top)
+                        drawText(drawn, Look.night, inside, alpha, drawStyle = haloStroke(5 * density))
+                        drawText(drawn, if (line.loud) Look.lamp else Color(0xFFBFE0B4), inside, alpha, drawStyle = Fill)
+                        top += drawn.size.height
+                    }
                 }
             }
         },
@@ -300,6 +324,49 @@ private fun DrawScope.evening(frame: HomeFrame, dark: Float, late: Float) {
     for (lamp in lamps) drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = 0.85f), 0.5f to Color.Black.copy(alpha = 0.62f), 1f to Color.Transparent, center = lamp, radius = reach), reach, lamp, blendMode = BlendMode.DstOut)
     canvas.restore()
     if (dark > 0.2f) for (lamp in lamps) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFBE5A), Color(0x00FF963C)), lamp, reach), reach, lamp, alpha = dark * 0.7f, blendMode = BlendMode.Softlight)
+}
+
+/** Outside the fence, next to the others at that side. */
+private fun visitorAt(side: FenceSide, index: Int): Offset = when (side) {
+    FenceSide.BACK -> Offset(2.4f + index * 1.1f, -0.42f)
+    FenceSide.RIGHT -> Offset(8.42f, 2.2f + index * 1.2f)
+    FenceSide.FRONT -> Offset(2.2f + index * 1.2f, 9.45f)
+    FenceSide.LEFT -> Offset(-0.42f, 2.6f + index * 1.2f)
+}
+
+/** Just behind the side where they got in. */
+private fun intruderAt(side: FenceSide, index: Int): Offset = when (side) {
+    FenceSide.BACK -> Offset(3.6f + index * 0.7f, 0.7f)
+    FenceSide.RIGHT -> Offset(7.5f, 4.2f + index * 0.8f)
+    FenceSide.FRONT -> Offset(3f + index * 0.8f, 8f)
+    FenceSide.LEFT -> Offset(0.5f, 4.2f + index * 0.8f)
+}
+
+private fun DrawScope.dead(frame: HomeFrame, at: Offset, toward: Offset, number: Int) {
+    val angle = (toward - at).let { atan2(it.y, it.x) }
+    deadFigure(Pose(frame.screen(at), 0.42f * frame.unit, angle, alpha = 1f), PlanEnemy(EnemyId(number), "", Area(0, 0, 1, 1), awake = true, heading = null, EnemyKind.SHAMBLER))
+}
+
+/** What a loud job sounds like from above: rings that go out over the fence. */
+private fun DrawScope.rings(frame: HomeFrame, from: Offset, share: Float) {
+    for (ring in 0..3) {
+        val part = (share * 1.6f - ring * 0.2f).coerceIn(0f, 1f)
+        if (part > 0f && part < 1f) drawCircle(Look.lamp, part * 8 * frame.unit, frame.screen(from), alpha = (1 - part) * 0.9f, style = Stroke((1 + 4 * (1 - part)) * density))
+    }
+}
+
+/** It stands over a wood fire, and a hot plate has none. */
+private fun DrawScope.smoke(frame: HomeFrame, fire: HomeLook.Fire, share: Float) {
+    val puffs = when (fire) {
+        HomeLook.Fire.WOOD -> 9
+        HomeLook.Fire.GRILL -> 3
+        HomeLook.Fire.PLATE -> 0
+    }
+    for (puff in 0 until puffs) {
+        val age = (share * 2.2f + puff / 9f) % 1f
+        val at = Spot.STOVE.at + Offset(sin(puff * 2.4f) * 0.25f + age * 0.9f, -age * 2.2f)
+        drawCircle(Color(0xFFD9D4C8), (0.18f + age * 0.5f) * frame.unit, frame.screen(at), alpha = (1 - age) * 0.4f)
+    }
 }
 
 private fun DrawScope.survivor(frame: HomeFrame, walker: Walker, outfit: Outfit) =

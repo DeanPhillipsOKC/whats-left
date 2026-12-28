@@ -51,7 +51,7 @@ internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modif
             Health(view.health, Modifier.weight(1f))
             Energy(view.energy, Modifier.weight(1f))
         }
-        NoiseBar(view.noise, view.noiseMarks, view.drawn, noiseAfter)
+        NoiseBar(view.noise, view.noiseMarks, view.drawn ?: view.noiseMarks.firstOrNull { view.noise.value < it.at }?.what ?: "${view.noiseMarks.last().what} here", isDanger = view.drawn != null, noiseAfter)
     }
 }
 
@@ -125,10 +125,11 @@ private fun Points(name: String, icon: Icon, meter: Meter, few: Boolean, modifie
     }
 }
 
+/** How loud it is, with a line at each of the [marks] where that has consequences. It [says] which ones, in red when they are here already. */
 @Composable
-private fun NoiseBar(noise: Meter, marks: List<NoiseMark>, drawn: String?, after: Int?) {
+internal fun NoiseBar(noise: Meter, marks: List<NoiseMark>, says: String, isDanger: Boolean, after: Int?) {
     val color = if (marks.any { noise.value >= it.at }) Look.alarm else Look.paper
-    val words = "Noise ${noise.value} of ${noise.max}. " + marks.joinToString { "${it.at} ${it.what}" } + drawn?.let { ". $it" }.orEmpty()
+    val words = "Noise ${noise.value} of ${noise.max}. " + marks.joinToString { "${it.at} ${it.what}" } + if (says.isEmpty()) "" else ". $says"
     Row(
         Modifier.clearAndSetSemantics { contentDescription = words },
         verticalAlignment = Alignment.CenterVertically,
@@ -142,7 +143,6 @@ private fun NoiseBar(noise: Meter, marks: List<NoiseMark>, drawn: String?, after
             drawRoundRect(color, size = Size(across(noise.value), size.height), cornerRadius = CornerRadius(5.dp.toPx()))
             for (mark in marks) drawRect(Look.night, Offset(across(mark.at) - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
         }
-        val next = drawn ?: marks.firstOrNull { noise.value < it.at }?.what ?: "${marks.last().what} here"
-        Words(next, Modifier.width(110.dp), size = 14, bold = drawn != null, color = if (drawn != null) Look.alarm else Look.paper, lines = 1, least = 10, align = TextAlign.End)
+        Words(says, Modifier.width(110.dp), size = 14, bold = isDanger, color = if (isDanger) Look.alarm else Look.paper, lines = 1, least = 10, align = TextAlign.End)
     }
 }

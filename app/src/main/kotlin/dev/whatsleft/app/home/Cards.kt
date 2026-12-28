@@ -50,6 +50,7 @@ private fun PlaceCard(place: Place, picked: Boolean, modifier: Modifier, onPick:
                 Words(place.building, size = 23, bold = true, color = Look.paper, lines = 1, least = 14)
                 Words(if (place.risky) "${place.prize}, more to find" else place.prize, size = 16, color = Look.lamp, lines = 1, least = 10)
             }
+            if (place.forHome != null) Painted(place.forHome, Modifier.size(46.dp))
             Painted(place.mealPicture, Modifier.size(34.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Painted(R.drawable.icon_dead, Modifier.size(34.dp))

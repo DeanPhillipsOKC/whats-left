@@ -30,9 +30,13 @@ internal fun Draft.goOut(action: GameAction.GoOut, content: GameContent) {
 }
 
 /** An hour that has begun counts as a whole one. */
-internal fun Draft.comeHome(content: GameContent) {
+internal fun Draft.comeHome(content: GameContent, neighborhood: Neighborhood) {
     val turns = content.rules.hour.turns
     passHours((state.turn - raid.startedAt + turns - 1) / turns + content.rules.day.road)
+    val noise = content.rules.home.noise
+    val isLate = state.home.hour > content.rules.day.light
+    changeHomeNoise((if (raid.loudest >= noise.loudFrom) noise.afterLoudRaid else 0) + if (isLate) noise.afterDark else 0, content)
+    unpackForHome(content, neighborhood)
 }
 
 internal fun Draft.passHours(hours: Int) {
@@ -41,11 +45,14 @@ internal fun Draft.passHours(hours: Int) {
     record(GameEvent.HoursPassed(hours))
 }
 
-internal fun GameContent.sleepHealth(survivor: Survivor): Int = rules.home.sleep.health + skill(survivor) { sleep }
+internal fun GameContent.sleepHealth(survivor: Survivor): Int = rules.home.sleep.health + skill(survivor) { sleep } + rules.home.books.filter(survivor::knows).sumOf { it.sleep }
 
-/** Every night is safe. One who has nothing left goes hungry, which never takes the last health. */
+/** Nobody is woken or hurt at night, whoever comes to the fence. One who has nothing left goes hungry, which never takes the last health. */
 internal fun Draft.sleep(content: GameContent, neighborhood: Neighborhood) {
     restore(content.sleepHealth(state.survivor), energy = 0, content)
+    nightVisit(content)
+    grow(content.rules.home.garden.perNight, content)
+    changeHomeNoise(-content.rules.home.noise.fallsPerNight, content)
     changeHome { it.copy(day = it.day + 1, danger = it.danger + 1, hour = 0) }
     changeHome { it.copy(places = neighborhood.placesFor(it)) }
     record(GameEvent.DayBegan(state.home.day))

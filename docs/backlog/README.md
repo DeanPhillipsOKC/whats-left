@@ -33,8 +33,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 1 | [W-74](items/W-74.md) One clock | build | Done | 3 | 5 |
 | 2 | [W-75](items/W-75.md) A save that lasts | build | Done | 3 | 5 |
 | 3 | [W-76](items/W-76.md) Home and the day | build | Done | 5 | 5 |
-| 4 | [W-77](items/W-77.md) Quiet and loud | build | Todo | 4 | 5 |
-| 5 | [W-78](items/W-78.md) Scrap and building | build | Todo, waits for W-77 | 4 | 5 |
+| 4 | [W-77](items/W-77.md) Quiet and loud | build | Done | 4 | 5 |
+| 5 | [W-78](items/W-78.md) Scrap and building | build | Todo | 4 | 5 |
 | 6 | [W-79](items/W-79.md) The herd | build | Todo, waits for W-78 | 5 | 5 |
 | 7 | [W-80](items/W-80.md) The next stranger | build | Todo, waits for W-79 | 3 | 5 |
 | 8 | [W-81](items/W-81.md) Bots that live through days | build | Todo, waits for W-80 | 2 | 4 |
@@ -50,4 +50,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-64 done, 1 dropped.
+65 done, 1 dropped.

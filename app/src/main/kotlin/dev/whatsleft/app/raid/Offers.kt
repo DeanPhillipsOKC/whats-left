@@ -205,7 +205,7 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
         }
     }
 
-    private val prizeName = content.buildings.getValue(raid.building.type).prize.name
+    private val prizeName = content.prizeName(raid.building)
 
     private fun findsAbout(percent: Int) = if (percent == 50) "Finds about half" else "Finds about $percent%"
 

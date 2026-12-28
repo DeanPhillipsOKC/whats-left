@@ -10,7 +10,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import dev.whatsleft.app.raid.Drawn
 import dev.whatsleft.app.raid.LocalReader
+import dev.whatsleft.model.Defense
+import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.Home
+import dev.whatsleft.model.Intruder
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import org.junit.Assert.assertEquals
@@ -19,32 +23,50 @@ import org.junit.Test
 class HomeScreensTest : Drawn() {
     private val morning by lazy { HomeGame.start(content, 1) }
 
-    private fun HomeGame.with(hour: Int = 0, health: Int = 10, energy: Int = 10, pack: List<String> = emptyList()) = HomeGame(
+    private fun HomeGame.with(hour: Int = 0, health: Int = 10, energy: Int = 10, pack: List<String> = emptyList(), change: (Home) -> Home = { it }) = HomeGame(
         content,
         state.copy(
-            home = state.home.copy(hour = hour),
+            home = change(state.home.copy(hour = hour)),
             survivor = state.survivor.copy(health = health, energy = energy, pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) }),
         ),
         tally, news,
     )
 
     @Composable
-    private fun Home(game: HomeGame, onAct: (GameAction) -> Unit = {}, onGoOut: (GameAction.GoOut) -> Unit = {}) = HomeScreen(game, onAct, onGoOut, {}, {})
+    private fun Screen(game: HomeGame, onAct: (GameAction) -> Unit = {}, onGoOut: (GameAction.GoOut) -> Unit = {}) = HomeScreen(game, onAct, onGoOut, {}, {})
 
     @Test
-    fun home() = picture("home") { Home(morning) }
+    fun home() = picture("home") { Screen(morning) }
 
     @Test
-    fun evening() = picture("home-evening", before = { station("Bed") }) { Home(morning.with(hour = 8, health = 4, energy = 3, pack = listOf("fire_axe", "jerky", "boards"))) }
+    fun evening() = picture("home-evening", before = { station("Bed") }) { Screen(morning.with(hour = 8, health = 4, energy = 3, pack = listOf("fire_axe", "jerky", "boards"))) }
 
     @Test
-    fun dark() = picture("home-dark") { Home(morning.with(hour = 11, health = 6, energy = 2)) }
+    fun dark() = picture("home-dark") { Screen(morning.with(hour = 11, health = 6, energy = 2)) }
+
+    private val loud = { home: Home ->
+        home.copy(noise = 78, garden = 4, things = listOf(ItemTypeId("item.propane_grill")), boards = mapOf(FenceSide.BACK to 3, FenceSide.RIGHT to 1, FenceSide.FRONT to 2, FenceSide.LEFT to 0))
+    }
 
     @Test
-    fun places() = picture("places", before = { press("Go outside") }) { Home(morning) }
+    fun loud() = picture("home-loud", before = { station("Stove") }) { Screen(morning.with(hour = 6, health = 7, energy = 4, change = loud)) }
 
     @Test
-    fun stash() = picture("home-pack", before = ::openPack) { Home(morning.with(pack = listOf("fire_axe", "jerky", "boards", "bandage", "leather_jacket"), energy = 4)) }
+    fun yard() = picture("home-yard") {
+        Screen(morning.with(health = 7, energy = 4, pack = listOf("baseball_bat"), change = { loud(it).copy(noise = 48, inYard = listOf(Intruder(FenceSide.LEFT, 2), Intruder(FenceSide.LEFT, 2))) }).after(GameAction.Defend(Defense.BREATHE)))
+    }
+
+    @Test
+    fun garden() = picture("home-garden", before = { station("Garden") }) { Screen(morning.with(hour = 2, health = 7, energy = 4, change = { it.copy(noise = 22, garden = 2, things = listOf(ItemTypeId("item.hot_plate"))) })) }
+
+    @Test
+    fun places() = picture("places", before = { press("Go outside") }) { Screen(offered) }
+
+    /** The first morning on which a building has something for the home. */
+    private val offered by lazy { generateSequence(1L) { it + 1 }.map { HomeGame.start(content, it) }.first { home -> home.view.places.any { it.forHome != null } } }
+
+    @Test
+    fun stash() = picture("home-pack", before = ::openPack) { Screen(morning.with(pack = listOf("fire_axe", "jerky", "boards", "bandage", "leather_jacket"), energy = 4)) }
 
     /** After a prize, and once in this life before it. */
     private val taught by lazy {
@@ -53,7 +75,7 @@ class HomeScreensTest : Drawn() {
     }
 
     @Test
-    fun lesson() = picture("lesson") { Home(taught) }
+    fun lesson() = picture("lesson") { Screen(taught) }
 
     private fun station(name: String) = chip(name).performClick()
 
@@ -61,7 +83,7 @@ class HomeScreensTest : Drawn() {
     fun `a day at home can be played by hand`() {
         var game by mutableStateOf(morning.with(health = 5, energy = 4))
         var gone: GameAction? = null
-        show { Home(game, { game = game.after(it) }, { gone = it }) }
+        show { Screen(game, { game = game.after(it) }, { gone = it }) }
         station("Stove")
         press("Eat it cold")
         settle()
@@ -96,11 +118,14 @@ class HomeScreensTest : Drawn() {
                 before()
                 compose.waitForIdle()
             }
-            check { Home(morning) }
-            for (spot in Spot.entries) check({ station(spot.title) }) { Home(morning.with(hour = 11, health = 4, energy = 3)) }
-            check({ press("Go outside") }) { Home(morning) }
-            check(::openPack) { Home(morning.with(pack = listOf("fire_axe", "jerky"))) }
-            check { Home(taught) }
+            check { Screen(morning) }
+            for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning.with(hour = 11, health = 4, energy = 3)) }
+            check({ press("Go outside") }) { Screen(morning) }
+            for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning.with(hour = 3, health = 4, energy = 3, change = loud)) }
+            for (thing in listOf("propane_grill", "hot_plate")) check({ station("Stove") }) { Screen(morning.with(energy = 3, change = { it.copy(things = listOf(ItemTypeId("item.$thing"))) })) }
+            check { Screen(morning.with(change = { it.copy(inYard = List(4) { Intruder(FenceSide.LEFT, 2) }) })) }
+            check(::openPack) { Screen(morning.with(pack = listOf("fire_axe", "jerky"))) }
+            check { Screen(taught) }
             assertEquals("At $scale", emptySet<String>(), cut)
         }
     }

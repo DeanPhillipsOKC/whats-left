@@ -44,18 +44,19 @@ class ContentTest {
     fun `the shipped content loads`() {
         val content = loadContent()
         assertEquals(27, content.rooms.size)
-        assertEquals(37, content.items.size)
+        assertEquals(40, content.items.size)
         assertEquals(8, content.buildings.size)
         assertEquals(3, content.recipes.size)
     }
 
     @Test
-    fun `every item is random loot, a key or made, and antibiotics wait for survivors who want them`() {
+    fun `every item is random loot, a key, made, grown or for the home, and antibiotics wait for survivors who want them`() {
         val content = loadContent()
         val loot = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
         val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }.toSet()
         val made = content.recipes.values.mapNotNull { (it.makes as? Product.Item)?.item }.toSet()
-        assertEquals(content.items.keys - ItemTypeId("item.antibiotics"), loot + keys + made)
+        val home = content.rules.home.run { finds.map { it.item } + garden.gives.item }.toSet()
+        assertEquals(content.items.keys - ItemTypeId("item.antibiotics"), loot + keys + made + home)
     }
 
     @Test
@@ -150,9 +151,9 @@ class ContentTest {
 
     @Test
     fun `mistakes in the JSON itself are named`() {
-        assertOnly(problemsAfter("rules.json", "\"max\": 100,", ""), "rules.json", "noise", "'max'")
-        assertOnly(problemsAfter("rules.json", "\"max\": 100", "\"max\": \"loud\""), "rules.json", "noise.max", "numeric literal")
-        assertOnly(problemsAfter("rules.json", "\"max\": 100", "\"most\": 100"), "rules.json", "noise", "'most'")
+        assertOnly(problemsAfter("rules.json", "\"max\": 100,\n    \"fallsBy\"", "\"fallsBy\""), "rules.json", "noise", "'max'")
+        assertOnly(problemsAfter("rules.json", "\"max\": 100,\n    \"fallsBy\"", "\"max\": \"loud\", \"fallsBy\""), "rules.json", "noise.max", "numeric literal")
+        assertOnly(problemsAfter("rules.json", "\"max\": 100,\n    \"fallsBy\"", "\"most\": 100, \"fallsBy\""), "rules.json", "noise", "'most'")
         assertOnly(problemsAfter("items.json", "\"food\"", "\"fodo\""), "items.json", "[0].tags[0]", "fodo")
     }
 
@@ -256,6 +257,13 @@ class ContentTest {
         problemsAfter("rules.json", "\"health\": 5, \"energy\": 2 }", "\"health\": 0, \"energy\": 2 }"),
         "rules.json", "home.sleep.health", "0 is out of range, expected 1 to 10",
     )
+
+    @Test
+    fun `what is said about the home has to be true`() {
+        assertOnly(problemsAfter("rules.json", "\"afterLoudRaid\": 15", "\"afterLoudRaid\": 25"), "rules.json", "home.noise.visits", "too low for somebody who is quiet")
+        assertOnly(problemsAfter("rules.json", "\"sittings\": 2, \"sleep\": 2", "\"sittings\": 2"), "rules.json", "home.books[1].sleep", "teaches nothing")
+        assertOnly(problemsAfter("rules.json", "\"item\": \"item.hot_plate\"", "\"item\": \"item.hammer\""), "rules.json", "home.finds[1].item", "nothing for the home")
+    }
 
     @Test
     fun `food never heals`() = assertOnly(

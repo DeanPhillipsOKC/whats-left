@@ -22,6 +22,7 @@ import dev.whatsleft.engine.inSight
 import dev.whatsleft.engine.outOfSight
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.ArrivalKind
+import dev.whatsleft.model.Building
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
@@ -699,6 +700,12 @@ private class RaidViewBuilder(
     private fun nameOf(room: RoomId) = content.rooms.getValue(rooms.getValue(room).type).name
 }
 
+/** Something for the home is known by its own name, and anything else by what it is kept in. */
+internal fun GameContent.prizeName(building: Building): String = forHome(building)?.let { items.getValue(it).name } ?: buildings.getValue(building.type).prize.name
+
+/** What the prize of this [building] has for the home. */
+internal fun GameContent.forHome(building: Building): ItemTypeId? = building.prize.holds.firstOrNull { ItemTag.HOME in items.getValue(it.item).tags }?.item
+
 /** What an item is good for, in a few words. */
 internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameContent): String {
     val item = content.items.getValue(id)
@@ -714,6 +721,7 @@ internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameCon
         item.armor != null -> item.armor!!.let { "Hits do ${it.blocks} less, moving is +${it.moreNoise} noise" }
         item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
         hits != null -> "Strikes: $hits"
+        item.cooks != null -> if (item.cooks == 0) "For home. Cooks without a sound" else "For home. Cooks with little smoke"
         ItemTag.AMMO in item.tags ->
             "For the ${content.items.values.filter { it.ammo == item.id }.joinToString { it.name.lowercase() }}"
         ItemTag.KEY in item.tags ->
@@ -764,11 +772,10 @@ private val GameAction.title: String
         is GameAction.TakeItem -> "Take"
         is GameAction.Craft -> "Make"
         is GameAction.TakeDownBoards -> "Take down"
-        is GameAction.GoOut -> "Go there"
-        is GameAction.PutAway -> "Put away"
-        is GameAction.TakeAlong -> "Take along"
-        is GameAction.Sleep -> "Sleep"
-        is GameAction.Learn -> "Learn"
+        // The home has its own buttons.
+        is GameAction.GoOut, is GameAction.PutAway, is GameAction.TakeAlong, is GameAction.Sleep, is GameAction.Learn,
+        is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook, is GameAction.Defend,
+        -> ""
     }
 
 /** The item in the pack that this is about. */

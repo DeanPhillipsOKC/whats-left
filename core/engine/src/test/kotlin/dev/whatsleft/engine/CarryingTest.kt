@@ -86,9 +86,9 @@ class CarryingTest : RaidTest() {
                 enemies = listOf(awake(1, room = 3)),
             )
             repeat(80) {
-                val action = engine.legalActions(state).filter { it !is GameAction.Leave && it !is GameAction.GoOut }.randomOrNull(dice) ?: return@repeat
+                val action = engine.legalActions(state).filter { it !is GameAction.Leave && it !is GameAction.GoOut && it !is GameAction.Harvest }.randomOrNull(dice) ?: return@repeat
                 val step = engine.reduce(state, action, random)
-                val used = step.events.filterIsInstance<GameEvent.ItemUsed>().groupingBy { it.item }.eachCount()
+                val used = step.events.mapNotNull { (it as? GameEvent.ItemUsed)?.item ?: (it as? GameEvent.MealCooked)?.item }.groupingBy { it }.eachCount()
                 val left = step.state.everything()
                 assertEquals(state.everything(), (left.keys + used.keys).associateWith { (left[it] ?: 0) + (used[it] ?: 0) }, "$action, seed $seed")
                 assertTrue(engine.slotsUsed(step.state) <= rules.pack.slots)
