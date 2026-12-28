@@ -26,7 +26,7 @@ class View(private val state: GameState, private val engine: Engine) {
 
     val legal: List<GameAction> = engine.legalActions(state)
 
-    val deadHere: List<Enemy> = state.raid.enemies.filter { it.room == here }
+    val deadHere: List<Enemy> = state.raid.enemies.filter { it.room == here && !it.isHidden }
 
     /** Where to go next, with whether each is the risky one. Empty inside a building. */
     val ahead: Map<GameAction, Boolean> =
@@ -42,10 +42,13 @@ class View(private val state: GameState, private val engine: Engine) {
     /** The odds of a legal [action], as its button shows them. */
     fun chance(action: GameAction): Int = engine.chance(state, action) ?: 100
 
+    /** The most that a legal strike or shot can do, as its button shows it. */
+    fun mostDamage(action: GameAction): Int = checkNotNull(engine.damage(state, action)).max
+
     private val seenRooms = state.raid.building.rooms.filter { it.seen }.associateBy { it.id }
 
     /** The dead in every room seen so far, as the map shows them. */
-    val deadSeen: List<Enemy> = state.raid.enemies.filter { it.room in seenRooms }
+    val deadSeen: List<Enemy> = state.raid.enemies.filter { it.room in seenRooms && !it.isHidden }
 
     /** Every door and window of the rooms seen so far. */
     val passages: List<Passage> =

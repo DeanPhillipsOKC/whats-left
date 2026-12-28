@@ -49,7 +49,17 @@ class SimulatorTest {
     @Test
     fun `later buildings hurt more than the first`() {
         fun deaths(style: Style, places: IntRange) = runs.getValue(style).flatMap { run -> run.raids.filterIndexed { index, _ -> index in places } }.let { raids -> raids.count { it.died }.toDouble() / raids.size }
-        for (style in listOf(Style.CAREFUL, Style.QUICK, Style.PRIZE)) assertTrue(deaths(style, 3..7) > deaths(style, 0..0), "$style: ${deaths(style, 0..0)} and later ${deaths(style, 3..7)}")
+        for (style in Style.entries - Style.RECKLESS) assertTrue(deaths(style, 3..7) > deaths(style, 0..0), "$style: ${deaths(style, 0..0)} and later ${deaths(style, 3..7)}")
+    }
+
+    @Test
+    fun `no way of fighting is best against every kind of the dead`() {
+        // Walking out costs the least, but whatever was in the room stays there.
+        val best = EnemyKind.entries.associateWith { kind -> (Way.entries - Way.GO).minBy { duel(content, kind, it, 5_000).price } }
+        assertEquals(Way.KNIFE, best[EnemyKind.SCREAMER], "$best")
+        assertEquals(Way.AXE, best[EnemyKind.RIOT_DEAD], "$best")
+        assertEquals(Way.PISTOL, best[EnemyKind.BLOATER], "$best")
+        assertTrue(EnemyKind.entries.all { duel(content, it, Way.GO, 5_000).price < duel(content, it, best.getValue(it), 5_000).price })
     }
 
     /** The limits were set in W-34, before the newer types were made. A police station has the best prize, and may be deadlier. */

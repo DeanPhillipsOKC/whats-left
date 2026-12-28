@@ -61,7 +61,7 @@ class RaidGeneratorTest {
             val (weight, stats) = when (enemy.kind) {
                 EnemyKind.SHAMBLER -> weights.shambler to rules.shambler
                 EnemyKind.SLEEPER -> weights.sleeper to rules.sleeper
-                EnemyKind.RUNNER -> error("A runner in $name")
+                else -> error("${enemy.kind} in $name")
             }
             assertTrue(weight > 0, name)
             assertEquals(enemy.kind != EnemyKind.SLEEPER, enemy.awake, name)
@@ -144,6 +144,28 @@ class RaidGeneratorTest {
             val meals = raid.building.rooms.filter { room -> room.loot.any { ItemTag.FOOD in content.items.getValue(it.item).tags } }
             assertTrue(meals.any { it.id in open && (it.id != raid.room || open.size == 1) }, "${type.value}, seed $seed")
         }
+    }
+
+    @Test
+    fun `from the third building on there is one new kind at a time, and the first four show all of them`() {
+        val new = setOf(EnemyKind.SCREAMER, EnemyKind.RIOT_DEAD, EnemyKind.BLOATER, EnemyKind.CRAWLER)
+        val rules = content.rules.run.strangers
+        assertEquals(3, rules.fromPlace)
+        val firsts = mutableSetOf<EnemyKind>()
+        for (seed in 1L..200L) {
+            val start = generator.startRun(seed).state
+            fun kinds(place: Int) = generator.after(start.run, place - 1, start.raid.building.type).map { raid -> raid.enemies.filter { it.kind in new } }
+            assertEquals(emptyList(), start.raid.enemies.filter { it.kind in new } + kinds(2).flatten())
+            val met = (3..6).map { place ->
+                val (one, other) = kinds(place)
+                assertEquals(rules.count(place) to rules.count(place), one.size to other.size)
+                assertTrue((one + other).all { it.awake == (it.kind != EnemyKind.CRAWLER) })
+                (one + other).map { it.kind }.toSet().single()
+            }
+            assertEquals(new, met.toSet())
+            firsts += met.first()
+        }
+        assertEquals(new, firsts)
     }
 
     @Test

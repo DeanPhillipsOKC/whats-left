@@ -145,6 +145,16 @@ sealed interface GameEvent {
     @SerialName("enemy_died")
     data class EnemyDied(val enemy: EnemyId) : GameEvent
 
+    /** A screamer saw the survivor on this turn. */
+    @Serializable
+    @SerialName("enemy_screamed")
+    data class EnemyScreamed(val enemy: EnemyId) : GameEvent
+
+    /** It was killed up close. The harm it does follows as [SurvivorHurt]. */
+    @Serializable
+    @SerialName("enemy_burst")
+    data class EnemyBurst(val enemy: EnemyId) : GameEvent
+
     @Serializable
     @SerialName("survivor_hurt")
     data class SurvivorHurt(val by: EnemyId, val damage: Int, /** What armor took off it. */ val blocked: Int = 0) : GameEvent

@@ -77,8 +77,9 @@ class MotionTest {
             for (cue in cues) assertTrue(cue.at in seen, "$cue")
             for (cue in cues) assertTrue(cue.moment != Moment.DANGER || cue.level in 1..3, "$cue")
         }
-        // Guns and keys are rare.
-        assertEquals(Moment.entries.toSet(), heard + Moment.SHOT + Moment.UNLOCK)
+        // Guns and keys are rare, and most of these runs end before the third building.
+        val rare = setOf(Moment.SHOT, Moment.UNLOCK, Moment.SCREAM, Moment.CLANK, Moment.GURGLE, Moment.RASP, Moment.BURST)
+        assertEquals(Moment.entries.toSet(), heard + rare)
     }
 
     @Test

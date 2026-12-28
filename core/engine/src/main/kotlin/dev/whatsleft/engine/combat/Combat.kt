@@ -5,10 +5,12 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Rules
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.armorOf
 import dev.whatsleft.engine.attackWith
 import dev.whatsleft.engine.movement.goThrough
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.passage
+import dev.whatsleft.engine.shotAt
 import dev.whatsleft.engine.skill
 import dev.whatsleft.engine.statsOf
 import dev.whatsleft.engine.strikeAt
@@ -30,7 +32,7 @@ internal fun combatActions(state: GameState, content: GameContent): List<GameAct
     val canShove = state.survivor.stamina >= content.rules.staminaCosts.shove
     val canShoot = content.loadedAmmo(state.survivor) != null
     return buildList {
-        for (enemy in raid.enemies.filter { it.room == raid.room }) {
+        for (enemy in raid.enemies.filter { it.room == raid.room && !it.isHidden }) {
             add(GameAction.Strike(enemy.id))
             if (canShove && enemy in inTheWay) add(GameAction.Shove(enemy.id))
             if (canShoot) add(GameAction.Shoot(enemy.id))
@@ -75,7 +77,7 @@ internal fun Draft.strike(action: GameAction.Strike, content: GameContent, rando
 
 internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random: RandomStream) {
     val ammo = checkNotNull(content.loadedAmmo(state.survivor))
-    attack(action, action.enemy, content.attackWith(state.survivor.inHand, state.survivor), content, random)
+    attack(action, action.enemy, content.shotAt(state.raid.enemy(action.enemy), state.survivor), content, random)
     takeOneFromPack(ammo)
 }
 
@@ -86,6 +88,7 @@ private fun Draft.attack(
     content: GameContent,
     random: RandomStream,
 ) {
+    val kind = raid.enemy(target).kind
     if (roll(action, content, random)) {
         val damage = random.within(attack.damage).coerceAtMost(raid.enemy(target).health)
         changeEnemy(target) { it.copy(health = it.health - damage) }
@@ -93,10 +96,15 @@ private fun Draft.attack(
         if (raid.enemy(target).health == 0) {
             changeRaid { raid -> raid.copy(enemies = raid.enemies.filter { it.id != target }) }
             record(GameEvent.EnemyDied(target))
+            val bursts = content.rules.enemies.of(kind).bursts
+            if (bursts > 0 && action is GameAction.Strike) {
+                record(GameEvent.EnemyBurst(target))
+                hurtSurvivor(target, bursts, content.armorOf(state.survivor)?.blocks ?: 0)
+            }
         }
     }
     // Hit or miss, nobody sleeps through it or is caught by it twice.
-    wakeSleepers { it.id == target }
+    wake { it.id == target }
     changeEnemy(target) { it.copy(offGuard = false) }
 }
 

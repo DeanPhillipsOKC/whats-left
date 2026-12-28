@@ -123,6 +123,8 @@ class SavedGameTest {
         GameEvent.EnemyRecovered(EnemyId(1)),
         GameEvent.EnemyHurt(EnemyId(1), 2),
         GameEvent.EnemyDied(EnemyId(1)),
+        GameEvent.EnemyScreamed(EnemyId(1)),
+        GameEvent.EnemyBurst(EnemyId(1)),
         GameEvent.SurvivorHurt(EnemyId(0), 2, blocked = 1),
         GameEvent.EnemyMissed(EnemyId(0)),
         GameEvent.SkillLearned(SkillId("skill.tough")),

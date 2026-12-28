@@ -27,7 +27,7 @@ STARTS, ENDS = 10 ** (-28 / 20), 10 ** (-42 / 20)
 FADE_IN, FADE_OUT = 0.004, 0.03
 
 # One of the dead in another room, or its blows on a door.
-MUFFLED = {"groan": 420, "scrape": 600, "slam": 420}
+MUFFLED = {"groan": 420, "clank": 600, "gurgle": 420, "rasp": 420, "scrape": 600, "slam": 420}
 
 OCULUS = "Oculus Audio Pack 01, by Oculus VR, LLC", "CC BY 4.0"
 AUTHORS = {
@@ -40,6 +40,9 @@ AUTHORS = {
     "100-CC0-wood-metal-SFX": "100 CC0 metal and wood SFX, by rubberduck",
     "25-CC0-bang-sfx": "25 CC0 bang / firework SFX, by rubberduck",
     "75-cc0-breaking-falling-hit-sfx": "75 CC0 breaking / falling / hit SFX, by rubberduck",
+    "80-CC0-RPG-SFX": "80 CC0 RPG SFX, by rubberduck",
+    "80-CC0-creature-SFX": "80 CC0 creature SFX, by rubberduck",
+    "40-cc0-water-splash-slime-sfx": "40 CC0 water / splash / slime SFX, by rubberduck",
     "80-CC0-creature-sfx-2": "80 CC0 creature SFX #2, by rubberduck",
 }
 

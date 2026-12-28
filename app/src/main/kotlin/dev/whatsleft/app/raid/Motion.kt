@@ -3,6 +3,7 @@ package dev.whatsleft.app.raid
 import dev.whatsleft.engine.Step
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
@@ -136,6 +137,7 @@ data class Motion(
     val weakens: Int?,
     val loot: List<Loot>,
     val digs: List<Dig> = emptyList(),
+    val kinds: Map<EnemyId, EnemyKind> = emptyMap(),
 ) {
     /** How many turns are over. */
     fun turnsOver(now: Int): Int = strokes.count { it.end <= now }
@@ -166,7 +168,7 @@ data class Traces(
 class Stain(val plan: PlanView, val enemy: EnemyId?, val size: Float, val seed: Int)
 
 /** What leaves a stain. They are in the same order as [Traces.stains]. */
-internal fun GameEvent.stains() = this is GameEvent.EnemyHurt || this is GameEvent.EnemyDied || this is GameEvent.SurvivorHurt
+internal fun GameEvent.stains() = (this is GameEvent.EnemyHurt && damage > 0) || this is GameEvent.EnemyDied || this is GameEvent.SurvivorHurt
 
 /** What an action leaves on the floor plan. Nothing of the last building comes along to the next. */
 internal fun Traces.after(before: GameState, step: Step, from: PlanView, to: PlanView): Traces {
@@ -176,7 +178,7 @@ internal fun Traces.after(before: GameState, step: Step, from: PlanView, to: Pla
         val seed = stains.size + index
         when (event) {
             is GameEvent.EnemyHurt -> Stain(from, event.enemy, 0.12f, seed)
-            is GameEvent.EnemyDied -> Stain(from, event.enemy, 0.3f, seed)
+            is GameEvent.EnemyDied -> Stain(from, event.enemy, if (before.raid.enemies.any { it.id == event.enemy && it.kind == EnemyKind.BLOATER }) 0.6f else 0.3f, seed)
             else -> Stain(to, null, 0.13f, seed)
         }
     }
@@ -204,6 +206,8 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
     private val shownBefore = before.raid.enemies.filter { enemy -> before.raid.building.rooms.any { it.id == enemy.room && it.seen } }.map { it.id }
     private val places = (before.raid.enemies + after.enemies).associate { it.id to it.room }
 
+    private val kinds = (before.raid.enemies + after.enemies).associate { it.id to it.kind }
+
     /** What the action did at once, and then what happened on each turn. */
     private val atOnce = events.takeWhile { it !is GameEvent.TurnPassed }
     private val turns: List<List<GameEvent>>
@@ -218,8 +222,8 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
             }
         }
         val last = passed.lastOrNull().orEmpty()
-        // A lure makes its own noise in the middle of a turn.
-        val own = last.indices.lastOrNull { last[it] is GameEvent.NoiseChanged && last.getOrNull(it - 1) !is GameEvent.LureWentOff }
+        // A lure makes its own noise in the middle of a turn, and so does a screamer.
+        val own = last.indices.lastOrNull { last[it] is GameEvent.NoiseChanged && last.getOrNull(it - 1).let { cause -> cause !is GameEvent.LureWentOff && cause !is GameEvent.EnemyScreamed } }
         noiseMade = if (own == null) emptyList() else last.drop(own)
         turns = passed.dropLast(1) + listOfNotNull(passed.lastOrNull()?.dropLast(noiseMade.size))
     }
@@ -294,7 +298,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         beats.sortBy { it.at }
         val changes = beats.firstOrNull { it.event.redraws() }?.at ?: now
         val opened = if (atOnce.any { it is GameEvent.RoomSeen }) moved?.let { ways.getValue(it.through).spot } else null
-        return Motion(action, plan, traces, strokes, working, survivor, dead, opened, if (moved == null && !leaves) changes else null, beats, ripples, busy = now, weakens(), loot, digs)
+        return Motion(action, plan, traces, strokes, working, survivor, dead, opened, if (moved == null && !leaves) changes else null, beats, ripples, busy = now, weakens(), loot, digs, kinds)
     }
 
     /** When the last find is in the pack. */
@@ -351,7 +355,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
 
     /** Anything that is over in one go: a blow, a door that gives way, or a way that is not free. */
     private fun act(): Int = if (leaves) leave() else when (action) {
-        is GameAction.Strike, is GameAction.Shove, is GameAction.Shoot -> happens(Ms.LUNGE) + Ms.HIT
+        is GameAction.Strike, is GameAction.Shove, is GameAction.Shoot -> happens(Ms.LUNGE) + Ms.HIT + if (atOnce.any { it is GameEvent.SurvivorDied }) Ms.LAMP_OUT else 0
         is GameAction.ForceDoor, is GameAction.BreakWindow -> {
             go(0, Ms.TO_DOOR, atDoor(door!!, 0.9f))
             val slam = happens(Ms.TO_DOOR + Ms.SWING)
@@ -423,6 +427,8 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         rest.forEachIndexed { index, event ->
             beat(now, event)
             val lure = rest.getOrNull(index - 1) as? GameEvent.LureWentOff
+            val scream = rest.getOrNull(index - 1) is GameEvent.EnemyScreamed
+            if (event is GameEvent.NoiseChanged && scream) ripples += Ripple(now, event.to - event.from, rooms.getValue(after.room).area)
             if (event is GameEvent.NoiseChanged && lure != null) ripples += Ripple(now, event.to - event.from, rooms.getValue(lure.room).area)
         }
         // Not any, which stops at the first and would leave the others standing.

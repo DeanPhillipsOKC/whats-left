@@ -8,6 +8,7 @@ import dev.whatsleft.engine.Engine
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.Enemy
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
@@ -227,11 +228,11 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
         fun hits(action: GameAction): String = choices.firstOrNull { it.action == action }?.let { "${it.chance}%, ${it.damage} damage" }.orEmpty()
         val strike = GameAction.Strike(enemy.id)
         val shoot = GameAction.Shoot(enemy.id)
-        val speed = if (!enemy.awake) null else if (engine.walkingOutruns(enemy.kind)) "slow" else "fast"
+        val speed = if (!enemy.awake) null else if (enemy.kind == EnemyKind.SCREAMER) "+${rules.enemies.screamer.screams} noise a turn" else if (engine.walkingOutruns(enemy.kind)) "slow" else "fast"
         val tired = if (engine.isTooTired(state)) "too tired to swing" else null
         return Offer(
             head, listOfNotNull(next, speed, tired).joinToString(" · "),
-            deed(strike, "Strike", hits(strike), blocked = far, weapon = engine.strikesWith(state)),
+            deed(strike, "Strike", if (enemy.kind == EnemyKind.BLOATER && near) "${choices.first { it.action == strike }.chance}%, bursts on you" else hits(strike), blocked = far, weapon = engine.strikesWith(state)),
             deed(
                 GameAction.Shove(enemy.id), "Shove", "${rules.combat.shove.chance}%, stops it",
                 blocked = far ?: if (!enemy.awake) "It’s asleep" else if (enemy.staggered) "It’s off balance" else null,

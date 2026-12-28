@@ -39,7 +39,7 @@ class StoryTeller(private val content: GameContent) {
      */
     fun sense(raid: Raid, random: RandomStream): Sense? {
         behindADoor(raid, random)?.let { return it }
-        val here = raid.enemies.filter { it.room == raid.room }
+        val here = raid.enemies.filter { it.room == raid.room && !it.isHidden }
         val lines = when {
             here.any { it.awake } -> stories.here.awake
             here.isNotEmpty() -> stories.here.asleep
@@ -51,7 +51,7 @@ class StoryTeller(private val content: GameContent) {
     /** Only for rooms the map does not show yet. */
     private fun behindADoor(raid: Raid, random: RandomStream): Sense? {
         val unseen = raid.building.rooms.filter { !it.seen }.map { it.id }
-        val dead = raid.enemies.groupBy { it.room }
+        val dead = raid.enemies.filter { !it.isHidden }.groupBy { it.room }
         val behind = raid.building.passages.filterIsInstance<Door>().mapNotNull { door ->
             val beyond = when (raid.room) {
                 door.from -> door.to

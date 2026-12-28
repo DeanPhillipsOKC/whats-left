@@ -40,6 +40,7 @@ data class RunRules(
     val lessonsOffered: Int,
     val moreDeadEvery: Int,
     val mostMoreDead: Int,
+    val strangers: StrangerRules,
     val risky: RiskyRules,
     val mealHealth: Int,
     val mealStamina: Int,
@@ -48,6 +49,15 @@ data class RunRules(
     /** The dead inside building number [place] of the run, besides the usual ones for its type. */
     fun moreDead(place: Int, isRisky: Boolean): Int =
         ((place - 1) / moreDeadEvery).coerceAtMost(mostMoreDead) + if (isRisky) risky.moreDead else 0
+}
+
+/**
+ * From building number [fromPlace] on, one of the dead in it is of a new kind, and one more after every [moreEvery]
+ * buildings. Each building has one new kind only. The first four show all of them once.
+ */
+@Serializable
+data class StrangerRules(val fromPlace: Int, val moreEvery: Int) {
+    fun count(place: Int): Int = if (place < fromPlace) 0 else 1 + (place - fromPlace) / moreEvery
 }
 
 /** One of the two buildings to choose from has [moreDead] inside, and [moreFinds] in each room that holds anything. With its prize it counts [prizeCounts] times. */
@@ -192,12 +202,27 @@ data class EnemyRules(
     /** Lies still until `noise.wakeSleepers` or a search of its room wakes it. */
     val sleeper: WalkerRules,
     val runner: RunnerRules,
+    val screamer: WalkerRules,
+    val riotDead: WalkerRules,
+    val bloater: WalkerRules,
+    val crawler: WalkerRules,
     val former: FormerRules,
 )
 
 /** A move is walking one room or trying to land one hit, which works [chance] percent of the time. */
 @Serializable
-data class WalkerRules(val health: Int, val chance: Int, val hit: Span, val turnsPerMove: Int)
+data class WalkerRules(
+    val health: Int,
+    val chance: Int,
+    val hit: Span,
+    val turnsPerMove: Int,
+    /** What it takes off every hit it gets, down to nothing. */
+    val blocks: Int = 0,
+    /** The noise it makes on each turn that it is awake, steady and in the survivor's room. */
+    val screams: Int = 0,
+    /** The damage to a survivor who kills it with a strike. */
+    val bursts: Int = 0,
+)
 
 /** While noise is [appearsAtNoise] or more, [percentOfArrivals] of the dead who come in are runners. */
 @Serializable

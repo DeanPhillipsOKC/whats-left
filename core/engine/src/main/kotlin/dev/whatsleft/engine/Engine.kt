@@ -76,7 +76,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** The damage a legal strike or shot does if it hits. Null for anything else. */
     fun damage(state: GameState, action: GameAction): Span? = when (action) {
         is GameAction.Strike -> content.strikeAt(state.raid.enemy(action.enemy), state.survivor).damage
-        is GameAction.Shoot -> content.attackWith(state.survivor.inHand, state.survivor).damage
+        is GameAction.Shoot -> content.shotAt(state.raid.enemy(action.enemy), state.survivor).damage
         else -> null
     }
 
@@ -152,7 +152,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     fun hasKey(state: GameState, door: PassageId): Boolean = state.hasKeyTo(state.raid.passage(door) as Door)
 
     /** What [action] does to the noise, which also falls while the turns pass. */
-    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = noiseAhead(state, cost(state, action), content.rules.noise)
+    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = noiseAhead(state, action, cost(state, action), content.rules)
 
     /** The stamina an action takes, whether or not it works. */
     fun staminaCost(state: GameState, action: GameAction): Int = when (action) {

@@ -236,6 +236,83 @@
    ]
   },
   {
+   "id": "scream",
+   "name": "A screamer screams",
+   "when": "It sees you",
+   "use": [
+    {
+     "name": "Scream",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-SFX/scream_01.ogg",
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-SFX/scream_02.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clank",
+   "name": "Riot armor",
+   "when": "It comes closer, or stops a hit",
+   "use": [
+    {
+     "name": "Chains",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/80-CC0-RPG-SFX/chain_01.ogg",
+      "F:sounds/lavender-cc0-sounds/80-CC0-RPG-SFX/chain_02.ogg",
+      "F:sounds/lavender-cc0-sounds/80-CC0-RPG-SFX/chain_03.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gurgle",
+   "name": "A bloater",
+   "when": "It comes closer",
+   "use": [
+    {
+     "name": "Burble",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-SFX/burble_01.ogg",
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-SFX/burble_02.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rasp",
+   "name": "A crawler",
+   "when": "It comes out, or closer",
+   "use": [
+    {
+     "name": "Breath",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-SFX/breath.ogg",
+      "F:sounds/lavender-cc0-sounds/80-CC0-creature-sfx-2/breath_02.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "burst",
+   "name": "A bloater bursts",
+   "when": "You kill it up close",
+   "use": [
+    {
+     "name": "Slime",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/slime_09.ogg",
+      "F:sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/slime_10.ogg",
+      "F:sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/slime_13.ogg"
+     ]
+    }
+   ]
+  },
+  {
    "id": "groan",
    "name": "A zombie shows up",
    "when": "It comes in or finds you",

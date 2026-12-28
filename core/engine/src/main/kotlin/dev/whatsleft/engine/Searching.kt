@@ -23,7 +23,7 @@ internal fun searchActions(state: GameState): List<GameAction> =
         SearchState.SEARCHED_CAREFULLY -> emptyList()
     }.map(GameAction::Search)
 
-/** Those who lie in the survivor's room, and wake if it is searched. */
+/** Those the survivor can see asleep in this room, who wake if it is searched. */
 internal fun Raid.sleepersHere(): List<Enemy> = enemies.filter { it.room == room && it.kind == EnemyKind.SLEEPER && !it.awake }
 
 internal fun Draft.search(action: GameAction.Search, content: GameContent, random: RandomStream) {
@@ -34,8 +34,7 @@ internal fun Draft.search(action: GameAction.Search, content: GameContent, rando
         SearchCare.FAST -> SearchState.SEARCHED_FAST
     }
     record(GameEvent.RoomSearched(here, action.care))
-    val waking = raid.sleepersHere()
-    wakeSleepers { it in waking }
+    wake { it.room == raid.room }
 
     val hidden = mutableListOf<ItemStack>()
     for (stack in raid.room(here).loot) {
@@ -71,8 +70,7 @@ internal fun Draft.openPrize(content: GameContent) {
     val prize = raid.building.prize
     changeRaid { it.copy(building = it.building.copy(prize = prize.copy(holds = emptyList(), opened = true))) }
     record(GameEvent.PrizeOpened(prize.room))
-    val waking = raid.sleepersHere()
-    wakeSleepers { it in waking }
+    wake { it.room == raid.room }
     prize.holds.forEach { find(it, content) }
     fillEmptyHands(content)
 }

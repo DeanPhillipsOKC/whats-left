@@ -9,6 +9,7 @@ import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.Enemy
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
@@ -138,7 +139,7 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
 
     private fun isDone(view: View) = when (style.goal) {
         Goal.EVERYTHING -> false
-        Goal.TWO_ROOMS -> view.roomsSearched >= content.rules.run.roomsToCount
+        Goal.TWO_ROOMS -> counts(view)
         Goal.PRIZE -> view.hasPrize
     }
 
@@ -157,13 +158,15 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
     }
 
     /**
-     * Too hurt to look further, or with no room to carry more. One who came in hurt still has to look for food, and
+     * Too hurt to look further, or with no room to carry more in a building that counts already. One who came in hurt still has to look for food, and
      * turning around at the door would only mean starving, so then it takes a wound to send them out.
      */
     private fun isSpent(view: View): Boolean {
         val health = view.survivor.health
-        return (health * 100 <= style.leavesAtHealthPercent * view.limits.health && health < checkNotNull(cameInWith)) || isFull(view)
+        return (health * 100 <= style.leavesAtHealthPercent * view.limits.health && health < checkNotNull(cameInWith)) || (counts(view) && isFull(view))
     }
+
+    private fun counts(view: View) = view.hasPrize || view.roomsSearched >= content.rules.run.roomsToCount
 
     private fun isFull(view: View): Boolean = view.survivor.pack.sumOf {
         it.count * if (content.items.getValue(it.item).heavy) content.rules.pack.heavyItemSlots else 1
@@ -209,12 +212,19 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
     }
 
     private fun fight(view: View, awake: List<Enemy>): GameAction {
-        val target = awake.minWith(compareBy({ it.health }, { it.id.value }))
+        // A screamer first, and whatever bursts last.
+        val target = awake.minWith(compareBy({ content.rules.enemies.screamer.screams == 0 || it.kind != EnemyKind.SCREAMER }, { it.kind == EnemyKind.BLOATER }, { it.health }, { it.id.value }))
+        val shot = GameAction.Shoot(target.id).takeIf { it in view.legal }
+        val strike = GameAction.Strike(target.id)
+        if (shot != null && target.kind in SHOT_AT_ONCE) return shot
+        // Bare hands do next to nothing to armor, and nobody low on health bursts a bloater.
+        if (view.mostDamage(strike) < 2) return leave(view)
+        if (target.kind == EnemyKind.BLOATER && view.survivor.health <= content.rules.enemies.bloater.bursts) return leave(view)
         if (style.guards) {
-            val threat = view.aboutToHit.firstOrNull() ?: return GameAction.Strike(target.id)
+            val threat = view.aboutToHit.firstOrNull() ?: return strike
             GameAction.Shove(threat.id).takeIf { it in view.legal }?.let { return it }
         }
-        return GameAction.Shoot(target.id).takeIf { it in view.legal } ?: GameAction.Strike(target.id)
+        return shot ?: strike
     }
 
     /** Search here, or else head for the nearest room worth it, or else open a door. Null when nothing is left. */
@@ -286,6 +296,9 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
             ?: GameAction.SlipPast(through)
 
     private companion object {
+        /** What the game itself advises to shoot. */
+        val SHOT_AT_ONCE = setOf(EnemyKind.RIOT_DEAD, EnemyKind.BLOATER)
+
         /** Any lower chance of slipping past is worth the stamina for a sprint. */
         const val RUNS_BELOW = 65
     }

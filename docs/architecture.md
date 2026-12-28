@@ -158,6 +158,10 @@ Each enemy shows its next move, and each choice shows its odds before you commit
 | Shambler | 3 | 2 | Moves one room every 2 turns |
 | Sleeper | 3 | 2 | A shambler that lies still until noise reaches 30 or its room is searched |
 | Runner | 2 | 2 | Moves every turn; one comes at noise 45, and others join a group at 70 or more |
+| Screamer | 2 | 1 | Makes 20 noise on every turn it sees the survivor |
+| Riot dead | 5 | 2 | Its armor takes 1 off every hit |
+| Bloater | 3 | 1.5 | Bursts for 2 damage if it is killed up close; moves every 3 turns |
+| Crawler | 2 | 2 | Not shown until its room is searched; moves every 4 turns |
 | Former | 5 | 3 | One of your dead survivors, still carrying their pack |
 
 ### Words and clues

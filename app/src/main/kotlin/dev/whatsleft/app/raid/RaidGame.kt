@@ -77,12 +77,13 @@ class RaidGame private constructor(
         // The room's own line comes last, so it never pushes out something that matters more.
         val line = if (active && (firstVisit || news.isEmpty())) story.rooms.getValue(raid.room) else null
         val moment = Snapshot(step.state, random.positions())
-        val tally = tally.after(state, step)
+        val tally = this.tally.after(state, step)
         if (entered) return at(doorOf(seed, best, moment, story, news + listOfNotNull(line), tally), content)
         val next = raidView(step.state, engine, content)
+        val (advice, met) = next.introduce(tally, content)
         return RaidGame(
             content, engine, next, moment, story, opening = null,
-            news + listOfNotNull(line), seed, tally, best,
+            advice + news + listOfNotNull(line), seed, met, best,
             traces.after(state, step, view.plan, next.plan), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step, content::nameOf),
         )
     }
@@ -106,10 +107,19 @@ class RaidGame private constructor(
             val engine = Engine(content, RaidGenerator(content))
             val building = door.snapshot.state.raid.building
             val story = BuildingStory(door.opening, door.rooms.mapKeys { RoomId(it.key) })
+            val view = raidView(door.snapshot.state, engine, content)
+            // The door is saved without the advice, so it is given again after a restart.
+            val (advice, met) = view.introduce(door.tally, content)
             return RaidGame(
-                content, engine, raidView(door.snapshot.state, engine, content), door.snapshot, story, door.opening, door.news, door.seed, door.tally, door.best,
+                content, engine, view, door.snapshot, story, door.opening, advice + door.news, door.seed, met, door.best,
                 Traces(building.passages.first { it.id == building.frontDoor }.spot, visited = setOf(door.snapshot.state.raid.room)), motion = null, door,
             )
+        }
+
+        /** A line for each new kind of the dead that can be seen, and the tally with all of them in it. */
+        private fun RaidView.introduce(tally: Tally, content: GameContent): Pair<List<String>, Tally> {
+            val kinds = plan.enemies.map { it.kind }.toSet()
+            return (kinds - tally.met).mapNotNull(content.rules.enemies::advice) to tally.copy(met = tally.met + kinds)
         }
 
         /** What the survivor notices, with the door named as the screen labels it. */

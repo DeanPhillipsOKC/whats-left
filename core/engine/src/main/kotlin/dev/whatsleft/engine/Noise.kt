@@ -6,8 +6,12 @@ import dev.whatsleft.content.Rules
 import dev.whatsleft.content.WandererRules
 import dev.whatsleft.engine.combat.arrive
 import dev.whatsleft.engine.combat.enemiesAct
+import dev.whatsleft.engine.combat.enemiesInTheWay
+import dev.whatsleft.engine.combat.of
 import dev.whatsleft.model.Arrival
 import dev.whatsleft.model.ArrivalKind
+import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Lure
@@ -31,12 +35,19 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
         raid.lures.filter { it.from == turn }.forEach { goOff(it, rules) }
         enemiesAct(allRules.enemies, random, armor)
         if (raid.status == RaidStatus.DIED) return
+        for (enemy in raid.watchers()) allRules.enemies.of(enemy.kind).screams.takeIf { it > 0 }?.let { screams ->
+            record(GameEvent.EnemyScreamed(enemy.id))
+            changeNoise((raid.noise + screams).coerceAtMost(rules.max), raid.room, rules)
+        }
         raid.arrivals.filter { it.turn == turn }.forEach { arrive(it, allRules, random) }
         if (raid.status == RaidStatus.ACTIVE) expectWanderer(allRules.wanderers)
     }
 
     changeNoise(rules.after(raid.noise, before, cost), raid.room, rules)
 }
+
+/** The dead who look right at the survivor. */
+private fun Raid.watchers() = enemiesInTheWay()
 
 /** The noise once an action that starts on turn [before] is over. */
 private fun NoiseRules.after(noise: Int, before: Int, cost: ActionCost): Int {
@@ -48,14 +59,33 @@ private fun NoiseRules.after(noise: Int, before: Int, cost: ActionCost): Int {
 /** What an action does to the noise. [passes] is the highest mark it sets off, or null for none. */
 data class NoiseAhead(val to: Int, val passes: Int?)
 
-/** The same sums as [spend], without doing anything. */
-internal fun noiseAhead(state: GameState, cost: ActionCost, rules: NoiseRules): NoiseAhead {
-    val lures = state.raid.lures.filter { it.from in state.turn + 1..state.turn + cost.turns }.sortedBy { it.from }
-    val levels = lures.runningFold(state.raid.noise) { noise, lure -> (noise + lure.noise).coerceAtMost(rules.max) }
+/**
+ * The same sums as [spend], without doing anything. Screamers in the room where the [action] ends make themselves heard,
+ * even the one it is aimed at, because that might fail. One in a room not seen yet is left out, or this would give it away.
+ */
+internal fun noiseAhead(state: GameState, action: GameAction, cost: ActionCost, all: Rules): NoiseAhead {
+    val rules = all.noise
+    val room = state.raid.roomAfter(action)
+    val isSeen = state.raid.building.rooms.any { it.id == room && it.seen }
+    val screams = if (isSeen) state.raid.enemies.filter { it.room == room && it.awake && !it.staggered }.sumOf { all.enemies.of(it.kind).screams } else 0
+    val louder = (state.turn + 1..state.turn + cost.turns).flatMap { turn -> state.raid.lures.filter { it.from == turn }.map { it.noise } + screams }
+    val levels = louder.runningFold(state.raid.noise) { noise, more -> (noise + more).coerceAtMost(rules.max) }
     val to = rules.after(levels.last(), state.turn, cost)
     val marks = listOf(rules.wakeSleepers.at, rules.drawRunner.at, rules.drawGroup.at, rules.swarm.at)
     val passed = (levels + to).zipWithNext().flatMap { (from, next) -> marks.filter { it in from + 1..next } }
     return NoiseAhead(to, passed.maxOrNull())
+}
+
+/** The room the survivor is in after [action], or null for the street. */
+private fun Raid.roomAfter(action: GameAction): RoomId? {
+    val way = when (action) {
+        is GameAction.Move -> action.through
+        is GameAction.SlipPast -> action.through
+        is GameAction.SprintPast -> action.through
+        is GameAction.Leave -> action.through
+        else -> return room
+    }
+    return passage(way).let { if (it.from == room) it.to else it.from }
 }
 
 private fun Draft.goOff(lure: Lure, rules: NoiseRules) {
@@ -79,7 +109,7 @@ private fun Draft.changeNoise(to: Int, source: RoomId, rules: NoiseRules) {
     val distances = distancesFrom(source, raid.building) { true }
     val exits = raid.building.passages.filter { it.to == null }
     if (crossed(rules.wakeSleepers.at)) {
-        wakeSleepers { enemy -> distances[enemy.room].let { it != null && it <= rules.wakeSleepers.withinRooms } }
+        wake { enemy -> enemy.kind == EnemyKind.SLEEPER && distances[enemy.room].let { it != null && it <= rules.wakeSleepers.withinRooms } }
     }
     if (crossed(rules.drawRunner.at)) {
         raid.nearestExit(source)?.let { expect(Arrival(ArrivalKind.RUNNER, it.id, state.turn + rules.drawRunner.arrivesInTurns)) }

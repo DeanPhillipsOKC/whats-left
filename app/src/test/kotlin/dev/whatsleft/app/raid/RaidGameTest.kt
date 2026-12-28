@@ -161,6 +161,30 @@ class RaidGameTest {
     }
 
     @Test
+    fun `the first of each new kind comes with one line of advice, once in a run`() {
+        val given = mutableMapOf<EnemyKind, Int>()
+        for (seed in 1L..1_500L) {
+            val here = mutableSetOf<EnemyKind>()
+            playToTheEnd(seed) { _, now ->
+                for (kind in now.view.plan.enemies.map { it.kind }.toSet() - here) {
+                    here += kind
+                    val advice = content.rules.enemies.advice(kind) ?: continue
+                    assertEquals(1, now.news.count { it == advice }, "$kind, seed $seed")
+                    given.merge(kind, 1, Int::plus)
+                }
+            }
+        }
+        assertEquals(EnemyKind.entries.filter { content.rules.enemies.advice(it) != null }.toSet(), given.keys, "$given")
+    }
+
+    @Test
+    fun `each new kind can be told by ear`() {
+        val heard = mutableSetOf<Moment>()
+        for (seed in 1L..1_500L) playToTheEnd(seed) { _, now -> now.motion?.let { motion -> heard += soundsOf(motion, now.view.noiseMarks).map { it.moment } } }
+        assertEquals(emptySet(), setOf(Moment.SCREAM, Moment.CLANK, Moment.GURGLE, Moment.RASP, Moment.BURST) - heard)
+    }
+
+    @Test
     fun `every legal action has one button with its odds and cost`() = forEveryMoment { state, view ->
         val choices = view.choices()
         assertEquals(engine.legalActions(state).toSet(), choices.map { it.action }.toSet())
@@ -178,12 +202,12 @@ class RaidGameTest {
         val rooms = state.raid.building.rooms
         val seen = rooms.filter { it.seen }.map { it.id }.toSet()
         assertEquals(rooms.filter { it.seen }.map { it.area }, view.plan.rooms.map { it.area })
-        assertEquals(state.raid.enemies.count { it.room in seen }, view.plan.enemies.size)
+        assertEquals(state.raid.enemies.count { it.room in seen && !it.isHidden }, view.plan.enemies.size)
 
         // Changing what is unseen changes nothing on the screen.
         val hidden = state.copy(
             raid = state.raid.copy(
-                enemies = state.raid.enemies.filter { it.room in seen },
+                enemies = state.raid.enemies.filter { it.room in seen && !it.isHidden },
                 building = state.raid.building.copy(
                     rooms = rooms.map {
                         val bare = it.copy(loot = emptyList(), floor = if (it.id == state.raid.room) it.floor else emptyList())
@@ -472,6 +496,8 @@ class RaidGameTest {
             if (now.view.status != RaidStatus.ACTIVE || before == null) return@play
             val view = before.view
             val deed = ((view.chips + view.packItems + view.floorItems).mapNotNull { it.offer } + view.plans.map { it.offer }).flatMap { it.deeds }.first { it.choice?.action == action }
+            // Whoever screams may be killed first, or come in while the action takes its time.
+            if (before.view.plan.enemies.any { it.kind == EnemyKind.SCREAMER } || now.view.plan.enemies.any { it.kind == EnemyKind.SCREAMER }) return@play
             assertEquals(now.view.noise.value, deed.noiseAfter)
             val passed = now.motion!!.beats.filter { it.event is GameEvent.NoiseThresholdCrossed }
             if (passed.isNotEmpty()) warned++

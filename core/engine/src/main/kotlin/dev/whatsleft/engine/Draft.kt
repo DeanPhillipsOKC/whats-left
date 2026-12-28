@@ -1,7 +1,6 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.model.Enemy
-import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Passage
@@ -52,8 +51,8 @@ internal class Draft(state: GameState) {
         raid.copy(building = raid.building.copy(passages = passages))
     }
 
-    fun wakeSleepers(where: (Enemy) -> Boolean) {
-        val waking = raid.enemies.filter { it.kind == EnemyKind.SLEEPER && !it.awake && where(it) }
+    fun wake(where: (Enemy) -> Boolean) {
+        val waking = raid.enemies.filter { !it.awake && where(it) }
         changeRaid { raid -> raid.copy(enemies = raid.enemies.map { if (it in waking) it.copy(awake = true) else it }) }
         waking.forEach { record(GameEvent.EnemyWoke(it.id)) }
     }

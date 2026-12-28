@@ -6,6 +6,8 @@ import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Span
+import dev.whatsleft.content.Rules
+import dev.whatsleft.engine.combat.of
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
@@ -83,9 +85,18 @@ internal fun GameContent.isTooHeavy(weapon: ItemTypeId, survivor: Survivor): Boo
 /** The same, with what it adds that [enemy] does not see it coming. */
 internal fun GameContent.strikeAt(enemy: Enemy, survivor: Survivor): AttackRules {
     val strike = strikeOf(survivor)
-    if (enemy.awake && !enemy.offGuard) return strike
+    if (enemy.awake && !enemy.offGuard) return strike.against(enemy, rules)
     val more = rules.combat.ambush.moreDamage
-    return strike.copy(damage = Span(strike.damage.min + more, strike.damage.max + more))
+    return strike.copy(damage = Span(strike.damage.min + more, strike.damage.max + more)).against(enemy, rules)
+}
+
+/** A shot at [enemy] with the gun in hand. */
+internal fun GameContent.shotAt(enemy: Enemy, survivor: Survivor): AttackRules = attackWith(survivor.inHand, survivor).against(enemy, rules)
+
+/** What is left of it once the armor of the dead has taken its part, which can be nothing. */
+private fun AttackRules.against(enemy: Enemy, rules: Rules): AttackRules {
+    val blocks = rules.enemies.of(enemy.kind).blocks
+    return copy(damage = Span((damage.min - blocks).coerceAtLeast(0), (damage.max - blocks).coerceAtLeast(0)))
 }
 
 internal fun GameContent.quietened(cost: ActionCost, survivor: Survivor): ActionCost =

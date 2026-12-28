@@ -3,6 +3,7 @@ package dev.whatsleft.app.raid
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.Step
 import dev.whatsleft.model.BuildingTypeId
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
@@ -21,13 +22,15 @@ data class Tally(
     val found: Map<ItemTypeId, Int> = emptyMap(),
     /** The last to land a hit, as a title. */
     val lastHitBy: String? = null,
+    /** The kinds of the dead that were seen in this run. */
+    val met: Set<EnemyKind> = emptySet(),
 ) {
     fun after(before: GameState, step: Step): Tally {
         val hits = step.events.filterIsInstance<GameEvent.SurvivorHurt>()
         val finds = step.events.filterIsInstance<GameEvent.ItemFound>().map { it.found } +
             step.events.filterIsInstance<GameEvent.ItemLeftBehind>().map { it.left }
         val kinds = (before.raid.enemies + step.state.raid.enemies).associate { it.id to it.kind }
-        return Tally(
+        return copy(
             peakNoise = maxOf(peakNoise, step.state.raid.noise),
             damage = damage + hits.sumOf { it.damage },
             found = finds.fold(found) { all, stack -> all + (stack.item to (all[stack.item] ?: 0) + stack.count) },

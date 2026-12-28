@@ -91,6 +91,49 @@ internal fun DrawScope.deadFigure(pose: Pose, enemy: PlanEnemy) = figure(pose) {
             oval(0f, 0f, 6.5f, 11.5f, PALE)
             head(3f, 1.5f * side, 6.5f)
         }
+        // Thin, with the head thrown back and the mouth wide open. Both hands are at its face.
+        enemy.kind == EnemyKind.SCREAMER -> {
+            arm(-8f, 14f, -15f, 13 + out, -6f, PALE, PALE, 4.5f)
+            arm(8f, 14f, 15f, 13 + out, 6f, PALE, PALE, 4.5f)
+            oval(0f, 0f, 6.5f, 10f, rgb(0xC9BFA6))
+            blood(-2f, 4f)
+            oval(6f, 0f, 7f, 7f, ROT)
+            // Long hair hangs down the back.
+            for (y in listOf(-6f, -3f, 0f, 3f, 6f)) drawLine(rgb(0x2B2620), Offset(3f, y * 0.8f), Offset(-9f, y * 1.4f), 2.6f, StrokeCap.Round)
+            oval(9.5f, 0f, 3.4f, 4.2f, rgb(0x3A0A08), 1.4f)
+        }
+        // Black plates, a helmet with a visor, and what is left of a shield.
+        enemy.kind == EnemyKind.RIOT_DEAD -> {
+            arm(-12f, 10f, -17f, 17 + out, -9f, rgb(0x2B313B), rgb(0x1C2027), 8f)
+            arm(12f, 9f, 17f, 16 + out, 9f, rgb(0x2B313B), rgb(0x1C2027), 8f)
+            oval(0f, 0f, 10.5f, 16.5f, rgb(0x343C48))
+            plate(Rect(-6f, -9f, 5f, 9f), rgb(0x4A5464))
+            for (side in listOf(-1f, 1f)) oval(-1f, 13f * side, 6f, 4.5f, rgb(0x56616F))
+            plate(Rect(17f + out, -15f, 20.5f + out, 4f), rgb(0x8FA3B5))
+            oval(3f, 0f, 8.5f, 8.5f, rgb(0x20252D))
+            drawArc(rgb(0xA8C4D8), -55f, 110f, false, Offset(-3.5f, -6.5f), Size(13f, 13f), style = Stroke(3f))
+        }
+        // Mostly belly, stretched and full of boils.
+        enemy.kind == EnemyKind.BLOATER -> {
+            arm(-14f, 8f, -21f, 13 + out, -14f, rgb(0x8F9A6A), ROT, 7f)
+            arm(14f, 8f, 21f, 12 + out, 14f, rgb(0x8F9A6A), ROT, 7f)
+            oval(0f, 0f, 17f, 18.5f, rgb(0x9DA873))
+            oval(1f, 1f, 12f, 13f, rgb(0xB9BE82), 0.8f)
+            for ((x, y, size) in listOf(Triple(-9f, -8f, 3.2f), Triple(-10f, 6f, 2.6f), Triple(5f, 12f, 3f), Triple(6f, -11f, 2.4f), Triple(-3f, 0f, 2.8f))) {
+                oval(x, y, size, size, rgb(0xC98C5A), 1.2f)
+                drawCircle(rgb(0xF0D9A0), size * 0.4f, Offset(x, y))
+            }
+            head(9f, 1.5f * side, 5.5f)
+        }
+        // Flat on the floor. It pulls itself along, and has no legs.
+        enemy.kind == EnemyKind.CRAWLER -> {
+            for ((y, far) in listOf(-3f to -20f, 2f to -23f)) drawLine(BLOODY, Offset(-9f, y), Offset(far, y * 2.4f), 4f, StrokeCap.Round)
+            oval(-5f, 0f, 9f, 7f, rags)
+            blood(-11f, 1f)
+            arm(-6f, 12f, -11f, 21 + out, -5f * side, rags, ROT, 5f)
+            arm(6f, 9f, 11f, 13 + out, 8f * side, rags, ROT, 5f)
+            head(6f, 0f, 6.5f)
+        }
         // Wide, with both arms out.
         else -> {
             arm(-11f, 10f, -18f, 20 + out, -8f, rags, ROT, 7.5f)

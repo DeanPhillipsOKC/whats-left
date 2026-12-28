@@ -256,7 +256,7 @@ class CombatTest : RaidTest() {
             }
             assertTrue(behind.raid.enemies.none { it.room == behind.raid.room }, "$kind")
         }
-        assertEquals(listOf(EnemyKind.SHAMBLER, EnemyKind.SLEEPER), EnemyKind.entries.filter(engine::walkingOutruns))
+        assertEquals(EnemyKind.entries - EnemyKind.RUNNER, EnemyKind.entries.filter(engine::walkingOutruns))
     }
 
     @Test

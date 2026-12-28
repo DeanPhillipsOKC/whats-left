@@ -269,7 +269,7 @@ private class RaidViewBuilder(
     private val offers = OfferMaker(state, engine, content, choices)
 
     /** The dead in rooms the map shows. The rest stay unknown. */
-    private val enemies = raid.enemies.filter { it.room in seen }.sortedBy { it.id.value }
+    private val enemies = raid.enemies.filter { it.room in seen && !it.isHidden }.sortedBy { it.id.value }
     private val enemyLabels = enemies.withIndex().associate { (index, enemy) -> enemy.id to "${index + 1}" }
 
     private val waysHere = waysHere(raid)

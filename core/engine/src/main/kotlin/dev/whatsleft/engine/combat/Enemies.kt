@@ -117,7 +117,7 @@ internal fun Draft.enemiesAct(rules: EnemyRules, random: RandomStream, armor: In
     }
 }
 
-private fun Draft.hurtSurvivor(by: EnemyId, hit: Int, armor: Int) {
+internal fun Draft.hurtSurvivor(by: EnemyId, hit: Int, armor: Int) {
     val left = (hit - armor).coerceAtLeast(1)
     val damage = left.coerceAtMost(state.survivor.health)
     changeSurvivor { it.copy(health = it.health - damage) }
@@ -148,5 +148,9 @@ internal fun Raid.enemy(id: EnemyId): Enemy = enemies.first { it.id == id }
 internal fun EnemyRules.of(kind: EnemyKind): WalkerRules = when (kind) {
     EnemyKind.SHAMBLER -> shambler
     EnemyKind.SLEEPER -> sleeper
+    EnemyKind.SCREAMER -> screamer
+    EnemyKind.RIOT_DEAD -> riotDead
+    EnemyKind.BLOATER -> bloater
+    EnemyKind.CRAWLER -> crawler
     EnemyKind.RUNNER -> WalkerRules(runner.health, runner.chance, runner.hit, runner.turnsPerMove)
 }

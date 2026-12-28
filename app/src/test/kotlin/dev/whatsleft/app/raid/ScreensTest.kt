@@ -392,6 +392,19 @@ class ScreensTest {
         picture("prize") { Raid(game) }
     }
 
+    /** The first time each new kind shows, with its line of advice. */
+    @Test
+    fun newKinds() {
+        for (kind in listOf(EnemyKind.SCREAMER, EnemyKind.RIOT_DEAD, EnemyKind.BLOATER, EnemyKind.CRAWLER)) {
+            val advice = content.rules.enemies.advice(kind)!!
+            val game = firstMoment { game ->
+                val here = game.view.plan.rooms.first { it.here }.area
+                advice in game.news && game.view.fighting && game.view.plan.enemies.any { it.kind == kind && it.room == here }
+            }
+            picture(kind.name.lowercase().replace('_', '-')) { Raid(game) }
+        }
+    }
+
     @Test
     fun lesson() {
         val game = firstMoment { it.view.next?.lessons?.isNotEmpty() == true && it.view.learned != null }

@@ -447,6 +447,10 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         range("lessonsOffered", run.lessonsOffered, 1..4)
         range("moreDeadEvery", run.moreDeadEvery, 1..20)
         range("mostMoreDead", run.mostMoreDead, 0..20)
+        at("strangers") {
+            range("fromPlace", run.strangers.fromPlace, 1..100)
+            range("moreEvery", run.strangers.moreEvery, 1..100)
+        }
         at("risky") {
             range("moreDead", run.risky.moreDead, 1..10)
             range("moreFinds", run.risky.moreFinds, 1..5)
@@ -585,9 +589,16 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
             range("chance", enemy.chance, 1..100)
             span("hit", enemy.hit, health)
             range("turnsPerMove", enemy.turnsPerMove, turns)
+            range("blocks", enemy.blocks, 0..<health.last)
+            range("screams", enemy.screams, 0..noiseMax)
+            range("bursts", enemy.bursts, 0..health.last)
         }
         walker("shambler", rules.enemies.shambler)
         walker("sleeper", rules.enemies.sleeper)
+        walker("screamer", rules.enemies.screamer)
+        walker("riotDead", rules.enemies.riotDead)
+        walker("bloater", rules.enemies.bloater)
+        walker("crawler", rules.enemies.crawler)
         at("runner") {
             val runner = rules.enemies.runner
             range("health", runner.health, health)

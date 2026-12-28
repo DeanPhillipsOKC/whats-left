@@ -1,5 +1,6 @@
 package dev.whatsleft.app.raid
 
+import dev.whatsleft.content.EnemyRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemType
 import dev.whatsleft.content.Product
@@ -69,7 +70,20 @@ internal val EnemyKind.title: String
         EnemyKind.SHAMBLER -> "Shambler"
         EnemyKind.SLEEPER -> "Sleeper"
         EnemyKind.RUNNER -> "Runner"
+        EnemyKind.SCREAMER -> "Screamer"
+        EnemyKind.RIOT_DEAD -> "Riot dead"
+        EnemyKind.BLOATER -> "Bloater"
+        EnemyKind.CRAWLER -> "Crawler"
     }
+
+/** What to do about a kind that the player meets for the first time in a run. Null for the usual ones. */
+internal fun EnemyRules.advice(kind: EnemyKind): String? = when (kind) {
+    EnemyKind.SCREAMER -> "A screamer adds ${screamer.screams} noise every turn it sees you. Kill it first."
+    EnemyKind.RIOT_DEAD -> "Riot armor stops ${riotDead.blocks} of every hit. Use something heavy, or shove it and go."
+    EnemyKind.BLOATER -> "A bloater bursts for ${bloater.bursts} if you kill it up close. Shoot it, or leave it."
+    EnemyKind.CRAWLER -> "A crawler was hiding there. It is slow, so you can get away."
+    EnemyKind.SHAMBLER, EnemyKind.SLEEPER, EnemyKind.RUNNER -> null
+}
 
 /** What the player notices of one action: first the damage taken, then the rest in order. Anything in an unseen room goes unmentioned. */
 fun describe(before: GameState, step: Step, content: GameContent): List<String> {
@@ -82,7 +96,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
 
     /** Two of the same kind doing the same thing share a line that counts them. */
     fun counted(enemies: List<EnemyId>, one: (String) -> String, more: (String) -> String): String =
-        enemies.groupBy(::name).map { (name, same) -> if (same.size == 1) one(name) else more("${same.size} ${name}s") }
+        enemies.groupBy(::name).map { (name, same) -> if (same.size == 1) one(name) else more("${same.size} $name${if (name == EnemyKind.RIOT_DEAD.title.lowercase()) "" else "s"}") }
             .joinToString(" ")
 
     val cameIn = step.events.filterIsInstance<GameEvent.EnemyMoved>().filter { it.to == after.room }.map { it.enemy }
@@ -110,7 +124,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 if (step.events.any { it is GameEvent.ArrivalReached }) null else "The glass comes down."
             is GameEvent.OddsRolled -> when (val action = event.action) {
                 is GameAction.Strike, is GameAction.Shoot ->
-                    if (event.success) "You hit it for ${hurt?.damage ?: 0}." else "You miss."
+                    if (event.success) (if (hurt?.damage == 0) "Its armor stops all of it." else "You hit it for ${hurt?.damage ?: 0}.") else "You miss."
                 is GameAction.Shove -> if (event.success) "You shove the ${name(action.enemy)} back." else "It does not budge."
                 is GameAction.SlipPast -> if (event.success) "You slip past." else "You cannot get past."
                 else -> null
@@ -145,10 +159,13 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 else -> "The ${name(event.enemy)} saw you coming."
             }
             is GameEvent.SkillLearned -> "Learned: ${content.skills.getValue(event.skill).name}."
+            // A second scream says nothing new.
+            is GameEvent.EnemyScreamed -> if (event == step.events.first { it is GameEvent.EnemyScreamed }) "The ${name(event.enemy)} screams." else null
+            is GameEvent.EnemyBurst -> "It bursts all over you."
             is GameEvent.EnemyDied -> "The ${name(event.enemy)} goes down."
             // The first of a group speaks for all of it.
             is GameEvent.EnemyWoke ->
-                if (event.enemy == woke.firstOrNull()) counted(woke, { "The $it wakes." }, { "$it wake." }) else null
+                if (event.enemy == woke.firstOrNull()) counted(woke, { if (it == EnemyKind.CRAWLER.title.lowercase()) "It crawls out." else "The $it wakes." }, { "$it wake." }) else null
             is GameEvent.EnemyMoved ->
                 if (event.enemy == cameIn.firstOrNull() && event.to == after.room) {
                     counted(cameIn, { "A $it comes in." }, { "$it come in." })

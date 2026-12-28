@@ -235,7 +235,10 @@ data class Enemy(
     val staggered: Boolean,
     /** It has not noticed the survivor who sneaked in. It is [staggered] too, and comes round in the same way. */
     val offGuard: Boolean = false,
-)
+) {
+    /** Nobody knows that it is there until its room is searched, so nothing may tell the player about it. */
+    val isHidden: Boolean get() = kind == EnemyKind.CRAWLER && !awake
+}
 
 /** Each kind follows its own rules in the engine. The Former joins in milestone 3. */
 @Serializable
@@ -243,6 +246,18 @@ enum class EnemyKind {
     @SerialName("shambler") SHAMBLER,
     @SerialName("sleeper") SLEEPER,
     @SerialName("runner") RUNNER,
+
+    /** Makes noise on every turn that it sees the survivor. */
+    @SerialName("screamer") SCREAMER,
+
+    /** Its armor takes something off every hit. */
+    @SerialName("riot_dead") RIOT_DEAD,
+
+    /** Hurts whoever kills it up close. */
+    @SerialName("bloater") BLOATER,
+
+    /** Lies under something until its room is searched. */
+    @SerialName("crawler") CRAWLER,
 }
 
 /** Makes the buildings a survivor can go to next. The same [Run] and place always give the same ones. */

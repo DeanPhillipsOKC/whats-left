@@ -1,6 +1,7 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.model.DoorState
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import kotlin.random.Random
@@ -14,6 +15,11 @@ enum class Moment(val id: String, val volume: Float) {
     GLASS("glass", 0.9f),
     UNLOCK("key", 0.5f),
     GROAN("groan", 0.7f),
+    SCREAM("scream", 0.95f),
+    CLANK("clank", 0.6f),
+    GURGLE("gurgle", 0.65f),
+    RASP("rasp", 0.6f),
+    BURST("burst", 0.9f),
     DRAG("scrape", 0.45f),
     HIT("thump", 0.85f),
     MISS("whoosh", 0.4f),
@@ -77,9 +83,12 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     )
     is GameEvent.BoardsStruck -> listOf(Moment.BREAK)
     is GameEvent.WindowBroken -> listOf(Moment.GLASS)
-    is GameEvent.EnemyAppeared -> listOf(Moment.GROAN)
-    is GameEvent.EnemyWoke -> listOf(Moment.GROAN)
-    is GameEvent.EnemyMoved -> if (beat.far) listOf(Moment.DRAG) else listOf(Moment.DRAG, Moment.GROAN)
+    is GameEvent.EnemyAppeared -> listOf(voiceOf(event.kind))
+    is GameEvent.EnemyWoke -> listOf(voiceOf(motion.kinds[event.enemy]))
+    is GameEvent.EnemyScreamed -> listOf(Moment.SCREAM)
+    is GameEvent.EnemyBurst -> listOf(Moment.BURST)
+    is GameEvent.EnemyHurt -> listOfNotNull(Moment.CLANK.takeIf { event.damage == 0 })
+    is GameEvent.EnemyMoved -> if (beat.far) listOf(Moment.DRAG) else listOf(Moment.DRAG, voiceOf(motion.kinds[event.enemy]))
     is GameEvent.EnemyDied -> listOf(Moment.KILL)
     is GameEvent.SurvivorHurt -> listOf(Moment.HURT)
     is GameEvent.EnemyMissed -> listOf(Moment.MISS)
@@ -88,6 +97,14 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     is GameEvent.NoiseThresholdCrossed -> listOf(Moment.DANGER)
     is GameEvent.ItemFound, is GameEvent.ItemTaken, is GameEvent.ItemUsed, is GameEvent.ItemHeld, is GameEvent.ItemWorn, is GameEvent.ItemTakenOff -> listOf(Moment.FIND)
     else -> emptyList()
+}
+
+/** Each new kind can be told by ear. A screamer groans until it sees somebody. */
+private fun voiceOf(kind: EnemyKind?) = when (kind) {
+    EnemyKind.RIOT_DEAD -> Moment.CLANK
+    EnemyKind.BLOATER -> Moment.GURGLE
+    EnemyKind.CRAWLER -> Moment.RASP
+    else -> Moment.GROAN
 }
 
 /** One file to play, with a little change so that it never sounds quite the same. [rate] is speed and pitch together. */

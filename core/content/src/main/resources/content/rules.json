@@ -2,7 +2,7 @@
   "time": { "minutesPerTurn": 5, "daylightTurns": 168, "crossBlockTurns": 4 },
   "run": {
     "roomsToCount": 2, "lessonsOffered": 3,
-    "moreDeadEvery": 2, "mostMoreDead": 6,
+    "moreDeadEvery": 2, "mostMoreDead": 6, "strangers": { "fromPlace": 3, "moreEvery": 4 },
     "risky": { "moreDead": 1, "moreFinds": 1, "prizeCounts": 2 },
     "mealHealth": 3, "mealStamina": 5, "hungryDamage": 3
   },
@@ -53,6 +53,10 @@
     "shambler": { "health": 3, "chance": 75, "hit": { "min": 1, "max": 3 }, "turnsPerMove": 2 },
     "sleeper": { "health": 3, "chance": 75, "hit": { "min": 1, "max": 3 }, "turnsPerMove": 2 },
     "runner": { "health": 2, "chance": 75, "hit": { "min": 1, "max": 2 }, "turnsPerMove": 1, "appearsAtNoise": 70, "percentOfArrivals": 50 },
+    "screamer": { "health": 2, "chance": 50, "hit": { "min": 1, "max": 1 }, "turnsPerMove": 2, "screams": 20 },
+    "riotDead": { "health": 5, "chance": 75, "hit": { "min": 1, "max": 3 }, "turnsPerMove": 2, "blocks": 1 },
+    "bloater": { "health": 3, "chance": 60, "hit": { "min": 1, "max": 2 }, "turnsPerMove": 3, "bursts": 2 },
+    "crawler": { "health": 2, "chance": 80, "hit": { "min": 1, "max": 3 }, "turnsPerMove": 4 },
     "former": { "health": 5, "hit": 3 }
   },
   "horde": {
