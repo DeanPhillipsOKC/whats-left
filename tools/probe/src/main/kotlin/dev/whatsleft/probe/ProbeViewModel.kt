@@ -69,6 +69,9 @@ class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Every proof of concept, in order. What runs by itself comes first. */
     fun runEverything() = runProofs("Run everything") { proofs(it) }
 
+    /** One test of the lab again, such as after the connection was lost. Its speed is written down too. */
+    fun runOne(name: String) = runProofs(name) { bench -> proofs(bench).filter { it.name == name || it is FirstWords } }
+
     fun haikuCheck() = runProofs("Haiku speed and format") { listOf(HaikuCheck(it)) }
 
     private fun runProofs(name: String, choose: (Bench) -> List<Proof>) {
@@ -143,6 +146,7 @@ class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun add(line: String) {
         report.add(line)
         text = report.text
+        spent = dollars(budget.spent)
     }
 
     private fun phone(): String {
@@ -165,7 +169,11 @@ class ProbeViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
-        /** Add the next proof here. */
-        fun proofs(bench: Bench): List<Proof> = listOf(HaikuCheck(bench))
+        /** Add the next proof here. The speed test of W-13 has its answer, so it only runs from its own button. */
+        fun proofs(bench: Bench): List<Proof> = Lab.proofs(bench)
+
+        /** The tests of the lab with the most calls each sends, for the buttons. */
+        val tests: List<Pair<String, Int>> =
+            listOf("Typed actions" to 120, "Behind the door" to 60, "Buildings" to 20)
     }
 }

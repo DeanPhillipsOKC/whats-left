@@ -21,6 +21,11 @@ androidComponents {
 }
 
 dependencies {
+    // The lab checks invented buildings with the game's own generator. Nothing in the game depends on the probe.
+    implementation(projects.core.content)
+    implementation(projects.core.model)
+    implementation(projects.core.worldgen)
+
     implementation(libs.genai.prompt)
     ksp(libs.genai.schema.compiler)
     implementation(libs.anthropic)

@@ -1,7 +1,7 @@
 # 0029: AI ideas are checked by hand
 
 Date: 2026-12-27
-Status: Accepted. Replaces the automatic runs for W-30, W-31, W-21 and W-32 in 0022 and 0025.
+Status: Accepted. Replaced by 0049 for typed actions, talks and buildings. Replaces the automatic runs for W-30, W-31, W-21 and W-32 in 0022 and 0025.
 
 **Context.** The four AI proofs left in P2 were planned as test runs in the probe app, with 157 to 177 calls together. Dean does not want them. He cannot afford tests that spend money again and again.
 

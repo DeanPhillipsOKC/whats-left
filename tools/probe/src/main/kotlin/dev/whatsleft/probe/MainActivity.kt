@@ -81,13 +81,12 @@ private fun ProbeScreen(probe: ProbeViewModel, copy: (String) -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Words("Spent: ${probe.spent} of ${dollars(Budget.LIMIT)}")
         if (running == null) {
             KeyField(probe)
-            Words("Spent: ${probe.spent} of ${dollars(Budget.LIMIT)}")
             if (probe.hasKey) {
-                val calls = HaikuCheck.SHORT + HaikuCheck.LONG
-                Choice("Run everything, $calls calls, about 1 cent") { probe.runEverything() }
-                Choice("Only Haiku speed, for the other network, $calls calls") { probe.haikuCheck() }
+                val calls = ProbeViewModel.tests.sumOf { it.second }
+                Choice("Run everything, $calls calls, a few cents, 5 to 10 minutes") { probe.runEverything() }
             }
             if (probe.text.isNotEmpty()) {
                 Choice("Copy all results") { copy(probe.text) }
@@ -95,6 +94,11 @@ private fun ProbeScreen(probe: ProbeViewModel, copy: (String) -> Unit) {
                     if (confirmClear) probe.clear()
                     confirmClear = !confirmClear
                 }
+            }
+            if (probe.hasKey) {
+                Words("One test again, if something went wrong")
+                for ((name, calls) in ProbeViewModel.tests) Choice("$name, $calls calls") { probe.runOne(name) }
+                Choice("Haiku speed from W-13, ${HaikuCheck.SHORT + HaikuCheck.LONG} calls") { probe.haikuCheck() }
             }
             Words("Not needed any more: the model on the phone itself")
             Choice("1. Check the model") { probe.describe() }

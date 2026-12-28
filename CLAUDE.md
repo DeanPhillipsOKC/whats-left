@@ -40,7 +40,7 @@ Record these in an ADR or the item's outcome, and carry on:
 ## Stop only for
 
 - Spending money, publishing the app, or sending anything off Dean's phone.
-- Any call to a paid AI. The build, the tests and GitHub never make one; they use a fake model. AI ideas are checked by hand with `docs/manual-ai-checks.md`. Run a one-off check only when Dean asks for that one, and first tell him how many calls it makes and what it costs. See `docs/adr/0029-ai-checks-by-hand.md`.
+- Any call to a paid AI. The build, the tests and GitHub never make one; they use a fake model. AI ideas are tested in the lab of the probe app, which only Dean starts, with his own key. Run a one-off check only when Dean asks for that one, and first tell him how many calls it makes and what it costs. See `docs/adr/0029-ai-checks-by-hand.md` and `docs/adr/0049-the-ai-lab.md`.
 - Deleting his data, such as the raid log, or anything git can't undo.
 - Switching to a game engine.
 

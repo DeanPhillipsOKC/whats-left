@@ -15,6 +15,11 @@
   3. Finish the sentence "I stopped because..." for each run.
   4. Say whether you ever left a room alone because of the clock, and whether you ever paid with health on purpose.
   5. Say whether it was too easy, too hard or about right. The bots find it easier than planned.
+- **[W-70](items/W-70.md) The AI lab runs by itself** (10 minutes, most of it waiting. About 3 cents.)
+  1. Make a new key at console.anthropic.com. Install the newest Phone Probe over the old one, so that it keeps the total spent.
+  2. Type the key into the app and tap "Save the key". Never paste it in a chat.
+  3. On Wi-Fi, tap "Run everything". Keep the app open until it stops, 5 to 10 minutes. If one test breaks off, run that one again with its own button.
+  4. Tap "Copy all results" and paste them in the chat about the game.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 

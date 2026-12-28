@@ -246,7 +246,7 @@ The player never waits on the model. The Director fills a queue while the app is
 
 ### The model
 
-The proofs of concept in P2 use Claude Haiku 5.5 instead, and are checked by hand, never by a build or a test ([ADR 0025](adr/0025-haiku-for-the-proofs.md) and [ADR 0029](adr/0029-ai-checks-by-hand.md)). Which model the game itself gets is decided after them. Until then, what follows is the older plan.
+The proofs of concept in P2 use Claude Haiku 5.5 instead. They run in the lab of the probe app when Dean starts it, and never in a build or a test ([ADR 0025](adr/0025-haiku-for-the-proofs.md), [ADR 0029](adr/0029-ai-checks-by-hand.md) and [ADR 0049](adr/0049-the-ai-lab.md)). Which model the game itself gets is decided after them. Until then, what follows is the older plan.
 
 Use Gemini Nano through Google’s ML Kit Prompt API. What that means as of December 2026:
 
@@ -286,7 +286,7 @@ flowchart TD
 | Data files | kotlinx.serialization JSON | Agents can edit and validate presets as text |
 | AI | `com.google.mlkit:genai-prompt:1.0.0` | Runs on the phone, with no model file to ship |
 | AI build tools | `com.google.mlkit:genai-schema-compiler:1.0.0` and KSP 2.3.16 | Structured output needs them to turn Kotlin types into a reply format |
-| AI in the probe | `com.anthropic:anthropic-java:3.24.0`, in `:tools:probe` only | The Haiku speed test, which runs only when Dean taps it (ADR 0028) |
+| AI in the probe | `com.anthropic:anthropic-java:3.24.0`, in `:tools:probe` only | The Haiku speed test and the AI lab, which run only when Dean taps them (ADR 0028 and 0049) |
 | Android version | Minimum API 36 | One target phone; lower it only for a store release |
 | Sound | Android `SoundPool`, with files in the app | Short sounds that start at once, with no library to add |
 | Letters | Newsreader, under the SIL Open Font License, in the app | The font of the Wash study, and it works offline |
