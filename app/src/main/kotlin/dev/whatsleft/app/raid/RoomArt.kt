@@ -43,7 +43,7 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
             for (thing in furnish(room, plan.ways.map(PlanWay::spot))) thing.shapes.forEach(::piece)
         }
         for (wall in walls(plan)) wall(wall)
-        plan.ways.forEach(::way)
+        for (way in plan.ways) if (way.hatch) hatch(way) else way(way)
     }
 
     private fun Offset.place() = layout.corner + this * square
@@ -237,6 +237,25 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
         }
     }
 
+    /** Planks with a dark gap around them, and a ring to lift them by. */
+    private fun hatch(way: PlanWay) = with(scope) {
+        val middle = Offset(way.spot.x + 0.5f, way.spot.y + 0.5f) + way.spot.inward() * 0.05f
+        val half = Offset(0.36f, 0.36f)
+        val area = Rect((middle - half).place(), (middle + half).place())
+        box(area, rgb(0x17140F), 0.03f * square, raised = false)
+        val lid = area.deflate(0.05f * square)
+        val wide = lid.width / 4
+        repeat(4) { index -> box(Rect(Offset(lid.left + index * wide, lid.top), Size(wide - 1.2f * dp, lid.height)), if (index % 2 == 0) DOOR else FRAME, 0.01f * square, raised = false) }
+        for (y in listOf(0.2f, 0.8f)) drawLine(OUTLINE, Offset(lid.left, lid.top + lid.height * y), Offset(lid.right, lid.top + lid.height * y), 2.2f * dp)
+        drawCircle(LIT_EDGE, 0.08f * square, area.center, style = Stroke(2.2f * dp))
+        if (way.look == WayLook.BOARDED_DOOR) {
+            for ((one, other) in listOf(area.topLeft to area.bottomRight, area.bottomLeft to area.topRight)) {
+                drawLine(OUTLINE, one, other, 0.14f * square + 2.4f * dp)
+                drawLine(PLANK, one, other, 0.14f * square)
+            }
+        }
+    }
+
     private enum class Kind { TILE, BOARDS, CONCRETE, CARPET }
 
     private class Floor(val kind: Kind, one: Int, other: Int, val side: Float = 0.5f) {
@@ -277,6 +296,7 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
             "room.break_room" to Floor(Kind.TILE, 0xD8CDB4, 0xB9BFB4),
             "room.storeroom" to Floor(Kind.BOARDS, 0x9C8460, 0, 0.3f),
             "room.stairwell" to CONCRETE,
+            "room.cellar" to Floor(Kind.CONCRETE, 0x7E7364, 0x665C4E),
             "room.shop_floor" to Floor(Kind.TILE, 0xD9D2BF, 0xC4BFAE, 0.6f),
             "room.pharmacy_counter" to Floor(Kind.TILE, 0xD3DCD6, 0xB4C6BE),
             "room.workshop" to CONCRETE,

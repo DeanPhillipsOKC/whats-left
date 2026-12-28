@@ -103,9 +103,21 @@ Until there is a city, a run is one building after another until the survivor di
 - **Food:** going on takes a meal, which gives back 3 health and 5 stamina. Going hungry costs up to 3 health, but never the last one, so a run always ends in a room. Every building has at least one meal.
 - **Harder:** every 2 buildings, one more of the dead is inside, up to 6 more.
 - **The prize:** every building has one named prize, such as a safe or a gun locker, in the room of its kind with the most doors between it and the way in. The player is told what it is, and which ninth of the building it is in, before going in. Opening it gives everything in it.
+- **One rule for each building:** every kind has one thing that no other has, told in one line on the way in. See the table below.
 - **Score:** a building counts 1 once the survivor got out with at least 2 of its rooms searched, or with the prize opened. In a risky building the prize makes it count 2.
 - **Learning:** only the prize teaches a skill, one for each.
 - **One seed:** the same seed and the same choices give the same buildings, whatever happens inside them.
+
+| Building | Its own rule |
+| --- | --- |
+| House | A cellar under the kitchen, with one way in. The map shows it in place of the kitchen while the survivor is down there |
+| Pharmacy | Opening the prize sets off an alarm of 5 noise a turn, until it is smashed (1 turn, 8 noise) |
+| Hardware store | A bench makes one weapon hit 1 harder (4 turns, 15 noise) |
+| Diner | Gas in the kitchen. A shot in from the next room burns all of the dead there (60 noise), and a shot inside kills the survivor too |
+| Clinic | The way to the prize is through a ward with 2 sleepers more than usual |
+| School | A fire bell sends all of the dead to the gym for 8 turns (25 noise) |
+| Police station | A lever unlocks the prize and opens 3 cells with a sleeper in each. Without it, the prize takes 3 turns and 20 noise |
+| Church | A bell sends all of the dead to the nave for 8 turns (40 noise) |
 
 ### The survivor
 

@@ -1,6 +1,7 @@
 package dev.whatsleft.worldgen
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.content.WalkerRules
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.BuildingId
@@ -93,7 +94,7 @@ class RaidGenerator(private val content: GameContent) : NextBuildings {
                 Start(room.id, EnemyKind.SLEEPER, rules.sleeper, awake = false, weights.sleeper),
             )
         }
-        return List(random.pick(content.buildings.getValue(building.type).threats) + more) { index ->
+        val usual = List(random.pick(content.buildings.getValue(building.type).threats) + more) { index ->
             val (room, kind, stats, awake) = random.pickWeighted(starts) { it.weight }
             val stranger = strangers.getOrNull(index) ?: return@List Enemy(EnemyId(index), kind, room, stats.health, awake, waits = stats.turnsPerMove, staggered = false)
             val its = when (stranger) {
@@ -104,6 +105,8 @@ class RaidGenerator(private val content: GameContent) : NextBuildings {
             }
             Enemy(EnemyId(index), stranger, room, its.health, awake = stranger != EnemyKind.CRAWLER, waits = its.turnsPerMove, staggered = false)
         }
+        val ward = content.buildings.getValue(building.type).feature as? SleepingWard ?: return usual
+        return usual + List(ward.sleepers) { Enemy(EnemyId(usual.size + it), EnemyKind.SLEEPER, checkNotNull(building.feature).room, rules.sleeper.health, awake = false, waits = rules.sleeper.turnsPerMove, staggered = false) }
     }
 }
 

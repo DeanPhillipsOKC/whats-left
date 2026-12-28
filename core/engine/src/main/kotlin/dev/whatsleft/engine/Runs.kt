@@ -25,6 +25,8 @@ internal fun Draft.goOn(action: GameAction.GoOn, content: GameContent, buildings
     eat(content)
     val next = state.run.ahead.first { it.building.id == action.building }.copy(startedAt = state.turn)
     val left = raid.building.type
+    // One that was left behind is no longer the one that turns up later.
+    changeSurvivor { it.copy(honed = it.honed.filter { weapon -> it.pack.any { stack -> stack.item == weapon } }.toSet()) }
     changeRaid { next }
     changeRun { it.copy(behind = it.behind + left) }
     changeRun { it.copy(ahead = buildings.after(it, place = it.behind.size + 1, next.building.type)) }

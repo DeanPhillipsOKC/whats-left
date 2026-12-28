@@ -1,6 +1,7 @@
 package dev.whatsleft.app.raid
 
 import androidx.compose.ui.geometry.Offset
+import dev.whatsleft.model.Area
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
@@ -178,7 +179,11 @@ internal class Stage(
         return Offset(sin(passed * 32) * 5, cos(passed * 25) * 3) * (dp * (1 - passed))
     }
 
-    private fun Beat.shakes() = event is GameEvent.SurvivorHurt || (event is GameEvent.DoorChanged && motion?.action is GameAction.ForceDoor && turn == null)
+    /** A room that goes up in flames, and how much of it has passed. */
+    fun fire(now: Int): Pair<Area, Float>? = motion?.beats?.firstOrNull { it.event is GameEvent.RoomBurned && now >= it.at && now < it.at + Ms.BURN }
+        ?.let { beat -> after.rooms.firstOrNull { it.id == (beat.event as GameEvent.RoomBurned).room }?.let { it.area to share(now, beat.at, Ms.BURN) } }
+
+    private fun Beat.shakes() = event is GameEvent.SurvivorHurt || event is GameEvent.RoomBurned || (event is GameEvent.DoorChanged && motion?.action is GameAction.ForceDoor && turn == null)
 
     fun ripples(now: Int): List<Pair<Ripple, Offset>> = motion?.ripples.orEmpty().filter { now >= it.at && now < it.at + Ms.RING }
         .map { it to (it.room?.let { room -> after.screen(room).center } ?: survivorTrack.at(it.at).at) }

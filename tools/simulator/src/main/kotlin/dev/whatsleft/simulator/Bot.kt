@@ -1,8 +1,13 @@
 package dev.whatsleft.simulator
 
+import dev.whatsleft.content.Alarm
+import dev.whatsleft.content.Bell
+import dev.whatsleft.content.Bench
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.ItemTag
+import dev.whatsleft.content.Lever
 import dev.whatsleft.content.Product
 import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.engine.movement.isOpen
@@ -97,7 +102,7 @@ fun interface Player {
 }
 
 /** Plays one run in one style. It never rolls dice, so a run can be repeated from its seed. */
-class Bot(private val style: Style, private val content: GameContent) : Player {
+class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true) : Player {
     /** Stays true until the next building, so noise that settles does not lure the bot back in. */
     private var leaving = false
     private val leftAlone = mutableSetOf<RoomId>()
@@ -122,6 +127,7 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
         leaving = leaving || wantsOut(view, awake.size)
         if (!leaving) {
             if (awake.isNotEmpty()) return fight(view, awake)
+            useFeature(view)?.let { return it }
             equip(view)?.let { return it }
             useItem(view)?.let { return it }
             GameAction.OpenPrize.takeIf { it in view.legal }?.let { return it }
@@ -129,6 +135,7 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
             explore(view)?.let { return it }
             leaving = true
         }
+        if (awake.isEmpty() && view.feature is Alarm && GameAction.UseFeature in view.legal) return GameAction.UseFeature
         return leave(view)
     }
 
@@ -147,7 +154,7 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
     private fun headForPrize(view: View): GameAction? {
         if (worthSearching(view, view.here)) return null
         view.prizeRoom?.takeIf { it in view.distances }?.let { return go(view, view.firstStepTo(it), style.pace) }
-        val ways = view.passages.filter { it.to != null }.mapNotNull { way ->
+        val ways = view.passages.filter { it.to != null && !view.goesDown(it) }.mapNotNull { way ->
             val (near, far) = listOf(way.from, way.to!!).let { if (it[0] in view.distances) it[0] to it[1] else it[1] to it[0] }
             if (near !in view.distances || (view.isSeen(far) && far != view.prizeRoom)) return@mapNotNull null
             val open = if (way.isOpen()) GameAction.Move(way.id, style.pace) else (way as? Door)?.let { unlock(view, it) ?: force(view, it) }
@@ -193,6 +200,29 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
         }
     }
 
+    /** What only this kind of building has, where it looks worth its noise. An alarm always is, once it rings. */
+    private fun useFeature(view: View): GameAction? {
+        val use = GameAction.UseFeature
+        val feature = view.feature ?: return null
+        if (feature is Alarm) return use.takeIf { it in view.legal }
+        if (!usesFeatures) return null
+        fun quietEnough(noise: Int) = style.leavesAtNoise(content.rules.noise)?.let { view.noise + noise < it } ?: true
+        return when (feature) {
+            is Bench -> use.takeIf { it in view.legal && style.goal == Goal.EVERYTHING && quietEnough(feature.use.noise) }
+            // Three more of the dead are a high price, so only where forcing the lock would be too loud.
+            is Lever -> use.takeIf { it in view.legal && !view.hasPrize && style.goal != Goal.TWO_ROOMS && !quietEnough(feature.forced.noise) }
+            // Only to draw off somebody who is up already.
+            is Bell -> use.takeIf { it in view.legal && view.deadSeen.any { dead -> dead.awake } && quietEnough(feature.use.noise) }
+            is Gas -> {
+                if (!view.canShootIn || view.deadSeen.count { it.room == view.featureRoom } < 2) return null
+                use.takeIf { it in view.legal } ?: view.legal.filterIsInstance<GameAction.HoldItem>().firstOrNull { hold ->
+                    content.items.getValue(hold.item).ammo.let { ammo -> ammo != null && view.has(ammo, 1) }
+                }
+            }
+            else -> null
+        }
+    }
+
     /**
      * Wears everything and the best armor, makes some when there is none, and holds the weapon that does the most on average. A bot that guards strikes far more
      * than it shoots, so it takes a gun only when it has nothing else.
@@ -214,7 +244,7 @@ class Bot(private val style: Style, private val content: GameContent) : Player {
     private fun fight(view: View, awake: List<Enemy>): GameAction {
         // A screamer first, and whatever bursts last.
         val target = awake.minWith(compareBy({ content.rules.enemies.screamer.screams == 0 || it.kind != EnemyKind.SCREAMER }, { it.kind == EnemyKind.BLOATER }, { it.health }, { it.id.value }))
-        val shot = GameAction.Shoot(target.id).takeIf { it in view.legal }
+        val shot = GameAction.Shoot(target.id).takeIf { it in view.legal && !(view.feature is Gas && view.featureRoom == view.here) }
         val strike = GameAction.Strike(target.id)
         if (shot != null && target.kind in SHOT_AT_ONCE) return shot
         // Bare hands do next to nothing to armor, and nobody low on health bursts a bloater.

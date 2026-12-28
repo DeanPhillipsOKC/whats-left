@@ -1,15 +1,23 @@
 package dev.whatsleft.worldgen
 
+import dev.whatsleft.content.Alarm
+import dev.whatsleft.content.Bell
+import dev.whatsleft.content.Bench
 import dev.whatsleft.content.BuildingType
+import dev.whatsleft.content.Cellar
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemTag
+import dev.whatsleft.content.Lever
 import dev.whatsleft.content.RoomType
+import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
+import dev.whatsleft.model.Feature
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Passage
@@ -38,16 +46,24 @@ class BuildingGenerator(private val content: GameContent) {
 
         val doors = lock(insideDoors(areas, types, building, city), types, building, city)
         val exits = exits(areas, types, outside, building, city)
-        val passages = (exits + doors).mapIndexed { index, make -> make(PassageId(index)) }
-        val keys = placeKeys(passages.filterIsInstance<Door>(), city)
+        val upstairs = (exits + doors).mapIndexed { index, make -> make(PassageId(index)) }
+        val cellar = (building.feature as? Cellar)?.let { cellar -> content.rooms.getValue(cellar.room) to types.indexOfFirst { it.id == cellar.under } }
+        // Nothing that is needed upstairs is ever put down there.
+        val hatch = cellar?.let { (_, above) -> Door(PassageId(upstairs.size), RoomId(above), RoomId(types.size), DoorState.UNLOCKED, key = null, freeSpot(areas[above], upstairs, city)) }
+        val passages = upstairs + listOfNotNull(hatch)
+        val keys = placeKeys(upstairs.filterIsInstance<Door>(), city)
         val finds = types.map { findsIn(it, moreFinds, random.loot) }
         val weapon = random.loot.pickWeighted(building.earlyWeapon) { it.weight }.item
         val weaponRoom = random.loot.pick(listOf(ENTRY) + openDoors(passages).neighborsOf(ENTRY))
-        val parts = if (random.loot.chance(building.chances.recipePercent)) recipeParts(openRooms(passages.filterIsInstance<Door>()), random.loot) else emptyMap()
+        val parts = if (random.loot.chance(building.chances.recipePercent)) recipeParts(openRooms(upstairs.filterIsInstance<Door>()), random.loot) else emptyMap()
         // Going on without a meal costs health, so there always is one. It is behind no locked door, and
         // in the first room only when every other room is shut off.
         val meal = random.loot.pick(content.items.values.filter { ItemTag.FOOD in it.tags }).id
-        val mealRoom = random.loot.pick(openRooms(passages.filterIsInstance<Door>()))
+        val mealRoom = random.loot.pick(openRooms(upstairs.filterIsInstance<Door>()))
+        val below = cellar?.let { (type, above) ->
+            Room(RoomId(types.size), type.id, seen = false, SearchState.UNTOUCHED, stacksOf(findsIn(type, moreFinds, random.loot)), floor = emptyList(), areas[above], under = RoomId(above))
+        }
+        val prizeRoom = farthest(types.indices.filter { types[it].id in building.prize.rooms && it != ENTRY }, passages, random.loot)
 
         return Building(
             id = id,
@@ -57,10 +73,21 @@ class BuildingGenerator(private val content: GameContent) {
                 val food = if (index == mealRoom) listOf(meal) else emptyList()
                 val loot = keys[index].orEmpty() + stacksOf(finds[index] + early + food + parts[index].orEmpty())
                 Room(RoomId(index), types[index].id, seen = false, SearchState.UNTOUCHED, loot, floor = emptyList(), area)
-            },
+            } + listOfNotNull(below),
             passages = passages,
             frontDoor = PassageId(0),
-            prize = Prize(farthest(types.indices.filter { types[it].id in building.prize.rooms && it != ENTRY }, passages, random.loot), building.prize.holds.map { ItemStack(it.item, it.count) }),
+            prize = Prize(prizeRoom, building.prize.holds.map { ItemStack(it.item, it.count) }),
+            feature = Feature(
+                when (val feature = building.feature) {
+                    is Bell -> types.roomOf(feature.room)
+                    is Lever -> types.roomOf(feature.room)
+                    is Bench -> types.roomOf(feature.room)
+                    is Gas -> types.roomOf(feature.room)
+                    is SleepingWard -> types.roomOf(feature.room)
+                    is Alarm -> prizeRoom
+                    is Cellar -> RoomId(types.size)
+                },
+            ),
         )
     }
 
@@ -78,6 +105,24 @@ class BuildingGenerator(private val content: GameContent) {
         }
         val most = rooms.maxOf(away::getValue)
         return RoomId(random.pick(rooms.filter { away[it] == most }))
+    }
+
+    private fun List<RoomType>.roomOf(type: RoomTypeId) = RoomId(indexOfFirst { it.id == type })
+
+    /** By a wall of this [area], in a square that no way opens into. A tiny room can have a way in every square, and then only the piece of wall is free. */
+    private fun freeSpot(area: Area, ways: List<Passage>, random: RandomStream): WallSpot {
+        val walls = Side.entries.flatMap(area::wall)
+        val used = ways.flatMap { listOf(it.spot.x to it.spot.y, it.spot.beyond()) }.toSet()
+        val openings = ways.flatMap { listOf(it.spot.x to it.spot.y to it.spot.beyond(), it.spot.beyond() to (it.spot.x to it.spot.y)) }.toSet()
+        return random.pick(walls.filter { it.x to it.y !in used }.ifEmpty { walls.filter { it.x to it.y to it.beyond() !in openings } })
+    }
+
+    /** The square on the other side of the wall. */
+    private fun WallSpot.beyond() = when (side) {
+        Side.TOP -> x to y - 1
+        Side.BOTTOM -> x to y + 1
+        Side.LEFT -> x - 1 to y
+        Side.RIGHT -> x + 1 to y
     }
 
     /** The entry comes first. */

@@ -64,7 +64,7 @@ class Simulator(private val content: GameContent) {
     private val generator = RaidGenerator(content)
 
     /** One run for each seed. */
-    fun play(style: Style, seeds: LongRange): List<RunResult> = seeds.map { play(it, Bot(style, content)) }
+    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true): List<RunResult> = seeds.map { play(it, Bot(style, content, usesFeatures)) }
 
     fun play(seed: Long, player: Player): RunResult {
         val start = generator.startRun(seed)

@@ -37,7 +37,7 @@ internal data class AlarmSpot(val alarm: PlanAlarm, val tip: Offset, val back: O
  * screen for the building. The room you are in has no name on the map, because the dock names it. In a crowded room next
  * door the people come before the name.
  */
-internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val dp: Float, private val measure: Measure) {
+internal class PlanLayout(private val plan: PlanView, private val canvas: Rect, private val dp: Float, private val measure: Measure) {
     /** Room for the arrows outside the walls. */
     private val edge = 17 * dp
     val square = minOf((canvas.width - 2 * edge) / plan.width, (canvas.height - 2 * edge) / plan.height)
@@ -55,6 +55,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
 
     val rooms: List<PlanRoom> get() = plan.rooms
     val weak get() = plan.weak
+    val below get() = plan.below
     val dread get() = plan.dread
     val fate get() = plan.fate
     val outfit get() = plan.outfit
@@ -100,7 +101,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
         val square = (at - corner) / square
         val outside = !building.contains(at)
         if (outside && !building.inflate(edge * 2).contains(at)) return null
-        return plan.ways.filter { it.label != null }.filter { way ->
+        return plan.ways.filter { it.label != null && !it.hatch }.filter { way ->
             val beyond = if (way.labelInside) way.spot.beyond() else Offset(way.spot.x + 0.5f, way.spot.y + 0.5f)
             val room = plan.rooms.firstOrNull { it.area.holds(beyond) }?.area
             val street = beyond.x < 0 || beyond.y < 0 || beyond.x > plan.width || beyond.y > plan.height
@@ -126,7 +127,7 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
             val badges = placed.count { (it - at).getDistance() < 2 * numberRadius + dp } + (letters.map { it.at } + marks.map { it.at }).count { (it - at).getDistance() < letterRadius + numberRadius + dp }
             val covered = figures.sumOf { (spot, radius) -> ((radius + numberRadius * 0.7f - (spot - at).getDistance()) / dp).coerceAtLeast(0f).toDouble() }
             val named = names.count { (at - at.within(it.area)).getDistance() < numberRadius }
-            badges * 10_000.0 + (if (building.inflate(edge).contains(at)) 0 else 5_000) + covered * 40 + named * 60 + index
+            (if (canvas.deflate(numberRadius).contains(at)) 0.0 else 50_000.0) + badges * 10_000 + (if (building.inflate(edge).contains(at)) 0 else 5_000) + covered * 40 + named * 60 + index
         }.value
     }
 
@@ -163,7 +164,8 @@ internal class PlanLayout(private val plan: PlanView, canvas: Rect, private val 
         for (way in plan.ways) {
             val label = way.label ?: continue
             val inward = if (way.labelInside) way.spot.inward() else way.spot.inward() * -1f
-            val door = middle(way.spot) + inward * (letterRadius + RoomArt.THICK * square + 1.5f * dp)
+            // Next to a hatch and not on it.
+            val door = middle(way.spot) + inward * (letterRadius + (if (way.hatch) 0.8f else RoomArt.THICK) * square + 1.5f * dp)
             // Two doors in one corner: the second letter slides along its own wall.
             fun isFree(at: Offset) = placed.none { (it.at - at).getDistance() < 2 * letterRadius + dp }
             val free = (0..100).asSequence().map { if (it % 2 == 0) it / 2 else -(it + 1) / 2 }

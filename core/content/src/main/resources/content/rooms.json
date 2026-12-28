@@ -127,6 +127,22 @@
     ]
   },
   {
+    "id": "room.cellar",
+    "name": "Cellar",
+    "threatWeights": { "shambler": 2, "sleeper": 2 },
+    "finds": { "min": 2, "max": 4 },
+    "loot": [
+      { "item": "item.canned_peaches", "weight": 3 },
+      { "item": "item.canned_beans", "weight": 2 },
+      { "item": "item.water_jug", "weight": 1 },
+      { "item": "item.boards", "weight": 2 },
+      { "item": "item.nails", "weight": 2 },
+      { "item": "item.duct_tape", "weight": 1 },
+      { "item": "item.hammer", "weight": 1 },
+      { "item": "item.board_armor", "weight": 1 }
+    ]
+  },
+  {
     "id": "room.shop_floor",
     "name": "Shop floor",
     "threatWeights": { "shambler": 3, "sleeper": 1 },

@@ -43,7 +43,7 @@ class ContentTest {
     @Test
     fun `the shipped content loads`() {
         val content = loadContent()
-        assertEquals(26, content.rooms.size)
+        assertEquals(27, content.rooms.size)
         assertEquals(37, content.items.size)
         assertEquals(8, content.buildings.size)
         assertEquals(3, content.recipes.size)
@@ -134,6 +134,12 @@ class ContentTest {
             }
         }
         assertTrue(checked > 100, "Only found $checked numbers")
+    }
+
+    @Test
+    fun `what only one kind of building has must be in a room that is always there`() {
+        val problems = problemsAfter("buildings.json", "\"room\": \"room.workshop\", \"moreDamage\"", "\"room\": \"room.gym\", \"moreDamage\"")
+        assertTrue(problems.any { it.field.endsWith("feature.room") && "is not in every" in it.message }, "$problems")
     }
 
     @Test

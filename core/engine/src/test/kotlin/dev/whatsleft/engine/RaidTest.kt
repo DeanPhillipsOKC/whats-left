@@ -36,6 +36,10 @@ abstract class RaidTest {
     /** The rules do not care where a door sits in its wall. */
     protected val spot = WallSpot(0, 0, Side.TOP)
 
+    /** The same building as another type, with what only that type has in this [room]. */
+    protected fun GameState.withFeature(type: String, room: Int, prize: Prize = raid.building.prize) =
+        copy(raid = raid.copy(building = raid.building.copy(type = BuildingTypeId("building.$type"), feature = Feature(RoomId(room)), prize = prize)))
+
     protected fun start(
         room: Int = 0,
         noise: Int = 0,

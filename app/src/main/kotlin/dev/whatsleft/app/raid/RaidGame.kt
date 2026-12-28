@@ -84,7 +84,7 @@ class RaidGame private constructor(
         return RaidGame(
             content, engine, next, moment, story, opening = null,
             advice + news + listOfNotNull(line), seed, met, best,
-            traces.after(state, step, view.plan, next.plan), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step, content::nameOf),
+            traces.after(state, step, view.plan, next.plan), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
         )
     }
 

@@ -143,6 +143,9 @@ internal fun validateRooms(rooms: List<RoomType>, items: List<ItemType>): List<C
         }
     }.problems
 
+/** What the dock has room for on the way in. */
+private const val LONGEST_RULE = 80
+
 private const val MOST_FINDS = 10
 
 /** Enough of them that three can be offered for a long time, and each does something. */
@@ -282,6 +285,7 @@ internal fun validateBuildings(
                     }
                 }
             }
+            at("feature") { feature(building, roomIds) }
             at("always") { building.always.forEachIndexed { index, id -> room("[$index]", id) } }
             at("sometimes") {
                 each(building.sometimes) {
@@ -301,6 +305,59 @@ internal fun validateBuildings(
             }
         }
     }.problems
+
+/** Checks that what the rule is about is in every building of this type, and never somewhere it would spoil. */
+private fun Checker.feature(building: BuildingType, roomIds: Set<RoomTypeId>) {
+    val feature = building.feature
+    name(feature.name)
+    if (feature.line.isBlank()) problem("line", "is blank")
+    if (feature.line.length > LONGEST_RULE) problem("line", "has ${feature.line.length} characters, and $LONGEST_RULE fit")
+    fun always(field: String, id: RoomTypeId) {
+        if (id !in building.always && id != building.entry) problem(field, "\"${id.value}\" is not in every ${building.name}")
+    }
+    fun cost(field: String, cost: ActionCost) = at(field) {
+        range("turns", cost.turns, 1..20)
+        range("noise", cost.noise, 0..100)
+    }
+    when (feature) {
+        is Bell -> {
+            always("room", feature.room)
+            always("to", feature.to)
+            cost("use", feature.use)
+            range("lastsTurns", feature.lastsTurns, 1..100)
+        }
+        is Lever -> {
+            always("room", feature.room)
+            always("frees", feature.frees)
+            range("cells", feature.cells, 0..10)
+            cost("use", feature.use)
+            cost("forced", feature.forced)
+        }
+        is Alarm -> {
+            range("noise", feature.noise, 0..100)
+            cost("use", feature.use)
+        }
+        is Bench -> {
+            always("room", feature.room)
+            range("moreDamage", feature.moreDamage, 1..10)
+            cost("use", feature.use)
+        }
+        is Gas -> {
+            always("room", feature.room)
+            if (feature.room == building.entry) problem("room", "is the entry, where nobody could shoot in from outside")
+            range("noise", feature.noise, 0..100)
+        }
+        is SleepingWard -> {
+            always("room", feature.room)
+            if (feature.room == building.entry) problem("room", "is the entry, which is always clear")
+            range("sleepers", feature.sleepers, 0..10)
+        }
+        is Cellar -> {
+            if (feature.room !in roomIds) problem("room", "no room has the id \"${feature.room.value}\"")
+            always("under", feature.under)
+        }
+    }
+}
 
 /** Checks that every room has a rule, and that following the rules always leads back to the entry. */
 private fun Checker.layout(building: BuildingType, roomIds: Set<RoomTypeId>) {

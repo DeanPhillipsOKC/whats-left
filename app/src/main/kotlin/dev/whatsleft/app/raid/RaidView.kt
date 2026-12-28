@@ -1,11 +1,18 @@
 package dev.whatsleft.app.raid
 
 import androidx.compose.ui.geometry.Offset
+import dev.whatsleft.content.Alarm
+import dev.whatsleft.content.Bell
+import dev.whatsleft.content.Bench
+import dev.whatsleft.content.Cellar
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.ItemType
+import dev.whatsleft.content.Lever
 import dev.whatsleft.content.Product
+import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.content.Span
 import dev.whatsleft.app.R
 import dev.whatsleft.engine.Engine
@@ -72,6 +79,8 @@ data class RaidView(
     val floorItems: List<Subject>,
     /** What this building is known for, until it is opened. */
     val prize: Subject?,
+    /** The rule of this building in one line. */
+    val rule: String,
     /** Only between two buildings. */
     val next: NextView?,
     val status: RaidStatus,
@@ -85,7 +94,8 @@ data class RaidView(
         val (near, far) = subjects.filter { it.foe != null }.partition { it.foe!!.near }
         val room = subjects.filter { it.pick == Pick.Here }
         val prize = subjects.filter { it.pick == Pick.Prize }
-        return if (fighting) near + ways + far else prize + room + near + ways + far
+        val feature = subjects.filter { it.pick == Pick.Feature }
+        return if (fighting) near + ways + far else feature + prize + room + near + ways + far
     }
 }
 
@@ -152,6 +162,8 @@ data class PlanView(
     /** What the survivor has on. */
     val outfit: Outfit = Outfit.COAT,
     val marks: List<PlanMark> = emptyList(),
+    /** The survivor is in the cellar, which is drawn in place of the room above it. */
+    val below: Boolean = false,
 )
 
 /** Something in this building that can be used. In a [room] that has been seen, or else about at [near], in squares, with [where] in words. */
@@ -166,7 +178,7 @@ enum class Dread { CALM, GROUP, SWARM }
 /** More of the dead come in here in [turns], or are outside already when that is null. */
 data class PlanAlarm(val at: WallSpot, val turns: Int?)
 
-data class PlanRoom(val type: RoomTypeId, val name: String, val area: Area, val search: SearchState, val here: Boolean)
+data class PlanRoom(val type: RoomTypeId, val name: String, val area: Area, val search: SearchState, val here: Boolean, val id: RoomId)
 
 /** [label] matches a [Subject], and is null when the way is not in the survivor's room. */
 data class PlanWay(
@@ -176,6 +188,8 @@ data class PlanWay(
     val label: String?,
     /** The survivor is on the side of the wall that [spot] belongs to. */
     val labelInside: Boolean,
+    /** Goes down through the floor, by the wall that [spot] is at. */
+    val hatch: Boolean = false,
 )
 
 enum class WayLook(val title: String) {
@@ -253,6 +267,12 @@ private fun waysHere(raid: Raid): List<Passage> =
 internal fun wayLetters(raid: Raid): Map<PassageId, String> =
     waysHere(raid).withIndex().associate { (index, way) -> way.id to "${'A' + index}" }
 
+/** In the cellar, the room above it is out of sight. Anywhere else, the cellar is. */
+internal fun Raid.outOfSight(): RoomId? = building.rooms.firstOrNull { it.under != null }?.let { if (it.id == room) it.under else it.id }
+
+/** The rooms that can be seen now, which are all those that have been seen, but for one. */
+internal fun Raid.inSight(): Set<RoomId> = building.rooms.filter { it.seen }.map { it.id }.toSet() - setOfNotNull(outOfSight())
+
 private class RaidViewBuilder(
     private val state: GameState,
     private val engine: Engine,
@@ -262,14 +282,22 @@ private class RaidViewBuilder(
     private val rules = content.rules
     private val rooms = raid.building.rooms.associateBy { it.id }
     private val seen = rooms.values.filter { it.seen }.map { it.id }.toSet()
+    private val inSight = raid.inSight()
     private val moves = engine.nextMoves(state)
     private val fighting = engine.isFight(state)
     private val limits = engine.limits(state)
     private val choices = engine.legalActions(state).map(::choice)
     private val offers = OfferMaker(state, engine, content, choices)
 
+    private val feature = engine.feature(state)
+    private val featureRoom = raid.building.feature?.room
+
+    private val cellar = rooms.values.firstOrNull { it.under != null }
+    private val below = cellar?.id == raid.room
+    private val offMap = raid.outOfSight()
+
     /** The dead in rooms the map shows. The rest stay unknown. */
-    private val enemies = raid.enemies.filter { it.room in seen && !it.isHidden }.sortedBy { it.id.value }
+    private val enemies = raid.enemies.filter { it.room in inSight && !it.isHidden }.sortedBy { it.id.value }
     private val enemyLabels = enemies.withIndex().associate { (index, enemy) -> enemy.id to "${index + 1}" }
 
     private val waysHere = waysHere(raid)
@@ -322,6 +350,7 @@ private class RaidViewBuilder(
         },
         floorItems = if (raid.status == RaidStatus.ACTIVE) floorItems() else emptyList(),
         prize = if (raid.status == RaidStatus.ACTIVE && !raid.building.prize.opened) prize() else null,
+        rule = content.buildings.getValue(raid.building.type).feature.line,
         next = if (state.isBetweenBuildings) next() else null,
         status = raid.status,
         unsearched = !fighting && rooms.getValue(raid.room).search == SearchState.UNTOUCHED,
@@ -346,7 +375,7 @@ private class RaidViewBuilder(
             },
             places = if (choices.none { it.action is GameAction.GoOn }) emptyList() else state.run.ahead.map { ahead ->
                 val type = content.buildings.getValue(ahead.building.type)
-                val more = run.moreDead(state.run.behind.size + 2, ahead.risky)
+                val more = run.moreDead(state.run.behind.size + 2, ahead.risky) + ((type.feature as? SleepingWard)?.sleepers ?: 0)
                 val dead = type.threats.min + more..type.threats.max + more
                 NextPlace(
                     type.id, type.name, dead,
@@ -435,10 +464,10 @@ private class RaidViewBuilder(
         return PlanView(
             width = areas.maxOf { it.x + it.width },
             height = areas.maxOf { it.y + it.height },
-            rooms = rooms.values.filter { it.id in seen }
-                .map { PlanRoom(it.type, nameOf(it.id), it.area, it.search, here = it.id == raid.room) },
-            ways = raid.building.passages.filter { it.from in seen || it.to in seen }
-                .map { PlanWay(it.id, it.spot, it.look(), wayLabels[it.id], labelInside = it.from == raid.room) },
+            rooms = rooms.values.filter { it.id in inSight }
+                .map { PlanRoom(it.type, nameOf(it.id), it.area, it.search, here = it.id == raid.room, it.id) },
+            ways = raid.building.passages.filter { it.from in seen || it.to in seen }.filter { !below || it.isHatch() || (it.from != offMap && it.to != offMap) }
+                .map { PlanWay(it.id, it.spot, it.look(), wayLabels[it.id], labelInside = it.from == raid.room || it.isHatch(), hatch = it.isHatch()) },
             enemies = enemies.map { enemy ->
                 val heading = when (val move = moves.getValue(enemy.id)) {
                     is EnemyMove.Walk -> move.through
@@ -455,7 +484,7 @@ private class RaidViewBuilder(
                 )
             },
             alarms = if (raid.status == RaidStatus.ACTIVE) alarms() else emptyList(),
-            lures = raid.lures.filter { it.until > state.turn }.map { rooms.getValue(it.room).area }.distinct(),
+            lures = raid.lures.filter { it.until > state.turn && it.noise > 0 && it.room != offMap }.map { rooms.getValue(it.room).area }.distinct(),
             fate = when (raid.status) {
                 RaidStatus.ACTIVE -> Fate.INSIDE
                 RaidStatus.LEFT -> Fate.OUT
@@ -464,6 +493,7 @@ private class RaidViewBuilder(
             outfit = state.survivor.worn.firstNotNullOfOrNull { OUTFITS[it.value] } ?: Outfit.COAT,
             marks = marks(areas.maxOf { it.x + it.width }, areas.maxOf { it.y + it.height }),
             weak = state.survivor.health <= LOW,
+            below = below,
             dread = when {
                 raid.noise >= rules.noise.swarm.at -> Dread.SWARM
                 raid.noise >= rules.noise.drawGroup.at -> Dread.GROUP
@@ -479,17 +509,19 @@ private class RaidViewBuilder(
             // During a fight only what can be done is worth the space.
             if (!fighting) add(room(inHere))
             if (!fighting && !raid.building.prize.opened && raid.building.prize.room == raid.room) add(prize())
+            if (!fighting) feature()?.let(::add)
         }
     }
 
     /** It was made by the survivor, so they always know where it is. */
     private fun lure(lure: Lure) = Subject(
         label = null,
-        title = if (lure.room == raid.room) "Lure in here" else "Lure, ${nameOf(lure.room)}",
+        // Everybody knows where a bell calls them, also before the room has been seen.
+        title = if (lure.noise == 0) "The dead gather, ${content.rooms.getValue((content.buildings.getValue(raid.building.type).feature as Bell).to).name}" else if (lure.room == raid.room) "Lure in here" else "Lure, ${nameOf(lure.room)}",
         detail = if (lure.from > state.turn) {
             "Goes off in ${turns(lure.from - state.turn)}"
         } else {
-            "Loud for ${turns(lure.until - state.turn)} more"
+            "${if (lure.noise == 0) "For" else "Loud for"} ${turns(lure.until - state.turn)} more"
         },
         urgent = false,
         choices = emptyList(),
@@ -567,6 +599,28 @@ private class RaidViewBuilder(
         return Subject(null, nameOf(raid.room), detail, urgent = false, choices = inHere, pick = Pick.Here, offer = offers.here(nameOf(raid.room), detail))
     }
 
+    /** Only where something can be done with it. */
+    private fun feature(): Subject? {
+        val type = feature ?: return null
+        val here = featureRoom == raid.room
+        val offer = when (type) {
+            is Bell, is Lever, is Bench -> here
+            is Alarm -> engine.alarmRings(state) && here
+            is Gas -> engine.canShootIn(state)
+            is SleepingWard, is Cellar -> false
+        }
+        if (!offer) return null
+        return Subject(null, type.name, if (here) "in here" else "in the ${nameOf(checkNotNull(featureRoom)).lowercase()}", urgent = type is Alarm, choices.filter { it.action == GameAction.UseFeature }, pick = Pick.Feature, offer = offers.feature(type))
+    }
+
+    /** Null until its room has been seen, and for what is no thing in a room. */
+    private fun featureMark(): PlanMark? {
+        val room = rooms[featureRoom] ?: return null
+        val picture = feature?.let { Art.of(it) } ?: return null
+        if (room.id !in inSight || raid.status != RaidStatus.ACTIVE || feature is Alarm && !raid.building.prize.opened) return null
+        return PlanMark(Pick.Feature, feature.name, picture, room.area, Offset.Zero, "in the ${nameOf(room.id).lowercase()}")
+    }
+
     private val prizeType = content.buildings.getValue(raid.building.type).prize
 
     private fun prize() = Subject(
@@ -581,20 +635,23 @@ private class RaidViewBuilder(
 
     private fun marks(width: Int, height: Int): List<PlanMark> {
         val prize = raid.building.prize
-        if (prize.opened) return emptyList()
+        if (prize.opened) return listOfNotNull(featureMark())
         val rough = engine.roughSpot(raid.building)
         val near = Offset((rough.column + 0.5f) * width / 3, (rough.row + 0.5f) * height / 3)
-        return listOf(PlanMark(Pick.Prize, prizeType.name, R.drawable.icon_loot, rooms.getValue(prize.room).area.takeIf { prize.room in seen }, near, prizeWhere()))
+        return listOf(PlanMark(Pick.Prize, prizeType.name, R.drawable.icon_loot, rooms.getValue(prize.room).area.takeIf { prize.room in inSight }, near, prizeWhere())) + listOfNotNull(featureMark())
     }
+
+    private fun Passage.isHatch() = cellar != null && to == cellar.id
 
     private fun wayOut(way: Passage): Subject {
         val beyond = if (way.from == raid.room) way.to else way.from
         val to = when (beyond) {
             null -> "Street"
+            cellar?.id -> nameOf(beyond)
             in seen -> nameOf(beyond)
             else -> UNSEEN
         }
-        val kind = if (way.id == raid.building.frontDoor) "Front door" else way.look().title
+        val kind = if (way.id == raid.building.frontDoor) "Front door" else if (way.isHatch()) "Hatch" else way.look().title
         return Subject(
             wayLabels.getValue(way.id), to, kind, urgent = false, choices.filter { it.action.way() == way.id },
             pick = Pick.Way(way.id), offer = offers.way(way, to), leadsOn = beyond != null && rooms.getValue(beyond).search == SearchState.UNTOUCHED,
@@ -647,7 +704,7 @@ private class RaidViewBuilder(
         is GameAction.Move -> {
             val way = raid.building.passages.first { it.id == action.through }
             val to = if (way.from == raid.room) way.to else way.from
-            if (to in seen) engine.ambushChance(state, action)?.let { "$it% to surprise" } else null
+            if (to in inSight) engine.ambushChance(state, action)?.let { "$it% to surprise" } else null
         }
         is GameAction.Search -> when (val woken = engine.wokenBySearch(state)) {
             0 -> null
@@ -692,6 +749,7 @@ private val GameAction.title: String
         is GameAction.Move -> if (pace == Pace.SNEAK) "Sneak" else "Walk"
         is GameAction.Search -> if (care == SearchCare.CAREFUL) "Search carefully" else "Search fast"
         is GameAction.OpenPrize -> "Open it"
+        is GameAction.UseFeature -> "Use it"
         is GameAction.UnlockDoor -> "Unlock"
         is GameAction.ForceDoor -> "Force it"
         is GameAction.BreakWindow -> "Break it"

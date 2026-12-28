@@ -405,6 +405,33 @@ class ScreensTest {
         }
     }
 
+    /** What only one kind of building has, with its chip chosen. Runs with a loaded gun in hand next to the gas are too rare to look for. */
+    @Test
+    fun features() {
+        for ((building, name) in listOf("Church" to "bell", "Police station" to "lever", "Pharmacy" to "alarm", "Hardware store" to "workbench", "Diner" to "gas")) {
+            val game = firstMoment { game ->
+                game.view.building == building && game.view.plan.rooms.size >= 3 && game.view.subjects.any { it.pick == Pick.Feature && (it.choices.isNotEmpty() || name == "gas") }
+            }
+            val feature = game.view.subjects.first { it.pick == Pick.Feature }
+            picture(name, before = { chip(feature.title).performClick() }) { Raid(game) }
+        }
+    }
+
+    @Test
+    fun cellar() {
+        val down = firstMoment { game -> game.view.plan.below && !game.view.fighting && game.view.plan.enemies.isEmpty() }
+        picture("cellar") { Raid(down) }
+        val hatch = firstMoment { game -> game.view.plan.ways.any { it.hatch && it.label != null } && !game.view.plan.below && game.view.plan.enemies.isEmpty() && game.view.plan.rooms.first { it.here }.area.run { width >= 3 && height >= 3 } }
+        val way = hatch.view.ways.first { it.detail == "Hatch" }
+        picture("hatch", before = { chip("${way.title}, ${way.label}").performClick() }) { Raid(hatch) }
+    }
+
+    @Test
+    fun ward() {
+        val game = firstMoment { game -> game.view.building == "Clinic" && game.view.plan.enemies.count { !it.awake } >= 3 && !game.view.fighting }
+        picture("ward") { Raid(game) }
+    }
+
     @Test
     fun lesson() {
         val game = firstMoment { it.view.next?.lessons?.isNotEmpty() == true && it.view.learned != null }

@@ -406,6 +406,7 @@ private val furniture: Map<String, List<List<Piece>>> = mapOf(
     "room.office" to listOf(listOf(desk, smallDesk), listOf(books, cabinet), listOf(cabinet), listOf(plant)),
     "room.break_room" to listOf(listOf(coffee, sink), listOf(table), listOf(vending), listOf(seats(3))),
     "room.storeroom" to listOf(listOf(shelves(2.2f), shelves(1.2f)), listOf(shelves(1.7f), crate), listOf(crate), listOf(boxes), listOf(shelves(1.2f))),
+    "room.cellar" to listOf(listOf(shelves(2.2f), shelves(1.2f)), listOf(barrel), listOf(crate), listOf(boxes), listOf(shelves(1.2f))),
     "room.stairwell" to listOf(listOf(stairs), listOf(boxes)),
     "room.shop_floor" to listOf(listOf(till, shortTill)) + List(5) { listOf(shelves(2f), shelves(1.2f)) } + listOf(listOf(crate)),
     "room.pharmacy_counter" to listOf(listOf(till, shortTill)) + List(3) { listOf(shelves(1.7f, PILLS), shelves(1f, PILLS)) },

@@ -74,6 +74,7 @@ data class BuildingType(
     /** One of these melee weapons is in the entry, or in a room with an open door to it. */
     val earlyWeapon: List<LootChance>,
     val prize: PrizeType,
+    val feature: FeatureType,
 )
 
 /** What a building is worth going into. It is in one of these [rooms], as far from the way in as any of them can be. */

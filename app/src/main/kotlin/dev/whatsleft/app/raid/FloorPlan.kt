@@ -64,7 +64,7 @@ private class Canvas(val layer: GraphicsLayer) {
 }
 
 /** Everything about the plan that stands still. While it is the same, so is the picture. */
-private fun PlanView.still(size: Size, area: Rect) = listOf(size, area, width, height, rooms.map { Triple(it.type, it.area, it.search) }, ways.map { it.spot to it.look })
+private fun PlanView.still(size: Size, area: Rect) = listOf(size, area, width, height, rooms.map { Triple(it.type, it.area, it.search) }, ways.map { it.spot to it.look }, below)
 
 /**
  * The building from above, at night. [now] is the moment of [motion] to show. It is only read while drawing, so a frame
@@ -127,7 +127,7 @@ fun FloorPlan(
             val stains = traces.stains.map { it to place(it) }
             val dry = obtainGraphicsLayer().apply {
                 val old = motion?.tracesBefore?.stains?.size ?: stains.size
-                record(this@drawWithCache, layoutDirection, whole) { for ((stain, at) in stains.take(old)) stain(stain, at, layout.square, 1f) }
+                record(this@drawWithCache, layoutDirection, whole) { for ((stain, at) in stains.take(old)) if (stain.plan.below == plan.below) stain(stain, at, layout.square, 1f) }
             }
             val stage = Stage(layoutBefore, layout, traces, motion, density)
             val light = Light(motion?.before ?: plan, plan, motion?.opened, stage)
@@ -219,12 +219,13 @@ private class Cast(
         scope.drawLayer(dry)
         val old = motion?.tracesBefore?.stains?.size ?: stains.size
         val wet = stage.stained(stains.size, now)
-        for (index in old until stains.size) if (wet[index] > 0f) stains[index].let { (stain, at) -> scope.stain(stain, at, layout.square, wet[index]) }
+        for (index in old until stains.size) if (wet[index] > 0f && stains[index].first.plan.below == layout.below) stains[index].let { (stain, at) -> scope.stain(stain, at, layout.square, wet[index]) }
         for (print in stage.prints) print(print, now)
         val dead = stage.dead(now)
         for ((enemy, pose) in dead) scope.deadFigure(pose, enemy)
         night(sky, survivor.at, soaked, now)
         for ((dread, share) in stage.dread(now)) edge(dread, share)
+        stage.fire(now)?.let { (room, passed) -> fire(layout.screen(room), passed) }
         for ((ripple, at) in stage.ripples(now)) ripple(ripple, at, now)
         (if (now < stage.crossing) layoutBefore else layout).run {
             names.forEach(::name)
@@ -374,6 +375,22 @@ private class Cast(
         drawRect(Brush.verticalGradient(colors, area.bottom, area.bottom - deep), Offset(area.left, area.bottom - deep), Size(area.width, deep), share)
         drawRect(Brush.horizontalGradient(colors, area.left, area.left + deep), area.topLeft, Size(deep, area.height), share)
         drawRect(Brush.horizontalGradient(colors, area.right, area.right - deep), Offset(area.right - deep, area.top), Size(deep, area.height), share)
+    }
+
+    /** Bright at once, and then it dies down. A little of it comes out through the doors. */
+    private fun fire(area: Rect, passed: Float) = with(scope) {
+        val left = 1 - passed
+        val glow = maxOf(area.width, area.height) * (0.75f + 0.35f * passed)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFF9A3C).copy(alpha = 0.7f * left), Color.Transparent), area.center, glow), glow, area.center)
+        inside(area) {
+            drawRect(Color(0xFFFFE9B0), area.topLeft, area.size, alpha = left * left)
+            val hand = Hand(17)
+            repeat(14) { index ->
+                val at = area.topLeft + Offset(hand.share() * area.width, hand.share() * area.height)
+                val size = (0.35f + hand.share() * 0.5f) * layout.square * (0.5f + sqrt(passed))
+                drawCircle(if (index % 3 == 0) Color(0xFFFFD27A) else if (index % 3 == 1) Color(0xFFF27A2A) else Color(0xFF3A2A22), size, at, alpha = 0.75f * left)
+            }
+        }
     }
 
     /** Two rings, one behind the other. Louder is wider. */

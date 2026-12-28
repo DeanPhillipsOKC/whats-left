@@ -1,5 +1,6 @@
 package dev.whatsleft.app.raid
 
+import dev.whatsleft.content.FeatureType
 import dev.whatsleft.engine.Step
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.EnemyId
@@ -57,6 +58,7 @@ internal object Ms {
     const val FLOAT = 650
     const val DREAD = 250
     const val DIM = 400
+    const val BURN = 700
 
     /** Loot shows itself, and then it goes into the pack. */
     const val FIND = 420
@@ -138,6 +140,8 @@ data class Motion(
     val loot: List<Loot>,
     val digs: List<Dig> = emptyList(),
     val kinds: Map<EnemyId, EnemyKind> = emptyMap(),
+    /** The rule of the building it is in. */
+    val building: FeatureType? = null,
 ) {
     /** How many turns are over. */
     fun turnsOver(now: Int): Int = strokes.count { it.end <= now }
@@ -187,9 +191,9 @@ internal fun Traces.after(before: GameState, step: Step, from: PlanView, to: Pla
 }
 
 /** Null when there is nothing to see. [noise] is what the action itself makes. */
-internal fun motionOf(before: GameState, plan: PlanView, traces: Traces, action: GameAction, noise: Int, step: Step, name: (ItemStack) -> String): Motion? {
+internal fun motionOf(before: GameState, plan: PlanView, traces: Traces, action: GameAction, noise: Int, step: Step, building: FeatureType, name: (ItemStack) -> String): Motion? {
     if (step.state.raid.building.id != before.raid.building.id) return null
-    val made = MotionMaker(before, action, noise, step, name).make(plan, traces)
+    val made = MotionMaker(before, action, noise, step, name).make(plan, traces).copy(building = building)
     return made.takeIf { it.busy > 0 }
 }
 
@@ -203,7 +207,8 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
     private val events = step.events
     private val rooms = after.building.rooms.associateBy { it.id }
     private val ways = after.building.passages.associateBy { it.id }
-    private val shownBefore = before.raid.enemies.filter { enemy -> before.raid.building.rooms.any { it.id == enemy.room && it.seen } }.map { it.id }
+    private val inSight = after.inSight()
+    private val shownBefore = before.raid.inSight().let { rooms -> before.raid.enemies.filter { it.room in rooms } }.map { it.id }
     private val places = (before.raid.enemies + after.enemies).associate { it.id to it.room }
 
     private val kinds = (before.raid.enemies + after.enemies).associate { it.id to it.kind }
@@ -223,7 +228,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         }
         val last = passed.lastOrNull().orEmpty()
         // A lure makes its own noise in the middle of a turn, and so does a screamer.
-        val own = last.indices.lastOrNull { last[it] is GameEvent.NoiseChanged && last.getOrNull(it - 1).let { cause -> cause !is GameEvent.LureWentOff && cause !is GameEvent.EnemyScreamed } }
+        val own = last.indices.lastOrNull { last[it] is GameEvent.NoiseChanged && last.getOrNull(it - 1).let { cause -> cause !is GameEvent.LureWentOff && cause !is GameEvent.EnemyScreamed && cause !is GameEvent.AlarmRang } }
         noiseMade = if (own == null) emptyList() else last.drop(own)
         turns = passed.dropLast(1) + listOfNotNull(passed.lastOrNull()?.dropLast(noiseMade.size))
     }
@@ -330,6 +335,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         is GameAction.Search, is GameAction.OpenPrize, is GameAction.Craft, is GameAction.TakeDownBoards, is GameAction.UseItem,
         is GameAction.HoldItem, is GameAction.WearItem, is GameAction.TakeOffItem, is GameAction.TakeItem,
         -> true
+        is GameAction.UseFeature -> atOnce.none { it is GameEvent.RoomBurned }
         else -> false
     }
 
@@ -368,6 +374,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
             go(turned, Ms.STEP, Point.End)
             turned + Ms.STEP
         }
+        is GameAction.UseFeature -> happens(Ms.LUNGE) + Ms.HIT
         is GameAction.SlipPast -> {
             // There and back, and nothing gained.
             go(0, Ms.HIT / 2, atDoor(door!!, 0.35f))
@@ -428,6 +435,8 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
             beat(now, event)
             val lure = rest.getOrNull(index - 1) as? GameEvent.LureWentOff
             val scream = rest.getOrNull(index - 1) is GameEvent.EnemyScreamed
+            val alarm = rest.getOrNull(index - 1) as? GameEvent.AlarmRang
+            if (event is GameEvent.NoiseChanged && alarm != null) ripples += Ripple(now, event.to - event.from, rooms.getValue(alarm.room).area)
             if (event is GameEvent.NoiseChanged && scream) ripples += Ripple(now, event.to - event.from, rooms.getValue(after.room).area)
             if (event is GameEvent.NoiseChanged && lure != null) ripples += Ripple(now, event.to - event.from, rooms.getValue(lure.room).area)
         }
@@ -440,11 +449,11 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
     }
 
     private fun isNoticed(event: GameEvent): Boolean = when (event) {
-        is GameEvent.EnemyMoved -> rooms.getValue(event.from).seen || rooms.getValue(event.to).seen
+        is GameEvent.EnemyMoved -> event.from in inSight || event.to in inSight
         is GameEvent.EnemyRecovered, is GameEvent.ArrivalReached -> false
         // Pounding is heard through the whole building, and the survivor put up the boards.
         is GameEvent.BoardsStruck -> true
-        else -> room(event)?.let { rooms.getValue(it).seen } ?: true
+        else -> room(event)?.let { it in inSight } ?: true
     }
 
     /** Where it happened, if that is anywhere in particular. */
@@ -453,6 +462,9 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         is GameEvent.EnemyAppeared -> event.room
         is GameEvent.EnemyWoke -> places.getValue(event.enemy)
         is GameEvent.LureWentOff -> event.room
+        is GameEvent.AlarmRang -> event.room
+        is GameEvent.RoomBurned -> event.room
+        is GameEvent.EnemyFreed -> event.room
         is GameEvent.DoorChanged -> nearestSide(event.door)
         is GameEvent.WindowBroken -> nearestSide(event.window)
         is GameEvent.BoardsStruck -> nearestSide(event.door)
@@ -463,7 +475,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
 
     /** The floor plan looks different after it. */
     private fun GameEvent.redraws() = when (this) {
-        is GameEvent.RoomSearched, is GameEvent.PrizeOpened, is GameEvent.DoorChanged, is GameEvent.WindowBroken, is GameEvent.Crafted, is GameEvent.BoardsTakenDown -> true
+        is GameEvent.RoomSearched, is GameEvent.PrizeOpened, is GameEvent.FeatureUsed, is GameEvent.DoorChanged, is GameEvent.WindowBroken, is GameEvent.Crafted, is GameEvent.BoardsTakenDown -> true
         is GameEvent.BoardsStruck -> left == 0
         else -> false
     }
@@ -492,13 +504,13 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
     private fun deadWalks(id: EnemyId, from: RoomId?, to: RoomId, through: PassageId, start: Int): Boolean {
         val left = stepsLeft.getValue(id) - 1
         stepsLeft[id] = left
-        val fromSeen = from != null && rooms.getValue(from).seen
-        val toSeen = rooms.getValue(to).seen
+        val fromSeen = from in inSight
+        val toSeen = to in inSight
         if (!fromSeen && !toSeen) return false
         val legs = dead.getOrPut(id) { mutableListOf() }
         val (far, near) = ways.getValue(through).sides(to).let { it.second to it.first }
         val path = buildList {
-            if (fromSeen) add(legs.lastOrNull()?.path?.last() ?: if (id in shownBefore) Point.Start else Point.Middle(rooms.getValue(from).area))
+            if (fromSeen) add(legs.lastOrNull()?.path?.last() ?: if (id in shownBefore) Point.Start else Point.Middle(rooms.getValue(checkNotNull(from)).area))
             add(far)
             add(near)
             if (toSeen) add(if (left == 0) Point.End else Point.Middle(rooms.getValue(to).area))
@@ -508,7 +520,10 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
     }
 
     /** The doorway on the side of [room], and then on the other side. */
-    private fun Passage.sides(room: RoomId) = (from == room).let { Point.Door(spot, it) to Point.Door(spot, !it) }
+    private fun Passage.sides(room: RoomId) = (from == room).let {
+        // A hatch lies in the floor of both rooms, so nobody goes through the wall.
+        if (rooms[to]?.under != null) Point.Door(spot, true) to Point.Door(spot, true) else Point.Door(spot, it) to Point.Door(spot, !it)
+    }
 
     private fun GameEvent.walker(): EnemyId? = when (this) {
         is GameEvent.EnemyMoved -> enemy

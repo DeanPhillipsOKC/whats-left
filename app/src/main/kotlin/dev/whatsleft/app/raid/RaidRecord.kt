@@ -34,10 +34,13 @@ data class Tally(
             peakNoise = maxOf(peakNoise, step.state.raid.noise),
             damage = damage + hits.sumOf { it.damage },
             found = finds.fold(found) { all, stack -> all + (stack.item to (all[stack.item] ?: 0) + stack.count) },
-            lastHitBy = hits.lastOrNull()?.let { kinds.getValue(it.by).title.lowercase() } ?: lastHitBy,
+            lastHitBy = if (step.events.any { it is GameEvent.RoomBurned } && step.state.isOver) FIRE else hits.lastOrNull()?.let { kinds.getValue(it.by).title.lowercase() } ?: lastHitBy,
         )
     }
 }
+
+/** What killed somebody who shot in the middle of the gas. */
+private const val FIRE = "fire"
 
 /** How a run ended. */
 data class RunSummary(
@@ -71,7 +74,7 @@ internal fun summaryOf(state: GameState, tally: Tally, best: Int, content: GameC
         building = raid.building.type,
         score = score,
         best = if (score > best) "Your best yet" else if (best > 0) "Your best is $best" else "",
-        killer = "A ${tally.lastHitBy} got you.",
+        killer = if (tally.lastHitBy == FIRE) "The gas got you." else "A ${tally.lastHitBy} got you.",
         carried = state.survivor.pack.map { Carried(it.item, content.nameOf(it), it.count) },
         record = listOfNotNull(
             buildings,

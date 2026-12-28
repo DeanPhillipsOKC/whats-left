@@ -94,6 +94,12 @@
       "The railing has been worked loose and bent aside.",
       "Something heavy was dragged down these steps and left grooves."
     ],
+    "room.cellar": [
+      "The steps are steep, and each has a strip of carpet nailed to it.",
+      "Jars line the wall, all labeled in the same careful hand.",
+      "The ceiling is so low that someone has padded the beam with a towel.",
+      "Blankets are laid out on the dirt floor, in a neat row."
+    ],
     "room.shop_floor": [
       "Shelves lean on each other like a row of fallen dominoes.",
       "Shopping baskets lie where they were dropped.",

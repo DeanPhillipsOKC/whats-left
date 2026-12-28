@@ -19,6 +19,11 @@ sealed interface GameAction {
     @SerialName("open_prize")
     data object OpenPrize : GameAction
 
+    /** Uses what only this kind of building has. */
+    @Serializable
+    @SerialName("use_feature")
+    data object UseFeature : GameAction
+
     @Serializable
     @SerialName("unlock_door")
     data class UnlockDoor(val door: PassageId) : GameAction

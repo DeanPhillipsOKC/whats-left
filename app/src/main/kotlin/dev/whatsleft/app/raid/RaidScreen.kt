@@ -197,7 +197,7 @@ private fun ColumnScope.Quiet(game: RaidGame, option: Int, ready: Boolean, onGoI
         else -> view.building to (view.prize?.let { "${it.title}: ${it.detail}" } ?: "")
     }
     Head(name, line, warning = place?.risky == true)
-    if (game.opening != null) Middle {} else Spacer(Modifier.height(BREAK))
+    if (game.opening != null) Middle { Words(view.rule, Modifier.align(Alignment.CenterStart), size = 17, lines = 2, least = 11) } else Spacer(Modifier.height(BREAK))
     val deed = when {
         lesson != null -> plainDeed("Learn", "", lesson.picture)
         place != null -> plainDeed("Go there", next.meal, R.drawable.icon_walk, next.hungry)

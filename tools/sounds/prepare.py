@@ -39,6 +39,8 @@ AUTHORS = {
     "100-cc0-sfx-2": "100 CC0 SFX #2, by rubberduck",
     "100-CC0-wood-metal-SFX": "100 CC0 metal and wood SFX, by rubberduck",
     "25-CC0-bang-sfx": "25 CC0 bang / firework SFX, by rubberduck",
+    "30-cc0-sfx-loops": "30 CC0 SFX loops, by rubberduck",
+    "50-cc0-sci-fi-sfx": "50 CC0 sci-fi SFX, by rubberduck",
     "75-cc0-breaking-falling-hit-sfx": "75 CC0 breaking / falling / hit SFX, by rubberduck",
     "80-CC0-RPG-SFX": "80 CC0 RPG SFX, by rubberduck",
     "80-CC0-creature-SFX": "80 CC0 creature SFX, by rubberduck",

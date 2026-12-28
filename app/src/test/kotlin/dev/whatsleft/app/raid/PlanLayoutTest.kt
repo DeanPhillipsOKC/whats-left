@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -135,7 +136,7 @@ class PlanLayoutTest {
     @Test
     fun `every type of room has furniture`() {
         for (type in content.rooms.values) {
-            val room = PlanRoom(type.id, type.name, Area(0, 0, 4, 4), SearchState.UNTOUCHED, here = false)
+            val room = PlanRoom(type.id, type.name, Area(0, 0, 4, 4), SearchState.UNTOUCHED, here = false, RoomId(0))
             assertTrue(furnish(room, emptyList()).isNotEmpty(), type.name)
         }
     }

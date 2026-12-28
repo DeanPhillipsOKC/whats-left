@@ -1,5 +1,9 @@
 package dev.whatsleft.app.raid
 
+import dev.whatsleft.content.Alarm
+import dev.whatsleft.content.Bell
+import dev.whatsleft.content.Bench
+import dev.whatsleft.content.Lever
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
@@ -20,6 +24,10 @@ enum class Moment(val id: String, val volume: Float) {
     GURGLE("gurgle", 0.65f),
     RASP("rasp", 0.6f),
     BURST("burst", 0.9f),
+    BELL("bell", 0.95f),
+    ALARM("alarm", 0.6f),
+    LEVER("lever", 0.8f),
+    BLAST("blast", 1f),
     DRAG("scrape", 0.45f),
     HIT("thump", 0.85f),
     MISS("whoosh", 0.4f),
@@ -46,7 +54,7 @@ private const val TOGETHER = 100
 /** What there is to hear in a motion, in order. It comes from what the player sees move, so it never tells more. */
 fun soundsOf(motion: Motion, marks: List<NoiseMark>): List<Cue> {
     val cues = buildList {
-        if (motion.action is GameAction.Search || motion.action is GameAction.OpenPrize || motion.action is GameAction.Craft || motion.action is GameAction.TakeDownBoards) {
+        if (motion.action is GameAction.Search || motion.action is GameAction.OpenPrize || motion.action is GameAction.Craft || motion.building is Bench && motion.action is GameAction.UseFeature || motion.action is GameAction.TakeDownBoards) {
             for (stroke in motion.strokes) add(Cue(motion.digs.firstOrNull { it.start in stroke.start..stroke.end }?.start ?: stroke.start, Moment.SEARCH))
         }
         for (leg in motion.survivor.filter { leg -> leg.length >= Ms.SNEAK }) {
@@ -85,6 +93,14 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     is GameEvent.WindowBroken -> listOf(Moment.GLASS)
     is GameEvent.EnemyAppeared -> listOf(voiceOf(event.kind))
     is GameEvent.EnemyWoke -> listOf(voiceOf(motion.kinds[event.enemy]))
+    is GameEvent.FeatureUsed -> when (motion.building) {
+        is Bell -> listOf(Moment.BELL)
+        is Lever -> listOf(Moment.LEVER)
+        is Alarm -> listOf(Moment.BREAK)
+        else -> emptyList()
+    }
+    is GameEvent.AlarmRang -> listOf(Moment.ALARM)
+    is GameEvent.RoomBurned -> listOf(Moment.BLAST)
     is GameEvent.EnemyScreamed -> listOf(Moment.SCREAM)
     is GameEvent.EnemyBurst -> listOf(Moment.BURST)
     is GameEvent.EnemyHurt -> listOfNotNull(Moment.CLANK.takeIf { event.damage == 0 })

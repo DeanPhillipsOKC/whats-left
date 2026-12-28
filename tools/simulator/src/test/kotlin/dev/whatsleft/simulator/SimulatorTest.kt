@@ -62,7 +62,7 @@ class SimulatorTest {
         assertTrue(EnemyKind.entries.all { duel(content, it, Way.GO, 5_000).price < duel(content, it, best.getValue(it), 5_000).price })
     }
 
-    /** The limits were set in W-34, before the newer types were made. A police station has the best prize, and may be deadlier. */
+    /** The limits were set in W-34, before the newer types were made. A police station has the best prize, and may be deadlier. The clinic has a ward full of sleepers since W-62, which is meant to go badly for whoever searches among them. */
     @Test
     fun `no type of building is far deadlier or richer than the first three`() {
         val first = listOf("house", "pharmacy", "hardware_store").map { BuildingTypeId("building.$it") }
@@ -76,7 +76,12 @@ class SimulatorTest {
                 // Careful bots die too rarely for a lower limit to mean anything.
                 val lowest = if (what == "deaths" && style == Style.CAREFUL) 0.0 else 0.75 * known.min()
                 for ((type, amount) in measured) {
-                    if (amount !in lowest..highest(known.max())) wrong += "$style, ${type.value}: $what $amount, others $known"
+                    val slack = when (type.value) {
+                        "building.clinic" -> 1.5
+                        "building.police_station" -> 1.2
+                        else -> 1.0
+                    }
+                    if (amount !in lowest / slack..highest(known.max()) * slack) wrong += "$style, ${type.value}: $what $amount, others $known"
                 }
             }
             check("deaths", { if (style == Style.CAREFUL) it + 1 else 1.4 * it }) { all -> 100.0 * all.count { it.died } / all.size }
@@ -99,7 +104,7 @@ class SimulatorTest {
             }
             assertTrue(result.ending != Ending.STUCK, "Stuck in building ${result.raids.size} from seed $seed")
         }
-        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOn")
+        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOn", "UseFeature")
         assertEquals(all, used - "Leave")
         assertEquals(content.recipes.keys, made.toSet())
     }

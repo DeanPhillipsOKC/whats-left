@@ -1,8 +1,16 @@
 package dev.whatsleft.worldgen
 
+import dev.whatsleft.content.Alarm
+import dev.whatsleft.content.Bell
+import dev.whatsleft.content.Bench
+import dev.whatsleft.content.Cellar
+import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemTag
+import dev.whatsleft.content.Lever
 import dev.whatsleft.content.Recipe
+import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.model.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +36,42 @@ class BuildingGeneratorTest {
         buildings.parallelStream().forEach { (building, name) -> check(building, name) }
 
     private fun Building.entry() = passages.first { it.id == frontDoor }.from
+
+    private fun Building.upstairs() = rooms.filter { it.under == null }
+
+    /** The way down to a cellar. */
+    private fun Building.hatch() = rooms.firstOrNull { it.under != null }?.let { cellar -> passages.filterIsInstance<Door>().single { it.to == cellar.id } }
+
+    @Test
+    fun `what only one kind of building has is where the content says`() = forEveryBuilding { building, name ->
+        val rule = content.buildings.getValue(building.type).feature
+        val feature = checkNotNull(building.feature)
+        val at = building.rooms.first { it.id == feature.room }
+        assertEquals(false, feature.used)
+        when (rule) {
+            is Bell -> assertTrue(at.type == rule.room && building.rooms.count { it.type == rule.to } == 1, name)
+            is Lever -> assertTrue(at.type == rule.room && building.rooms.count { it.type == rule.frees } == 1, name)
+            is Bench -> assertEquals(rule.room, at.type, name)
+            is Gas -> assertTrue(at.type == rule.room && at.id != building.entry(), name)
+            is Alarm -> assertEquals(building.prize.room, at.id, name)
+            is SleepingWard -> {
+                assertEquals(rule.room, at.type, name)
+                val past = distancesFrom(building.entry(), building) { it.from != at.id && it.to != at.id }
+                assertTrue(building.prize.room !in past && past.size > content.rules.run.roomsToCount, name)
+            }
+            is Cellar -> {
+                val hatch = checkNotNull(building.hatch())
+                val above = building.rooms.first { it.id == at.under }
+                assertEquals(rule.room to rule.under, at.type to above.type, name)
+                assertTrue(at.area == above.area && hatch.from == above.id && hatch.spot.x to hatch.spot.y in above.area.squares(), name)
+                assertEquals(listOf(hatch), building.passages.filter { it.from == at.id || it.to == at.id }, name)
+                val others = (building.passages - hatch).flatMap { listOf(it.spot.x to it.spot.y, it.spot.beyond()) }
+                // In a tiny kitchen every square can have a way in.
+                assertTrue(hatch.spot.x to hatch.spot.y !in others || others.containsAll(above.area.squares()), name)
+            }
+        }
+        assertEquals(if (rule is Cellar) 1 else 0, building.rooms.count { it.under != null }, name)
+    }
 
     private fun isKey(item: ItemTypeId) = ItemTag.KEY in content.items.getValue(item).tags
 
@@ -67,20 +111,20 @@ class BuildingGeneratorTest {
     @Test
     fun `rooms fill the footprint without overlapping`() = forEveryBuilding { building, name ->
         val type = content.buildings.getValue(building.type)
-        val squares = building.rooms.flatMap { it.area.squares() }
+        val squares = building.upstairs().flatMap { it.area.squares() }
         val width = squares.maxOf { it.first } + 1
         val height = squares.maxOf { it.second } + 1
         assertEquals(width * height, squares.size, name)
         assertEquals(squares.size, squares.toSet().size, name)
         assertTrue(width in type.width.min..type.width.max && height in type.height.min..type.height.max, name)
-        assertTrue(building.rooms.size in type.rooms.min..type.rooms.max, name)
+        assertTrue(building.upstairs().size in type.rooms.min..type.rooms.max, name)
         assertTrue(building.rooms.all { minOf(it.area.width, it.area.height) >= type.smallestSide }, name)
     }
 
     @Test
     fun `every passage sits in the wall it goes through`() = forEveryBuilding { building, name ->
-        val roomAt = building.rooms.flatMap { room -> room.area.squares().map { it to room.id } }.toMap()
-        for (passage in building.passages) {
+        val roomAt = building.upstairs().flatMap { room -> room.area.squares().map { it to room.id } }.toMap()
+        for (passage in building.passages - listOfNotNull(building.hatch()).toSet()) {
             assertEquals(passage.from, roomAt[passage.spot.x to passage.spot.y], name)
             assertEquals(passage.to, roomAt[passage.spot.beyond()], name)
         }
@@ -104,7 +148,7 @@ class BuildingGeneratorTest {
     fun `rooms and loot follow the content`() = forEveryBuilding { building, name ->
         val type = content.buildings.getValue(building.type)
         assertEquals(type.entry, building.rooms.first { it.id == building.entry() }.type, name)
-        val roomTypes = building.rooms.map { it.type }
+        val roomTypes = building.upstairs().map { it.type }
         // Each room is accounted for once, so a store never gets two bathrooms.
         val spare = roomTypes.toMutableList()
         assertTrue((type.always + type.entry).all(spare::remove), name)
@@ -188,11 +232,11 @@ class BuildingGeneratorTest {
     @Test
     fun `rooms open off the ones the content says`() = forEveryBuilding { building, name ->
         val rules = content.buildings.getValue(building.type).layout.associateBy { it.room }
-        val typeOf = building.rooms.associate { it.id to it.type }
+        val typeOf = building.upstairs().associate { it.id to it.type }
         fun opensOff(room: RoomId, other: RoomId) =
             typeOf.getValue(other) in rules.getValue(typeOf.getValue(room)).opensOff
 
-        val doors = building.insideDoors().map { it.from to checkNotNull(it.to) }
+        val doors = (building.insideDoors() - listOfNotNull(building.hatch()).toSet()).map { it.from to checkNotNull(it.to) }
         for ((a, b) in doors) assertTrue(opensOff(a, b) || opensOff(b, a), "$a to $b in $name")
         // Following only doors in the direction the rules give still leads everywhere.
         val reached = mutableSetOf(building.entry())
@@ -210,7 +254,7 @@ class BuildingGeneratorTest {
     fun `room sizes, the front and the back door follow the content`() = forEveryBuilding { building, name ->
         val type = content.buildings.getValue(building.type)
         val rules = type.layout.associateBy { it.room }
-        for (room in building.rooms) {
+        for (room in building.upstairs()) {
             val sides = rules.getValue(room.type).sides
             rules.getValue(room.type).mostAcross?.let {
                 assertTrue(minOf(room.area.width, room.area.height) <= it, "${room.type} in $name")

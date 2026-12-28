@@ -1,7 +1,10 @@
 package dev.whatsleft.worldgen
 
-import dev.whatsleft.content.loadContent
+import dev.whatsleft.content.Cellar
 import dev.whatsleft.content.ItemTag
+import dev.whatsleft.content.SleepingWard
+import dev.whatsleft.content.Span
+import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.model.*
@@ -24,6 +27,12 @@ class RaidGeneratorTest {
 
     private fun forEveryRaid(check: (state: GameState, name: String) -> Unit) =
         starts.parallelStream().forEach { (state, name) -> check(state, name) }
+
+    /** With those in a ward, who are always there. */
+    private fun threatsOf(type: BuildingTypeId) = content.buildings.getValue(type).run {
+        val more = (feature as? SleepingWard)?.sleepers ?: 0
+        Span(threats.min + more, threats.max + more)
+    }
 
     private fun Raid.entry() = building.passages.first { it.id == building.frontDoor }.from
 
@@ -49,7 +58,7 @@ class RaidGeneratorTest {
     @Test
     fun `the dead follow the content and stay out of the entry`() = forEveryRaid { state, name ->
         val raid = state.raid
-        val threats = content.buildings.getValue(raid.building.type).threats
+        val threats = threatsOf(raid.building.type)
         assertTrue(raid.enemies.size in threats.min..threats.max, name)
         assertEquals(raid.enemies.size, raid.enemies.map { it.id }.toSet().size, name)
         assertTrue(raid.enemies.all { it.id.value < raid.nextEnemy.value }, name)
@@ -73,11 +82,11 @@ class RaidGeneratorTest {
     fun `every threat count, kind and room turns up`() {
         for ((id, type) in content.buildings) {
             val raids = (1L..1_000L).map { generator.start(it, id).state.raid }
-            assertEquals((type.threats.min..type.threats.max).toSet(), raids.map { it.enemies.size }.toSet())
+            assertEquals(threatsOf(id).run { min..max }.toSet(), raids.map { it.enemies.size }.toSet())
             val starts = raids.flatMap { raid ->
                 raid.enemies.map { enemy -> raid.building.rooms.first { it.id == enemy.room }.type to enemy.kind }
             }
-            val rooms = (type.always + type.sometimes.map { it.room }).toSet()
+            val rooms = (type.always + type.sometimes.map { it.room } + listOfNotNull((type.feature as? Cellar)?.room)).toSet()
             val expected = rooms.flatMap { room ->
                 val weights = content.rooms.getValue(room).threatWeights
                 listOf(EnemyKind.SHAMBLER to weights.shambler, EnemyKind.SLEEPER to weights.sleeper)
@@ -113,7 +122,7 @@ class RaidGeneratorTest {
                     assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id })
                     assertEquals(0 to RaidStatus.ACTIVE, raid.noise to raid.status)
                     assertTrue(raid.enemies.none { it.room == raid.room })
-                    val usual = content.buildings.getValue(raid.building.type).threats
+                    val usual = threatsOf(raid.building.type)
                     val more = content.rules.run.moreDead(place + 1, raid.risky)
                     assertTrue(raid.enemies.size in usual.min + more..usual.max + more)
                 }

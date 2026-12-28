@@ -200,8 +200,11 @@ class RaidGameTest {
     @Test
     fun `unseen rooms and the dead in them stay hidden`() = forEveryMoment { state, view ->
         val rooms = state.raid.building.rooms
-        val seen = rooms.filter { it.seen }.map { it.id }.toSet()
-        assertEquals(rooms.filter { it.seen }.map { it.area }, view.plan.rooms.map { it.area })
+        // From a cellar the room above is hidden, and from anywhere else the cellar is.
+        val cellar = rooms.firstOrNull { it.under != null }
+        val away = if (cellar?.id == state.raid.room) cellar.under else cellar?.id
+        val seen = rooms.filter { it.seen && it.id != away }.map { it.id }.toSet()
+        assertEquals(seen.toList(), view.plan.rooms.map { it.id })
         assertEquals(state.raid.enemies.count { it.room in seen && !it.isHidden }, view.plan.enemies.size)
 
         // Changing what is unseen changes nothing on the screen.
@@ -211,7 +214,7 @@ class RaidGameTest {
                 building = state.raid.building.copy(
                     rooms = rooms.map {
                         val bare = it.copy(loot = emptyList(), floor = if (it.id == state.raid.room) it.floor else emptyList())
-                        if (it.seen) bare else bare.copy(type = RoomTypeId("room.kitchen"))
+                        if (it.seen || it.under != null) bare else bare.copy(type = RoomTypeId("room.kitchen"))
                     },
                 ),
             ),
@@ -489,6 +492,24 @@ class RaidGameTest {
     }
 
     @Test
+    fun `a shot in the middle of the gas takes a longer press and says why, however loud it is`() {
+        val diner = content.buildings.keys.first { it.value == "building.diner" }
+        val raid = RaidGenerator(content).start(1, diner).state
+        val gas = raid.raid.building.feature!!.room
+        for (noise in listOf(0, 60)) {
+            val state = raid.copy(
+                survivor = raid.survivor.copy(pack = listOf("pistol", "pistol_rounds").map { ItemStack(ItemTypeId("item.$it"), 1) }, inHand = ItemTypeId("item.pistol")),
+                raid = raid.raid.copy(
+                    building = raid.raid.building.copy(rooms = raid.raid.building.rooms.map { it.copy(seen = true) }), room = gas, noise = noise, enemies = listOf(dead().copy(id = EnemyId(1), room = gas)),
+                ),
+            )
+            val shot = raidView(state, engine, content).subjects.first { it.foe != null }.offer!!.shot!!
+            assertTrue(shot.hold && shot.warning)
+            assertEquals("Hold: burns you too", shot.line)
+        }
+    }
+
+    @Test
     fun `a button says how the noise will end, and which mark it passes`() {
         var warned = 0
         play(runs = 150) { before, now ->
@@ -502,7 +523,7 @@ class RaidGameTest {
             val passed = now.motion!!.beats.filter { it.event is GameEvent.NoiseThresholdCrossed }
             if (passed.isNotEmpty()) warned++
             val words = listOf("akes sleepers", "raws a runner", "raws a group", "raws a swarm")
-            assertEquals(passed.isNotEmpty(), words.any { it in deed.line }, "$deed")
+            if (!deed.hold) assertEquals(passed.isNotEmpty(), words.any { it in deed.line }, "$deed")
         }
         assertTrue(warned > 5)
     }
@@ -575,7 +596,7 @@ class RaidGameTest {
                 clues++
                 assertEquals(1, now.view.plan.ways.count { it.label == letter })
                 // A fight hides the ways that are shut.
-                now.view.ways.firstOrNull { it.label == letter }?.let { assertEquals("Unseen room", it.title) }
+                now.view.ways.firstOrNull { it.label == letter }?.let { assertTrue(it.title in listOf("Unseen room", "Cellar"), it.title) }
             }
         }
         assertTrue(clues > 200, "Only $clues clues")

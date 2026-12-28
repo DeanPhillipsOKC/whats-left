@@ -598,6 +598,64 @@
    ]
   },
   {
+   "id": "bell",
+   "name": "A bell",
+   "when": "You ring it",
+   "use": [
+    {
+     "name": "Gong",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/100-CC0-SFX/gong_01.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alarm",
+   "name": "The alarm",
+   "when": "Every turn that it rings",
+   "use": [
+    {
+     "name": "Beeps",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/30-cc0-sfx-loops/alarm_02.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lever",
+   "name": "The lever",
+   "when": "You pull it",
+   "use": [
+    {
+     "name": "Metal opens",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/lock_open_01.ogg",
+      "F:sounds/lavender-cc0-sounds/100-CC0-wood-metal-SFX/metal_open_01.ogg"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "blast",
+   "name": "The gas burns",
+   "when": "You shoot in the gas",
+   "use": [
+    {
+     "name": "Explosion",
+     "oculus": false,
+     "files": [
+      "F:sounds/lavender-cc0-sounds/100-CC0-SFX/explosion.ogg",
+      "F:sounds/lavender-cc0-sounds/50-cc0-sci-fi-sfx/explosion_02.ogg"
+     ]
+    }
+   ]
+  },
+  {
    "id": "gun",
    "name": "Gunshot",
    "when": "Not in the mockup yet",

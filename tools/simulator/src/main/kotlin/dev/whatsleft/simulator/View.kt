@@ -1,5 +1,7 @@
 package dev.whatsleft.simulator
 
+import dev.whatsleft.content.FeatureType
+import dev.whatsleft.content.Gas
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Limits
 import dev.whatsleft.engine.combat.EnemyMove
@@ -71,6 +73,16 @@ class View(private val state: GameState, private val engine: Engine) {
             passage.spot.y + 0.5 - (rough.row + 0.5) * areas.maxOf { it.y + it.height } / 3,
         )
     }
+
+    /** What only this kind of building has and still works, once its room has been seen. */
+    val feature: FeatureType? = engine.feature(state)?.takeIf { state.raid.building.feature?.room in seenRooms }
+    val featureRoom: RoomId? = state.raid.building.feature?.room?.takeIf { feature != null }
+
+    /** The room full of gas is next to this one, with nothing shut in between. */
+    val canShootIn: Boolean = feature is Gas && engine.canShootIn(state)
+
+    /** The hatch looks like nothing else, so nobody takes it for the way to the prize. */
+    fun goesDown(way: Passage): Boolean = state.raid.building.rooms.first { it.id == way.to }.under != null
 
     fun isSeen(room: RoomId): Boolean = room in seenRooms
 

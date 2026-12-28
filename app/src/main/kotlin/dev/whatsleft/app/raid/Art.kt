@@ -9,13 +9,21 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import dev.whatsleft.app.R
+import dev.whatsleft.content.Alarm
+import dev.whatsleft.content.Bell
+import dev.whatsleft.content.Bench
+import dev.whatsleft.content.Cellar
+import dev.whatsleft.content.FeatureType
+import dev.whatsleft.content.Gas
+import dev.whatsleft.content.Lever
+import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SkillId
 
-/** The icons that Dean painted. Each is 256 pixels wide, whatever the phone. */
+/** The icons that Dean painted, and those of [FeatureType], which were drawn to match them. Each is 256 pixels wide, whatever the phone. */
 internal object Art {
     private val items = mapOf(
         "canned_beans" to R.drawable.icon_canned_beans,
@@ -67,6 +75,7 @@ internal object Art {
         is GameAction.Move -> if (action.pace == Pace.SNEAK) R.drawable.icon_sneak else R.drawable.icon_walk
         is GameAction.Search -> if (action.care == SearchCare.CAREFUL) R.drawable.icon_search_slow else R.drawable.icon_search_fast
         is GameAction.OpenPrize -> R.drawable.icon_loot
+        is GameAction.UseFeature -> weapon?.let { of(it) } ?: R.drawable.icon_build
         is GameAction.UnlockDoor -> R.drawable.icon_key
         is GameAction.ForceDoor, is GameAction.BreakWindow -> R.drawable.icon_force_door
         is GameAction.Leave, is GameAction.GoOn -> R.drawable.icon_walk
@@ -84,6 +93,17 @@ internal object Art {
         is GameAction.TakeDownBoards -> R.drawable.icon_boards
         is GameAction.Learn -> R.drawable.icon_journal
     } ?: R.drawable.icon_loot
+
+    /** What only one kind of building has. Null for what is no thing in a room. */
+    @DrawableRes
+    fun of(feature: FeatureType): Int? = when (feature) {
+        is Bell -> R.drawable.icon_bell
+        is Lever -> R.drawable.icon_lever
+        is Alarm -> R.drawable.icon_alarm
+        is Bench -> R.drawable.icon_bench
+        is Gas -> R.drawable.icon_gas
+        is SleepingWard, is Cellar -> null
+    }
 
     private val skills = mapOf(
         "strong_arms" to R.drawable.icon_baseball_bat,

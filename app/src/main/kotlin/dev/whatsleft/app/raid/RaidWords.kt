@@ -1,11 +1,18 @@
 package dev.whatsleft.app.raid
 
+import dev.whatsleft.content.Alarm
+import dev.whatsleft.content.Bell
+import dev.whatsleft.content.Bench
+import dev.whatsleft.content.Cellar
 import dev.whatsleft.content.EnemyRules
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemType
+import dev.whatsleft.content.Lever
 import dev.whatsleft.content.Product
 import dev.whatsleft.content.Recipe
 import dev.whatsleft.content.Skill
+import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Step
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.DoorState
@@ -15,6 +22,7 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.Stats
 import dev.whatsleft.model.Survivor
 
@@ -88,9 +96,10 @@ internal fun EnemyRules.advice(kind: EnemyKind): String? = when (kind) {
 /** What the player notices of one action: first the damage taken, then the rest in order. Anything in an unseen room goes unmentioned. */
 fun describe(before: GameState, step: Step, content: GameContent): List<String> {
     val after = step.state.raid
-    val seen = after.building.rooms.filter { it.seen }.map { it.id }.toSet()
+    val seen = after.inSight()
     val kinds = before.raid.enemies.associate { it.id to it.kind } +
-        step.events.filterIsInstance<GameEvent.EnemyAppeared>().associate { it.enemy to it.kind }
+        step.events.filterIsInstance<GameEvent.EnemyAppeared>().associate { it.enemy to it.kind } +
+        step.events.filterIsInstance<GameEvent.EnemyFreed>().associate { it.enemy to it.kind }
     val rooms = (before.raid.enemies + after.enemies).associate { it.id to it.room }
     fun name(enemy: EnemyId) = kinds.getValue(enemy).title.lowercase()
 
@@ -107,6 +116,9 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
     val found = step.events.filterIsInstance<GameEvent.ItemFound>().map { content.nameOf(it.found) }
     val left = step.events.filterIsInstance<GameEvent.ItemLeftBehind>().map { content.nameOf(it.left) }
     val hurt = step.events.filterIsInstance<GameEvent.EnemyHurt>().firstOrNull()
+
+    val burned = step.events.any { it is GameEvent.RoomBurned }
+    fun roomName(id: RoomId) = content.rooms.getValue(after.building.rooms.first { it.id == id }.type).name.lowercase()
 
     val lines = step.events.mapNotNull { event ->
         when (event) {
@@ -147,10 +159,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 step.events.any { it is GameEvent.BoardsStruck && it.door == event.door && it.left < event.left } -> null
                 else -> "Something pounds on the boards."
             }
-            is GameEvent.LureWentOff -> {
-                val room = after.building.rooms.first { it.id == event.room }.type
-                "Nails crash down in the ${content.rooms.getValue(room).name.lowercase()}."
-            }
+            is GameEvent.LureWentOff -> "Nails crash down in the ${roomName(event.room)}."
             is GameEvent.SurvivorWentHungry -> "You came here hungry${if (event.damage > 0) ", and it cost you ${event.damage} health" else ""}."
             // The first of them speaks for all.
             is GameEvent.SneakedUpOn -> when {
@@ -162,7 +171,17 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
             // A second scream says nothing new.
             is GameEvent.EnemyScreamed -> if (event == step.events.first { it is GameEvent.EnemyScreamed }) "The ${name(event.enemy)} screams." else null
             is GameEvent.EnemyBurst -> "It bursts all over you."
-            is GameEvent.EnemyDied -> "The ${name(event.enemy)} goes down."
+            is GameEvent.EnemyDied -> if (burned) null else "The ${name(event.enemy)} goes down."
+            is GameEvent.FeatureUsed -> when (val feature = content.buildings.getValue(after.building.type).feature) {
+                is Bell -> "It rings through the whole building."
+                is Lever -> "Somewhere a lock clicks. ${feature.cells} cells slide open."
+                is Alarm -> "The alarm dies."
+                is Bench -> "The ${content.items.getValue(checkNotNull(step.state.survivor.inHand)).name.lowercase()} hits harder now."
+                is Gas, is SleepingWard, is Cellar -> null
+            }
+            is GameEvent.RoomBurned -> "The ${roomName(event.room)} goes up in flames." + step.events.count { it is GameEvent.EnemyDied }.let { if (it == 0) "" else " It takes $it of the dead with it." }
+            // A second time says nothing new.
+            is GameEvent.AlarmRang -> if (event == step.events.first { it is GameEvent.AlarmRang }) (if (step.events.any { it is GameEvent.PrizeOpened }) "An alarm goes off." else "The alarm is ringing.") else null
             // The first of a group speaks for all of it.
             is GameEvent.EnemyWoke ->
                 if (event.enemy == woke.firstOrNull()) counted(woke, { if (it == EnemyKind.CRAWLER.title.lowercase()) "It crawls out." else "The $it wakes." }, { "$it wake." }) else null
@@ -186,7 +205,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 ArrivalKind.WANDERER -> "One of the dead has found this place."
                 ArrivalKind.SWARM -> swarmNews
             }
-            is GameEvent.TurnPassed, is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
+            is GameEvent.EnemyFreed, is GameEvent.TurnPassed, is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
             is GameEvent.NoiseChanged, is GameEvent.ArrivalReached, is GameEvent.SurvivorHurt, is GameEvent.EnemyMissed,
             is GameEvent.ItemUsed, is GameEvent.EnemyStaggered, is GameEvent.EnemyRecovered, is GameEvent.EnemyHurt,
             is GameEvent.SurvivorDied, is GameEvent.SurvivorLeft,

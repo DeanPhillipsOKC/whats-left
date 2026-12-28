@@ -28,6 +28,25 @@ sealed interface GameEvent {
     data class PrizeOpened(val room: RoomId) : GameEvent
 
     @Serializable
+    @SerialName("feature_used")
+    data class FeatureUsed(val room: RoomId) : GameEvent
+
+    /** Rings on every turn until somebody stops it. */
+    @Serializable
+    @SerialName("alarm_rang")
+    data class AlarmRang(val room: RoomId) : GameEvent
+
+    /** Everybody in this [room] dies. */
+    @Serializable
+    @SerialName("room_burned")
+    data class RoomBurned(val room: RoomId) : GameEvent
+
+    /** Let out of a cell, and awake. */
+    @Serializable
+    @SerialName("enemy_freed")
+    data class EnemyFreed(val enemy: EnemyId, val kind: EnemyKind, val room: RoomId) : GameEvent
+
+    @Serializable
     @SerialName("item_found")
     data class ItemFound(val room: RoomId, val found: ItemStack) : GameEvent
 

@@ -50,6 +50,8 @@ data class Survivor(
     val worn: Set<ItemTypeId>,
     /** What was learned on this run, in order. The same one can be in here more than once. */
     val skills: List<SkillId> = emptyList(),
+    /** Weapons that were worked on at a bench. They hit harder for as long as they are in the pack. */
+    val honed: Set<ItemTypeId> = emptySet(),
 ) {
     init {
         val carried = pack.map { it.item }
@@ -134,7 +136,12 @@ data class Building(
     /** The way in. A raid starts in the room behind it. */
     val frontDoor: PassageId,
     val prize: Prize,
+    val feature: Feature? = null,
 )
+
+/** The one thing only this kind of building has, which is in this [room]. The content says what it does. Most work once, and then they are [used]. */
+@Serializable
+data class Feature(val room: RoomId, val used: Boolean = false)
 
 /** The one thing a building is known for, far from the way in. [holds] is everything in it until it is [opened]. */
 @Serializable
@@ -168,6 +175,8 @@ data class Room(
     /** What lies in plain sight: found with no room for it, or dropped. */
     val floor: List<ItemStack>,
     val area: Area,
+    /** The room right above, for a cellar. It has the same [area], and the way down is a door whose spot is in the floor. */
+    val under: RoomId? = null,
 )
 
 @Serializable

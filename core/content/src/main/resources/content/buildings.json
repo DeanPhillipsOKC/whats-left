@@ -34,6 +34,7 @@
       "rooms": ["room.bedroom", "room.office"],
       "holds": [{ "item": "item.pistol", "count": 1 }, { "item": "item.pistol_rounds", "count": 4 }, { "item": "item.jerky", "count": 2 }]
     },
+    "feature": { "type": "cellar", "name": "Cellar", "line": "There is a cellar under the kitchen. One way in, one way out.", "room": "room.cellar", "under": "room.kitchen" },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 30,
@@ -77,6 +78,7 @@
       "rooms": ["room.pharmacy_counter", "room.storeroom", "room.office"],
       "holds": [{ "item": "item.first_aid_kit", "count": 1 }, { "item": "item.bandage", "count": 2 }, { "item": "item.antiseptic", "count": 1 }, { "item": "item.crackers", "count": 2 }]
     },
+    "feature": { "type": "alarm", "name": "Alarm", "line": "Opening the cabinet sets off an alarm. Smash it to stop it.", "noise": 5, "use": { "turns": 1, "noise": 8 } },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 40,
@@ -121,6 +123,7 @@
       "rooms": ["room.workshop", "room.storeroom"],
       "holds": [{ "item": "item.fire_axe", "count": 1 }, { "item": "item.work_gloves", "count": 1 }, { "item": "item.board_armor", "count": 1 }, { "item": "item.jerky", "count": 2 }]
     },
+    "feature": { "type": "bench", "name": "Bench", "line": "The bench in the workshop makes a weapon hit harder.", "room": "room.workshop", "moreDamage": 1, "use": { "turns": 4, "noise": 15 } },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 40,
@@ -163,6 +166,7 @@
       "rooms": ["room.storeroom", "room.kitchen"],
       "holds": [{ "item": "item.canned_beans", "count": 3 }, { "item": "item.canned_peaches", "count": 1 }, { "item": "item.sports_drink", "count": 2 }]
     },
+    "feature": { "type": "gas", "name": "Gas", "line": "Gas in the kitchen. A shot in there burns everyone in it, you too.", "room": "room.kitchen", "noise": 60 },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 30,
@@ -178,14 +182,13 @@
     "width": { "min": 8, "max": 9 },
     "height": { "min": 8, "max": 8 },
     "rooms": { "min": 6, "max": 8 },
-    "threats": { "min": 2, "max": 3 },
+    "threats": { "min": 1, "max": 2 },
     "smallestSide": 2,
     "entry": "room.waiting_room",
     "entryFillsFront": false,
-    "always": ["room.hallway", "room.exam_room", "room.storeroom"],
+    "always": ["room.hallway", "room.exam_room", "room.ward", "room.storeroom"],
     "sometimes": [
       { "room": "room.exam_room", "weight": 3 },
-      { "room": "room.ward", "weight": 3 },
       { "room": "room.office", "weight": 2 },
       { "room": "room.bathroom", "weight": 2 },
       { "room": "room.break_room", "weight": 1 }
@@ -194,7 +197,7 @@
       { "room": "room.waiting_room", "opensOff": [], "sides": { "min": 3, "max": 6 } },
       { "room": "room.hallway", "opensOff": ["room.waiting_room"], "sides": { "min": 2, "max": 9 }, "mostAcross": 3, "backDoor": true },
       { "room": "room.exam_room", "opensOff": ["room.hallway"], "sides": { "min": 2, "max": 5 } },
-      { "room": "room.storeroom", "opensOff": ["room.hallway"], "sides": { "min": 2, "max": 4 } },
+      { "room": "room.storeroom", "opensOff": ["room.ward"], "sides": { "min": 2, "max": 4 } },
       { "room": "room.ward", "opensOff": ["room.hallway"], "sides": { "min": 3, "max": 5 }, "backDoor": true },
       { "room": "room.office", "opensOff": ["room.waiting_room", "room.hallway"], "sides": { "min": 2, "max": 4 } },
       { "room": "room.bathroom", "opensOff": ["room.waiting_room", "room.hallway"], "sides": { "min": 2, "max": 3 } },
@@ -206,9 +209,10 @@
     ],
     "prize": {
       "name": "Drug cabinet",
-      "rooms": ["room.exam_room", "room.ward", "room.storeroom"],
+      "rooms": ["room.storeroom"],
       "holds": [{ "item": "item.first_aid_kit", "count": 2 }, { "item": "item.painkillers", "count": 2 }, { "item": "item.crackers", "count": 2 }]
     },
+    "feature": { "type": "ward", "name": "Ward", "line": "The way to the drug cabinet is through a ward full of sleepers.", "room": "room.ward", "sleepers": 2 },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 40,
@@ -255,6 +259,7 @@
       "rooms": ["room.storeroom", "room.office", "room.classroom"],
       "holds": [{ "item": "item.first_aid_kit", "count": 1 }, { "item": "item.bandage", "count": 3 }, { "item": "item.antiseptic", "count": 1 }, { "item": "item.crackers", "count": 2 }]
     },
+    "feature": { "type": "bell", "name": "Fire bell", "line": "Ring the fire bell in the hallway, and all the dead go to the gym.", "room": "room.hallway", "to": "room.gym", "use": { "turns": 1, "noise": 25 }, "lastsTurns": 8 },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 40,
@@ -300,6 +305,7 @@
       "rooms": ["room.evidence_room", "room.squad_room"],
       "holds": [{ "item": "item.shotgun", "count": 1 }, { "item": "item.shotgun_shells", "count": 4 }, { "item": "item.jerky", "count": 2 }]
     },
+    "feature": { "type": "lever", "name": "Lever", "line": "A lever at the front desk opens the gun locker, and three cells.", "room": "room.front_desk", "frees": "room.cells", "cells": 3, "use": { "turns": 1, "noise": 5 }, "forced": { "turns": 3, "noise": 20 } },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 40,
@@ -344,6 +350,7 @@
       "rooms": ["room.chapel", "room.vestry", "room.storeroom"],
       "holds": [{ "item": "item.canned_beans", "count": 2 }, { "item": "item.first_aid_kit", "count": 1 }, { "item": "item.leather_jacket", "count": 1 }]
     },
+    "feature": { "type": "bell", "name": "Bell", "line": "Ring the bell in the vestry, and all the dead go to the nave.", "room": "room.vestry", "to": "room.nave", "use": { "turns": 1, "noise": 40 }, "lastsTurns": 8 },
     "chances": {
       "extraDoorPercent": 75,
       "bracedPercent": 35,

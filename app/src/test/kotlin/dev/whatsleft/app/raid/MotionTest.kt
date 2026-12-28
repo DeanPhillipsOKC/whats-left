@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Size
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Side
 import dev.whatsleft.model.WallSpot
@@ -78,7 +79,7 @@ class MotionTest {
             for (cue in cues) assertTrue(cue.moment != Moment.DANGER || cue.level in 1..3, "$cue")
         }
         // Guns and keys are rare, and most of these runs end before the third building.
-        val rare = setOf(Moment.SHOT, Moment.UNLOCK, Moment.SCREAM, Moment.CLANK, Moment.GURGLE, Moment.RASP, Moment.BURST)
+        val rare = setOf(Moment.SHOT, Moment.UNLOCK, Moment.SCREAM, Moment.CLANK, Moment.GURGLE, Moment.RASP, Moment.BURST, Moment.BLAST, Moment.LEVER, Moment.BELL, Moment.ALARM)
         assertEquals(Moment.entries.toSet(), heard + rare)
     }
 
@@ -219,7 +220,7 @@ class MotionTest {
     fun `in every type of room there are three places to search, and the way there goes around the furniture`() {
         val doors = listOf(listOf(WallSpot(1, 0, Side.TOP)), listOf(WallSpot(0, 1, Side.LEFT), WallSpot(1, 1, Side.BOTTOM)))
         for (type in content.rooms.values) for ((width, height) in listOf(2 to 2, 3 to 2, 2 to 4, 4 to 4, 8 to 4)) for (spots in doors) {
-            val room = PlanRoom(type.id, type.name, Area(0, 0, width, height), SearchState.UNTOUCHED, here = true)
+            val room = PlanRoom(type.id, type.name, Area(0, 0, width, height), SearchState.UNTOUCHED, here = true, RoomId(0))
             val ways = spots.mapIndexed { index, spot -> PlanWay(PassageId(index), if (spot.side == Side.BOTTOM) spot.copy(y = height - 1) else spot, WayLook.OPEN_DOOR, "A", labelInside = true) }
             val layout = PlanLayout(PlanView(8, 8, listOf(room), ways, emptyList()), CANVAS, 1f, measure)
             val floor = layout.screen(room.area).deflate(RoomArt.THICK * layout.square)

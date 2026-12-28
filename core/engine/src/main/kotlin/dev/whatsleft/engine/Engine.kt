@@ -1,8 +1,11 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
+import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.AttackRules
+import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.combat.chanceOf
@@ -56,7 +59,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         state.isBetweenBuildings -> runActions(state, content)
         state.isOver -> emptyList()
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
-        else -> movementActions(state, content) + searchActions(state) + prizeActions(state) + combatActions(state, content) +
+        else -> movementActions(state, content) + searchActions(state) + prizeActions(state) + featureActions(state, content) + combatActions(state, content) +
             itemActions(state, content) + holdActions(state, content) + wearActions(state, content) +
             carryActions(state, content) + craftActions(state, content)
     }
@@ -120,7 +123,8 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
                 val quicker = if (action.care == SearchCare.CAREFUL) content.skill(survivor) { quickerSearch } else 0
                 costs.of(action.care).let { ActionCost((it.turns - quicker).coerceAtLeast(1), it.noise) }
             }
-            is GameAction.OpenPrize -> costs.openPrize
+            is GameAction.OpenPrize -> content.forcedPrize(state.raid) ?: costs.openPrize
+            is GameAction.UseFeature -> return content.featureCost(state)
             is GameAction.UnlockDoor -> if (hasKey(state, action.door)) costs.unlockDoor else costs.pickLock
             is GameAction.ForceDoor -> costs.forceDoor
             is GameAction.BreakWindow -> costs.breakWindow
@@ -152,7 +156,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     fun hasKey(state: GameState, door: PassageId): Boolean = state.hasKeyTo(state.raid.passage(door) as Door)
 
     /** What [action] does to the noise, which also falls while the turns pass. */
-    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = noiseAhead(state, action, cost(state, action), content.rules)
+    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = noiseAhead(state, action, cost(state, action), content.rules, content.alarmDuring(state.raid, action))
 
     /** The stamina an action takes, whether or not it works. */
     fun staminaCost(state: GameState, action: GameAction): Int = when (action) {
@@ -188,6 +192,15 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         return RoughSpot(third(area.x + area.width / 2f, areas.maxOf { it.x + it.width }), third(area.y + area.height / 2f, areas.maxOf { it.y + it.height }))
     }
 
+    /** What only this kind of building has, or null once it is used up. */
+    fun feature(state: GameState): FeatureType? = content.featureOf(state.raid)
+
+    /** The room with the gas is in sight behind an open door, so a shot can go in. */
+    fun canShootIn(state: GameState): Boolean = feature(state) is Gas && dev.whatsleft.engine.canShootIn(state)
+
+    /** An alarm rings until it is smashed. */
+    fun alarmRings(state: GameState): Boolean = feature(state) is Alarm && state.raid.building.prize.opened
+
     /** How many sleepers any search of this room would wake. */
     fun wokenBySearch(state: GameState): Int = state.raid.sleepersHere().size
 
@@ -208,7 +221,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
         val draft = Draft(state)
         draft.perform(action, random)
         draft.lightUp(content)
-        draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state))
+        draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state), content.alarmDuring(state.raid, action))
         return Step(draft.state, draft.events)
     }
 
@@ -222,6 +235,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             }
             is GameAction.Search -> search(action, content, random.loot)
             is GameAction.OpenPrize -> openPrize(content)
+            is GameAction.UseFeature -> useFeature(content)
             is GameAction.UnlockDoor -> unlockDoor(action)
             is GameAction.ForceDoor -> forceDoor(action, rules)
             is GameAction.BreakWindow -> breakWindow(action)

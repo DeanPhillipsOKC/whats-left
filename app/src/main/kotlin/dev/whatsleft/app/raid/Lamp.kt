@@ -25,7 +25,7 @@ internal fun walls(plan: PlanView): List<Wall> {
         for (x in room.x until room.x + room.width) for (y in listOf(room.y, room.y + room.height)) edges.getOrPut(true to y) { sortedSetOf() } += x
         for (y in room.y until room.y + room.height) for (x in listOf(room.x, room.x + room.width)) edges.getOrPut(false to x) { sortedSetOf() } += y
     }
-    val gaps = plan.ways.map { it.spot.edge() }.toSet()
+    val gaps = plan.ways.filterNot { it.hatch }.map { it.spot.edge() }.toSet()
     return buildList {
         for ((line, squares) in edges) {
             fun add(from: Float, to: Float) {
@@ -72,13 +72,14 @@ internal class Shade private constructor(
 
     companion object {
         operator fun invoke(plan: PlanView): Shade {
-            val open = plan.ways.filter { it.look == WayLook.OPEN_DOOR || it.look == WayLook.BROKEN_DOOR }
+            val ways = plan.ways.filterNot { it.hatch }
+            val open = ways.filter { it.look == WayLook.OPEN_DOOR || it.look == WayLook.BROKEN_DOOR }
             fun PlanWay.sides() = listOf(spot.inward(), spot.inward() * -1f).map { Offset(spot.x + 0.5f, spot.y + 0.5f) + spot.inward() * -0.5f + it * 0.5f }
             fun seen(at: Offset) = plan.rooms.any { it.area.run { at.x > x && at.x < x + width && at.y > y && at.y < y + height } }
             fun inside(at: Offset) = at.x > 0 && at.y > 0 && at.x < plan.width && at.y < plan.height
             val curtains = open.filter { way -> way.sides().let { it.all(::inside) && !it.all(::seen) } }.map { it.spot.opening() }
             // No light leaves the building, so that nobody outside sees it.
-            val solid = walls(plan) + plan.ways.filter { way -> way !in open || !way.sides().all(::inside) }.map { it.spot.opening() }
+            val solid = walls(plan) + ways.filter { way -> way !in open || !way.sides().all(::inside) }.map { it.spot.opening() }
             return Shade(curtains, solid)
         }
     }

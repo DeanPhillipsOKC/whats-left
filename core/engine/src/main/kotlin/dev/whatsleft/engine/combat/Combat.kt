@@ -11,6 +11,7 @@ import dev.whatsleft.engine.movement.goThrough
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.passage
 import dev.whatsleft.engine.shotAt
+import dev.whatsleft.engine.shotInHere
 import dev.whatsleft.engine.skill
 import dev.whatsleft.engine.statsOf
 import dev.whatsleft.engine.strikeAt
@@ -60,7 +61,7 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
             val alone = combat.slipPast.chance + content.skill(state.survivor) { slipPast }
             (alone - extra * combat.slipPast.lessPerExtraEnemy).coerceIn(combat.slipPast.lowestChance, alone.coerceAtMost(100))
         }
-        is GameAction.Move, is GameAction.Search, is GameAction.OpenPrize, is GameAction.UnlockDoor, is GameAction.ForceDoor,
+        is GameAction.Move, is GameAction.Search, is GameAction.OpenPrize, is GameAction.UseFeature, is GameAction.UnlockDoor, is GameAction.ForceDoor,
         is GameAction.BreakWindow, is GameAction.Leave, is GameAction.UseItem,
         is GameAction.HoldItem, is GameAction.WearItem, is GameAction.TakeOffItem, is GameAction.DropItem, is GameAction.TakeItem,
         is GameAction.Craft, is GameAction.TakeDownBoards,
@@ -79,6 +80,7 @@ internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random:
     val ammo = checkNotNull(content.loadedAmmo(state.survivor))
     attack(action, action.enemy, content.shotAt(state.raid.enemy(action.enemy), state.survivor), content, random)
     takeOneFromPack(ammo)
+    shotInHere(content)
 }
 
 private fun Draft.attack(
@@ -164,5 +166,5 @@ private fun Draft.roll(action: GameAction, content: GameContent, random: RandomS
 }
 
 /** What the next shot uses up, or null without a gun in hand and something it fires. */
-private fun GameContent.loadedAmmo(survivor: Survivor): ItemTypeId? =
+internal fun GameContent.loadedAmmo(survivor: Survivor): ItemTypeId? =
     survivor.inHand?.let { items.getValue(it).ammo }?.takeIf { ammo -> survivor.pack.any { it.item == ammo } }
