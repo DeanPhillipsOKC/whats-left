@@ -8,8 +8,8 @@ import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Lever
-import dev.whatsleft.content.Product
 import dev.whatsleft.content.NoiseRules
+import dev.whatsleft.content.Product
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
@@ -33,7 +33,7 @@ enum class Goal {
     /** Every room worth searching. */
     EVERYTHING,
 
-    /** As few rooms as make the building count. */
+    /** The first two rooms, whatever they are. */
     TWO_ROOMS,
 
     /** The shortest way to the prize, and out again. */
@@ -50,7 +50,7 @@ enum class Style(
     val breaksWindowsToLeave: Boolean,
     /** Saves shoves and shots for an enemy that is about to hit. Without this it shoots or strikes every turn. */
     val guards: Boolean,
-    /** Picks the risky building of the two when its health is above this share of the maximum. */
+    /** Picks the risky building of the three when its health is above this share of the maximum. */
     val takesRisksAbovePercent: Int,
     /** Heads out once health is at or below this share of the maximum, or at one hit less than it came in with. */
     val leavesAtHealthPercent: Int,
@@ -88,7 +88,7 @@ enum class Style(
         takesRisksAbovePercent = 0, leavesAtHealthPercent = 20, leavesAtAwake = Int.MAX_VALUE, leavesAtNoise = { null },
     ),
 
-    /** Out again as soon as the building counts. */
+    /** Out again after two rooms. */
     QUICK(
         Pace.SNEAK, SearchCare.CAREFUL, Sleepers.ATTACK,
         forcesDoors = true, breaksWindowsToLeave = false, guards = true,
@@ -118,16 +118,11 @@ class Bot(private val style: Style, private val content: GameContent, private va
     private var cameInWith: Int? = null
 
     override fun choose(view: View): GameAction {
-        if (view.ahead.isNotEmpty()) {
+        if (view.isHome) {
             leaving = false
             leftAlone.clear()
             cameInWith = null
-            // All bots learn whatever comes first, which mixes everything over many runs.
-            view.legal.firstOrNull { it is GameAction.Learn }?.let { return it }
-            useItem(view)?.let { return it }
-            GameAction.Sleep.takeIf { it in view.legal && isWorthSleeping(view) }?.let { return it }
-            val brave = view.survivor.health * 100 > style.takesRisksAbovePercent * view.limits.health
-            return view.ahead.entries.first { it.value == brave }.key
+            return atHome(view)
         }
         cameInWith = cameInWith ?: view.survivor.health
         makeRoom(view)?.let { return it }
@@ -149,6 +144,28 @@ class Bot(private val style: Style, private val content: GameContent, private va
         return leave(view)
     }
 
+    /** Learns and eats, leaves at home what is of no use outside, and goes out again while there is time and health for it. */
+    private fun atHome(view: View): GameAction {
+        // All bots learn whatever comes first, which mixes everything over many runs.
+        view.legal.firstOrNull { it is GameAction.Learn }?.let { return it }
+        equip(view)?.let { return it }
+        useItem(view)?.let { return it }
+        view.survivor.pack.firstOrNull { stays(view, it.item) }?.let { return GameAction.PutAway(it.item) }
+        if (!hasFood(view)) view.legal.firstOrNull { it is GameAction.TakeAlong && isFood(it.item) }?.let { return it }
+        val fit = view.survivor.health * 100 > style.leavesAtHealthPercent * view.limits.health
+        if (view.places.isEmpty() || view.lightLeft < SHORTEST_TRIP || !fit) return GameAction.Sleep
+        val brave = view.survivor.health * 100 > style.takesRisksAbovePercent * view.limits.health
+        return view.places.entries.firstOrNull { it.value == brave }?.key ?: view.places.keys.first()
+    }
+
+    /** One of everything that helps in a building comes along, and the rest is safe at home. */
+    private fun stays(view: View, item: ItemTypeId): Boolean {
+        val held = view.survivor
+        if (item == held.inHand || item in held.worn) return view.has(item, 2)
+        val type = content.items.getValue(item)
+        return !content.worksInARaid(item) || type.attack != null && type.ammo == null || type.armor != null || view.has(item, 2) && (isFood(item) || type.use != null)
+    }
+
     /** Lies low when one more fight would draw somebody, or somebody is about to walk in, as long as the button says that nobody will. */
     private fun lieLow(view: View): GameAction? {
         val marks = content.rules.noise.run { listOf(wakeSleepers.at, drawRunner.at, drawGroup.at, swarm.at) }
@@ -163,7 +180,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
     private fun isDone(view: View) = when (style.goal) {
         Goal.EVERYTHING -> false
-        Goal.TWO_ROOMS -> counts(view)
+        Goal.TWO_ROOMS -> hasEnough(view)
         Goal.PRIZE -> view.hasPrize
     }
 
@@ -182,15 +199,15 @@ class Bot(private val style: Style, private val content: GameContent, private va
     }
 
     /**
-     * Too hurt to look further, or with no room to carry more in a building that counts already. One who came in hurt still has to look for food, and
+     * Too hurt to look further, or with no room to carry more once there is enough. One who came in hurt still has to look for food, and
      * turning around at the door would only mean starving later, so then it takes a wound to send them out.
      */
     private fun isSpent(view: View): Boolean {
         val health = view.survivor.health
-        return (health * 100 <= style.leavesAtHealthPercent * view.limits.health && health < checkNotNull(cameInWith)) || (counts(view) && isFull(view))
+        return (health * 100 <= style.leavesAtHealthPercent * view.limits.health && health < checkNotNull(cameInWith)) || (hasEnough(view) && isFull(view))
     }
 
-    private fun counts(view: View) = view.hasPrize || view.roomsSearched >= content.rules.run.roomsToCount
+    private fun hasEnough(view: View) = view.hasPrize || view.roomsSearched >= ENOUGH_ROOMS
 
     private fun isFull(view: View): Boolean = view.survivor.pack.sumOf {
         it.count * if (content.items.getValue(it.item).heavy) content.rules.pack.heavyItemSlots else 1
@@ -198,12 +215,9 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
     private fun View.has(item: ItemTypeId, count: Int) = survivor.pack.any { it.item == item && it.count >= count }
 
-    /** Sleep is worth its price while there is enough left for the road and one good shove. */
-    private fun isWorthSleeping(view: View): Boolean = with(content.rules.energyCosts) {
-        view.limits.health - view.survivor.health >= content.rules.run.sleepHealth && view.survivor.energy >= sleep + road + shove
-    }
+    private fun isFood(item: ItemTypeId) = ItemTag.FOOD in content.items.getValue(item).tags
 
-    private fun hasFood(view: View): Boolean = view.survivor.pack.any { ItemTag.FOOD in content.items.getValue(it.item).tags }
+    private fun hasFood(view: View): Boolean = view.survivor.pack.any { isFood(it.item) }
 
     /** A full pack with no food in it means starving, so whatever is worth the least is left here. Nothing in use goes, but a spare one does. */
     private fun makeRoom(view: View): GameAction? {
@@ -356,6 +370,12 @@ class Bot(private val style: Style, private val content: GameContent, private va
             ?: GameAction.SlipPast(through)
 
     private companion object {
+        /** What [Goal.TWO_ROOMS] means, and what is enough to go home with a full pack. */
+        const val ENOUGH_ROOMS = 2
+
+        /** The road both ways and an hour or two inside. */
+        const val SHORTEST_TRIP = 4
+
         /** About what one more strike adds. */
         const val NOISE_OF_A_FIGHT = 10
 

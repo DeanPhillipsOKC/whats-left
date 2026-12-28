@@ -18,15 +18,14 @@ import dev.whatsleft.engine.inSight
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.Enemy
-import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
-import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.SearchCare
@@ -70,6 +69,10 @@ data class Deed(
     val noiseAfter: Int? = null,
     /** All of it in words, for a screen reader. */
     val words: String,
+    /** Only at home. */
+    val hours: Int = 0,
+    /** This much work makes no sound at all, which is worth saying at home. */
+    val quiet: Boolean = false,
 )
 
 /** What can be done with whatever is chosen: a [head] with one [line], and at most two buttons. */
@@ -242,27 +245,16 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
         }
         if (way is Window && !open) return Offer(head, line, deed(GameAction.BreakWindow(way.id), "Break it", "Makes a way out"), null)
         if (street) {
-            val short = tooFew() > 0
-            val worth = engine.worth(state)
-            val leave = deed(
-                GameAction.Leave(way.id), "Leave", if (short) "Hold: won’t count" else if (worth > 1) "Counts double" else if (raid.building.prize.opened) "With the prize" else "Without the prize",
-                warning = short, hold = short,
-            )
+            val leave = deed(GameAction.Leave(way.id), "Go home", if (raid.building.prize.opened) "With the prize" else "Without the prize")
             return Offer(head, line, null, leave)
         }
         return Offer(head, line, deed(GameAction.Move(way.id, Pace.SNEAK), "Sneak", sneakLine(way, beyond)), deed(GameAction.Move(way.id, Pace.WALK), "Walk", walkLine()))
     }
 
-    private fun tooFew() = if (engine.worth(state) > 0) 0 else rules.run.roomsToCount - raid.roomsSearched
-
-    private fun streetLine(): String = tooFew().let { if (it == 0) "The way out" else "$it more ${if (it == 1) "room" else "rooms"} to count" }
-
-    fun sleep(): Deed = deed(
-        GameAction.Sleep, "Sleep", "+${engine.sleepHealth(state)} health",
-        blocked = if (allowed(GameAction.Sleep)) null else if (state.run.slept) "Not twice" else if (state.survivor.health == engine.limits(state).health) "Not hurt" else "Eat first",
-    )
-
-    fun road(action: GameAction.GoOn, risky: Boolean): Deed = deed(action, "Go there", if (risky) "Counts double" else "")
+    private fun streetLine(): String {
+        val hours = state.home.hour + (state.turn - raid.startedAt) / rules.hour.turns + 1 + rules.day.road
+        return if (hours > rules.day.light) "The way out, home after dark" else "The way out, home with ${rules.day.light - hours} h of light"
+    }
 
     private fun searchedWords(room: RoomId) = when (rooms.getValue(room).search) {
         SearchState.UNTOUCHED -> "Not searched"
@@ -340,11 +332,6 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
 
     fun packed(item: ItemTypeId, head: String, purpose: String): Offer {
         val type = content.items.getValue(item)
-        // Out in the street there is only time to eat and to see to wounds.
-        if (raid.status != RaidStatus.ACTIVE) {
-            val use = type.use?.let { deed(GameAction.UseItem(item), "Use", givesBack(it.health, it.energy), blocked = if (allowed(GameAction.UseItem(item))) null else "Not needed now") }
-            return Offer(head, purpose, use, null)
-        }
         val drop = deed(GameAction.DropItem(item), "Drop", "Free and silent", blocked = if (fighting) "Not in a fight" else null)
         val fight = if (fighting) "Not in a fight" else null
         val use = when {

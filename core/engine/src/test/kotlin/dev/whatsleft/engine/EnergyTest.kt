@@ -10,15 +10,8 @@ class EnergyTest : RaidTest() {
     private val costs = rules.energyCosts
     private val hour = rules.hour
     private val walk = GameAction.Move(hallDoor, Pace.WALK)
-    private val goOn = GameAction.GoOn(BuildingId(2))
 
     private fun Step.tolls() = all<GameEvent.EnergySpent>().filter { it.toll == Toll.CLOCK }
-
-    /** Out in the street, with two buildings ahead. */
-    private fun out(health: Int = 4, energy: Int = 10, pack: List<ItemStack> = emptyList()): GameState {
-        val inside = start(turn = 40, health = health, energy = energy, pack = pack, ahead = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true)))
-        return inside.copy(raid = inside.raid.copy(startedAt = 35)).after(GameAction.Leave(frontDoor)).state
-    }
 
     @Test
     fun `every hour in a building takes a point, and each building counts from its own door`() {
@@ -71,7 +64,7 @@ class EnergyTest : RaidTest() {
     @Test
     fun `no choice takes the last health`() {
         val fight = listOf(awake(1, room = 1, waits = 9))
-        for (health in 1..6) for (energy in 0..6) for (state in listOf(start(room = 1, enemies = fight, health = health, energy = energy), start(room = 2, health = health, energy = energy), out(health, energy))) {
+        for (health in 1..6) for (energy in 0..6) for (state in listOf(start(room = 1, enemies = fight, health = health, energy = energy), start(room = 2, health = health, energy = energy), home(health, energy))) {
             for (action in engine.legalActions(state)) assertTrue(state.after(action).state.survivor.health > 0, "$action with $health health and $energy energy")
         }
     }
@@ -84,44 +77,5 @@ class EnergyTest : RaidTest() {
             val fed = start(health = 5, energy = 2, pack = listOf(ItemStack(item.id, 1))).after(GameAction.UseItem(item.id)).state.survivor
             assertEquals(5 to 2 + item.use!!.energy, fed.health to fed.energy)
         }
-    }
-
-    @Test
-    fun `the road takes its price, and leaves the last health alone`() {
-        val fine = out().after(goOn)
-        assertEquals(listOf(GameEvent.EnergySpent(costs.road, 0, Toll.ROAD)), fine.all<GameEvent.EnergySpent>())
-        assertEquals(3, out(energy = 0).after(goOn).state.survivor.health)
-        val last = out(health = 1, energy = 0)
-        assertEquals(Price(0, 0), engine.price(last, goOn))
-        assertEquals(1 to BuildingId(2), last.after(goOn).state.let { it.survivor.health to it.raid.building.id })
-    }
-
-    @Test
-    fun `sleep trades energy for health, once before each building`() {
-        val out = out()
-        val slept = out.after(GameAction.Sleep)
-        assertEquals(4 + rules.run.sleepHealth to 10 - costs.sleep, slept.state.survivor.let { it.health to it.energy })
-        assertEquals(out.turn, slept.state.turn)
-        assertTrue(GameAction.Sleep !in engine.legalActions(slept.state))
-        val next = slept.state.after(goOn).state
-        assertEquals(false, next.run.slept)
-        assertTrue(GameAction.Sleep !in engine.legalActions(next))
-        assertTrue(GameAction.Sleep in engine.legalActions(next.copy(raid = next.raid.copy(status = RaidStatus.LEFT))))
-    }
-
-    @Test
-    fun `sleep is only there for one it would help`() {
-        fun canSleep(health: Int, energy: Int) = GameAction.Sleep in engine.legalActions(out(health, energy))
-        assertEquals(listOf(false, true, true, false), listOf(canSleep(10, 10), canSleep(9, 10), canSleep(5, 2), canSleep(5, 0)))
-    }
-
-    @Test
-    fun `there is time to eat and to see to wounds before the road, and nothing comes of it`() {
-        val pack = listOf(ItemStack(beans, 1), ItemStack(ItemTypeId("item.bandage"), 1), ItemStack(ItemTypeId("item.crowbar"), 1))
-        val out = out(energy = 3, pack = pack)
-        assertEquals(setOf(GameAction.UseItem(beans), GameAction.UseItem(ItemTypeId("item.bandage"))), engine.legalActions(out).filterIsInstance<GameAction.UseItem>().toSet())
-        val fed = out.after(GameAction.UseItem(beans)).state
-        assertEquals(out.turn to true, fed.turn to fed.isBetweenBuildings)
-        assertEquals(9, fed.survivor.energy)
     }
 }

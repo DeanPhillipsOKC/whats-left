@@ -6,7 +6,7 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 /**
- * The run being played: a first line with a whole moment, and then one short line for everything done since. A line is
+ * The building the survivor is in: a first line with a whole moment, and then one short line for everything done since. A line is
  * only there once it is complete, so the app can be closed at any time.
  */
 class RunFile(private val file: File) {
@@ -16,6 +16,11 @@ class RunFile(private val file: File) {
         val next = File(file.path + ".new")
         next.writeText(line + "\n")
         Files.move(next.toPath(), file.toPath(), REPLACE_EXISTING, ATOMIC_MOVE)
+    }
+
+    /** The survivor is out of it. */
+    fun clear() {
+        file.delete()
     }
 
     fun add(line: String) {

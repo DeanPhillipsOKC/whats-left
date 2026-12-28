@@ -214,7 +214,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
             is GameEvent.NoiseChanged, is GameEvent.ArrivalReached, is GameEvent.SurvivorHurt, is GameEvent.EnemyMissed,
             is GameEvent.ItemUsed, is GameEvent.EnemyStaggered, is GameEvent.EnemyRecovered, is GameEvent.EnemyHurt,
             is GameEvent.SurvivorDied, is GameEvent.SurvivorLeft,
-            is GameEvent.BuildingEntered,
+            is GameEvent.BuildingEntered, is GameEvent.HoursPassed, is GameEvent.DayBegan, is GameEvent.ItemPutAway, is GameEvent.ItemTakenAlong,
             -> null
         }
     }

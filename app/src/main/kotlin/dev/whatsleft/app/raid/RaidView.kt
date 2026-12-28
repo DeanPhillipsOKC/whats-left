@@ -1,6 +1,7 @@
 package dev.whatsleft.app.raid
 
 import androidx.compose.ui.geometry.Offset
+import dev.whatsleft.app.R
 import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
@@ -9,19 +10,16 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.ItemTag
-import dev.whatsleft.content.ItemType
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.Product
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.content.Span
-import dev.whatsleft.app.R
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.RoughSpot
+import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.inSight
 import dev.whatsleft.engine.outOfSight
-import dev.whatsleft.engine.combat.EnemyMove
-import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.Door
@@ -32,8 +30,8 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Lure
+import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Raid
@@ -52,8 +50,8 @@ import dev.whatsleft.model.Window
  */
 data class RaidView(
     val building: String,
-    /** Which building of the run this is, from 1. */
-    val place: Int,
+    /** The day of this home, from 1. */
+    val day: Int,
     val turn: Int,
     /** The only clock. */
     val hour: HourView,
@@ -88,8 +86,6 @@ data class RaidView(
     val prize: Subject?,
     /** The rule of this building in one line. */
     val rule: String,
-    /** Only between two buildings. */
-    val next: NextView?,
     val status: RaidStatus,
     /** This room has not been searched yet, and nothing keeps the survivor from it. */
     val unsearched: Boolean,
@@ -104,7 +100,22 @@ data class RaidView(
         val feature = subjects.filter { it.pick == Pick.Feature }
         return if (fighting) near + ways + far else feature + prize + room + near + ways + far
     }
+
+    val pack get() = PackView(health, energy, packItems, packSlots, floorItems, "On the floor", stats, learned)
 }
+
+/** What the pack shows, in a building and at home. */
+data class PackView(
+    val health: Meter,
+    val energy: Meter,
+    val items: List<Subject>,
+    val slots: Meter,
+    /** What else can be reached, and where it is. */
+    val others: List<Subject>,
+    val where: String,
+    val stats: List<StatView>,
+    val learned: String?,
+)
 
 /** The front door is at the bottom of the map. */
 internal val RoughSpot.words: String
@@ -118,7 +129,7 @@ private const val LATER = 100
 
 internal const val UNSEEN = "Unseen room"
 
-private val OUTFITS = mapOf("item.leather_jacket" to Outfit.JACKET, "item.police_vest" to Outfit.VEST, "item.board_armor" to Outfit.BOARDS)
+internal val OUTFITS = mapOf("item.leather_jacket" to Outfit.JACKET, "item.police_vest" to Outfit.VEST, "item.board_armor" to Outfit.BOARDS)
 
 /** With this much energy left or less, it is time to eat. */
 internal const val TIRED = 2
@@ -128,26 +139,8 @@ internal const val CLOSE = 3
 
 private const val NOT_IN_A_FIGHT = "Not in a fight: one of the dead is in your way"
 
-/** Out of one building: how it went, and what comes next. */
-data class NextView(
-    /** What the building just left added to the score. */
-    val worth: Int,
-    val score: Int,
-    /** Null while there is something to learn first. */
-    val sleep: Deed?,
-    /** What the survivor can get better at first. Until one is chosen there is nowhere to go. */
-    val lessons: List<Lesson>,
-    val places: List<NextPlace>,
-)
-
-/** Something to get better at, and what it does. */
-data class Lesson(val name: String, val detail: String, val picture: Int, val choice: Choice)
-
-/** One building to go to next, with what is known about it from outside. */
-data class NextPlace(val type: BuildingTypeId, val building: String, val dead: IntRange, val detail: String, val risky: Boolean, val prize: String, val choice: Choice, val go: Deed)
-
-/** The hour strikes in this many turns [left] of all its [turns]. It takes [energy], and [dead] walk in. */
-data class HourView(val left: Int, val turns: Int, val energy: Int, val dead: Int) {
+/** The hour strikes in this many turns [left] of all its [turns]. It takes [energy], and [dead] walk in. So many hours of [light] are left today. */
+data class HourView(val left: Int, val turns: Int, val energy: Int, val dead: Int, val light: Int) {
     /** Time to get ready for it. */
     val isClose: Boolean get() = left <= CLOSE
 }
@@ -173,6 +166,8 @@ data class PlanView(
     /** The survivor has little health left, and their lamp shines less far. */
     val weak: Boolean = false,
     val dread: Dread = Dread.CALM,
+    /** How much of the day is over, from 0 to 1. */
+    val dusk: Float = 0f,
     val fate: Fate = Fate.INSIDE,
     /** What the survivor has on. */
     val outfit: Outfit = Outfit.COAT,
@@ -182,7 +177,10 @@ data class PlanView(
 )
 
 /** Something in this building that can be used. In a [room] that has been seen, or else about at [near], in squares, with [where] in words. */
-data class PlanMark(val pick: Pick, val name: String, val picture: Int, val room: Area?, val near: Offset, val where: String)
+data class PlanMark(
+    /** Null for what is only good to know. */
+    val pick: Pick?, val name: String, val picture: Int, val room: Area?, val near: Offset, val where: String,
+)
 
 /** Where the survivor is. Once out they are not drawn, and once dead they lie in the dark. */
 enum class Fate { INSIDE, OUT, DEAD }
@@ -322,14 +320,14 @@ private class RaidViewBuilder(
 
     fun build() = RaidView(
         building = content.buildings.getValue(raid.building.type).name,
-        place = state.run.behind.size + 1,
+        day = state.home.day,
         turn = state.turn,
-        hour = HourView(engine.nextHour(state) - state.turn, rules.hour.turns, rules.hour.energy, engine.deadWithTheHour(state)),
+        hour = HourView(engine.nextHour(state) - state.turn, rules.hour.turns, rules.hour.energy, engine.deadWithTheHour(state), engine.lightLeft(state)),
         drawn = drawn(),
         health = Meter(state.survivor.health, limits.health),
         energy = Meter(state.survivor.energy, limits.energy),
         hasFood = state.survivor.pack.any { (content.items.getValue(it.item).use?.energy ?: 0) > 0 },
-        stats = stats(),
+        stats = engine.statsOf(state),
         learned = content.learned(state.survivor),
         packSlots = Meter(engine.slotsUsed(state), limits.packSlots),
         noise = Meter(raid.noise, rules.noise.max),
@@ -349,7 +347,7 @@ private class RaidViewBuilder(
             Subject(
                 label = null,
                 title = carried(stack),
-                detail = purposeOf(content.items.getValue(stack.item)),
+                detail = engine.purposeOf(state, stack.item, content),
                 urgent = false,
                 choices = choices.filter { it.action.packItem() == stack.item },
                 blocked = if (fighting && stack.item.needsTime()) NOT_IN_A_FIGHT else null,
@@ -357,48 +355,23 @@ private class RaidViewBuilder(
                 heavy = content.items.getValue(stack.item).heavy, count = stack.count,
                 tag = if (stack.item == state.survivor.inHand) "In hand" else if (stack.item in state.survivor.worn) "Worn" else null,
                 pick = Pick.Thing(stack.item, onFloor = false),
-                offer = if (raid.status != RaidStatus.DIED) offers.packed(stack.item, content.nameOf(stack), purposeOf(content.items.getValue(stack.item))) else null,
+                offer = if (raid.status == RaidStatus.ACTIVE) offers.packed(stack.item, content.nameOf(stack), engine.purposeOf(state, stack.item, content)) else null,
             )
         },
         floorItems = if (raid.status == RaidStatus.ACTIVE) floorItems() else emptyList(),
         prize = if (raid.status == RaidStatus.ACTIVE && !raid.building.prize.opened) prize() else null,
         rule = content.buildings.getValue(raid.building.type).feature.line,
-        next = if (state.isBetweenBuildings) next() else null,
         status = raid.status,
         unsearched = !fighting && rooms.getValue(raid.room).search == SearchState.UNTOUCHED,
         plans = if (raid.status == RaidStatus.ACTIVE) offers.plans(wayLabels) else emptyList(),
     )
-
-    private fun next(): NextView {
-        val run = rules.run
-        return NextView(
-            worth = engine.worth(state),
-            score = state.run.score,
-            sleep = if (choices.any { it.action is GameAction.Learn }) null else offers.sleep(),
-            lessons = choices.mapNotNull { choice ->
-                val skill = content.skills.getValue((choice.action as? GameAction.Learn ?: return@mapNotNull null).skill)
-                Lesson(skill.name + if (skill.id in state.survivor.skills) ", again" else "", content.doesWhat(skill), Art.of(skill.id), choice)
-            },
-            places = if (choices.none { it.action is GameAction.GoOn }) emptyList() else state.run.ahead.map { ahead ->
-                val type = content.buildings.getValue(ahead.building.type)
-                val more = run.moreDead(state.run.behind.size + 2, ahead.risky) + ((type.feature as? SleepingWard)?.sleepers ?: 0)
-                val dead = type.threats.min + more..type.threats.max + more
-                NextPlace(
-                    type.id, type.name, dead,
-                    "${type.prize.name}, ${dead.first} to ${dead.last} dead, ${if (ahead.risky) "more to find, and with the prize it counts double" else "the usual to find"}",
-                    ahead.risky, type.prize.name,
-                    choices.first { it.action == GameAction.GoOn(ahead.building.id) }, offers.road(GameAction.GoOn(ahead.building.id), ahead.risky),
-                )
-            },
-        )
-    }
 
     private fun floorItems() = floor.map { stack ->
         val take = choices.filter { it.action == GameAction.TakeItem(stack.item) }
         Subject(
             label = null,
             title = content.nameOf(stack),
-            detail = purposeOf(content.items.getValue(stack.item)),
+            detail = engine.purposeOf(state, stack.item, content),
             urgent = false,
             choices = take,
             blocked = when {
@@ -409,7 +382,7 @@ private class RaidViewBuilder(
             item = stack.item,
             heavy = content.items.getValue(stack.item).heavy, count = stack.count,
             pick = Pick.Thing(stack.item, onFloor = true),
-            offer = offers.lying(stack.item, content.nameOf(stack), purposeOf(content.items.getValue(stack.item))),
+            offer = offers.lying(stack.item, content.nameOf(stack), engine.purposeOf(state, stack.item, content)),
         )
     }
 
@@ -417,14 +390,6 @@ private class RaidViewBuilder(
     private fun ItemTypeId.needsTime(): Boolean {
         val item = content.items.getValue(this)
         return item.use != null || item.armor != null || (item.wear != null && this !in state.survivor.worn)
-    }
-
-    private fun stats(): List<StatView> {
-        val own = engine.stats(state.copy(survivor = state.survivor.copy(worn = emptySet())))
-        val now = engine.stats(state)
-        fun stat(name: String, value: (Stats) -> Int) = StatView(name, value(now), raised = value(now) > value(own))
-        return listOf(stat("Strength", Stats::strength), stat("Aim", Stats::aim), stat("Stealth", Stats::stealth)) +
-            StatView("Armor", engine.armor(state), raised = false)
     }
 
     private fun carried(stack: ItemStack): String = content.nameOf(stack) + when (stack.item) {
@@ -509,6 +474,7 @@ private class RaidViewBuilder(
             outfit = state.survivor.worn.firstNotNullOfOrNull { OUTFITS[it.value] } ?: Outfit.COAT,
             marks = marks(areas.maxOf { it.x + it.width }, areas.maxOf { it.y + it.height }),
             weak = state.survivor.health <= LOW,
+            dusk = 1 - engine.lightLeft(state) / rules.day.light.toFloat(),
             below = below,
             dread = when {
                 raid.noise >= rules.noise.swarm.at -> Dread.SWARM
@@ -651,10 +617,19 @@ private class RaidViewBuilder(
 
     private fun marks(width: Int, height: Int): List<PlanMark> {
         val prize = raid.building.prize
-        if (prize.opened) return listOfNotNull(featureMark())
+        if (prize.opened) return listOfNotNull(featureMark(), mealMark())
         val rough = engine.roughSpot(raid.building)
         val near = Offset((rough.column + 0.5f) * width / 3, (rough.row + 0.5f) * height / 3)
-        return listOf(PlanMark(Pick.Prize, prizeType.name, R.drawable.icon_loot, rooms.getValue(prize.room).area.takeIf { prize.room in inSight }, near, prizeWhere())) + listOfNotNull(featureMark())
+        return listOf(PlanMark(Pick.Prize, prizeType.name, R.drawable.icon_loot, rooms.getValue(prize.room).area.takeIf { prize.room in inSight }, near, prizeWhere())) + listOfNotNull(featureMark(), mealMark())
+    }
+
+    /** Everybody knows where it is, until it has been found. */
+    private fun mealMark(): PlanMark? {
+        val meal = raid.building.meal
+        val room = rooms.getValue(meal.room)
+        if (room.loot.none { it.item == meal.item }) return null
+        val name = content.items.getValue(meal.item).name
+        return PlanMark(null, name, Art.of(meal.item) ?: R.drawable.icon_loot, room.area.takeIf { room.id in inSight }, room.area.run { Offset(x + width / 2f, y + height / 2f) }, "in the ${nameOf(room.id).lowercase()}")
     }
 
     private fun Passage.isHatch() = cellar != null && to == cellar.id
@@ -672,27 +647,6 @@ private class RaidViewBuilder(
             wayLabels.getValue(way.id), to, kind, urgent = false, choices.filter { it.action.way() == way.id },
             pick = Pick.Way(way.id), offer = offers.way(way, to), leadsOn = beyond != null && rooms.getValue(beyond).search == SearchState.UNTOUCHED,
         )
-    }
-
-    private fun purposeOf(item: ItemType): String {
-        val use = item.use
-        val wear = item.wear
-        val attack = if (item.attack == null) null else engine.attackWith(state, item.id)
-        val hits = attack?.let { "${it.chance}% for ${it.damage}, +${it.noise} noise${if (it.energy > 0) ", −${it.energy} energy" else ""}" }
-        return when {
-            use != null -> givesBack(use.health, use.energy)
-            wear != null -> raises(wear)
-            item.help == ItemHelp.LIGHT -> "Shows who is in the next room"
-            item.help == ItemHelp.PICK_LOCK -> "Opens a lock without its key, in ${turns(rules.actions.pickLock.turns)}"
-            item.armor != null -> item.armor!!.let { "Hits do ${it.blocks} less, moving is +${it.moreNoise} noise" }
-            item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
-            hits != null -> "Strikes: $hits"
-            ItemTag.AMMO in item.tags ->
-                "For the ${content.items.values.filter { it.ammo == item.id }.joinToString { it.name.lowercase() }}"
-            ItemTag.KEY in item.tags ->
-                "Opens the ${content.rooms.values.filter { it.key == item.id }.joinToString { it.name.lowercase() }}"
-            else -> content.recipesWith(item)
-        }
     }
 
     private fun choice(action: GameAction): Choice {
@@ -727,8 +681,6 @@ private class RaidViewBuilder(
             1 -> "wakes the sleeper"
             else -> "wakes $woken sleepers"
         }
-        // What the player would regret not knowing.
-        is GameAction.Leave -> if (engine.worth(state) == 0) "won't count" else null
         is GameAction.TakeDownBoards -> {
             val boards = (raid.building.passages.first { it.id == action.door } as Door).boards
             "holds ${if (boards == 1) "1 more hit" else "$boards more hits"}"
@@ -745,6 +697,37 @@ private class RaidViewBuilder(
     }
 
     private fun nameOf(room: RoomId) = content.rooms.getValue(rooms.getValue(room).type).name
+}
+
+/** What an item is good for, in a few words. */
+internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameContent): String {
+    val item = content.items.getValue(id)
+    val use = item.use
+    val wear = item.wear
+    val attack = if (item.attack == null) null else attackWith(state, item.id)
+    val hits = attack?.let { "${it.chance}% for ${it.damage}, +${it.noise} noise${if (it.energy > 0) ", −${it.energy} energy" else ""}" }
+    return when {
+        use != null -> givesBack(use.health, use.energy)
+        wear != null -> raises(wear)
+        item.help == ItemHelp.LIGHT -> "Shows who is in the next room"
+        item.help == ItemHelp.PICK_LOCK -> "Opens a lock without its key, in ${turns(content.rules.actions.pickLock.turns)}"
+        item.armor != null -> item.armor!!.let { "Hits do ${it.blocks} less, moving is +${it.moreNoise} noise" }
+        item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
+        hits != null -> "Strikes: $hits"
+        ItemTag.AMMO in item.tags ->
+            "For the ${content.items.values.filter { it.ammo == item.id }.joinToString { it.name.lowercase() }}"
+        ItemTag.KEY in item.tags ->
+            "Opens the ${content.rooms.values.filter { it.key == item.id }.joinToString { it.name.lowercase() }}"
+        else -> content.recipesWith(item)
+    }
+}
+
+/** Every stat with what is worn, and what is stopped of a hit. */
+internal fun Engine.statsOf(state: GameState): List<StatView> {
+    val own = stats(state.copy(survivor = state.survivor.copy(worn = emptySet())))
+    val now = stats(state)
+    fun stat(name: String, value: (Stats) -> Int) = StatView(name, value(now), raised = value(now) > value(own))
+    return listOf(stat("Strength", Stats::strength), stat("Aim", Stats::aim), stat("Stealth", Stats::stealth)) + StatView("Armor", armor(state), raised = false)
 }
 
 private fun Passage.look(): WayLook = when (this) {
@@ -781,7 +764,9 @@ private val GameAction.title: String
         is GameAction.TakeItem -> "Take"
         is GameAction.Craft -> "Make"
         is GameAction.TakeDownBoards -> "Take down"
-        is GameAction.GoOn -> "Go on"
+        is GameAction.GoOut -> "Go there"
+        is GameAction.PutAway -> "Put away"
+        is GameAction.TakeAlong -> "Take along"
         is GameAction.Sleep -> "Sleep"
         is GameAction.Learn -> "Learn"
     }

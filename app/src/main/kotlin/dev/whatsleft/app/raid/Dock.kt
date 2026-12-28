@@ -1,6 +1,7 @@
 package dev.whatsleft.app.raid
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -283,6 +283,8 @@ internal fun BigButton(
 private fun Price(deed: Deed) {
     Row(Modifier.padding(start = 3.dp).height(20.dp.grown()), Arrangement.spacedBy(if (deed.price.energy > 0 && deed.price.health > 0) 9.dp else 13.dp), Alignment.CenterVertically) {
         if (deed.turns > 0) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(deed.turns) { Spacer(Modifier.size(8.dp).background(Look.ink, CircleShape)) } }
+        if (deed.hours > 0) Amount(Icons.sun, "${deed.hours} h")
+        if (deed.quiet) Amount(Icons.hush, "Quiet", Look.quiet)
         if (deed.noise > 0) Amount(Icons.sound, "+${deed.noise}")
         if (deed.price.energy > 0) Amount(Icons.bolt, "−${deed.price.energy}")
         if (deed.price.health > 0) Amount(Icons.heart, "−${deed.price.health}", Look.danger)

@@ -10,8 +10,8 @@ class SkillsTest : RaidTest() {
 
     /** Just out of a building, with [prizes] taken so far and [skills] learned. */
     private fun out(prizes: Int, skills: List<String> = emptyList(), seed: Long = 1): GameState {
-        val state = start(ahead = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true)))
-        return state.copy(run = state.run.copy(seed = seed, prizes = prizes), survivor = state.survivor.copy(skills = ids(skills))).after(leave).state
+        val state = start()
+        return state.copy(home = state.home.copy(seed = seed), survivor = state.survivor.copy(skills = ids(skills), prizes = prizes)).after(leave).state
     }
 
     private fun ids(names: List<String>) = names.map { SkillId("skill.$it") }
@@ -21,17 +21,16 @@ class SkillsTest : RaidTest() {
     private fun with(vararg skills: String, state: GameState = start()) = state.copy(survivor = state.survivor.copy(skills = ids(skills.toList())))
 
     @Test
-    fun `a prize is worth one lesson, taken before going on`() {
+    fun `a prize is worth one lesson`() {
         assertEquals(emptyList(), out(prizes = 0).offered())
         val out = out(prizes = 1)
-        assertEquals(rules.run.lessonsOffered, engine.legalActions(out).size)
-        assertEquals(rules.run.lessonsOffered, out.offered().distinct().size)
+        assertEquals(rules.lessonsOffered, out.offered().distinct().size)
         for (skill in out.offered()) {
             val step = out.after(GameAction.Learn(skill))
             assertEquals(listOf(skill), step.state.survivor.skills)
             assertEquals(listOf(GameEvent.SkillLearned(skill)), step.all<GameEvent.SkillLearned>())
             assertEquals(out.turn to out.raid.noise, step.state.turn to step.state.raid.noise)
-            assertTrue(engine.legalActions(step.state).all { it is GameAction.GoOn })
+            assertEquals(emptyList(), step.state.offered())
         }
     }
 
@@ -48,11 +47,11 @@ class SkillsTest : RaidTest() {
     }
 
     @Test
-    fun `nothing is offered more often than it can be learned, and then the run goes on`() {
+    fun `nothing is offered more often than it can be learned, and then there is nothing left`() {
         var state = out(prizes = 1_000)
         while (true) state = state.after(engine.legalActions(state).firstOrNull { it is GameAction.Learn } ?: break).state
         assertEquals(content.skills.mapValues { it.value.most }, state.survivor.skills.groupingBy { it }.eachCount())
-        assertEquals(2, engine.legalActions(state).count { it is GameAction.GoOn })
+        assertEquals(emptyList(), state.offered())
     }
 
     @Test
@@ -61,7 +60,7 @@ class SkillsTest : RaidTest() {
         assertEquals(Stats(4, 5, 4), engine.stats(with("strong_arms", "steady_hands", "steady_hands", "light_feet")))
         assertEquals(Limits(13, 13, 15), engine.limits(with("tough", "good_lungs", "deep_pockets")))
         val tired = with("light_eater", "light_eater", "tough").let { it.copy(survivor = it.survivor.copy(health = 1)) }
-        assertEquals(rules.run.sleepHealth + 6, engine.sleepHealth(tired))
+        assertEquals(rules.home.sleep.health + 6, engine.sleepHealth(tired))
         assertEquals(1, engine.sleepHealth(plain.copy(survivor = plain.survivor.copy(health = 9))))
 
         val careful = GameAction.Search(SearchCare.CAREFUL)

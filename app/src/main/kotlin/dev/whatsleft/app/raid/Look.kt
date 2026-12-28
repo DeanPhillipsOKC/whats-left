@@ -34,6 +34,9 @@ internal object Look {
     /** The same on the dark. */
     val alarm = Color(0xFFFF6B52)
 
+    /** Nobody hears it. */
+    val quiet = Color(0xFF3F6B45)
+
     /** Chosen or found. */
     val lamp = Color(0xFFF2B84B)
     val chip = Color(0xFFE5DCC8)

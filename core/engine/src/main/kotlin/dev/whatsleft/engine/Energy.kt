@@ -24,14 +24,13 @@ internal fun GameContent.energyFor(action: GameAction, survivor: Survivor): Int 
     is GameAction.SprintPast -> rules.energyCosts.sprintPast
     is GameAction.Shove -> rules.energyCosts.shove
     is GameAction.ForceDoor -> rules.energyCosts.forceDoor
-    is GameAction.Sleep -> rules.energyCosts.sleep
-    is GameAction.GoOn -> rules.energyCosts.road
+    is GameAction.Sleep -> rules.home.sleep.energy
     else -> 0
 }
 
-/** There has to be a way on, so the road leaves the last health alone and is open to everybody. */
+/** Everybody has to be able to sleep, so a night leaves the last health alone. */
 internal fun GameContent.priceOf(action: GameAction, survivor: Survivor): Price =
-    priceOf(energyFor(action, survivor), survivor).let { if (action is GameAction.GoOn) it.copy(health = it.health.coerceAtMost(survivor.health - 1)) else it }
+    priceOf(energyFor(action, survivor), survivor).let { if (action is GameAction.Sleep) it.copy(health = it.health.coerceAtMost(survivor.health - 1)) else it }
 
 internal fun Draft.pay(price: Price, toll: Toll) {
     if (price.energy == 0 && price.health == 0) return

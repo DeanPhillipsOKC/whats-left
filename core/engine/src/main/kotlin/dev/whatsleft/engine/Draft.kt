@@ -3,12 +3,12 @@ package dev.whatsleft.engine
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.Home
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.Room
 import dev.whatsleft.model.RoomId
-import dev.whatsleft.model.Run
 import dev.whatsleft.model.Survivor
 
 /** The next state while one action is being worked out. It never leaves `reduce`. */
@@ -37,8 +37,8 @@ internal class Draft(state: GameState) {
         state = state.copy(raid = change(raid))
     }
 
-    fun changeRun(change: (Run) -> Run) {
-        state = state.copy(run = change(state.run))
+    fun changeHome(change: (Home) -> Home) {
+        state = state.copy(home = change(state.home))
     }
 
     fun changeRoom(id: RoomId, change: (Room) -> Room) = changeRaid { raid ->

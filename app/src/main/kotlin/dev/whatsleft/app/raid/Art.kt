@@ -79,7 +79,7 @@ internal object Art {
         is GameAction.UseFeature -> weapon?.let { of(it) } ?: R.drawable.icon_build
         is GameAction.UnlockDoor -> R.drawable.icon_key
         is GameAction.ForceDoor, is GameAction.BreakWindow -> R.drawable.icon_force_door
-        is GameAction.Leave, is GameAction.GoOn -> R.drawable.icon_walk
+        is GameAction.Leave, is GameAction.GoOut -> R.drawable.icon_walk
         is GameAction.Sleep -> R.drawable.icon_sleep
         is GameAction.Strike, is GameAction.Shoot -> weapon?.let { of(it) } ?: R.drawable.icon_shove
         is GameAction.Shove -> R.drawable.icon_shove
@@ -90,6 +90,7 @@ internal object Art {
         is GameAction.WearItem -> of(action.item)
         is GameAction.TakeOffItem -> of(action.item)
         is GameAction.TakeItem -> of(action.item)
+        is GameAction.PutAway, is GameAction.TakeAlong -> R.drawable.icon_pack
         is GameAction.DropItem -> R.drawable.icon_drop
         is GameAction.Craft -> recipes[action.recipe.value] ?: R.drawable.icon_build
         is GameAction.TakeDownBoards -> R.drawable.icon_boards

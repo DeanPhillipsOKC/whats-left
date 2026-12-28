@@ -57,7 +57,7 @@ class BuildingGeneratorTest {
             is SleepingWard -> {
                 assertEquals(rule.room, at.type, name)
                 val past = distancesFrom(building.entry(), building) { it.from != at.id && it.to != at.id }
-                assertTrue(building.prize.room !in past && past.size > content.rules.run.roomsToCount, name)
+                assertTrue(building.prize.room !in past && past.size > 2, name)
             }
             is Cellar -> {
                 val hatch = checkNotNull(building.hatch())
@@ -130,6 +130,13 @@ class BuildingGeneratorTest {
         }
         assertEquals(building.passages.size, building.passages.map { it.spot }.toSet().size, name)
         assertEquals(building.passages.size, building.passages.map { it.id }.toSet().size, name)
+    }
+
+    @Test
+    fun `the meal is in the room that everybody knows about`() = forEveryBuilding { building, name ->
+        val room = building.rooms.first { it.id == building.meal.room }
+        assertTrue(room.loot.any { it.item == building.meal.item } && ItemTag.FOOD in content.items.getValue(building.meal.item).tags, name)
+        assertEquals(null, room.under, name)
     }
 
     @Test

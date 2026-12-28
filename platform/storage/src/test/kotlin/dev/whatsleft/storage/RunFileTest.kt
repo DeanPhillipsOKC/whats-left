@@ -19,6 +19,8 @@ class RunFileTest {
             assertEquals(listOf("start", "one"), RunFile(file).read())
             RunFile(file).begin("again")
             assertEquals(listOf("again"), RunFile(file).read())
+            RunFile(file).clear()
+            assertEquals(emptyList(), RunFile(file).read())
             file.writeText("half")
             assertEquals(emptyList(), RunFile(file).read())
         } finally {

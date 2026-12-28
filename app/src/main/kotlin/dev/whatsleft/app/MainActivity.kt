@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
+import dev.whatsleft.app.home.HomeScreen
 import dev.whatsleft.app.raid.JournalScreen
 import dev.whatsleft.app.raid.MoreScreen
 import dev.whatsleft.app.raid.RaidScreen
@@ -51,16 +52,22 @@ class MainActivity : ComponentActivity() {
                 }
                 "more" -> MoreScreen(remember { raid.soundLicenses() }, raid.speaker.on, raid.speaker::turn, onClose = { open = back })
                 "title" -> TitleScreen(
-                    raid.unfinished, raid.bestScore,
+                    raid.unfinished, raid.longestLife,
                     onContinue = { open = "" },
-                    onNewRun = {
-                        // A run that has just begun is as good as a new one.
-                        if (raid.unfinished != null || raid.game.summary != null) raid.newRun()
+                    onNewHome = {
+                        raid.newHome()
                         open = ""
                     },
                     onOpenJournal = { show("journal") }, onOpenMore = { show("more") },
                 )
-                else -> RaidScreen(raid.game, raid::goIn, raid::choose, raid::newRun, onOpenJournal = { show("journal") }, onOpenMore = { show("more") }, raid.speaker)
+                else -> {
+                    val inside = raid.raid
+                    if (inside == null) {
+                        HomeScreen(raid.home, raid::choose, raid::goOut, onOpenJournal = { show("journal") }, onOpenMore = { show("more") })
+                    } else {
+                        RaidScreen(inside, raid::goIn, { raid.choose(it.action) }, raid::goHome, onOpenJournal = { show("journal") }, onOpenMore = { show("more") }, raid.speaker)
+                    }
+                }
             }
         }
     }

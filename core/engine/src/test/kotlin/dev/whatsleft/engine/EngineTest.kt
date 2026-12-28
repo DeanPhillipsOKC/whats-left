@@ -122,7 +122,7 @@ class EngineTest : RaidTest() {
         val left = state.after(GameAction.BreakWindow(window)).state.after(GameAction.Leave(window))
         assertEquals(RaidStatus.LEFT, left.state.raid.status)
         assertEquals(listOf(GameEvent.SurvivorLeft(window)), left.all<GameEvent.SurvivorLeft>())
-        assertEquals(emptyList(), engine.legalActions(left.state))
+        assertEquals(true, left.state.isAtHome)
     }
 
     @Test
@@ -406,7 +406,7 @@ class EngineTest : RaidTest() {
         for (seed in 1L..200L) {
             val enemies = listOf(sleeper(1, 2), awake(2, 3), awake(3, 4))
             val opening = Snapshot(
-                start(room = (seed % 5).toInt(), pack = pistol + gear, loot = loot, enemies = enemies, ahead = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true))),
+                start(room = (seed % 5).toInt(), pack = pistol + gear, loot = loot, enemies = enemies, places = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true))),
                 RandomStreams.fromSeed(seed).positions(),
             ).let { it.copy(state = it.state.withFeature("hardware_store", room = 1)) }
             val bot = Random(seed)

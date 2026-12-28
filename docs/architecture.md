@@ -97,23 +97,23 @@ An hour is 10 turns, counted from the door of the building, and it is the only c
 - **At 30:** sleepers within two rooms wake.
 - **At 45:** one runner comes in at the nearest entrance in 5 turns.
 - **At 70:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
-- **When the hour strikes:** it costs 1 energy, and from the second one on, one of the dead walks in at the nearest entrance, however quiet it is. It is noticed 5 turns ahead.
+- **When the hour strikes:** it costs 1 energy, and from the second one on, one of the dead walks in at the nearest entrance, however quiet it is. After dark it is two, from the first hour on. It is noticed 5 turns ahead.
 - **Lying low** hides the survivor if the noise will be under 30 when the hour strikes. Then nobody comes in and nobody inside finds them. It is not possible while one of the dead that can be seen is awake.
 - **At 90:** every exit is contested in 5 turns: one enemy comes in at each, and leaving means slipping past the rest. The building stays swarmed for 3 days.
 
-### Runs
+### Home and the day
 
-Until there is a city, a run is one building after another until the survivor dies.
+Until there is a city, there is one home with raids around it ([ADR 0051](adr/0051-a-home-and-days.md)). [The survival plan](survival/PLAN.md) has every rule, and what comes next.
 
-- **What carries over:** the pack, what is equipped, health, energy and stats. Noise starts again at 0, and the hours are counted from the door of each building.
-- **Between buildings:** the survivor picks a usual building or a risky one, which has more of the dead and more to find. This takes no time.
-- **The road:** going on costs 1 energy. Before that the survivor can eat, use medicine, and sleep once: 4 energy for 4 health. Nobody dies between buildings, so a run always ends in a room. Every building has something to eat.
-- **Harder:** every 2 buildings, one more of the dead is inside, up to 6 more.
-- **The prize:** every building has one named prize, such as a safe or a gun locker, in the room of its kind with the most doors between it and the way in. The player is told what it is, and which ninth of the building it is in, before going in. Opening it gives everything in it.
+- **The day** has 10 hours of light, for the raid and home together. The road takes 1 hour each way, and an hour in a building that has begun counts as a whole one. Nobody goes out in the dark.
+- **Places:** three to choose from each morning. One that was searched less than 5 days ago is never among them. One of the three may be risky, with more of the dead and more to find.
+- **Known from outside:** how many dead, what the prize is, and what there is to eat. The map marks the room with the meal, and roughly where the prize is.
+- **At home:** the stash holds any number of items. Eating takes from it first. Sleep gives 5 health, costs 2 energy and lasts until the morning. Every night is safe.
+- **What carries over:** the pack, what is equipped, health, energy and skills. Noise starts again at 0, and the clock is counted from the door of each building.
+- **Harder:** every 2 days, one more of the dead is inside, up to 6 more.
+- **The prize:** every building has one named prize, such as a safe or a gun locker, in the room of its kind with the most doors between it and the way in. Opening it gives everything in it, and teaches one skill at home.
 - **One rule for each building:** every kind has one thing that no other has, told in one line on the way in. See the table below.
-- **Score:** a building counts 1 once the survivor got out with at least 2 of its rooms searched, or with the prize opened. In a risky building the prize makes it count 2.
-- **Learning:** only the prize teaches a skill, one for each.
-- **One seed:** the same seed and the same choices give the same buildings, whatever happens inside them.
+- **One seed:** the same seed and the same choices give the same places, whatever happens inside them.
 
 | Building | Its own rule |
 | --- | --- |
@@ -329,6 +329,8 @@ The agent working on `:platform:nano` should start from Google’s own [agent sk
 ## Data and AI contracts
 
 ### What is stored
+
+Today, before there is a city: `home.txt` (the home and its survivor, as plain names and numbers with a version), `run.txt` (the building they are in, as a door and the actions after it), `raids.txt` (one line for each death) and `days.txt` (the longest life). The home outlives every update ([ADR 0051](adr/0051-a-home-and-days.md)). The tables below are for the city.
 
 | Table | Holds | Notes |
 | --- | --- | --- |

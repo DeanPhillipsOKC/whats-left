@@ -1,0 +1,60 @@
+package dev.whatsleft.app.home
+
+import dev.whatsleft.app.raid.RaidGame
+import dev.whatsleft.app.raid.Tally
+import dev.whatsleft.content.GameContent
+import dev.whatsleft.engine.Engine
+import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.GameState
+import dev.whatsleft.model.RandomStreams
+import dev.whatsleft.worldgen.RaidGenerator
+
+/** One moment at home, ready to show. Doing something gives the next one, and going out gives a [RaidGame]. */
+class HomeGame internal constructor(
+    private val content: GameContent,
+    internal val state: GameState,
+    /** What happened to this survivor outside. */
+    internal val tally: Tally,
+    /** What the last thing done led to. */
+    val news: List<String>,
+) {
+    private val generator = RaidGenerator(content)
+    private val engine = Engine(content, generator)
+
+    val view = homeView(state, engine, content)
+
+    /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
+    fun after(action: GameAction): HomeGame {
+        require(action !is GameAction.GoOut) { "Going out leads to a raid" }
+        if (action !in engine.legalActions(state)) return this
+        // Nothing at home is left to chance.
+        val step = engine.reduce(state, action, RandomStreams.fromSeed(state.home.seed))
+        return HomeGame(content, step.state, tally, homeNews(step, content))
+    }
+
+    /** Null when that place is not there any more, or it is too late. */
+    fun goOut(action: GameAction.GoOut): RaidGame? {
+        if (action !in engine.legalActions(state)) return null
+        val random = generator.randomFor(state.home, action.to)
+        return RaidGame.enter(engine.reduce(state, action, random).state, random, tally, content)
+    }
+
+    /** The same moment, with other news. */
+    internal fun saying(line: String) = HomeGame(content, state, tally, listOf(line))
+
+    companion object {
+        /** The first morning in a new home. */
+        fun start(content: GameContent, seed: Long): HomeGame =
+            HomeGame(content, RaidGenerator(content).startHome(seed), Tally(), listOf("Day 1. This house is still standing. There is not much in it."))
+
+        /** Back from a building, with everything that was found. */
+        fun back(raid: RaidGame, content: GameContent): HomeGame {
+            check(raid.isOut) { "Still in the building" }
+            val state = raid.snapshot.state
+            val left = (content.rules.day.light - state.home.hour).coerceAtLeast(0)
+            return HomeGame(content, state, raid.tally, listOf(if (left == 0) "Home after dark. Nothing followed you in." else "Home, with ${hours(left)} of light left."))
+        }
+    }
+}
+
+internal fun hours(count: Int) = if (count == 1) "1 hour" else "$count hours"

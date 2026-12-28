@@ -57,6 +57,7 @@ internal class PlanLayout(private val plan: PlanView, private val canvas: Rect, 
     val weak get() = plan.weak
     val below get() = plan.below
     val dread get() = plan.dread
+    val dusk get() = plan.dusk
     val fate get() = plan.fate
     val outfit get() = plan.outfit
     val whole get() = building
@@ -93,7 +94,7 @@ internal class PlanLayout(private val plan: PlanView, private val canvas: Rect, 
     fun pickAt(at: Offset): Pick? {
         val near = dead.map { Pick.Dead(it.enemy.id) to (it.at - at).getDistance() } +
             letters.map { Pick.Way(it.way) to (it.at - at).getDistance() } +
-            marks.map { it.mark.pick to (it.at - at).getDistance() } +
+            marks.mapNotNull { spot -> spot.mark.pick?.let { it to (spot.at - at).getDistance() } } +
             plan.ways.filter { it.label != null }.map { Pick.Way(it.id) to (middle(it.spot) - at).getDistance() }
         near.minByOrNull { it.second }?.takeIf { it.second < NEAR * dp }?.let { return it.first }
         if (screen(here).contains(at)) return Pick.Here

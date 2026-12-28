@@ -153,7 +153,7 @@ private const val MOST_FINDS = 10
 internal fun validateSkills(skills: List<Skill>, rules: Rules?): List<ContentProblem> =
     Checker(SKILLS_FILE).apply {
         val seen = mutableSetOf<String>()
-        if (rules != null && skills.size < rules.run.lessonsOffered) problem("", "has fewer than the ${rules.run.lessonsOffered} to offer")
+        if (rules != null && skills.size < rules.lessonsOffered) problem("", "has fewer than the ${rules.lessonsOffered} to offer")
         each(skills) { skill ->
             id(skill.id.value, "skill", seen)
             name(skill.name)
@@ -483,7 +483,7 @@ private const val MOST_THREATS = 20
 private val FOOTPRINT = 2..30
 
 /** The ranges catch typing slips and impossible values. They leave plenty of room for tuning. */
-internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_FILE).apply {
+internal fun validateRules(rules: Rules, items: List<ItemType>?): List<ContentProblem> = Checker(RULES_FILE).apply {
     val turns = 1..20
     val percent = 0..100
     val health = 1..100
@@ -503,23 +503,41 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         range("noticedTurnsAhead", hour.noticedTurnsAhead, 1..<hour.turns.coerceIn(2, turns.last))
         range("hidesUnder", hour.hidesUnder, 1..noiseMax)
     }
-    at("run") {
-        val run = rules.run
-        range("roomsToCount", run.roomsToCount, 1..5)
-        range("lessonsOffered", run.lessonsOffered, 1..4)
-        range("moreDeadEvery", run.moreDeadEvery, 1..20)
-        range("mostMoreDead", run.mostMoreDead, 0..20)
+    at("day") {
+        val day = rules.day
+        range("light", day.light, 4..24)
+        range("road", day.road, 0..(day.light.coerceIn(4, 24) - 1) / 2)
+        range("places", day.places, 1..6)
+        range("ofEachType", day.ofEachType, 2..10)
+        range("searchedFor", day.searchedFor, 0..30)
+        range("deadAfterDark", day.deadAfterDark, 0..10)
+    }
+    at("danger") {
+        val danger = rules.danger
+        range("moreDeadEvery", danger.moreDeadEvery, 1..20)
+        range("mostMoreDead", danger.mostMoreDead, 0..20)
         at("strangers") {
-            range("fromPlace", run.strangers.fromPlace, 1..100)
-            range("moreEvery", run.strangers.moreEvery, 1..100)
+            range("fromDay", danger.strangers.fromDay, 1..100)
+            range("moreEvery", danger.strangers.moreEvery, 1..100)
         }
         at("risky") {
-            range("moreDead", run.risky.moreDead, 1..10)
-            range("moreFinds", run.risky.moreFinds, 1..5)
-            range("prizeCounts", run.risky.prizeCounts, 1..10)
+            range("moreDead", danger.risky.moreDead, 1..10)
+            range("moreFinds", danger.risky.moreFinds, 1..5)
         }
-        range("sleepHealth", run.sleepHealth, 1..rules.survivor.health.coerceIn(1, 100))
     }
+    at("home") {
+        at("stash") {
+            each(rules.home.stash) { part ->
+                if (items != null && items.none { it.id == part.item }) problem("item", "no item has the id \"${part.item.value}\"")
+                range("count", part.count, 1..20)
+            }
+        }
+        at("sleep") {
+            range("health", rules.home.sleep.health, 1..rules.survivor.health.coerceIn(1, 100))
+            range("energy", rules.home.sleep.energy, 0..energyMax)
+        }
+    }
+    range("lessonsOffered", rules.lessonsOffered, 1..4)
     at("noise") {
         val noise = rules.noise
         range("max", noise.max, 4..1000)
@@ -603,8 +621,6 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         range("sureStrike", rules.energyCosts.sureStrike, 1..energyMax)
         range("sprintPast", rules.energyCosts.sprintPast, 0..energyMax)
         range("forceDoor", rules.energyCosts.forceDoor, 0..energyMax)
-        range("sleep", rules.energyCosts.sleep, 0..energyMax)
-        range("road", rules.energyCosts.road, 0..energyMax)
     }
     at("supplies") {
         range("foodPerDawn", rules.supplies.foodPerDawn, 0..10)

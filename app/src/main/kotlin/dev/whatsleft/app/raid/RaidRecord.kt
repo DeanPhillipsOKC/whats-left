@@ -58,9 +58,8 @@ data class RunSummary(
     val title: String,
     /** Where it ended. */
     val building: BuildingTypeId,
-    val score: Int,
-    /** Next to the best run before it. */
-    val best: String,
+    /** How many days they lived. */
+    val days: Int,
     /** Who did it. */
     val killer: String,
     /** What was in the pack. */
@@ -71,27 +70,24 @@ data class RunSummary(
 
 data class Carried(val item: ItemTypeId, val name: String, val count: Int)
 
-internal fun summaryOf(state: GameState, tally: Tally, best: Int, content: GameContent): RunSummary {
+internal fun summaryOf(state: GameState, tally: Tally, content: GameContent): RunSummary {
     val raid = state.raid
-    val number = state.run.behind.size + 1
-    val score = state.run.score
-    val buildings = (state.run.behind + raid.building.type).joinToString { content.buildings.getValue(it).name }
+    val day = state.home.day
+    val building = content.buildings.getValue(raid.building.type).name
     val room = content.rooms.getValue(raid.building.rooms.first { it.id == raid.room }.type).name
     fun names(stacks: List<ItemStack>) = stacks.joinToString { content.nameOf(it) }.ifEmpty { "nothing" }
     val found = names(tally.found.map { (item, count) -> ItemStack(item, count) })
     val pack = names(state.survivor.pack)
     return RunSummary(
-        title = "You died in the $room, in building $number.",
+        title = "You died in the $room, on day $day.",
         building = raid.building.type,
-        score = score,
-        best = if (score > best) "Your best yet" else if (best > 0) "Your best is $best" else "",
+        days = day,
         killer = if (tally.lastHitBy == FIRE) "The gas got you." else if (tally.lastHitBy == HUNGER) "You had nothing left to go on." else "A ${tally.lastHitBy} got you.",
         carried = state.survivor.pack.map { Carried(it.item, content.nameOf(it), it.count) },
         record = listOfNotNull(
-            buildings,
-            "died in the $room to ${if (tally.lastHitBy == HUNGER) HUNGER else "a ${tally.lastHitBy}"}, building $number",
-            "score $score",
-            "prizes ${state.run.prizes}",
+            building,
+            "died in the $room to ${if (tally.lastHitBy == HUNGER) HUNGER else "a ${tally.lastHitBy}"}, day $day",
+            "prizes ${state.survivor.prizes}",
             turns(state.turn),
             "peak noise ${tally.peakNoise}",
             "damage ${tally.damage}",
@@ -102,24 +98,26 @@ internal fun summaryOf(state: GameState, tally: Tally, best: Int, content: GameC
     )
 }
 
-/** One line of the journal. Only [all] is known of a line from before the game kept score. */
+/** One line of the journal. Before there was a home, a run had a score and no days. Of the oldest lines only [all] is known. */
 internal class PastRun(line: String) {
     private val parts = line.split(" · ")
     private val end = parts.firstNotNullOfOrNull(DIED::matchEntire)
     private val starved = parts.firstNotNullOfOrNull(STARVED::matchEntire)
     private val rest = parts.drop(1).filter { !DIED.matches(it) && !STARVED.matches(it) && !it.startsWith(SCORE) }
 
-    val score = parts.firstOrNull { it.startsWith(SCORE) }?.removePrefix(SCORE)
+    /** The days lived, or the score of an older run. */
+    val number = end?.groupValues?.get(3)?.ifEmpty { null } ?: parts.firstOrNull { it.startsWith(SCORE) }?.removePrefix(SCORE)
+    val isScore = end?.groupValues?.get(3).isNullOrEmpty()
     val killer = (end?.groupValues?.get(2) ?: "hunger".takeIf { starved != null })?.replaceFirstChar { it.uppercase() }
 
     /** The room and the building it ended in. */
     val where = listOfNotNull(end?.groupValues?.get(1), rest.firstOrNull()?.substringAfterLast(", ")).joinToString(", ")
     val day = runCatching { LocalDate.parse(line.take(10)).format(DAY) }.getOrNull()
-    val isKnown = score != null && killer != null && day != null
+    val isKnown = number != null && killer != null && day != null
     val all = if (isKnown) rest.map { part -> part.replaceFirstChar { it.uppercase() } } else listOf(line)
 
     private companion object {
-        val DIED = Regex("died in the (.+) to (?:an? )?(.+), building \\d+")
+        val DIED = Regex("died in the (.+) to (?:an? )?(.+), (?:building \\d+|day (\\d+))")
         /** From before hunger stopped at 1 health. */
         val STARVED = Regex("starved after building \\d+")
         const val SCORE = "score "

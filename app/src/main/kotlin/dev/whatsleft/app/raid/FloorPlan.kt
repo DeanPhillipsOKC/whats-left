@@ -255,7 +255,7 @@ private class Cast(
         val reach = REACH * layout.square * stage.lampSize(now)
         val lit = stage.light(now)
         val canvas = drawContext.canvas
-        canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = DARK })
+        canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = NOON + (DARK - NOON) * layout.dusk })
         drawLayer(sky)
         val old = layoutBefore.rooms.map { it.area }
         for (room in layout.rooms) {
@@ -342,7 +342,7 @@ private class Cast(
         drawCircle(Brush.radialGradient(listOf(Look.lamp.copy(alpha = 0.4f * alpha), Color.Transparent), spot.at, radius * 2), radius * 2, spot.at)
         drawCircle(Look.night, radius * 1.05f, spot.at, alpha)
         drawImage(album[spot.mark.picture], dstOffset = IntOffset(corner.x.toInt(), corner.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), alpha = alpha, filterQuality = FilterQuality.High)
-        drawCircle(Look.lamp, radius * 1.05f, spot.at, style = Stroke((if (chosen == spot.mark.pick) 3.5f else 2f) * dp, pathEffect = if (spot.sure) null else PathEffect.dashPathEffect(floatArrayOf(4 * dp, 4 * dp))))
+        drawCircle(Look.lamp, radius * 1.05f, spot.at, style = Stroke((if (spot.mark.pick != null && chosen == spot.mark.pick) 3.5f else 2f) * dp, pathEffect = if (spot.sure) null else PathEffect.dashPathEffect(floatArrayOf(4 * dp, 4 * dp))))
     }
 
     private fun name(name: NameSpot) = with(scope) {
@@ -461,8 +461,9 @@ private class Cast(
         /** How far a strong lamp shines, in squares. */
         const val REACH = 5.6f
 
-        /** How dark it is where nobody has been. */
-        const val DARK = 0.945f
+        /** How dark it is where nobody has been, early in the day and at night. */
+        const val NOON = 0.84f
+        const val DARK = 0.955f
     }
 
     /** The new plan spreads through the paper from the door, over the old one. */

@@ -5,8 +5,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import dev.whatsleft.app.home.HomeGame
+import dev.whatsleft.app.home.openHome
+import dev.whatsleft.app.home.saved
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.model.GameAction
 import dev.whatsleft.storage.BestScore
+import dev.whatsleft.storage.HomeFile
 import dev.whatsleft.storage.RaidLog
 import dev.whatsleft.storage.RunFile
 import java.io.File
@@ -16,47 +21,81 @@ import kotlin.random.Random
 
 private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
-/** Keeps the run, also when Android closes the app. */
+/** Keeps the home and the building the survivor is in, also when Android closes the app. */
 class RaidViewModel(app: Application) : AndroidViewModel(app) {
     private val content = loadContent()
     private val log = RaidLog(File(app.filesDir, "raids.txt"))
-    private val best = BestScore(File(app.filesDir, "best.txt"))
+    private val longest = BestScore(File(app.filesDir, "days.txt"))
     private val run = RunFile(File(app.filesDir, "run.txt"))
+    private val homeFile = HomeFile(File(app.filesDir, "home.txt"))
 
     val speaker = PhoneSpeaker(app)
 
-    private val saved = resume(run.read(), content, ::newGame)?.also(::rewind)
+    private var begun = false
 
-    var game by mutableStateOf(saved ?: newGame().also(::keep))
+    /** Null while the survivor is at home. */
+    var raid by mutableStateOf(resume(run.read(), content)?.also(::rewind))
         private set
 
-    /** The run from last time, unless it is over or never really began. */
-    val unfinished = saved?.takeIf { it.summary == null && (it.view.place > 1 || it.opening == null) }?.run { Unfinished(view.building) }
+    /** While they are out, this is how it was before they left. */
+    var home by mutableStateOf(openHome())
+        private set
 
-    val bestScore: Int get() = best.read()
+    /** Where it was left, unless it is over or never really began. */
+    val unfinished: Unfinished? = when (val raid = raid) {
+        null -> if (begun) Unfinished(home.view.day, "at home") else null
+        else -> if (raid.summary == null) Unfinished(raid.view.day, raid.view.building) else null
+    }
 
-    fun choose(choice: Choice) {
-        val next = game.after(choice.action)
-        // A second tap gives the same game back, so a run is never logged twice.
-        if (next === game) return
-        game = next
-        if (next.door != null) keep(next) else run.add(next.lineAfter(choice.action))
-        if (next.summary != null) best.keep(next.score)
-        next.record?.let { log.add("${LocalDateTime.now().format(TIME)} · $it") }
+    val longestLife: Int get() = longest.read()
+
+    /** Something at home, or in the building. */
+    fun choose(action: GameAction) {
+        val inside = raid
+        if (inside == null) {
+            val next = home.after(action)
+            if (next !== home) keep(next)
+            return
+        }
+        val next = inside.after(action)
+        // A second tap gives the same game back, so a death is never logged twice.
+        if (next === inside) return
+        raid = next
+        run.add(next.lineAfter(action))
+        next.record?.let {
+            log.add("${LocalDateTime.now().format(TIME)} · $it")
+            longest.keep(next.view.day)
+        }
+    }
+
+    fun goOut(action: GameAction.GoOut) {
+        if (raid == null) raid = home.goOut(action)?.also { run.begin(it.lineAfter(null)) }
     }
 
     fun goIn() {
-        val next = game.goIn()
-        if (next === game) return
-        game = next
+        val inside = raid ?: return
+        val next = inside.goIn()
+        if (next === inside) return
+        raid = next
         run.add(next.lineAfter(null))
     }
 
-    fun newRun() {
-        game = newGame().also(::keep)
+    /** From a building, or into a new home after a death. */
+    fun goHome() {
+        val inside = raid ?: return
+        if (inside.summary != null) return newHome()
+        if (!inside.isOut) return
+        // The building is only forgotten once everything from it is at home.
+        keep(HomeGame.back(inside, content))
+        leave()
     }
 
-    /** Every run that ended on this phone, oldest first. */
+    fun newHome() {
+        keep(freshHome())
+        leave()
+    }
+
+    /** Every life that ended on this phone, oldest first. */
     fun pastRuns(): List<String> = log.read()
 
     /** Where every sound in the app is from, and under which license. */
@@ -64,14 +103,38 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() = speaker.release()
 
-    /** The whole moment takes the place of everything before it. */
-    private fun keep(game: RaidGame) = run.begin(game.lineAfter(null))
+    private fun keep(next: HomeGame) {
+        home = next
+        homeFile.keep(next.saved())
+    }
+
+    private fun leave() {
+        raid = null
+        run.clear()
+    }
+
+    private fun openHome(): HomeGame {
+        // A building that can't be opened any more is said once, and then forgotten.
+        val lost = raid == null && run.read().isNotEmpty()
+        if (lost) run.clear()
+        val text = homeFile.read() ?: return freshHome()
+        val opened = openHome(text, content)
+        begun = opened != null
+        if (opened == null) {
+            homeFile.setAside()
+            return freshHome().saying(UNREAD)
+        }
+        return if (lost) opened.saying(BACK_HOME) else opened
+    }
 
     /** Back at a door means that the actions after it no longer hold. */
     private fun rewind(game: RaidGame) {
-        if (game.door != null) keep(game)
+        if (game.door != null) run.begin(game.lineAfter(null))
     }
 
     // Only the seed comes from outside. Everything after it is repeatable.
-    private fun newGame() = RaidGame.start(content, seed = Random.nextLong(), best.read())
+    private fun freshHome() = HomeGame.start(content, seed = Random.nextLong())
 }
+
+private const val BACK_HOME = "The game has changed since you last played, so you are back home, as you were before you went out."
+private const val UNREAD = "Your home could not be opened after a change to the game. It is kept on the phone, and this is a new one."

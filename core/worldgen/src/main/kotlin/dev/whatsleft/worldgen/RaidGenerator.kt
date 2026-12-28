@@ -10,60 +10,79 @@ import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameState
-import dev.whatsleft.model.NextBuildings
+import dev.whatsleft.model.Home
+import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.RoomId
-import dev.whatsleft.model.Run
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
 
-/** Sets up a run: a fresh survivor, the first building, and the ones to choose from after each. There is no city around them. */
-class RaidGenerator(private val content: GameContent) : NextBuildings {
+/** Makes a new home with a fresh survivor in it, and the places around it. */
+class RaidGenerator(private val content: GameContent) : Neighborhood {
     private val buildings = BuildingGenerator(content)
 
-    /** A run before its first action. Play on with the snapshot's random positions, not with [seed] again. */
-    fun startRun(seed: Long): Snapshot {
-        val random = RandomStreams.fromSeed(seed)
-        return start(seed, random.city.shuffled(content.buildings.keys.toList()).first(), random)
+    /** The first morning. */
+    fun startHome(seed: Long): GameState {
+        val rules = content.rules
+        val home = Home(seed, day = 1, hour = 0, danger = 1, stash = rules.home.stash.map { ItemStack(it.item, it.count) }, searched = emptyMap(), places = emptyList())
+        return atHome(home, survivor(), turn = 0)
     }
 
-    /** A run that starts in a building of this type. */
-    fun start(seed: Long, type: BuildingTypeId): Snapshot = start(seed, type, RandomStreams.fromSeed(seed))
+    /** At this [home], with the places that belong to its day. */
+    fun atHome(home: Home, survivor: Survivor, turn: Int): GameState {
+        val places = placesFor(home)
+        // Any building will do, because it is behind the survivor.
+        val behind = places.firstOrNull() ?: raid(BuildingId(0), content.buildings.keys.first(), home.seed, day = 1, risky = false, RandomStreams.fromSeed(home.seed))
+        return GameState(turn, survivor, behind.copy(status = RaidStatus.LEFT), home.copy(places = places))
+    }
 
-    private fun start(seed: Long, type: BuildingTypeId, random: RandomStreams): Snapshot {
-        val run = Run(seed, behind = emptyList(), score = 0, prizes = 0, ahead = emptyList())
-        val rules = content.rules.survivor
-        val state = GameState(
-            turn = 0,
-            survivor = Survivor(
-                SurvivorId(1), "Mara", rules.health, rules.energy, rules.stats,
-                pack = emptyList(), inHand = null, worn = emptySet(),
-            ),
-            raid = raid(BuildingId(1), type, seed, place = 1, risky = false, random),
-            run = run.copy(ahead = after(run, place = 1, type)),
-        )
+    /** The chances of one trip. They depend on the place and the day, and on nothing that happened before. */
+    fun randomFor(home: Home, to: BuildingId): RandomStreams = RandomStreams.fromSeed(mix(mix(home.seed, TRIPS + home.day).nextLong(), to.value).nextLong())
+
+    private fun survivor() = content.rules.survivor.let {
+        Survivor(SurvivorId(1), "Mara", it.health, it.energy, it.stats, pack = emptyList(), inHand = null, worn = emptySet())
+    }
+
+    /** Straight into a building of this type on the first day, with nothing in the pack. */
+    fun start(seed: Long, type: BuildingTypeId): Snapshot {
+        val random = RandomStreams.fromSeed(seed)
+        val home = Home(seed, day = 1, hour = content.rules.day.road, danger = 1, stash = emptyList(), searched = emptyMap(), places = emptyList())
+        val state = GameState(turn = 0, survivor(), raid(BuildingId(1), type, seed, day = 1, risky = false, random), home)
         return Snapshot(state, random.positions())
     }
 
     /**
-     * A usual building and a risky one, of two different types, and never the type just left. Each place in the run has
-     * its own random numbers, so only the seed and the choices made decide what comes.
+     * The places for one day, of different types as far as that goes. The last is the risky one, and one of each type is. What is inside comes from
+     * the place and when it was last searched, and not from the day, so one that is still waiting is the same tomorrow.
      */
-    override fun after(run: Run, place: Int, type: BuildingTypeId): List<Raid> {
-        val random = RandomStreams.fromSeed(RandomStream(run.seed xor RandomStream(place.toLong()).nextLong()).nextLong())
-        val types = random.city.shuffled(content.buildings.keys.filter { it != type }).take(2)
-        return types.mapIndexed { index, next -> raid(BuildingId(2 * place + index), next, run.seed, place + 1, risky = index == 1, random) }
+    override fun placesFor(home: Home): List<Raid> {
+        val rules = content.rules.day
+        val types = content.buildings.keys.toList()
+        fun typeOf(place: BuildingId) = types[place.value % types.size]
+        fun isRisky(place: BuildingId) = place.value < types.size
+        val free = List(types.size * rules.ofEachType, ::BuildingId).filter { place -> home.searched[place].let { it == null || it == home.day || home.day - it > rules.searchedFor } }
+        val (risky, usual) = mix(home.seed, home.day).shuffled(free).partition(::isRisky)
+        val first = (usual.distinctBy(::typeOf) + usual).distinct().take(rules.places - 1)
+        val last = risky.firstOrNull { place -> first.none { typeOf(it) == typeOf(place) } } ?: risky.firstOrNull()
+        // One that was searched today was still there in the morning, and nothing takes its place before tomorrow.
+        return (first + listOfNotNull(last)).filter { home.searched[it] != home.day }.map { place ->
+            val random = RandomStreams.fromSeed(mix(mix(home.seed, PLACES + place.value).nextLong(), home.searched[place] ?: 0).nextLong())
+            raid(place, typeOf(place), home.seed, home.danger, isRisky(place), random)
+        }
     }
 
-    private fun raid(id: BuildingId, type: BuildingTypeId, seed: Long, place: Int, risky: Boolean, random: RandomStreams): Raid {
-        val rules = content.rules.run
+    private fun mix(seed: Long, number: Int) = RandomStream(seed xor RandomStream(number.toLong()).nextLong())
+
+    private fun raid(id: BuildingId, type: BuildingTypeId, seed: Long, day: Int, risky: Boolean, random: RandomStreams): Raid {
+        val rules = content.rules.danger
         val building = buildings.generate(id, type, random, moreFinds = if (risky) rules.risky.moreFinds else 0)
         val entry = building.passages.first { it.id == building.frontDoor }.from
-        val enemies = placeEnemies(building, entry, rules.moreDead(place, risky), List(rules.strangers.count(place)) { stranger(seed, place) }, random.combat)
+        val enemies = placeEnemies(building, entry, rules.moreDead(day, risky), List(rules.strangers.count(day)) { stranger(seed, day) }, random.combat)
         return Raid(
             building = building.copy(rooms = building.rooms.map { if (it.id == entry) it.copy(seen = true) else it }),
             risky = risky,
@@ -78,10 +97,10 @@ class RaidGenerator(private val content: GameContent) : NextBuildings {
         )
     }
 
-    /** The new kind of building number [place]. The order is another in each run, and starts over after the last. */
-    private fun stranger(seed: Long, place: Int): EnemyKind {
+    /** The new kind of this [day]. The order is another around each home, and starts over after the last. */
+    private fun stranger(seed: Long, day: Int): EnemyKind {
         val order = RandomStream(seed xor STRANGERS).shuffled(listOf(EnemyKind.SCREAMER, EnemyKind.RIOT_DEAD, EnemyKind.BLOATER, EnemyKind.CRAWLER))
-        return order[(place - content.rules.run.strangers.fromPlace) % order.size]
+        return order[(day - content.rules.danger.strangers.fromDay) % order.size]
     }
 
     /** The [strangers] take the place of the usual kinds. Each one is placed on its own, so a room can hold several. The entry is always clear. */
@@ -112,6 +131,10 @@ class RaidGenerator(private val content: GameContent) : NextBuildings {
 
 /** Keeps the order of the new kinds apart from everything else that a seed decides. */
 private const val STRANGERS = 0x5CEA4L
+
+/** Keeps the numbers of places apart from those of days. */
+private const val PLACES = 1_000_000
+private const val TRIPS = 2_000_000
 
 /** One kind of enemy starting in one room. */
 private data class Start(

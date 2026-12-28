@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -29,13 +28,14 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import dev.whatsleft.app.R
+import dev.whatsleft.model.GameState
 
-private val LARGE = RoundedCornerShape(18.dp)
+internal val LARGE = RoundedCornerShape(18.dp)
 private val DIM = Color(0xFFC9C4B8)
 
-/** The dark over the map, for what comes between two buildings and after the last. */
+/** The dark over the map, for what comes after a building. */
 @Composable
-private fun Night(content: @Composable ColumnScope.() -> Unit) = Column(
+internal fun Night(content: @Composable ColumnScope.() -> Unit) = Column(
     Modifier.fillMaxSize().background(Look.night).statusBarsPadding().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
     content = content,
@@ -43,7 +43,7 @@ private fun Night(content: @Composable ColumnScope.() -> Unit) = Column(
 
 /** Something large to choose, which a screen reader reads as [words]. */
 @Composable
-private fun Modifier.choice(words: String, picked: Boolean, onPick: () -> Unit) = this
+internal fun Modifier.choice(words: String, picked: Boolean, onPick: () -> Unit) = this
     .then(if (picked) Modifier.border(4.dp, Look.lamp, LARGE) else Modifier).clip(LARGE)
     .selectable(picked, role = Role.RadioButton, onClick = onPick)
     .clearAndSetSemantics {
@@ -53,62 +53,18 @@ private fun Modifier.choice(words: String, picked: Boolean, onPick: () -> Unit) 
         onClick { onPick(); true }
     }
 
-/** Out of one building, before the next: something to learn if it counted, and then two buildings to choose from. */
+/** Out of the building: what is in the pack now, and how much of the day is left. */
 @Composable
-internal fun Between(view: RaidView, next: NextView, chosen: Int, onPick: (Int) -> Unit) = Night {
-    if (next.lessons.isNotEmpty()) {
-        Words("You got better.", size = 26, bold = true, color = Look.paper)
-        next.lessons.forEachIndexed { index, lesson -> LessonCard(lesson, index == chosen, Modifier.weight(1f)) { onPick(index) } }
-        return@Night
-    }
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        Words(if (next.worth > 1) "Out. Counts double." else if (next.worth == 1) "Out. That one counts." else "Out. Didn’t count.", Modifier.alignByBaseline(), size = 26, bold = true, color = Look.paper)
-        Words("Score ${next.score}", Modifier.alignByBaseline(), size = 20, bold = true, color = Look.lamp)
-    }
+internal fun GotOut(view: RaidView, state: GameState) = Night {
+    Words("You got out.", size = 28, bold = true, color = Look.paper)
+    val hours = view.hour.light
+    Words(if (hours == 0) "It is dark. You walk home by the back yards." else "You will be home with $hours ${if (hours == 1) "hour" else "hours"} of light left.", size = 19, color = DIM)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-        Health(view, Modifier.weight(1f))
-        Energy(view, Modifier.weight(1f))
+        Health(view.health, Modifier.weight(1f))
+        Energy(view.energy, Modifier.weight(1f))
     }
-    next.places.forEachIndexed { index, place -> PlaceCard(place, index == chosen, Modifier.weight(1f)) { onPick(index) } }
-}
-
-@Composable
-private fun PlaceCard(place: NextPlace, picked: Boolean, modifier: Modifier, onPick: () -> Unit) {
-    Box(modifier.fillMaxWidth().choice("${place.building}, ${if (place.risky) "risky, " else ""}${place.detail}", picked, onPick)) {
-        FrontOf(place.type, place.dead.last, Modifier.fillMaxSize())
-        Row(
-            Modifier.fillMaxWidth().align(Alignment.BottomCenter).background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0xE80D0F14)))
-                .padding(start = 16.dp, end = 16.dp, top = 30.dp, bottom = 11.dp),
-            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Words(place.building, size = 23, bold = true, color = Look.paper, lines = 1, least = 14)
-                Words(if (place.risky) "${place.prize}, counts double" else place.prize, size = 16, color = Look.lamp, lines = 1, least = 11)
-            }
-            Fact(R.drawable.icon_dead, if (place.dead.first == place.dead.last) "${place.dead.first}" else "${place.dead.first}–${place.dead.last}")
-            Fact(R.drawable.icon_loot, if (place.risky) "more" else "usual")
-        }
-    }
-}
-
-@Composable
-private fun Fact(picture: Int, words: String) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-    Painted(picture, Modifier.size(34.dp))
-    Words(words, size = 17, color = Look.paper, lines = 1)
-}
-
-@Composable
-private fun LessonCard(lesson: Lesson, picked: Boolean, modifier: Modifier, onPick: () -> Unit) {
-    Row(
-        modifier.fillMaxWidth().choice("${lesson.name}, ${lesson.detail}", picked, onPick).background(if (picked) Look.card else Look.paper).padding(horizontal = 18.dp),
-        Arrangement.spacedBy(18.dp), Alignment.CenterVertically,
-    ) {
-        Painted(lesson.picture, Modifier.size(84.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Words(lesson.name, size = 24, bold = true, lines = 1, least = 14)
-            Words(lesson.detail, size = 17, color = Look.soft, lines = 2, least = 11)
-        }
-    }
+    FrontOf(state.raid.building.type, 5, Modifier.fillMaxWidth().weight(1f).clip(LARGE))
+    Carrying(view.packItems.mapNotNull { item -> item.item?.let { Carried(it, item.title, item.count) } })
 }
 
 /** How far it went, what ended it, and what was in the pack. The journal has the rest. */
@@ -116,10 +72,10 @@ private fun LessonCard(lesson: Lesson, picked: Boolean, modifier: Modifier, onPi
 internal fun RunOver(summary: RunSummary) = Night {
     Words(summary.title, size = 28, bold = true, color = Look.paper)
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Words("${summary.score}", size = 88, bold = true, color = Look.lamp, lines = 1)
+        Words("${summary.days}", size = 88, bold = true, color = Look.lamp, lines = 1)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Words(if (summary.score == 1) "point" else "points", size = 19, color = Look.paper)
-            if (summary.best.isNotEmpty()) Words(summary.best, size = 17, color = DIM)
+            Words(if (summary.days == 1) "day" else "days", size = 19, color = Look.paper)
+            Words("in this house", size = 17, color = DIM)
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -127,7 +83,12 @@ internal fun RunOver(summary: RunSummary) = Night {
         Words(summary.killer, size = 19, color = Look.paper)
     }
     FrontOf(summary.building, 5, Modifier.fillMaxWidth().weight(1f).clip(LARGE))
-    for (row in summary.carried.chunked(IN_A_ROW)) {
+    Carrying(summary.carried)
+}
+
+@Composable
+private fun Carrying(items: List<Carried>) {
+    for (row in items.chunked(IN_A_ROW)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(GAP)) {
             for (item in row) {
                 Box(
@@ -145,26 +106,26 @@ internal fun RunOver(summary: RunSummary) = Night {
 
 private const val IN_A_ROW = 6
 
-/** The run that was left, and where it stands. */
-data class Unfinished(val building: String)
+/** The home that was left, and [where] the survivor is. */
+data class Unfinished(val day: Int, val where: String)
 
-/** The first thing to see. Without an [unfinished] run there is only a new one to begin. */
+/** The first thing to see. Without an [unfinished] home there is only a new one to begin. [best] is the most days that anybody lived. */
 @Composable
-fun TitleScreen(unfinished: Unfinished?, best: Int, onContinue: () -> Unit, onNewRun: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
+fun TitleScreen(unfinished: Unfinished?, best: Int, onContinue: () -> Unit, onNewHome: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Look.night)) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             NightScene(Modifier.fillMaxSize())
             Words("What’s Left", Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 44.dp), size = 60, bold = true, color = Look.paper, lines = 1, least = 40, glow = true)
         }
         Dock {
-            Head(if (best > 0) "Best score $best" else "No score yet", "")
+            Head(if (best > 0) "Longest life: $best ${if (best == 1) "day" else "days"}" else "Nobody has lived here yet", "")
             Spacer(Modifier.size(10.dp))
             if (unfinished == null) {
-                One { BigButton(plainDeed("New run", "Start with nothing", R.drawable.icon_sprint), it, true, null, {}, onAct = onNewRun) }
+                One { BigButton(plainDeed("New home", "Two cans and a knife", R.drawable.icon_sprint), it, true, null, {}, onAct = onNewHome) }
             } else {
                 Two(
-                    { BigButton(plainDeed("Continue", unfinished.building, R.drawable.icon_flashlight), it, true, null, {}, onAct = onContinue) },
-                    { BigButton(plainDeed("New run", "Hold to give up", R.drawable.icon_sprint, hold = true), it, true, null, {}, onAct = onNewRun) },
+                    { BigButton(plainDeed("Continue", "Day ${unfinished.day}, ${unfinished.where}", R.drawable.icon_flashlight), it, true, null, {}, onAct = onContinue) },
+                    { BigButton(plainDeed("New home", "Hold to give up", R.drawable.icon_sprint, hold = true), it, true, null, {}, onAct = onNewHome) },
                 )
             }
             Bar(null, null, allowed = { it == Panel.JOURNAL || it == Panel.MORE }, onPackPlaced = {}) { if (it == Panel.JOURNAL) onOpenJournal() else onOpenMore() }

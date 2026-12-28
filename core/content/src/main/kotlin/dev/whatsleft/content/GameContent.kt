@@ -82,10 +82,10 @@ data class BuildingType(
  * it [holds] goes into the pack in this order until that is full, so the food comes first.
  */
 @Serializable
-data class PrizeType(val name: String, val rooms: List<RoomTypeId>, val holds: List<PrizePart>)
+data class PrizeType(val name: String, val rooms: List<RoomTypeId>, val holds: List<ItemCount>)
 
 @Serializable
-data class PrizePart(val item: ItemTypeId, val count: Int)
+data class ItemCount(val item: ItemTypeId, val count: Int)
 
 /** Where one type of room goes in a building. */
 @Serializable

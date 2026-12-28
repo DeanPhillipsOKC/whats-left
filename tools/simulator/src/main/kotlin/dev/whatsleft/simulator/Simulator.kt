@@ -17,6 +17,9 @@ enum class Ending {
     /** Killed by the dead. */
     DIED,
 
+    /** Still alive on the last day that is played. */
+    ALIVE,
+
     /** The run was still going, but nothing was legal. Always a bug in the rules. */
     STUCK,
 
@@ -27,7 +30,7 @@ enum class Ending {
 /** What happened in one building of a run. */
 data class RaidResult(
     val building: BuildingTypeId,
-    /** Whether it was the risky one of the two to choose from. */
+    /** Whether it was the risky one of the three to choose from. */
     val risky: Boolean,
     val died: Boolean,
     val turns: Int,
@@ -50,8 +53,8 @@ data class RunResult(
     val ending: Ending,
     /** One for each building entered, in order. */
     val raids: List<RaidResult>,
-    /** The buildings that counted. */
-    val score: Int,
+    /** The day of the death, or the last one. */
+    val days: Int,
     /** The last health went to the clock, and not to one of the dead. */
     val starved: Boolean,
     /** Health that paid for missing energy. */
@@ -69,12 +72,12 @@ class Simulator(private val content: GameContent) {
     private val generator = RaidGenerator(content)
 
     /** One run for each seed. */
-    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true): List<RunResult> = seeds.map { play(it, Bot(style, content, usesFeatures)) }
+    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true, days: Int = MOST_DAYS): List<RunResult> = seeds.map { play(it, Bot(style, content, usesFeatures), days) }
 
-    fun play(seed: Long, player: Player): RunResult {
-        val start = generator.startRun(seed)
-        val random = RandomStreams(start.random)
-        var state = start.state
+    /** One life, from the first morning to the death or the end of the last of [days]. */
+    fun play(seed: Long, player: Player, days: Int = MOST_DAYS): RunResult {
+        val random = RandomStreams.fromSeed(seed)
+        var state = generator.startHome(seed)
         val raids = mutableListOf<RaidResult>()
         var peakNoise = 0
         var spent = 0
@@ -102,6 +105,7 @@ class Simulator(private val content: GameContent) {
             couldMake += view.legal.filterIsInstance<GameAction.Craft>().map { content.recipes.getValue(it.recipe).name }
             ending = when {
                 state.raid.status == RaidStatus.DIED -> Ending.DIED
+                state.home.day > days -> Ending.ALIVE
                 view.legal.isEmpty() -> Ending.STUCK
                 actions == MOST_ACTIONS -> Ending.NEVER_ENDED
                 else -> null
@@ -114,21 +118,23 @@ class Simulator(private val content: GameContent) {
                 bled += paid.sumOf { it.health }
                 starved = step.events.lastOrNull() is GameEvent.SurvivorDied && step.events.getOrNull(step.events.size - 2).let { it is GameEvent.EnergySpent && it.toll == Toll.CLOCK }
                 restored += step.events.sumOf { (it as? GameEvent.SurvivorRestored)?.energy ?: 0 }
-                if (step.events.any { it is GameEvent.BuildingEntered }) finishRaid()
                 for (hit in step.events.filterIsInstance<GameEvent.SurvivorHurt>()) {
                     damage += hit.damage
                     blocked += hit.blocked
                 }
+                val wasInside = !state.isAtHome
                 state = step.state
-                dry = dry || state.survivor.energy == 0 && !state.isBetweenBuildings
+                val isInside = !state.isAtHome
+                dry = dry || state.survivor.energy == 0 && isInside
                 woreArmor = woreArmor || engine.armor(state) > 0
                 actions++
-                peakNoise = maxOf(peakNoise, state.raid.noise)
+                if (isInside || wasInside) peakNoise = maxOf(peakNoise, state.raid.noise)
                 found += step.events.filterIsInstance<GameEvent.ItemFound>().map { it.found }
+                // What was eaten at home before it counts for the next building.
+                if (wasInside && (!isInside || state.isOver)) finishRaid()
             }
         }
-        finishRaid()
-        return RunResult(seed, ending, raids, state.run.score, starved, bled, couldMake, damage, blocked, woreArmor)
+        return RunResult(seed, ending, raids, minOf(state.home.day, days), starved, bled, couldMake, damage, blocked, woreArmor)
     }
 
     private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int, dry: Boolean) = RaidResult(
@@ -149,6 +155,9 @@ class Simulator(private val content: GameContent) {
         items.filter { ItemTag.KEY !in content.items.getValue(it.item).tags }.sumOf { it.count }
 
     companion object {
-        const val MOST_ACTIONS = 10_000
+        const val MOST_ACTIONS = 100_000
+
+        /** Nobody should live this long. */
+        const val MOST_DAYS = 60
     }
 }

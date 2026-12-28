@@ -3,7 +3,6 @@ package dev.whatsleft.app.raid
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,8 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -45,22 +44,22 @@ internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modif
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Words("${view.place}. ${view.building}", Modifier.weight(1f), size = 21, bold = true, color = Look.paper, lines = 1, least = 15)
+            Words(view.building, Modifier.weight(1f), size = 21, bold = true, color = Look.paper, lines = 1, least = 15)
             if (view.status == RaidStatus.ACTIVE) Hour(view)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-            Health(view, Modifier.weight(1f))
-            Energy(view, Modifier.weight(1f))
+            Health(view.health, Modifier.weight(1f))
+            Energy(view.energy, Modifier.weight(1f))
         }
         NoiseBar(view.noise, view.noiseMarks, view.drawn, noiseAfter)
     }
 }
 
 @Composable
-internal fun Health(view: RaidView, modifier: Modifier, onPaper: Boolean = false) = Points("Health", Icons.heart, view.health, view.health.value <= LOW, modifier, onPaper)
+internal fun Health(health: Meter, modifier: Modifier, onPaper: Boolean = false) = Points("Health", Icons.heart, health, health.value <= LOW, modifier, onPaper)
 
 @Composable
-internal fun Energy(view: RaidView, modifier: Modifier, onPaper: Boolean = false) = Points("Energy", Icons.bolt, view.energy, view.energy.value <= TIRED, modifier, onPaper)
+internal fun Energy(energy: Meter, modifier: Modifier, onPaper: Boolean = false) = Points("Energy", Icons.bolt, energy, energy.value <= TIRED, modifier, onPaper)
 
 /** The only clock: a ring that fills until the hour strikes. Just before, it says what that brings. */
 @Composable
@@ -68,7 +67,7 @@ private fun Hour(view: RaidView) {
     val hour = view.hour
     val tired = view.energy.value < hour.energy
     val brings = listOfNotNull(if (hour.dead > 0) "${hour.dead} more dead" else null, "takes ${hour.energy} ${if (tired) "health" else "energy"}").joinToString(" and ")
-    val words = listOfNotNull("Turn ${view.turn}", "The hour strikes in ${turns(hour.left)}: $brings", view.warning).joinToString(". ")
+    val words = listOfNotNull("Turn ${view.turn}", "The hour strikes in ${turns(hour.left)}: $brings", if (hour.light == 0) "It is dark" else "${hour.light} hours of light left", view.warning).joinToString(". ")
     Row(
         Modifier.clip(RoundedCornerShape(15.dp)).background(if (hour.isClose) Look.danger else Look.paper.copy(alpha = 0.14f))
             .padding(horizontal = 10.dp, vertical = 5.dp).clearAndSetSemantics { contentDescription = words },
@@ -76,6 +75,7 @@ private fun Hour(view: RaidView) {
     ) {
         Ring(hour, if (hour.isClose) Look.paper else Look.lamp)
         Words("Hour in ${hour.left}", color = Look.paper, lines = 1)
+        if (!hour.isClose) Words(if (hour.light == 0) "· dark" else "· ${hour.light} h light", color = Look.paper.copy(alpha = 0.75f), lines = 1)
         if (hour.isClose) {
             if (hour.dead > 0) Words("+${hour.dead} dead", color = Look.paper, bold = true, lines = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {

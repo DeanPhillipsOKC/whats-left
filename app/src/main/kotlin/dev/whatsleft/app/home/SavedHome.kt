@@ -1,0 +1,122 @@
+package dev.whatsleft.app.home
+
+import dev.whatsleft.app.raid.Tally
+import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemType
+import dev.whatsleft.engine.Engine
+import dev.whatsleft.model.BuildingId
+import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.GameState
+import dev.whatsleft.model.Home
+import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.SkillId
+import dev.whatsleft.model.Survivor
+import dev.whatsleft.model.SurvivorId
+import dev.whatsleft.worldgen.RaidGenerator
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+/**
+ * The home as it lies on the phone, apart from any building. It has to outlive every update, so it is not the game state itself:
+ * plain names and numbers, and a value that is missing gets its default. A field is never taken out or given another
+ * meaning. When that can't be helped, [version] goes up and [restore] turns the old one into the new one. Each version
+ * that was ever installed has a file in the tests that must still open.
+ */
+@Serializable
+internal data class SavedHome(
+    val version: Int = VERSION,
+    val seed: Long,
+    val day: Int = 1,
+    val hour: Int = 0,
+    val danger: Int = day,
+    val stash: Map<String, Int> = emptyMap(),
+    /** The day on which each place was searched. */
+    val searched: Map<Int, Int> = emptyMap(),
+    val survivor: SavedSurvivor = SavedSurvivor(),
+)
+
+@Serializable
+internal data class SavedSurvivor(
+    val id: Int = 1,
+    val name: String = "Mara",
+    val health: Int = 10,
+    val energy: Int = 10,
+    val pack: Map<String, Int> = emptyMap(),
+    val inHand: String? = null,
+    val worn: List<String> = emptyList(),
+    val skills: List<String> = emptyList(),
+    val honed: List<String> = emptyList(),
+    val prizes: Int = 0,
+    val turns: Int = 0,
+    val peakNoise: Int = 0,
+    val damage: Int = 0,
+    val found: Map<String, Int> = emptyMap(),
+    val hungry: Boolean = false,
+    val met: List<String> = emptyList(),
+)
+
+private const val VERSION = 1
+
+private val json = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+    encodeDefaults = true
+}
+
+internal fun HomeGame.saved(): String = json.encodeToString(savedHome(state, tally))
+
+private fun savedHome(state: GameState, tally: Tally): SavedHome {
+    val home = state.home
+    return SavedHome(
+        seed = home.seed, day = home.day, hour = home.hour, danger = home.danger,
+        stash = home.stash.counts(),
+        searched = home.searched.mapKeys { it.key.value },
+        survivor = state.survivor.let {
+            SavedSurvivor(
+                it.id.value, it.name, it.health, it.energy, it.pack.counts(), it.inHand?.value, it.worn.map(ItemTypeId::value),
+                it.skills.map(SkillId::value), it.honed.map(ItemTypeId::value), it.prizes, state.turn,
+                tally.peakNoise, tally.damage, tally.found.mapKeys { (item, _) -> item.value }, tally.hungry, tally.met.map(EnemyKind::name),
+            )
+        },
+    )
+}
+
+private fun List<ItemStack>.counts() = groupBy { it.item.value }.mapValues { (_, same) -> same.sumOf { it.count } }
+
+/** The home in this [text], or null when it can't be read at all. What the game no longer knows is left out, and nothing else is lost. */
+internal fun openHome(text: String, content: GameContent): HomeGame? {
+    val saved = try {
+        json.decodeFromString<SavedHome>(text)
+    } catch (_: SerializationException) {
+        return null
+    }
+    return restore(saved, content)
+}
+
+private fun restore(saved: SavedHome, content: GameContent): HomeGame {
+    fun known(items: Map<String, Int>) = items.filter { (item, count) -> ItemTypeId(item) in content.items && count > 0 }.map { (item, count) -> ItemStack(ItemTypeId(item), count) }
+    fun has(item: String?, what: (ItemType) -> Boolean) = item?.let { content.items[ItemTypeId(it)] }?.takeIf { it.id.value in saved.survivor.pack && what(it) }?.id
+    val home = Home(
+        saved.seed, saved.day.coerceAtLeast(1), saved.hour.coerceAtLeast(0), saved.danger.coerceAtLeast(1),
+        known(saved.stash), saved.searched.mapKeys { BuildingId(it.key) }, places = emptyList(),
+    )
+    val survivor = saved.survivor.run {
+        Survivor(
+            SurvivorId(id), name, health, energy, content.rules.survivor.stats, known(pack), has(inHand) { it.attack != null },
+            worn.mapNotNull { item -> has(item) { it.wear != null || it.armor != null } }.toSet(),
+            skills.map(::SkillId).filter { it in content.skills }, honed.map(::ItemTypeId).filter { it in content.items }.toSet(), prizes,
+        )
+    }
+    val generator = RaidGenerator(content)
+    val state = generator.atHome(home, survivor, saved.survivor.turns)
+    val limits = Engine(content, generator).limits(state)
+    val tally = saved.survivor.run {
+        Tally(peakNoise, damage, known(found).associate { it.item to it.count }, lastHitBy = null, hungry, EnemyKind.entries.filter { it.name in met }.toSet())
+    }
+    return HomeGame(
+        content, state.copy(survivor = survivor.copy(health = survivor.health.coerceIn(1, limits.health), energy = survivor.energy.coerceIn(0, limits.energy))),
+        tally, listOf("Day ${home.day}. Home."),
+    )
+}

@@ -214,6 +214,23 @@ sealed interface GameEvent {
     @SerialName("building_entered")
     data class BuildingEntered(val building: BuildingId) : GameEvent
 
+    /** So much of the day is over. */
+    @Serializable
+    @SerialName("hours_passed")
+    data class HoursPassed(val hours: Int) : GameEvent
+
+    @Serializable
+    @SerialName("day_began")
+    data class DayBegan(val day: Int) : GameEvent
+
+    @Serializable
+    @SerialName("item_put_away")
+    data class ItemPutAway(val stack: ItemStack) : GameEvent
+
+    @Serializable
+    @SerialName("item_taken_along")
+    data class ItemTakenAlong(val item: ItemTypeId) : GameEvent
+
     /** What [toll] took: [energy] first, and [health] for whatever was missing. */
     @Serializable
     @SerialName("energy_spent")
@@ -229,6 +246,6 @@ enum class Toll {
     /** The time in a building. */
     @SerialName("clock") CLOCK,
 
-    /** The way to the next building. */
-    @SerialName("road") ROAD,
+    /** A night without anything to eat. */
+    @SerialName("night") NIGHT,
 }

@@ -69,7 +69,7 @@ sealed interface GameAction {
     @SerialName("sprint_past")
     data class SprintPast(val through: PassageId) : GameAction
 
-    /** Eats, drinks or applies one from the pack. */
+    /** Eats, drinks or applies one from the pack, or at home from the stash. */
     @Serializable
     @SerialName("use_item")
     data class UseItem(val item: ItemTypeId) : GameAction
@@ -108,17 +108,27 @@ sealed interface GameAction {
     @SerialName("take_down_boards")
     data class TakeDownBoards(val door: PassageId) : GameAction
 
-    /** Rests once before the next building, which gives health back. */
+    /** Until the next morning. */
     @Serializable
     @SerialName("sleep")
     data object Sleep : GameAction
 
-    /** Takes the road to one of the buildings ahead, and goes in. */
+    /** Takes the road to one of today's places, and goes in. */
     @Serializable
-    @SerialName("go_on")
-    data class GoOn(val building: BuildingId) : GameAction
+    @SerialName("go_out")
+    data class GoOut(val to: BuildingId) : GameAction
 
-    /** Gets better at something after a building that counted. */
+    /** Puts all of it from the pack in the stash. */
+    @Serializable
+    @SerialName("put_away")
+    data class PutAway(val item: ItemTypeId) : GameAction
+
+    /** Puts one from the stash in the pack. */
+    @Serializable
+    @SerialName("take_along")
+    data class TakeAlong(val item: ItemTypeId) : GameAction
+
+    /** Gets better at something after a prize. */
     @Serializable
     @SerialName("learn")
     data class Learn(val skill: SkillId) : GameAction

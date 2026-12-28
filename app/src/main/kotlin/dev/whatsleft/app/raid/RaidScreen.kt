@@ -5,10 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -60,13 +60,10 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
     var pick by mutableStateOf(pick)
     var panel by mutableStateOf(panel)
 
-    /** Which building or skill is chosen between two buildings. */
-    var option by mutableStateOf(0)
-
     fun next(game: RaidGame): Seat {
         val view = game.view
         // Sorting out the pack takes several taps, so it stays open for them. When a fight starts, the dead come first.
-        val stays = panel == Panel.PACK && (acted.sortsPack() && view.status == RaidStatus.ACTIVE || acted is GameAction.UseItem && view.isResting) && view.fighting == this.game.view.fighting
+        val stays = panel == Panel.PACK && acted.sortsPack() && view.status == RaidStatus.ACTIVE && view.fighting == this.game.view.fighting
         return if (stays) Seat(game, view.thing(pick), panel) else Seat(game, view.startPick(before), null)
     }
 
@@ -98,16 +95,13 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
 /** The same thing if it is still there, or else the first one. */
 private fun RaidView.thing(pick: Pick?): Pick = pick?.takeIf { offerFor(it) != null } ?: (packItems + floorItems).firstOrNull()?.pick ?: Pick.Here
 
-/** Out of a building, with nothing left to learn. There is time to eat and to sleep. */
-private val RaidView.isResting get() = next?.sleep != null
-
 /** Only moves things between the pack and the floor. */
 private fun GameAction?.sortsPack(): Boolean = this is GameAction.DropItem || this is GameAction.TakeItem
 
 /** The map takes everything above the dock, and every button is within reach of a thumb. */
 @Composable
 fun RaidScreen(
-    game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onNewRun: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit, speaker: Speaker = Silence,
+    game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onGoHome: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit, speaker: Speaker = Silence,
 ) {
     val show = play(game, speaker)
     var map by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -121,8 +115,6 @@ fun RaidScreen(
     var turnedTo by remember(shown) { mutableStateOf(0) }
     var touched by remember { mutableStateOf<Deed?>(null) }
     val view = shown.view
-    // The pack can be opened between two buildings too, for something to eat.
-    val resting = view.isResting
     val playing = shown.opening == null && view.status == RaidStatus.ACTIVE
     val panel = seat.panel.takeIf { !show.busy }
     // With something else over the map there are no chips, and the dock takes less room. The plan itself stays where it was.
@@ -147,15 +139,15 @@ fun RaidScreen(
             if (lower == 0.dp) Hud(view, show, touched?.noiseAfter, Modifier.statusBarsPadding())
             if (lower == 0.dp) News(if (shown.opening != null) shown.opening else if (!show.busy && playing) game.news.joinToString(" ") else "", Modifier.align(Alignment.BottomCenter))
             when {
-                panel == Panel.PACK -> PackSheet(view, seat.pick, seat::choose)
+                panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose)
                 panel == Panel.BUILD -> BuildSheet(view, seat.pick, seat::choose)
-                view.next != null && !show.busy -> Between(view, view.next, seat.option) { seat.option = it }
+                shown.isOut && !show.busy -> GotOut(view, shown.snapshot.state)
                 shown.summary != null && !show.busy -> RunOver(shown.summary)
             }
         }
         Dock {
             val ready = settled(show, if (playing) AFTER_MOTION else AFTER_SCREEN)
-            if (playing || (resting && panel != null)) {
+            if (playing) {
                 val offer = view.offerFor(seat.pick) ?: Offer("Your pack is empty", "", null, null)
                 Head(offer.head, offer.line)
                 if (panel == null) Middle { Chips(view.chips, seat.pick, seat::choose) } else Spacer(Modifier.height(BREAK))
@@ -169,11 +161,11 @@ fun RaidScreen(
                     },
                 )
             } else {
-                Quiet(shown, seat.option, ready, show, onGoIn, ::act, onNewRun)
+                Quiet(shown, ready, onGoIn, onGoHome)
             }
             Bar(
-                panel, "${view.packSlots.value}/${view.packSlots.max}", hungry = (playing || resting) && view.hasFood && view.energy.value <= TIRED,
-                allowed = { playing || it == Panel.PACK && resting || it == Panel.JOURNAL || it == Panel.MORE }, onPackPlaced = { pack = it },
+                panel, "${view.packSlots.value}/${view.packSlots.max}", hungry = playing && view.hasFood && view.energy.value <= TIRED,
+                allowed = { playing || it == Panel.JOURNAL || it == Panel.MORE }, onPackPlaced = { pack = it },
             ) {
                 when (it) {
                     Panel.PACK, Panel.BUILD -> seat.open(it, view)
@@ -197,44 +189,31 @@ private fun ActOn(deed: Deed?, place: Modifier, ready: Boolean, show: Show, onTo
     if (deed == null) NoButton(place) else BigButton(deed, place, ready, show, { onTouch(if (it) deed else null) }, swap) { deed.choice?.let(onAct) }
 }
 
-/** The dock while nothing is happening: at a door, between two buildings and after the run. There is one thing to do. */
+/** The dock while nothing is happening: at a door, and after the building. There is one thing to do. */
 @Composable
-private fun ColumnScope.Quiet(game: RaidGame, option: Int, ready: Boolean, show: Show, onGoIn: () -> Unit, onAct: (Choice) -> Unit, onNewRun: () -> Unit) {
+private fun ColumnScope.Quiet(game: RaidGame, ready: Boolean, onGoIn: () -> Unit, onGoHome: () -> Unit) {
     val view = game.view
-    val next = view.next
-    val lesson = next?.lessons?.getOrNull(option)
-    val place = next?.places?.getOrNull(option)
     val (name, line) = when {
-        lesson != null -> lesson.name to ""
-        place != null -> place.building to place.prize
         game.summary != null -> "The end" to ""
+        game.isOut -> "On the road" to ""
         else -> view.building to (view.prize?.let { "${it.title}: ${it.detail}" } ?: "")
     }
     Head(name, line)
     if (game.opening != null) Middle { Words(view.rule, Modifier.align(Alignment.CenterStart), size = 17, lines = 2, least = 11) } else Spacer(Modifier.height(BREAK))
-    if (place != null) {
-        Two({ ActOn(next.sleep, it, ready, show, {}, onAct) }, { ActOn(place.go, it, ready, show, {}, onAct) })
-        return
-    }
     val deed = when {
-        lesson != null -> plainDeed("Learn", "", lesson.picture)
-        game.summary != null -> plainDeed("New run", "", R.drawable.icon_sprint)
+        game.summary != null -> plainDeed("New home", "", R.drawable.icon_sprint)
+        game.isOut -> plainDeed("Go home", "", R.drawable.icon_walk)
         else -> plainDeed("Go in", "Quietly", R.drawable.icon_walk)
     }
-    One { modifier ->
-        BigButton(deed, modifier, ready, null, {}) {
-            when {
-                lesson != null -> onAct(lesson.choice)
-                game.summary != null -> onNewRun()
-                else -> onGoIn()
-            }
-        }
-    }
+    One { modifier -> BigButton(deed, modifier, ready, null, {}) { if (game.opening != null) onGoIn() else onGoHome() } }
 }
 
 /** For a button outside of a building, which takes no turns and makes no noise. */
 internal fun plainDeed(name: String, line: String, picture: Int, warning: Boolean = false, hold: Boolean = false) =
     Deed(name, line, picture, 0, 0, FREE, ANY, warning = warning, hold = hold, words = if (line.isEmpty()) name else "$name, $line")
+
+/** Something to do at home, which has only a [price]. */
+internal fun homeChoice(action: GameAction, price: Price) = Choice(action, "", null, null, 0, 0, price, null)
 
 private val FREE = Price(0, 0)
 private val ANY = Choice(GameAction.Search(SearchCare.FAST), "", null, null, 0, 0, FREE, null)

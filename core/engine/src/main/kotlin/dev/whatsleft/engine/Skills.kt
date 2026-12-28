@@ -22,16 +22,16 @@ internal fun GameContent.limitsOf(survivor: Survivor) = Limits(
 internal fun GameContent.skill(survivor: Survivor, amount: Skill.() -> Int): Int = survivor.skills.sumOf { skills.getValue(it).amount() }
 
 /**
- * What can be learned now. Every prize is worth one lesson, and it is taken before going on. The seed
+ * What can be learned now. Every prize is worth one lesson. The seed
  * puts all skills in an order for each lesson, and those already learned as often as possible are passed over.
  */
 internal fun lessons(state: GameState, content: GameContent): List<SkillId> {
     val learned = state.survivor.skills
-    if (learned.size >= state.run.prizes) return emptyList()
-    val random = RandomStream(state.run.seed xor RandomStream(LESSONS + learned.size).nextLong())
+    if (learned.size >= state.survivor.prizes) return emptyList()
+    val random = RandomStream(state.home.seed xor RandomStream(LESSONS + learned.size).nextLong())
     return content.skills.values.map { it to random.nextLong() }.sortedBy { it.second }.map { it.first }
         .filter { skill -> learned.count { it == skill.id } < skill.most }
-        .take(content.rules.run.lessonsOffered).map { it.id }
+        .take(content.rules.lessonsOffered).map { it.id }
 }
 
 /** Keeps these apart from the random numbers of the buildings, which come from the same seed. */

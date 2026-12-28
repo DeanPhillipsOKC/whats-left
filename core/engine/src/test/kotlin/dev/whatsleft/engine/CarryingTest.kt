@@ -72,7 +72,7 @@ class CarryingTest : RaidTest() {
 
     /** Everything carried, hidden and lying about, in every room. */
     private fun GameState.everything(): Map<ItemTypeId, Int> =
-        (survivor.pack + raid.building.rooms.flatMap { it.loot + it.floor } + raid.building.prize.holds).groupBy { it.item }.mapValues { (_, all) -> all.sumOf { it.count } }
+        (survivor.pack + raid.building.rooms.flatMap { it.loot + it.floor } + raid.building.prize.holds + home.stash).groupBy { it.item }.mapValues { (_, all) -> all.sumOf { it.count } }
 
     @Test
     fun `an item is never lost or in two places`() {
@@ -86,7 +86,7 @@ class CarryingTest : RaidTest() {
                 enemies = listOf(awake(1, room = 3)),
             )
             repeat(80) {
-                val action = engine.legalActions(state).filter { it !is GameAction.Leave }.randomOrNull(dice) ?: return@repeat
+                val action = engine.legalActions(state).filter { it !is GameAction.Leave && it !is GameAction.GoOut }.randomOrNull(dice) ?: return@repeat
                 val step = engine.reduce(state, action, random)
                 val used = step.events.filterIsInstance<GameEvent.ItemUsed>().groupingBy { it.item }.eachCount()
                 val left = step.state.everything()

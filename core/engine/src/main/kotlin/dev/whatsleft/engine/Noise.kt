@@ -1,7 +1,6 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
-import dev.whatsleft.content.HourRules
 import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.content.Rules
 import dev.whatsleft.engine.combat.arrive
@@ -50,7 +49,7 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
             changeNoise((raid.noise + alarm).coerceAtMost(rules.max), room, rules)
         }
         raid.arrivals.filter { it.turn == turn }.forEach { if (hides) record(GameEvent.ArrivalPassed(it)) else arrive(it, allRules, random) }
-        if (raid.status == RaidStatus.ACTIVE) expectTheHour(allRules.hour)
+        if (raid.status == RaidStatus.ACTIVE) expectTheHour(allRules)
         if (hush > 0 && !hides && raid.enemiesInTheWay().isNotEmpty()) break
     }
 
@@ -143,14 +142,19 @@ private fun Raid.nearestExit(room: RoomId): Passage? {
 }
 
 /** The dead who come with the hour are on their way a little before it. */
-private fun Draft.expectTheHour(hour: HourRules) {
-    val strikes = state.nextHour(hour)
-    if (strikes - state.turn != hour.noticedTurnsAhead) return
-    raid.nearestExit(raid.room)?.let { exit -> repeat(state.deadWithTheHour(hour)) { expect(Arrival(ArrivalKind.WANDERER, exit.id, strikes)) } }
+private fun Draft.expectTheHour(rules: Rules) {
+    val strikes = state.nextHour(rules.hour)
+    if (strikes - state.turn != rules.hour.noticedTurnsAhead) return
+    val dead = state.deadWithTheHour(rules)
+    raid.nearestExit(raid.room)?.let { exit -> repeat(dead) { expect(Arrival(ArrivalKind.WANDERER, exit.id, strikes)) } }
 }
 
 /** How many of the dead walk in when the hour strikes next, unless they find nobody. */
-internal fun GameState.deadWithTheHour(hour: HourRules): Int = if (hoursInside(hour) + 1 >= hour.deadFrom) hour.dead else 0
+internal fun GameState.deadWithTheHour(rules: Rules): Int = when {
+    hoursInside(rules.hour) + 1 < rules.hour.deadFrom -> 0
+    lightLeft(rules.day, rules.hour) == 0 -> rules.day.deadAfterDark
+    else -> rules.hour.dead
+}
 
 private fun Draft.expect(arrival: Arrival) {
     changeRaid { it.copy(arrivals = it.arrivals + arrival) }

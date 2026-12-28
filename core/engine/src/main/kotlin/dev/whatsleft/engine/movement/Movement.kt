@@ -9,7 +9,6 @@ import dev.whatsleft.engine.combat.isContested
 import dev.whatsleft.engine.combat.startMovesAfresh
 import dev.whatsleft.engine.passage
 import dev.whatsleft.engine.room
-import dev.whatsleft.engine.worth
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
@@ -115,9 +114,7 @@ internal fun Draft.goThrough(passage: Passage, rules: Rules) {
     val to = if (passage.from == from) passage.to else passage.from
     if (to == null) {
         changeRaid { it.copy(status = RaidStatus.LEFT) }
-        val worth = raid.worth(rules.run)
-        val prizes = if (raid.building.prize.opened) 1 else 0
-        changeRun { it.copy(score = it.score + worth, prizes = it.prizes + prizes) }
+        if (raid.building.prize.opened) changeSurvivor { it.copy(prizes = it.prizes + 1) }
         record(GameEvent.SurvivorLeft(passage.id))
         return
     }

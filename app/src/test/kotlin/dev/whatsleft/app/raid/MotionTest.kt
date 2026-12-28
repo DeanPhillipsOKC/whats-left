@@ -4,14 +4,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.Area
+import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Side
 import dev.whatsleft.model.WallSpot
-import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
-import dev.whatsleft.model.RandomStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -35,13 +35,14 @@ class MotionTest {
             var game = RaidGame.start(content, seed).goIn()
             buildList {
                 while (game.summary == null && size < 120) {
+                    if (game.isOut) game = game.onward(content).goIn()
                     val view = game.view
-                    val all = (view.subjects + view.ways + view.packItems).flatMap { it.choices } + view.next?.choices.orEmpty()
+                    val all = (view.subjects + view.ways + view.packItems).flatMap { it.choices }
                     val choices = all.filter { it.action !is GameAction.Leave }.ifEmpty { all }
                     val action = choices[dice.nextInt(choices.size)].action
                     val next = game.after(action)
                     add(Played(game, action, next))
-                    game = next.goIn()
+                    game = next
                 }
             }
         }
@@ -104,7 +105,7 @@ class MotionTest {
 
     @Test
     fun `the heart is heard once, when health gets low`() {
-        for (one in played.filter { it.after.view.health.value > 0 && it.after.view.place == it.before.view.place }) {
+        for (one in played.filter { it.after.view.health.value > 0 && it.after.view.building == it.before.view.building }) {
             // Somebody who heals and is hurt on the same turn may get there twice.
             if (one.after.motion?.beats.orEmpty().any { (it.event as? GameEvent.SurvivorRestored)?.let { restored -> restored.health > 0 } == true }) continue
             val low = one.before.view.health.value > LOW && one.after.view.health.value in 1..LOW
@@ -135,7 +136,8 @@ class MotionTest {
             val layout = PlanLayout(one.after.view.plan, CANVAS, 1f, measure)
             val rooms = one.after.view.plan.rooms.map { layout.screen(it.area) }
             // From the cellar the doors of the room above it are out of sight, and the dead still go through them.
-            val doors = (one.before.view.plan.ways + one.after.view.plan.ways).map { layout.middle(it.spot) }
+            val used = motion.dead.values.flatten().flatMap { it.path }.flatMap { it.doors() }.map { it.spot }
+            val doors = ((one.before.view.plan.ways + one.after.view.plan.ways).map { it.spot } + used).distinct().map(layout::middle)
             for (now in 0..motion.busy step 8) {
                 val people = stage.dead(now).filter { it.enemy.id in motion.dead }.map { it.pose.at }.also { walks += it.size } + stage.survivor(now).at
                 for (at in people) {

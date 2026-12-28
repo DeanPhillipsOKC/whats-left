@@ -12,8 +12,8 @@ import dev.whatsleft.model.*
 abstract class RaidTest {
     protected val content = loadContent()
     protected val rules = content.rules
-    /** The same two each time, only with new numbers. */
-    protected val engine = Engine(content) { _, place, _ -> listOf(building(2 * place, "pharmacy"), building(2 * place + 1, "clinic", risky = true)) }
+    /** The same two each day, only with new numbers. */
+    protected val engine = Engine(content) { home -> listOf(building(2 * home.day, "pharmacy"), building(2 * home.day + 1, "clinic", risky = true)) }
 
     protected fun building(id: Int, type: String, risky: Boolean = false): Raid = start().raid.let {
         it.copy(building = it.building.copy(BuildingId(id), BuildingTypeId("building.$type")), risky = risky)
@@ -54,7 +54,9 @@ abstract class RaidTest {
         enemies: List<Enemy> = emptyList(),
         arrivals: List<Arrival> = emptyList(),
         lures: List<Lure> = emptyList(),
-        ahead: List<Raid> = emptyList(),
+        places: List<Raid> = emptyList(),
+        stash: List<ItemStack> = emptyList(),
+        hour: Int = rules.day.road,
     ) = GameState(
         turn = turn,
         survivor = Survivor(SurvivorId(1), "Mara", health, energy, rules.survivor.stats, pack, inHand, worn),
@@ -74,6 +76,7 @@ abstract class RaidTest {
                     Window(window, RoomId(4), null, broken = false, spot),
                 ),
                 frontDoor = frontDoor,
+                meal = Meal(RoomId(1), ItemTypeId("item.jerky")),
                 prize = Prize(RoomId(3), listOf(ItemStack(ItemTypeId("item.shotgun"), 1), ItemStack(ItemTypeId("item.shotgun_shells"), 4))),
             ),
             risky = false,
@@ -86,8 +89,13 @@ abstract class RaidTest {
             lures = lures,
             status = RaidStatus.ACTIVE,
         ),
-        run = Run(seed = 1, behind = emptyList(), score = 0, prizes = 0, ahead = ahead),
+        home = Home(seed = 1, day = 1, hour, danger = 1, stash, searched = emptyMap(), places),
     )
+
+    /** On the first morning at home, with two places to go to. */
+    protected fun home(health: Int = 10, energy: Int = 10, pack: List<ItemStack> = emptyList(), stash: List<ItemStack> = emptyList(), hour: Int = 0): GameState =
+        start(health = health, energy = energy, pack = pack, stash = stash, hour = hour, places = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true)))
+            .let { it.copy(raid = it.raid.copy(status = RaidStatus.LEFT)) }
 
     protected fun GameState.after(action: GameAction, seed: Long = 1) =
         engine.reduce(this, action, RandomStreams.fromSeed(seed))

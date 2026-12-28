@@ -40,6 +40,7 @@ class SavedGameTest {
                 Window(PassageId(4), RoomId(2), null, broken = false, spots[4]),
             ),
             frontDoor = PassageId(0),
+            meal = Meal(RoomId(1), bandage),
             prize = Prize(RoomId(2), listOf(ItemStack(bandage, 2))),
         ),
         risky = true,
@@ -62,7 +63,7 @@ class SavedGameTest {
             pack = listOf(ItemStack(bandage, 2), ItemStack(knife, 1), ItemStack(gloves, 1)), inHand = knife, worn = setOf(gloves),
         ),
         raid = raid,
-        run = Run(seed = 7, behind = listOf(BuildingTypeId("building.pharmacy")), score = 1, prizes = 1, ahead = listOf(raid.copy(noise = 0))),
+        home = Home(seed = 7, day = 3, hour = 2, danger = 3, stash = listOf(ItemStack(knife, 1)), searched = mapOf(BuildingId(4) to 3), places = listOf(raid.copy(noise = 0))),
     )
 
     private val actions = listOf(
@@ -91,7 +92,9 @@ class SavedGameTest {
         GameAction.TakeItem(bandage),
         GameAction.Craft(boardUp, PassageId(1)),
         GameAction.TakeDownBoards(PassageId(1)),
-        GameAction.GoOn(BuildingId(4)),
+        GameAction.GoOut(BuildingId(4)),
+        GameAction.PutAway(bandage),
+        GameAction.TakeAlong(bandage),
         GameAction.Learn(SkillId("skill.tough")),
     )
 
@@ -142,6 +145,10 @@ class SavedGameTest {
         GameEvent.SurvivorDied(SurvivorId(1), RoomId(1)),
         GameEvent.SurvivorLeft(PassageId(0)),
         GameEvent.BuildingEntered(BuildingId(4)),
+        GameEvent.HoursPassed(2),
+        GameEvent.DayBegan(2),
+        GameEvent.ItemPutAway(ItemStack(bandage, 2)),
+        GameEvent.ItemTakenAlong(bandage),
         GameEvent.DoorShut(PassageId(1)),
         GameEvent.EnergySpent(energy = 1, health = 2, Toll.CLOCK),
     )

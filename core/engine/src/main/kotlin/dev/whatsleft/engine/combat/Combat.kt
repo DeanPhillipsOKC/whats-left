@@ -1,14 +1,13 @@
 package dev.whatsleft.engine.combat
 
-import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Rules
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.Draft
-import dev.whatsleft.engine.canPay
-import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.armorOf
 import dev.whatsleft.engine.attackWith
+import dev.whatsleft.engine.canPay
+import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.movement.goThrough
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.movement.shut
@@ -22,14 +21,14 @@ import dev.whatsleft.engine.strikeOf
 import dev.whatsleft.engine.takeOneFromPack
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
-import dev.whatsleft.model.Passage
-import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
+import dev.whatsleft.model.Passage
+import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Survivor
 
@@ -76,7 +75,7 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
         is GameAction.BreakWindow, is GameAction.Leave, is GameAction.UseItem,
         is GameAction.HoldItem, is GameAction.WearItem, is GameAction.TakeOffItem, is GameAction.DropItem, is GameAction.TakeItem,
         is GameAction.Craft, is GameAction.TakeDownBoards,
-        is GameAction.GoOn, is GameAction.Sleep, is GameAction.Learn, is GameAction.SprintPast,
+        is GameAction.GoOut, is GameAction.PutAway, is GameAction.TakeAlong, is GameAction.Sleep, is GameAction.Learn, is GameAction.SprintPast,
         -> null
     }
 }

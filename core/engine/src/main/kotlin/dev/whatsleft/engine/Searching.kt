@@ -2,7 +2,6 @@ package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionRules
 import dev.whatsleft.content.GameContent
-import dev.whatsleft.content.RunRules
 import dev.whatsleft.content.SearchCost
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyKind
@@ -86,13 +85,6 @@ internal fun Draft.openPrize(content: GameContent) {
     wake { it.room == raid.room }
     prize.holds.forEach { find(it, content) }
     fillEmptyHands(content)
-}
-
-/** What leaving now adds to the score. */
-internal fun Raid.worth(rules: RunRules): Int = when {
-    building.prize.opened -> if (risky) rules.risky.prizeCounts else 1
-    roomsSearched >= rules.roomsToCount -> 1
-    else -> 0
 }
 
 internal fun ActionRules.of(care: SearchCare): SearchCost = when (care) {

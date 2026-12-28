@@ -18,8 +18,8 @@ import dev.whatsleft.engine.combat.of
 import dev.whatsleft.engine.combat.shoot
 import dev.whatsleft.engine.combat.shove
 import dev.whatsleft.engine.combat.slipPast
-import dev.whatsleft.engine.combat.sprintPast
 import dev.whatsleft.engine.combat.sneakUp
+import dev.whatsleft.engine.combat.sprintPast
 import dev.whatsleft.engine.combat.strike
 import dev.whatsleft.engine.combat.surpriseChance
 import dev.whatsleft.engine.movement.breakWindow
@@ -31,15 +31,15 @@ import dev.whatsleft.engine.movement.move
 import dev.whatsleft.engine.movement.movementActions
 import dev.whatsleft.engine.movement.takeDownBoards
 import dev.whatsleft.engine.movement.unlockDoor
-import dev.whatsleft.model.EnemyId
-import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.Door
+import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
-import dev.whatsleft.model.NextBuildings
+import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RaidStatus
@@ -54,11 +54,12 @@ data class Step(val state: GameState, val events: List<GameEvent>)
 /** One ninth of a building seen from above: [column] from left to right and [row] from the back to the front, both from 0 to 2. */
 data class RoughSpot(val column: Int, val row: Int)
 
-/** The rules of the game, using the numbers in [content]. It holds no state of its own. [buildings] makes what comes next. */
-class Engine(private val content: GameContent, private val buildings: NextBuildings) {
-    /** Everything the survivor can do now. Between buildings, that is choosing the next one. Empty once the run is over. */
+/** The rules of the game, using the numbers in [content]. It holds no state of its own. The [neighborhood] has a few places for each day. */
+class Engine(private val content: GameContent, private val neighborhood: Neighborhood) {
+    /** Everything the survivor can do now. Empty once they are dead. */
     fun legalActions(state: GameState): List<GameAction> = when {
-        state.isBetweenBuildings -> runActions(state, content)
+        state.isAtHome -> lessons(state, content).map(GameAction::Learn) + GameAction.Sleep + outActions(state, content) + itemActions(state, content) +
+            holdActions(state, content) + wearActions(state, content) + stashActions(state, content)
         state.isOver -> emptyList()
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
         else -> movementActions(state, content) + searchActions(state) + lieLowActions(state) + prizeActions(state) + featureActions(state, content) + combatActions(state, content) +
@@ -93,7 +94,10 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     fun nextHour(state: GameState): Int = state.nextHour(content.rules.hour)
 
     /** How many of the dead walk in at the next hour, unless they find nobody. */
-    fun deadWithTheHour(state: GameState): Int = state.deadWithTheHour(content.rules.hour)
+    fun deadWithTheHour(state: GameState): Int = state.deadWithTheHour(content.rules)
+
+    /** The hours of light that are left today. */
+    fun lightLeft(state: GameState): Int = state.lightLeft(content.rules.day, content.rules.hour)
 
     /** Whoever lies low now is not found before the hour strikes. */
     fun hides(state: GameState): Boolean = noiseAhead(state, GameAction.LieLow).to < content.rules.hour.hidesUnder
@@ -116,8 +120,9 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** What attacking with [weapon] would be like for this survivor, whether or not it is in hand. */
     fun attackWith(state: GameState, weapon: ItemTypeId): AttackRules = content.attackWith(weapon, state.survivor)
 
-    /** The turns a legal [action] takes and the noise it makes, whether or not it works. */
+    /** The turns a legal [action] takes and the noise it makes, whether or not it works. At home only the hours count. */
     fun cost(state: GameState, action: GameAction): ActionCost {
+        if (state.isAtHome) return ActionCost(turns = 0, noise = 0)
         val costs = content.rules.actions
         val survivor = state.survivor
         val usual = when (action) {
@@ -142,8 +147,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
                 return content.attackWith(survivor.inHand, survivor).let { ActionCost(it.turns, it.noise) }
             is GameAction.SlipPast -> costs.slipPast
             is GameAction.SprintPast -> costs.sprintPast
-            is GameAction.UseItem -> if (state.isBetweenBuildings) return ActionCost(turns = 0, noise = 0) else
-                checkNotNull(content.items.getValue(action.item).use).let { ActionCost(it.turns, it.noise) }
+            is GameAction.UseItem -> checkNotNull(content.items.getValue(action.item).use).let { ActionCost(it.turns, it.noise) }
             is GameAction.HoldItem -> costs.hold
             is GameAction.WearItem -> costs.wear
             is GameAction.TakeOffItem -> costs.takeOff
@@ -151,8 +155,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             is GameAction.TakeItem -> costs.take
             is GameAction.Craft -> content.recipes.getValue(action.recipe).let { ActionCost(it.turns, it.noise) }
             is GameAction.TakeDownBoards -> if ((state.raid.passage(action.door) as Door).shut) costs.openDoor else costs.takeDownBoards
-            // The noise and the clock of the next building start fresh.
-            is GameAction.GoOn, is GameAction.Sleep, is GameAction.Learn -> ActionCost(turns = 0, noise = 0)
+            is GameAction.GoOut, is GameAction.Sleep, is GameAction.Learn, is GameAction.PutAway, is GameAction.TakeAlong -> error("$action is only possible at home")
         }
         val moves = action is GameAction.Move || action is GameAction.SlipPast || action is GameAction.SprintPast || action is GameAction.Leave
         val rattle = if (moves) content.armorOf(survivor)?.moreNoise ?: 0 else 0
@@ -185,9 +188,6 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** What each of this [kind] starts with. */
     fun healthOf(kind: EnemyKind): Int = content.rules.enemies.of(kind).health
 
-    /** What leaving this building now would add to the score. */
-    fun worth(state: GameState): Int = state.raid.worth(content.rules.run)
-
     /** Where in the building the prize is, as far as it can be known from outside. */
     fun roughSpot(building: Building): RoughSpot {
         val area = building.rooms.first { it.id == building.prize.room }.area
@@ -219,10 +219,11 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     fun reduce(state: GameState, action: GameAction, random: RandomStreams): Step {
         require(action in legalActions(state)) { "$action is not possible now" }
         val draft = Draft(state)
-        draft.pay(price(state, action), if (action is GameAction.GoOn) Toll.ROAD else Toll.DEED)
+        draft.pay(price(state, action), if (action is GameAction.Sleep) Toll.NIGHT else Toll.DEED)
         draft.perform(action, random, state)
         draft.lightUp(content)
         draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state), content.alarmDuring(state.raid, action), hush(action), hides = action is GameAction.LieLow && hides(state))
+        if (!state.isAtHome && draft.state.isAtHome) draft.comeHome(content)
         return Step(draft.state, draft.events)
     }
 
@@ -256,8 +257,10 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             is GameAction.TakeItem -> take(action.item, content)
             is GameAction.Craft -> craft(action, content)
             is GameAction.TakeDownBoards -> takeDownBoards(action)
-            is GameAction.Sleep -> sleep(content)
-            is GameAction.GoOn -> goOn(action, buildings)
+            is GameAction.Sleep -> sleep(content, neighborhood)
+            is GameAction.GoOut -> goOut(action, content)
+            is GameAction.PutAway -> putAway(action)
+            is GameAction.TakeAlong -> takeAlong(action, content)
             is GameAction.Learn -> learn(action, content)
         }
     }

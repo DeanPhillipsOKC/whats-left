@@ -8,7 +8,7 @@ import kotlin.system.exitProcess
 fun main(args: Array<String>) {
     val plain = args.lastOrNull() == "plain"
     val numbers = (if (plain) args.dropLast(1) else args.toList()).map { it.toLongOrNull() }
-    val runs = numbers.getOrElse(0) { 10_000L }
+    val runs = numbers.getOrElse(0) { 1_000L }
     val firstSeed = numbers.getOrElse(1) { 1L }
     if (numbers.size > 2 || runs == null || firstSeed == null || runs !in 1..1_000_000) {
         System.err.println("Usage: [runs per bot, 1 to 1000000] [first seed] [plain]")

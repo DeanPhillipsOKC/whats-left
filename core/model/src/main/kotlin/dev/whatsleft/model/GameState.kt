@@ -8,33 +8,33 @@ import kotlinx.serialization.Serializable
 data class GameState(
     val turn: Int,
     val survivor: Survivor,
-    /** The building the survivor is in, or has just left. */
+    /** The building the survivor is in, or was in last. Before the first trip it is one that can be seen from home. */
     val raid: Raid,
-    val run: Run,
+    val home: Home,
 ) {
-    /** Out of one building, with a choice of where to go next. */
-    val isBetweenBuildings: Boolean
+    val isAtHome: Boolean
         get() = raid.status == RaidStatus.LEFT
 
     /** The survivor is dead, and nothing more can happen. */
     val isOver: Boolean get() = raid.status == RaidStatus.DIED
 }
 
-/** The other buildings of the run that [GameState.raid] is part of. It goes on until the survivor dies. */
+/** Everything that stays where it is when the survivor goes out. */
 @Serializable
-data class Run(
-    /** Every later building comes from this, so nothing done in one changes the next. */
+data class Home(
+    /** Everything around this home comes from this, so nothing done in one place changes another. */
     val seed: Long,
-    /** The kinds of building already left for the next one, in order. */
-    val behind: List<BuildingTypeId>,
-    /** What the buildings left so far were worth. */
-    val score: Int,
-    /** How many prizes the survivor got out with. Each teaches something. */
-    val prizes: Int,
-    /** Where the survivor can go after this one. Each is ready to start, and only one is ever entered. */
-    val ahead: List<Raid>,
-    /** Once is all there is time for between two buildings. */
-    val slept: Boolean = false,
+    /** The first is 1. */
+    val day: Int,
+    /** How many hours of today are over. There can be more of them than hours of light. */
+    val hour: Int,
+    /** How far the dead have come, in days. */
+    val danger: Int,
+    val stash: List<ItemStack>,
+    /** Where a survivor has been, and the last day they were there. */
+    val searched: Map<BuildingId, Int>,
+    /** Where the survivor can go today. Each is ready to start. */
+    val places: List<Raid>,
 )
 
 @Serializable
@@ -54,6 +54,8 @@ data class Survivor(
     val skills: List<SkillId> = emptyList(),
     /** Weapons that were worked on at a bench. They hit harder for as long as they are in the pack. */
     val honed: Set<ItemTypeId> = emptySet(),
+    /** How many prizes they got out with. Each teaches something. */
+    val prizes: Int = 0,
 ) {
     init {
         val carried = pack.map { it.item }
@@ -138,8 +140,14 @@ data class Building(
     /** The way in. A raid starts in the room behind it. */
     val frontDoor: PassageId,
     val prize: Prize,
+    /** The one that everybody in town knows about. */
+    val meal: Meal,
     val feature: Feature? = null,
 )
+
+/** Something to eat, which is among the loot of this [room] until it is found. */
+@Serializable
+data class Meal(val room: RoomId, val item: ItemTypeId)
 
 /** The one thing only this kind of building has, which is in this [room]. The content says what it does. Most work once, and then they are [used]. */
 @Serializable
@@ -273,8 +281,7 @@ enum class EnemyKind {
     @SerialName("crawler") CRAWLER,
 }
 
-/** Makes the buildings a survivor can go to next. The same [Run] and place always give the same ones. */
-fun interface NextBuildings {
-    /** What to choose from after the building of this [type], which is number [place] of the [run]. */
-    fun after(run: Run, place: Int, type: BuildingTypeId): List<Raid>
+/** Knows what is around a home. The same home on the same day always has the same places. */
+fun interface Neighborhood {
+    fun placesFor(home: Home): List<Raid>
 }

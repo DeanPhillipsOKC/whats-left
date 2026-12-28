@@ -11,6 +11,7 @@ import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RoomId
@@ -31,9 +32,13 @@ class View(private val state: GameState, private val engine: Engine) {
 
     val deadHere: List<Enemy> = state.raid.enemies.filter { it.room == here && !it.isHidden }
 
-    /** Where to go next, with whether each is the risky one. Empty inside a building. */
-    val ahead: Map<GameAction, Boolean> =
-        if (state.isBetweenBuildings) state.run.ahead.associate { GameAction.GoOn(it.building.id) to it.risky } else emptyMap()
+    val isHome: Boolean = state.isAtHome
+    val stash: List<ItemStack> get() = state.home.stash
+    val lightLeft: Int = engine.lightLeft(state)
+
+    /** Where to go today, with whether each is the risky one. Empty inside a building and after dark. */
+    val places: Map<GameAction, Boolean> =
+        if (isHome) state.home.places.associate { GameAction.GoOut(it.building.id) to it.risky }.filterKeys { it in legal } else emptyMap()
 
     /** The dead who will land a hit on the next turn unless something is done about it. */
     val aboutToHit: List<Enemy> = engine.nextMoves(state).let { moves ->

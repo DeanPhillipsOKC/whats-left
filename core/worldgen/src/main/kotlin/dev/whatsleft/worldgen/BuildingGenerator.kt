@@ -20,6 +20,7 @@ import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.Feature
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Meal
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Prize
@@ -76,6 +77,7 @@ class BuildingGenerator(private val content: GameContent) {
             } + listOfNotNull(below),
             passages = passages,
             frontDoor = PassageId(0),
+            meal = Meal(RoomId(mealRoom), meal),
             prize = Prize(prizeRoom, building.prize.holds.map { ItemStack(it.item, it.count) }),
             feature = Feature(
                 when (val feature = building.feature) {

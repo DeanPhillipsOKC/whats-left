@@ -83,18 +83,19 @@ private fun rows(cells: List<Cell>, slots: Int): List<List<Cell>> {
     return rows
 }
 
-/** Everything carried, one square for each slot, and what lies on the floor of this room. */
+/** Everything carried, one square for each slot, and what lies within reach. [sorting] stands between the two. */
 @Composable
-internal fun PackSheet(view: RaidView, chosen: Pick, onPick: (Pick) -> Unit) = Sheet("Your pack") {
+internal fun PackSheet(view: PackView, chosen: Pick, onPick: (Pick) -> Unit, sorting: @Composable () -> Unit = {}) = Sheet("Your pack") {
     // They are under the paper now, and what to eat depends on them.
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-        Health(view, Modifier.weight(1f), onPaper = true)
-        Energy(view, Modifier.weight(1f), onPaper = true)
+        Health(view.health, Modifier.weight(1f), onPaper = true)
+        Energy(view.energy, Modifier.weight(1f), onPaper = true)
     }
-    Grid(view.packItems, view.packSlots.max, chosen, onPick)
-    if (view.floorItems.isNotEmpty()) {
-        Words("On the floor", size = 19, bold = true)
-        Grid(view.floorItems, 0, chosen, onPick)
+    Grid(view.items, view.slots.max, chosen, onPick)
+    sorting()
+    if (view.others.isNotEmpty()) {
+        Words(view.where, size = 19, bold = true)
+        Grid(view.others, 0, chosen, onPick)
     }
     Row(Modifier.fillMaxWidth()) {
         for (stat in view.stats) {

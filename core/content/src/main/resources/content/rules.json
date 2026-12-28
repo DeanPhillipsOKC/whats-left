@@ -1,11 +1,20 @@
 {
   "hour": { "turns": 10, "energy": 1, "deadFrom": 2, "dead": 1, "noticedTurnsAhead": 5, "hidesUnder": 30 },
-  "run": {
-    "roomsToCount": 2, "lessonsOffered": 3,
-    "moreDeadEvery": 2, "mostMoreDead": 6, "strangers": { "fromPlace": 3, "moreEvery": 4 },
-    "risky": { "moreDead": 2, "moreFinds": 1, "prizeCounts": 2 },
-    "sleepHealth": 4
+  "day": { "light": 10, "road": 1, "places": 3, "ofEachType": 3, "searchedFor": 5, "deadAfterDark": 2 },
+  "danger": {
+    "moreDeadEvery": 2, "mostMoreDead": 6, "strangers": { "fromDay": 3, "moreEvery": 4 },
+    "risky": { "moreDead": 2, "moreFinds": 1 }
   },
+  "home": {
+    "stash": [
+      { "item": "item.canned_beans", "count": 2 },
+      { "item": "item.water_bottle", "count": 1 },
+      { "item": "item.bandage", "count": 1 },
+      { "item": "item.kitchen_knife", "count": 1 }
+    ],
+    "sleep": { "health": 5, "energy": 2 }
+  },
+  "lessonsOffered": 3,
   "noise": {
     "max": 100,
     "fallsBy": 1,
@@ -40,7 +49,7 @@
   },
   "survivor": { "health": 10, "energy": 10, "traits": 2, "stats": { "strength": 3, "aim": 3, "stealth": 3 } },
   "stats": { "damagePerStrength": 1, "chancePerAim": 10, "quieterPercentPerStealth": 25 },
-  "energyCosts": { "shove": 2, "sureStrike": 2, "sprintPast": 5, "forceDoor": 2, "sleep": 4, "road": 1 },
+  "energyCosts": { "shove": 2, "sureStrike": 2, "sprintPast": 5, "forceDoor": 2 },
   "supplies": { "foodPerDawn": 1, "waterPerDawn": 1, "missingCutsMaxEnergyBy": 2 },
   "pack": { "slots": 12, "heavyItemSlots": 2 },
   "bite": { "steps": 6, "stepsPerDawn": 1, "medicineTurnsBack": 2 },

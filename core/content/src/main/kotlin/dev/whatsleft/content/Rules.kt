@@ -7,7 +7,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Rules(
     val hour: HourRules,
-    val run: RunRules,
+    val day: DayRules,
+    val danger: DangerRules,
+    val home: HomeRules,
+    /** A prize teaches one of so many skills. */
+    val lessonsOffered: Int,
     val noise: NoiseRules,
     val actions: ActionRules,
     val survivor: SurvivorRules,
@@ -30,40 +34,41 @@ data class Rules(
 data class HourRules(val turns: Int, val energy: Int, val deadFrom: Int, val dead: Int, val noticedTurnsAhead: Int, val hidesUnder: Int)
 
 /**
- * A building counts for the score once [roomsToCount] of its rooms were searched and the survivor got out alive.
- *
- * What makes later buildings of a run harder, and the way from one to the next. One more of the dead is inside after
- * every [moreDeadEvery] buildings, up to [mostMoreDead]. Sleep before the road gives back [sleepHealth].
- *
- * A building that counted lets the survivor learn one of [lessonsOffered] skills.
+ * A day has this many hours of [light], and the [road] to a place takes some of them, each way. In the morning there are [places] to
+ * choose from, out of [ofEachType] of every kind of building, of which one is risky. One that was searched doesn't come back for [searchedFor] days.
+ * After dark, [deadAfterDark] walk in with each hour.
  */
 @Serializable
-data class RunRules(
-    val roomsToCount: Int,
-    val lessonsOffered: Int,
-    val moreDeadEvery: Int,
-    val mostMoreDead: Int,
-    val strangers: StrangerRules,
-    val risky: RiskyRules,
-    val sleepHealth: Int,
-) {
-    /** The dead inside building number [place] of the run, besides the usual ones for its type. */
-    fun moreDead(place: Int, isRisky: Boolean): Int =
-        ((place - 1) / moreDeadEvery).coerceAtMost(mostMoreDead) + if (isRisky) risky.moreDead else 0
+data class DayRules(val light: Int, val road: Int, val places: Int, val ofEachType: Int, val searchedFor: Int, val deadAfterDark: Int)
+
+/** What makes later days harder. One more of the dead is in every building after [moreDeadEvery] days, up to [mostMoreDead]. */
+@Serializable
+data class DangerRules(val moreDeadEvery: Int, val mostMoreDead: Int, val strangers: StrangerRules, val risky: RiskyRules) {
+    /** The dead inside on this [day], besides the usual ones for the type. */
+    fun moreDead(day: Int, isRisky: Boolean): Int =
+        ((day - 1) / moreDeadEvery).coerceAtMost(mostMoreDead) + if (isRisky) risky.moreDead else 0
 }
 
 /**
- * From building number [fromPlace] on, one of the dead in it is of a new kind, and one more after every [moreEvery]
- * buildings. Each building has one new kind only. The first four show all of them once.
+ * From day [fromDay] on, one of the dead in a building is of a new kind, and one more after every [moreEvery]
+ * days. Each day has one new kind only. The first four show all of them once.
  */
 @Serializable
-data class StrangerRules(val fromPlace: Int, val moreEvery: Int) {
-    fun count(place: Int): Int = if (place < fromPlace) 0 else 1 + (place - fromPlace) / moreEvery
+data class StrangerRules(val fromDay: Int, val moreEvery: Int) {
+    fun count(day: Int): Int = if (day < fromDay) 0 else 1 + (day - fromDay) / moreEvery
 }
 
-/** One of the two buildings to choose from has [moreDead] inside, and [moreFinds] in each room that holds anything. With its prize it counts [prizeCounts] times. */
+/** One of the places to choose from has [moreDead] inside, and [moreFinds] in each room that holds anything. */
 @Serializable
-data class RiskyRules(val moreDead: Int, val moreFinds: Int, val prizeCounts: Int)
+data class RiskyRules(val moreDead: Int, val moreFinds: Int)
+
+/** What is in the [stash] on the first day, and what can be done at home. */
+@Serializable
+data class HomeRules(val stash: List<ItemCount>, val sleep: SleepRules)
+
+/** A night gives back [health] and takes [energy]. */
+@Serializable
+data class SleepRules(val health: Int, val energy: Int)
 
 /** Noise falls by [fallsBy] once every [fallsEveryTurns] turns, and by [fallsLyingLow] more on each turn that the survivor lies low. */
 @Serializable
@@ -145,7 +150,7 @@ data class SurvivorRules(val health: Int, val energy: Int, val traits: Int, val 
 data class StatRules(val damagePerStrength: Int, val chancePerAim: Int, val quieterPercentPerStealth: Int)
 
 @Serializable
-data class EnergyCosts(val shove: Int, val sureStrike: Int, val sprintPast: Int, val forceDoor: Int, val sleep: Int, val road: Int)
+data class EnergyCosts(val shove: Int, val sureStrike: Int, val sprintPast: Int, val forceDoor: Int)
 
 @Serializable
 data class SupplyRules(val foodPerDawn: Int, val waterPerDawn: Int, val missingCutsMaxEnergyBy: Int)

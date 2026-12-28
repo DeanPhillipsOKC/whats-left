@@ -1,7 +1,6 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.loadContent
-import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RandomStream
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -12,23 +11,22 @@ import kotlin.test.assertTrue
 
 class SavedRunTest {
     private val content = loadContent()
-    private val fresh by lazy { RaidGame.start(content, 99) }
 
     private fun RaidGame.choices() =
-        (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices } + view.next?.choices.orEmpty()
+        (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices }
 
-    private fun reopen(lines: List<String>) = assertNotNull(resume(lines, content) { fresh })
+    private fun reopen(lines: List<String>) = assertNotNull(resume(lines, content))
 
     /** A whole run with the lines that were in the file at each moment, written as the app does it. */
     private fun play(seed: Long): List<Pair<RaidGame, List<String>>> {
         val dice = RandomStream(seed)
         val moments = mutableListOf<Pair<RaidGame, List<String>>>()
-        var game = RaidGame.start(content, seed, best = 3)
+        var game = RaidGame.start(content, seed)
         var lines = listOf(game.lineAfter(null))
         moments += game to lines
-        while (game.summary == null) {
-            val action = if (game.opening != null) null else game.choices().let { it[dice.nextInt(it.size)].action }
-            game = if (action == null) game.goIn() else game.after(action)
+        while (game.summary == null && moments.size < 400) {
+            val action = if (game.opening != null || game.isOut) null else game.choices().let { it[dice.nextInt(it.size)].action }
+            game = if (game.isOut) game.onward(content) else if (action == null) game.goIn() else game.after(action)
             lines = if (game.door != null) listOf(game.lineAfter(action)) else lines + game.lineAfter(action)
             moments += game to lines
         }
@@ -62,8 +60,8 @@ class SavedRunTest {
 
     @Test
     fun `when an action would go differently now, the building starts over`() {
-        val lines = play(1).first { (game, lines) -> lines.size > 4 && game.view.place == 1 }.second
-        val door = resume(lines.take(1), content) { fresh }!!
+        val lines = play(1).first { (game, lines) -> lines.size > 4 && game.view.day == 1 }.second
+        val door = resume(lines.take(1), content)!!
         for (changed in listOf(lines[3].replace(Regex("\"mark\":\"\\d+"), "\"mark\":\"999"), "{}", lines[3].replace("\"type\":\"", "\"type\":\"un"))) {
             assertTrue(changed != lines[3])
             val again = reopen(lines.take(3) + changed + lines.drop(4))
@@ -75,21 +73,18 @@ class SavedRunTest {
     }
 
     @Test
-    fun `a run that cannot be read makes way for a new one, and says so`() {
-        val line = RaidGame.start(content, 5).lineAfter(null)
-        for (damaged in listOf("", "{}", "not a run", line.dropLast(9), line.replace("\"type\":\"building.", "\"type\":\"gone."), line.replace("\"turn\"", "\"when\""))) {
-            val again = reopen(listOf(damaged))
-            assertEquals(fresh.view, again.view)
-            assertContains(again.news.first(), "could not be opened")
-        }
-        assertNull(resume(emptyList(), content) { fresh })
-
-        // Also when what is gone lies further ahead.
+    fun `a building that cannot be read any more is left alone`() {
         val game = RaidGame.start(content, 5)
-        val ahead = game.door!!.snapshot.state.run.ahead
-        val item = ahead.flatMap { it.building.rooms }.flatMap { it.loot }.first().item.value
-        val type = ahead.last().building.type.value
-        for (gone in listOf(item, type)) assertContains(reopen(listOf(line.replace("\"$gone\"", "\"gone\""))).news.first(), "could not be opened")
+        val line = game.lineAfter(null)
+        for (damaged in listOf("", "{}", "not a run", line.dropLast(9), line.replace("\"type\":\"building.", "\"type\":\"gone."), line.replace("\"turn\"", "\"when\""))) {
+            assertNull(resume(listOf(damaged), content))
+        }
+        assertNull(resume(emptyList(), content))
+
+        // Also when what is gone lies in one of the other places.
+        val places = game.snapshot.state.home.places
+        val item = places.flatMap { it.building.rooms }.flatMap { it.loot }.first().item.value
+        for (gone in listOf(item, places.last().building.type.value)) assertNull(resume(listOf(line.replace("\"$gone\"", "\"gone\"")), content))
     }
 
     @Test
