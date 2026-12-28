@@ -33,7 +33,7 @@ fun loadContent(read: (file: String) -> String): GameContent {
     val skills = parse<List<Skill>>(SKILLS_FILE, read, problems)
     val stories = parse<Stories>(STORIES_FILE, read, problems)
 
-    if (rules != null) problems += validateRules(rules, items)
+    if (rules != null) problems += validateRules(rules, items, recipes)
     if (items != null) problems += validateItems(items)
     // Without the item list, every reference to an item would look broken.
     if (rooms != null && items != null) problems += validateRooms(rooms, items)

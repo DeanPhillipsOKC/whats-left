@@ -160,6 +160,26 @@ sealed interface GameAction {
     @SerialName("fortify")
     data class Fortify(val way: Way) : GameAction
 
+    /** Waits for the herd, in the evening of its day. */
+    @Serializable
+    @SerialName("face_herd")
+    data object FaceHerd : GameAction
+
+    /** Goes to one side of the fence, and does this there. */
+    @Serializable
+    @SerialName("hold_fence")
+    data class HoldFence(val side: FenceSide, val how: Hold) : GameAction
+
+    /** Out at the back door, while the herd takes the home. */
+    @Serializable
+    @SerialName("flee")
+    data object Flee : GameAction
+
+    /** A stranger finds the home after a death. */
+    @Serializable
+    @SerialName("move_in")
+    data object MoveIn : GameAction
+
     /** Against the dead at home. */
     @Serializable
     @SerialName("defend")
@@ -209,4 +229,18 @@ enum class Pace {
 enum class SearchCare {
     @SerialName("careful") CAREFUL,
     @SerialName("fast") FAST,
+}
+
+/** What can be done at a side of the fence. */
+@Serializable
+enum class Hold {
+    @SerialName("strike") STRIKE,
+    /** Scrap, nailed over the holes. */
+    @SerialName("nail") NAIL,
+    @SerialName("breathe") BREATHE,
+    /** A whole stack of boards. */
+    @SerialName("boards") BOARDS,
+    /** Something that blows up. */
+    @SerialName("tank") TANK,
+    @SerialName("lure") LURE,
 }

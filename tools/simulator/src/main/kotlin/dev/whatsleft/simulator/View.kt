@@ -9,8 +9,10 @@ import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.Enemy
+import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.Herd
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
@@ -35,6 +37,10 @@ class View(private val state: GameState, private val engine: Engine) {
     val isHome: Boolean = state.isAtHome
     val stash: List<ItemStack> get() = state.home.stash
     val lightLeft: Int = engine.lightLeft(state)
+
+    /** The night of the herd, with only those who are there and those who come next. */
+    val herd: Herd? = state.home.herd?.let { herd -> herd.copy(coming = herd.coming.filter { it.turn == herd.turn + 1 }) }
+    val boards: Map<FenceSide, Int> get() = state.home.boards
 
     /** Where to go today, with whether each is the risky one. Empty inside a building and after dark. */
     val places: Map<GameAction, Boolean> =

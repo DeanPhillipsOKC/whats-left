@@ -109,6 +109,7 @@
       { "item": "item.nails", "weight": 1 },
       { "item": "item.duct_tape", "weight": 1 },
       { "item": "item.rope", "weight": 1 },
+      { "item": "item.propane_tank", "weight": 1 },
       { "item": "item.work_gloves", "weight": 3 },
       { "item": "item.headlamp", "weight": 2 },
       { "item": "item.crowbar", "weight": 1 }
@@ -183,6 +184,7 @@
       { "item": "item.rope", "weight": 1 },
       { "item": "item.shotgun", "weight": 1 },
       { "item": "item.shotgun_shells", "weight": 2 },
+      { "item": "item.propane_tank", "weight": 1 },
       { "item": "item.work_gloves", "weight": 3 },
       { "item": "item.headlamp", "weight": 2 }
     ]

@@ -104,7 +104,7 @@ class Simulator(private val content: GameContent) {
             val view = View(state, engine)
             couldMake += view.legal.filterIsInstance<GameAction.Craft>().map { content.recipes.getValue(it.recipe).name }
             ending = when {
-                state.raid.status == RaidStatus.DIED -> Ending.DIED
+                state.isOver -> Ending.DIED
                 state.home.day > days -> Ending.ALIVE
                 view.legal.isEmpty() -> Ending.STUCK
                 actions == MOST_ACTIONS -> Ending.NEVER_ENDED

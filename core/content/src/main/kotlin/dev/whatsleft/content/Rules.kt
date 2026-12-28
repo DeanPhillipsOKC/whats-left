@@ -2,6 +2,7 @@ package dev.whatsleft.content
 
 import dev.whatsleft.model.BookId
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.Stats
 import dev.whatsleft.model.Way
 import kotlinx.serialization.Serializable
@@ -81,7 +82,33 @@ data class HomeRules(
     val intruders: IntruderRules,
     /** Something for the home can be the prize of a building. The first that comes true is, and nothing is found twice. */
     val finds: List<Find>,
+    val herd: HerdRules,
+    /** Who lives here, one after the other. The first is always the same. */
+    val names: List<String>,
 )
+
+/**
+ * The herd comes [every] so many days. It brings [dead], and 1 more for every [perNoise] noise at home, and [perHerd] more for
+ * each herd that was here before. The night has [turns]. After a death the next one is [awayAfterDeath] days away at least.
+ */
+@Serializable
+data class HerdRules(
+    val every: Int, val dead: Int, val perNoise: Int, val perHerd: Int, val turns: Int, val awayAfterDeath: Int,
+    val nail: Mending, val boards: Mending,
+    /** It clears a side. */
+    val tank: ItemTypeId,
+    val lure: FenceLure,
+    /** One of them has something from this list, which nobody can find anywhere else. */
+    val leaves: List<ItemTypeId>,
+)
+
+/** One [item] puts so many [boards] on one side. */
+@Serializable
+data class Mending(val item: ItemTypeId, val boards: Int, val energy: Int)
+
+/** Made from the same as the one in a [recipe] for a raid. It keeps a side busy for so many [turns]. */
+@Serializable
+data class FenceLure(val recipe: RecipeId, val turns: Int)
 
 /** Work at home takes [hours] of light and some [scrap], and is heard as [noise]. */
 @Serializable

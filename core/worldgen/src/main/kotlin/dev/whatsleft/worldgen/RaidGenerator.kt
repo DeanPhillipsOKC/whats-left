@@ -24,6 +24,7 @@ import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
+import dev.whatsleft.model.shuffled
 
 /** Makes a new home with a fresh survivor in it, and the places around it. */
 class RaidGenerator(private val content: GameContent) : Neighborhood {
@@ -32,7 +33,7 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
     /** The first morning. */
     fun startHome(seed: Long): GameState {
         val rules = content.rules
-        val home = Home(seed, day = 1, hour = 0, danger = 1, stash = rules.home.stash.map { ItemStack(it.item, it.count) }, searched = emptyMap(), places = emptyList(), garden = rules.home.garden.start, boards = FenceSide.entries.associateWith { rules.home.fence.boards })
+        val home = Home(seed, day = 1, hour = 0, danger = 1, stash = rules.home.stash.map { ItemStack(it.item, it.count) }, searched = emptyMap(), places = emptyList(), garden = rules.home.garden.start, boards = FenceSide.entries.associateWith { rules.home.fence.boards }, herdDay = rules.home.herd.every)
         return atHome(home, survivor(), turn = 0)
     }
 
@@ -48,7 +49,7 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
     fun randomFor(home: Home, to: BuildingId): RandomStreams = RandomStreams.fromSeed(mix(mix(home.seed, TRIPS + home.day).nextLong(), to.value).nextLong())
 
     private fun survivor() = content.rules.survivor.let {
-        Survivor(SurvivorId(1), "Mara", it.health, it.energy, it.stats, pack = emptyList(), inHand = null, worn = emptySet())
+        Survivor(SurvivorId(1), content.rules.home.names.first(), it.health, it.energy, it.stats, pack = emptyList(), inHand = null, worn = emptySet())
     }
 
     /** Straight into a building of this type on the first day, with nothing in the pack. */

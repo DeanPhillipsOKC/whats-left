@@ -49,6 +49,18 @@
       { "item": "item.propane_grill", "percent": 25, "risky": false },
       { "item": "item.hand_drill", "percent": 25, "risky": false },
       { "item": "item.hot_plate", "percent": 25, "risky": true }
+    ],
+    "herd": {
+      "every": 7, "dead": 6, "perNoise": 20, "perHerd": 2, "turns": 10, "awayAfterDeath": 4,
+      "nail": { "item": "item.scrap", "boards": 2, "energy": 1 },
+      "boards": { "item": "item.boards", "boards": 4, "energy": 1 },
+      "tank": "item.propane_tank",
+      "lure": { "recipe": "recipe.noise_lure", "turns": 3 },
+      "leaves": ["item.machete", "item.combat_vest", "item.trauma_kit"]
+    },
+    "names": [
+      "Mara", "Jonas", "Adaeze", "Teo", "Ruth", "Emeka", "Lin", "Oskar", "Priya", "Walt", "Ines", "Darnell", "Yuki", "Sofia", "Abel",
+      "Noor", "Gus", "Marisol", "Kofi", "Hanne", "Dmitri", "Lucille", "Amir", "Rosa", "Silas", "Mei", "Tomasz", "Leila", "Curtis", "Wren"
     ]
   },
   "lessonsOffered": 3,

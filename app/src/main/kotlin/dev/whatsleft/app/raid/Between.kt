@@ -71,12 +71,11 @@ internal fun GotOut(view: RaidView, state: GameState) = Night {
 @Composable
 internal fun RunOver(summary: RunSummary) = Night {
     Words(summary.title, size = 28, bold = true, color = Look.paper)
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Words("${summary.days}", size = 88, bold = true, color = Look.lamp, lines = 1)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Words(if (summary.days == 1) "day" else "days", size = 19, color = Look.paper)
-            Words("in this house", size = 17, color = DIM)
-        }
+    if (summary.home == null) {
+        Days(summary.days, "in this house", 88)
+    } else {
+        Days(summary.home.days, "this house stood", 88)
+        Days(summary.home.longest, "the longest life in it, ${summary.home.name}’s", 56)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Painted(R.drawable.icon_dead, Modifier.size(52.dp))
@@ -84,6 +83,23 @@ internal fun RunOver(summary: RunSummary) = Night {
     }
     FrontOf(summary.building, 5, Modifier.fillMaxWidth().weight(1f).clip(LARGE))
     Carrying(summary.carried)
+}
+
+@Composable
+private fun Days(days: Int, what: String, size: Int) = Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Words("$days", size = size, bold = true, color = Look.lamp, lines = 1)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Words(if (days == 1) "day" else "days", size = 19, color = Look.paper)
+        Words(what, size = 17, color = DIM)
+    }
+}
+
+/** What comes after the end of a life: somebody else, or another home. */
+@Composable
+internal fun ColumnScope.AfterLife(summary: RunSummary, ready: Boolean, onGoOn: () -> Unit) {
+    if (summary.home == null) Head("The house stands", "") else Head("The house is lost", "Nothing is left to live in")
+    Spacer(Modifier.size(10.dp))
+    One { BigButton(if (summary.home == null) plainDeed("The next morning", "", R.drawable.icon_walk) else plainDeed("New home", "Two cans and a knife", R.drawable.icon_sprint), it, ready, null, {}, onAct = onGoOn) }
 }
 
 @Composable

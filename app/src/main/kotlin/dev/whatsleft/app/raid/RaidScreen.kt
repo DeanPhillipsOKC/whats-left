@@ -193,15 +193,14 @@ private fun ActOn(deed: Deed?, place: Modifier, ready: Boolean, show: Show, onTo
 @Composable
 private fun ColumnScope.Quiet(game: RaidGame, ready: Boolean, onGoIn: () -> Unit, onGoHome: () -> Unit) {
     val view = game.view
+    if (game.summary != null) return AfterLife(game.summary, ready, onGoHome)
     val (name, line) = when {
-        game.summary != null -> "The end" to ""
         game.isOut -> "On the road" to ""
         else -> view.building to (view.prize?.let { "${it.title}: ${it.detail}" } ?: "")
     }
     Head(name, line)
     if (game.opening != null) Middle { Words(view.rule, Modifier.align(Alignment.CenterStart), size = 17, lines = 2, least = 11) } else Spacer(Modifier.height(BREAK))
     val deed = when {
-        game.summary != null -> plainDeed("New home", "", R.drawable.icon_sprint)
         game.isOut -> plainDeed("Go home", "", R.drawable.icon_walk)
         else -> plainDeed("Go in", "Quietly", R.drawable.icon_walk)
     }

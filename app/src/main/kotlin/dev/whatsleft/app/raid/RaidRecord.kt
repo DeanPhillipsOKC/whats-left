@@ -8,6 +8,8 @@ import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Life
+import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.Toll
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -58,8 +60,10 @@ data class RunSummary(
     val title: String,
     /** Where it ended. */
     val building: BuildingTypeId,
-    /** How many days they lived. */
+    /** How many days they lived in this home. */
     val days: Int,
+    /** Set when nobody can live in the home any more. */
+    val home: HomeEnd?,
     /** Who did it. */
     val killer: String,
     /** What was in the pack. */
@@ -68,25 +72,35 @@ data class RunSummary(
     val record: String,
 )
 
+/** A home that stood for so many [days], and the [longest] that one person lived in it. */
+data class HomeEnd(val days: Int, val longest: Int, val name: String)
+
 data class Carried(val item: ItemTypeId, val name: String, val count: Int)
 
-internal fun summaryOf(state: GameState, tally: Tally, content: GameContent): RunSummary {
+/** The end of one life. [isLost] says that nobody can move in after it. */
+internal fun summaryOf(state: GameState, tally: Tally, content: GameContent, isLost: Boolean): RunSummary {
     val raid = state.raid
-    val day = state.home.day
-    val building = content.buildings.getValue(raid.building.type).name
-    val room = content.rooms.getValue(raid.building.rooms.first { it.id == raid.room }.type).name
+    val home = state.home
+    val days = home.day - home.movedIn + 1
+    val inside = raid.status == RaidStatus.DIED
+    val fled = !inside && state.survivor.health > 0
+    val building = if (inside) content.buildings.getValue(raid.building.type).name else "Home"
+    val room = if (inside) content.rooms.getValue(raid.building.rooms.first { it.id == raid.room }.type).name else "yard"
     fun names(stacks: List<ItemStack>) = stacks.joinToString { content.nameOf(it) }.ifEmpty { "nothing" }
     val found = names(tally.found.map { (item, count) -> ItemStack(item, count) })
     val pack = names(state.survivor.pack)
+    val end = (home.former + Life(state.survivor.name, days)).maxBy { it.days }.let { HomeEnd(home.day, it.days, it.name) }.takeIf { isLost }
     return RunSummary(
-        title = "You died in the $room, on day $day.",
-        building = raid.building.type,
-        days = day,
-        killer = if (tally.lastHitBy == FIRE) "The gas got you." else if (tally.lastHitBy == HUNGER) "You had nothing left to go on." else "A ${tally.lastHitBy} got you.",
+        title = if (fled) "You got away, on day ${home.day}." else if (inside) "You died in the $room, on day ${home.day}." else "The herd got in, on day ${home.day}.",
+        building = if (inside) raid.building.type else HOUSE,
+        days = days,
+        home = end,
+        killer = if (fled) "The house belongs to the herd now." else if (!inside) "You held out as long as you could." else if (tally.lastHitBy == FIRE) "The gas got you." else if (tally.lastHitBy == HUNGER) "You had nothing left to go on." else "A ${tally.lastHitBy} got you.",
         carried = state.survivor.pack.map { Carried(it.item, content.nameOf(it), it.count) },
         record = listOfNotNull(
             building,
-            "died in the $room to ${if (tally.lastHitBy == HUNGER) HUNGER else "a ${tally.lastHitBy}"}, day $day",
+            if (fled) "gave up the house to the herd, day $days" else "died in the $room to ${if (!inside) "the herd" else if (tally.lastHitBy == HUNGER) HUNGER else "a ${tally.lastHitBy}"}, day $days",
+            "name ${state.survivor.name}",
             "prizes ${state.survivor.prizes}",
             turns(state.turn),
             "peak noise ${tally.peakNoise}",
@@ -94,9 +108,13 @@ internal fun summaryOf(state: GameState, tally: Tally, content: GameContent): Ru
             "found $found",
             "still had $pack",
             content.learned(state.survivor)?.let { "learned $it" },
+            end?.let { "the house stood ${it.days} ${if (it.days == 1) "day" else "days"}" },
         ).joinToString(" · "),
     )
 }
+
+/** What the end of a life at home is a picture of. */
+private val HOUSE = BuildingTypeId("building.house")
 
 /** One line of the journal. Before there was a home, a run had a score and no days. Of the oldest lines only [all] is known. */
 internal class PastRun(line: String) {
@@ -117,7 +135,7 @@ internal class PastRun(line: String) {
     val all = if (isKnown) rest.map { part -> part.replaceFirstChar { it.uppercase() } } else listOf(line)
 
     private companion object {
-        val DIED = Regex("died in the (.+) to (?:an? )?(.+), (?:building \\d+|day (\\d+))")
+        val DIED = Regex("(?:died in|gave up) the (.+) to (?:an? )?(.+), (?:building \\d+|day (\\d+))")
         /** From before hunger stopped at 1 health. */
         val STARVED = Regex("starved after building \\d+")
         const val SCORE = "score "

@@ -32,8 +32,11 @@ internal fun Lessons(lessons: List<Lesson>, chosen: Int, onPick: (Int) -> Unit) 
 
 /** Where to go today. */
 @Composable
-internal fun Places(places: List<Place>, chosen: Int, onPick: (Int) -> Unit) = Night {
-    Words("Where to?", size = 26, bold = true, color = Look.paper)
+internal fun Places(places: List<Place>, herdNews: String, chosen: Int, onPick: (Int) -> Unit) = Night {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Words("Where to?", Modifier.weight(1f), size = 26, bold = true, color = Look.paper)
+        Words(herdNews, size = 17, color = Look.lamp, lines = 1)
+    }
     places.forEachIndexed { index, place -> PlaceCard(place, index == chosen, Modifier.weight(1f)) { onPick(index) } }
 }
 

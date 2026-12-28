@@ -108,7 +108,7 @@ internal fun Draft.doChore(action: GameAction, content: GameContent) {
 }
 
 /** From the pack, or else from the stash. */
-private fun Draft.takeOne(item: ItemTypeId) =
+internal fun Draft.takeOne(item: ItemTypeId) =
     if (state.survivor.pack.any { it.item == item }) {
         changeSurvivor {
             val pack = it.pack.minusOne(item)

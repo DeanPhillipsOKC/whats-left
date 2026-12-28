@@ -1,6 +1,7 @@
 package dev.whatsleft.app.home
 
 import dev.whatsleft.app.raid.Deed
+import dev.whatsleft.app.raid.HomeEnd
 import dev.whatsleft.app.raid.RaidGame
 import dev.whatsleft.app.raid.lineAfter
 import dev.whatsleft.app.raid.resume
@@ -10,7 +11,9 @@ import dev.whatsleft.engine.Engine
 import dev.whatsleft.model.Defense
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.Hold
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Life
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Way
@@ -35,6 +38,12 @@ class HomeGameTest {
         while (home.view.day <= days) {
             check(home)
             home = assertNotNull(openHome(home.saved(), content))
+            if (home.summary != null) {
+                val next = home.after(GameAction.MoveIn)
+                if (next === home) return home to null
+                home = next
+                continue
+            }
             val deeds = home.view.deeds.filter { it.choice != null }
             val action = deeds.filter { it.choice!!.action !is GameAction.PutAway || dice.nextInt(4) == 0 }.let { it[dice.nextInt(it.size)] }.choice!!.action
             if (action !is GameAction.GoOut) {
@@ -43,8 +52,7 @@ class HomeGameTest {
             }
             var raid = assertNotNull(home.goOut(action))
             val lines = mutableListOf(raid.lineAfter(null))
-            while (!raid.isOut) {
-                if (raid.summary != null) return home to raid
+            while (!raid.isOut && raid.summary == null) {
                 val choices = (raid.view.subjects + raid.view.ways + raid.view.packItems).flatMap { it.choices }
                 // Somebody who tries everything, but goes when they can and it hurts.
                 val leave = choices.firstOrNull { it.action is GameAction.Leave }?.takeIf { raid.view.health.value < 9 || raid.view.turn % 3 == 0 }
@@ -52,22 +60,27 @@ class HomeGameTest {
                 raid = raid.after(next)
                 lines += raid.lineAfter(next)
             }
-            home = HomeGame.back(assertNotNull(resume(lines, content)), content)
+            val again = assertNotNull(resume(lines, content))
+            home = if (raid.summary == null) HomeGame.back(again, content) else HomeGame.afterDeath(again, content) ?: return home to raid
         }
         return home to null
     }
 
-    /** Done when, W-76: ten days can be played in a row. */
+    /** Done when, W-76, and W-80: ten days can be played in a row. */
     @Test
     fun `ten days can be played from the buttons, with the home saved and opened again at each of them`() {
         val lives = (1L..300L).map { live(it, days = 10) }
-        assertTrue(lives.any { it.second == null && it.first.view.day == 11 })
+        assertTrue(lives.any { it.first.view.day == 11 })
         assertTrue(lives.any { it.second?.view?.status == RaidStatus.DIED })
+        // Some homes go through several people, and some are lost.
+        assertTrue(lives.any { it.first.state.home.former.size >= 2 })
+        assertTrue(lives.any { (home, raid) -> (raid?.summary ?: home.summary)?.home != null })
     }
 
     @Test
     fun `everything that is allowed at home has a button, and what is not says why`() {
-        for (seed in 1L..150L) live(seed, days = 6) { home ->
+        for (seed in 1L..150L) live(seed, days = 8) { home ->
+            if (home.summary != null) return@live
             val deeds = home.view.deeds
             // Dropping something at home would only lose it.
             fun hasButton(actions: Collection<GameAction>) = actions.filter { it !is GameAction.Cook }.toSet() to actions.any { it is GameAction.Cook }
@@ -80,7 +93,7 @@ class HomeGameTest {
 
     @Test
     fun `saving a home and opening it again changes nothing`() {
-        for (seed in 1L..100L) live(seed, days = 6) { home ->
+        for (seed in 1L..100L) live(seed, days = 8) { home ->
             val again = assertNotNull(openHome(home.saved(), content))
             assertEquals(home.state.home, again.state.home)
             assertEquals(home.state.survivor, again.state.survivor)
@@ -118,11 +131,65 @@ class HomeGameTest {
         assertEquals("Learned", second.after(GameAction.Defend(Defense.STRIKE)).view.stations.first { it.spot == Spot.BOOKS }.offer.right!!.line)
     }
 
+    @Test
+    fun `a home from before the herd has a week until the first one, and a later one keeps who lived there`() {
+        fun open(version: Int) = assertNotNull(openHome(File("src/test/resources/homes/version-$version.json").readText(), content))
+        for (version in 1..2) assertEquals("Herd in 6 nights", open(version).view.herdNews)
+        val third = open(3)
+        assertEquals("Herd in 4 nights", third.view.herdNews)
+        assertEquals(listOf(Life("Jonas", 2)) to listOf(1, 3), third.state.home.run { former to listOf(herds, movedIn) })
+    }
+
+    private fun HomeGame.on(day: Int, boards: Int = 3, health: Int = 10, things: List<String> = emptyList(), noise: Int = 0) = HomeGame(
+        content,
+        state.copy(survivor = state.survivor.copy(health = health), home = state.home.copy(day = day, noise = noise, things = things.map { ItemTypeId("item.$it") }, boards = FenceSide.entries.associateWith { boards })),
+        tally, emptyList(),
+    )
+
+    /** Done when, W-79. */
+    @Test
+    fun `the screen always says how long until the herd, and on the day itself how many`() {
+        val home = HomeGame.start(content, 1)
+        assertEquals(listOf("Herd in 6 nights", "Herd in 1 night", "Herd tonight: 6"), listOf(1, 6, 7).map { home.on(it).view.herdNews })
+        val loud = home.on(7, noise = 45)
+        assertEquals("8 come tonight", loud.view.tonight)
+        val bed = loud.deeds(Spot.BED).first()
+        assertEquals("Wait for dark" to GameAction.FaceHerd, bed.name to bed.choice?.action)
+        val night = loud.after(GameAction.FaceHerd)
+        assertEquals("8 of them tonight. Hold all four sides until dawn.", night.news.single())
+        val herd = assertNotNull(night.view.herd)
+        assertEquals(10, herd.turnsLeft)
+        assertEquals(8, herd.sides.sumOf { it.here.size } + night.state.home.herd!!.coming.size)
+        assertTrue(herd.sides.sumOf { it.next } > 0)
+        assertNotNull(herd.flee.choice)
+    }
+
+    /** Done when, W-80. */
+    @Test
+    fun `after a death somebody else goes on, and the end says how long the home stood`() {
+        val evening = HomeGame.start(content, 1).on(7, boards = 0, health = 1, things = listOf("propane_grill")).after(GameAction.FaceHerd)
+        val dead = evening.after(GameAction.HoldFence(FenceSide.BACK, Hold.BREATHE))
+        val first = assertNotNull(dead.summary)
+        assertEquals(Triple("The herd got in, on day 7.", 7, null), Triple(first.title, first.days, first.home))
+        assertContains(first.record, "died in the yard to the herd, day 7")
+        val next = assertNotNull(openHome(dead.saved(), content)).after(GameAction.MoveIn)
+        assertNull(next.summary)
+        val name = next.state.survivor.name
+        assertEquals("Day 8. $name finds the house empty, and stays. The fence is down, and the propane grill is gone.", next.news.single())
+        assertEquals(0 to 0, next.tally.damage to next.view.pack.items.size)
+
+        val gone = next.on(14, boards = 0).after(GameAction.FaceHerd).after(GameAction.Flee)
+        val end = assertNotNull(gone.summary)
+        assertEquals("You got away, on day 14." to HomeEnd(14, 7, "Mara"), end.title to end.home)
+        assertSame(gone, gone.after(GameAction.MoveIn))
+        assertNotNull(openHome(gone.saved(), content)?.summary)
+    }
+
     private fun HomeGame.with(noise: Int = 0, things: List<String> = emptyList(), energy: Int = 3) = HomeGame(
         content, state.copy(survivor = state.survivor.copy(energy = energy), home = state.home.copy(noise = noise, things = things.map { ItemTypeId("item.$it") })), tally, emptyList(),
     )
 
-    private fun HomeGame.deeds(spot: Spot) = view.stations.first { it.spot == spot }.offer.let { listOf(it.left!!, it.right!!) }
+    private fun HomeGame.deeds(spot: Spot) = view.stations.first { it.spot == spot }.offer.let { listOfNotNull(it.left, it.right) }
 
     /** Done when, W-77. */
     @Test

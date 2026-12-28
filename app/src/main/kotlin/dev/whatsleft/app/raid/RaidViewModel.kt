@@ -43,8 +43,8 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Where it was left, unless it is over or never really began. */
     val unfinished: Unfinished? = when (val raid = raid) {
-        null -> if (begun) Unfinished(home.view.day, "at home") else null
-        else -> if (raid.summary == null) Unfinished(raid.view.day, raid.view.building) else null
+        null -> if (begun && home.summary?.home == null) Unfinished(home.view.day, "at home") else null
+        else -> if (raid.summary?.home == null) Unfinished(raid.view.day, raid.view.building) else null
     }
 
     val longestLife: Int get() = longest.read()
@@ -54,7 +54,10 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         val inside = raid
         if (inside == null) {
             val next = home.after(action)
-            if (next !== home) keep(next)
+            if (next === home) return
+            // A life can also end at home. It is logged once, when it does.
+            if (home.summary == null) next.summary?.let { log(it.record + " · seed ${next.state.home.seed}", it.days) }
+            keep(next)
             return
         }
         val next = inside.after(action)
@@ -62,10 +65,18 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         if (next === inside) return
         raid = next
         run.add(next.lineAfter(action))
-        next.record?.let {
-            log.add("${LocalDateTime.now().format(TIME)} · $it")
-            longest.keep(next.view.day)
-        }
+        next.record?.let { log(it, checkNotNull(next.summary).days) }
+    }
+
+    private fun log(life: String, days: Int) {
+        log.add("${LocalDateTime.now().format(TIME)} · $life")
+        longest.keep(days)
+    }
+
+    /** After a death: the next morning with somebody else in the house, or a new one when it is lost. */
+    fun goOn() {
+        val next = home.after(GameAction.MoveIn)
+        if (next === home) newHome() else keep(next)
     }
 
     fun goOut(action: GameAction.GoOut) {
@@ -80,10 +91,14 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         run.add(next.lineAfter(null))
     }
 
-    /** From a building, or into a new home after a death. */
+    /** From a building. After a death a stranger moves in, or there is a new home. */
     fun goHome() {
         val inside = raid ?: return
-        if (inside.summary != null) return newHome()
+        if (inside.summary != null) {
+            val next = HomeGame.afterDeath(inside, content) ?: return newHome()
+            keep(next)
+            return leave()
+        }
         if (!inside.isOut) return
         // The building is only forgotten once everything from it is at home.
         keep(HomeGame.back(inside, content))

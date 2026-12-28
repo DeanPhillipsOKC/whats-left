@@ -16,12 +16,3 @@ internal fun <T> RandomStream.pickWeighted(list: List<T>, weight: (T) -> Int): T
 }
 
 internal fun RandomStream.chance(percent: Int): Boolean = nextInt(100) < percent
-
-internal fun <T> RandomStream.shuffled(list: List<T>): List<T> {
-    val result = list.toMutableList()
-    for (last in result.lastIndex downTo 1) {
-        val other = nextInt(last + 1)
-        result[last] = result[other].also { result[other] = result[last] }
-    }
-    return result
-}

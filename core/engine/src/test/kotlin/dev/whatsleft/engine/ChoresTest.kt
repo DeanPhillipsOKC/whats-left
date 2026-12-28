@@ -23,7 +23,7 @@ class ChoresTest : RaidTest() {
 
     private fun yard(noise: Int = 0, garden: Int = 1, hour: Int = 0, health: Int = 6, energy: Int = 3, things: List<ItemTypeId> = emptyList(), boards: Int = 3, food: Int = 5): GameState =
         home(health, energy, stash = if (food == 0) emptyList() else listOf(ItemStack(beans, food)), hour = hour)
-            .let { it.copy(home = it.home.copy(noise = noise, garden = garden, things = things, boards = FenceSide.entries.associateWith { boards })) }
+            .let { it.copy(home = it.home.copy(herdDay = 1_000, noise = noise, garden = garden, things = things, boards = FenceSide.entries.associateWith { boards })) }
 
     private fun legal(state: GameState) = engine.legalActions(state)
 

@@ -8,11 +8,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
+import dev.whatsleft.model.FenceSide
 import kotlin.coroutines.coroutineContext
 import kotlin.math.atan2
 
 /** Something done at home by somebody at [stand], to the thing [at] this point. */
-internal data class Doing(val at: Offset, val stand: Offset, val sleeps: Boolean = false, /** Takes hours. */ val long: Boolean = false, val loud: Boolean = false, val cooks: Boolean = false)
+internal data class Doing(val at: Offset, val stand: Offset, val sleeps: Boolean = false, /** Takes hours. */ val long: Boolean = false, val loud: Boolean = false, val cooks: Boolean = false, /** The way there, when it is known, at a run. */ val run: List<Offset>? = null)
 
 /** A few words that rise, in green when they are about something quiet. */
 internal data class Rise(val words: String, val loud: Boolean = false)
@@ -57,7 +58,7 @@ internal class Walker(at: Offset) {
         busy = true
         skip = false
         try {
-            for (next in pathTo(at, doing.stand)) walk(next)
+            for (next in doing.run ?: pathTo(at, doing.stand)) walk(next, if (doing.run != null) 60 else 160)
             (doing.at - at).let { angle = atan2(it.y, it.x) }
             this.doing = doing
             if (doing.sleeps) over(900) { night = it } else over(if (doing.loud) 1500 else if (doing.long) 900 else 350) { work = it }
@@ -77,12 +78,12 @@ internal class Walker(at: Offset) {
         }
     }
 
-    private suspend fun walk(to: Offset) {
+    private suspend fun walk(to: Offset, pace: Int) {
         val from = at
         val far = (to - from).getDistance()
         if (far < 0.05f) return
         angle = atan2(to.y - from.y, to.x - from.x)
-        over((far * 160).toInt()) { at = from + (to - from) * it }
+        over((far * pace).toInt()) { at = from + (to - from) * it }
     }
 
     /** Calls [show] with 0 to 1 in this time. The phone's own setting for animations counts. */
@@ -123,3 +124,22 @@ internal fun pathTo(from: Offset, to: Offset): List<Offset> {
     val doors = if (here == there) emptyList() else DOORS["$here$there"] ?: DOORS.getValue("$there$here").asReversed()
     return doors + to
 }
+
+/** The corners of the yard, each after the side it follows: back, right, front and left. */
+private val CORNERS = listOf(Offset(7.4f, 0.8f), Offset(7.4f, 8.2f), Offset(0.6f, 8.2f), Offset(0.6f, 0.8f))
+
+/** Along the fence from one side to another, the short way round. */
+internal fun alongTheFence(from: FenceSide, to: FenceSide): List<Offset> {
+    val steps = (to.ordinal - from.ordinal + 4) % 4
+    val corners = if (steps == 3) listOf(CORNERS[to.ordinal]) else List(steps) { CORNERS[(from.ordinal + it) % 4] }
+    return corners + to.stand
+}
+
+/** Behind the middle of this side. */
+internal val FenceSide.stand: Offset
+    get() = when (this) {
+        FenceSide.BACK -> Offset(4f, 0.8f)
+        FenceSide.RIGHT -> Offset(7.4f, 4.5f)
+        FenceSide.FRONT -> Offset(4f, 8.2f)
+        FenceSide.LEFT -> Offset(0.6f, 4.5f)
+    }

@@ -298,7 +298,7 @@ private class RaidViewBuilder(
     private val fighting = engine.isFight(state)
     private val limits = engine.limits(state)
     private val wayLabels = wayLetters(raid)
-    private val choices = engine.legalActions(state).map(::choice)
+    private val choices = if (state.isOver) emptyList() else engine.legalActions(state).map(::choice)
     private val offers = OfferMaker(state, engine, content, choices)
 
     private val feature = engine.feature(state)
@@ -724,6 +724,7 @@ internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameCon
         item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
         hits != null -> "Strikes: $hits"
         id == content.rules.home.scrap.item -> "To build with at home. ${item.perSlot} fit in one place"
+        id == content.rules.home.herd.tank -> "Clears one side of the fence when the herd comes"
         id == content.rules.home.fence.drill.item -> "For home. Puts up boards in no time"
         item.cooks != null -> if (item.cooks == 0) "For home. Cooks without a sound" else "For home. Cooks with little smoke"
         ItemTag.AMMO in item.tags ->
@@ -780,6 +781,7 @@ private val GameAction.title: String
         is GameAction.GoOut, is GameAction.PutAway, is GameAction.TakeAlong, is GameAction.Sleep, is GameAction.Learn,
         is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook, is GameAction.Defend,
         is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
+        is GameAction.FaceHerd, is GameAction.HoldFence, is GameAction.Flee, is GameAction.MoveIn,
         -> ""
     }
 

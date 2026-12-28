@@ -6,6 +6,7 @@ import dev.whatsleft.model.Defense
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.Hold
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.Toll
@@ -26,6 +27,12 @@ internal fun GameContent.energyFor(action: GameAction, survivor: Survivor): Int 
     is GameAction.Shove -> rules.energyCosts.shove
     is GameAction.ForceDoor -> rules.energyCosts.forceDoor
     is GameAction.Sleep -> rules.home.sleep.energy
+    is GameAction.HoldFence -> when (action.how) {
+        Hold.STRIKE -> rules.home.intruders.strikeEnergy
+        Hold.NAIL -> rules.home.herd.nail.energy
+        Hold.BOARDS -> rules.home.herd.boards.energy
+        else -> 0
+    }
     is GameAction.Defend -> if (action.how == Defense.STRIKE) rules.home.intruders.strikeEnergy else 0
     else -> 0
 }

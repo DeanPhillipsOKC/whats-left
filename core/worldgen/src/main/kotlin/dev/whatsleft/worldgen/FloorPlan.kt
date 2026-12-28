@@ -8,6 +8,7 @@ import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.Side
 import dev.whatsleft.model.WallSpot
+import dev.whatsleft.model.shuffled
 
 /**
  * Cuts up the footprint again and again until the rooms fit it by the building's layout rules.

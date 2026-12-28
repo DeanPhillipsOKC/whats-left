@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
                 else -> {
                     val inside = raid.raid
                     if (inside == null) {
-                        HomeScreen(raid.home, raid::choose, raid::goOut, onOpenJournal = { show("journal") }, onOpenMore = { show("more") })
+                        HomeScreen(raid.home, raid::choose, raid::goOut, raid::goOn, onOpenJournal = { show("journal") }, onOpenMore = { show("more") })
                     } else {
                         RaidScreen(inside, raid::goIn, { raid.choose(it.action) }, raid::goHome, onOpenJournal = { show("journal") }, onOpenMore = { show("more") }, raid.speaker)
                     }

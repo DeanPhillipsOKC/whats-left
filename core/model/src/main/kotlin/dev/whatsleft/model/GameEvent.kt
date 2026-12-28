@@ -281,6 +281,51 @@ sealed interface GameEvent {
     @SerialName("hurt_at_home")
     data class HurtAtHome(val damage: Int) : GameEvent
 
+    /** So many are on their way. */
+    @Serializable
+    @SerialName("herd_came")
+    data class HerdCame(val dead: Int) : GameEvent
+
+    /** The last board of a side is gone. */
+    @Serializable
+    @SerialName("side_down")
+    data class SideDown(val side: FenceSide) : GameEvent
+
+    /** They broke so many boards in one turn. */
+    @Serializable
+    @SerialName("boards_broken")
+    data class BoardsBroken(val boards: Int) : GameEvent
+
+    @Serializable
+    @SerialName("side_nailed")
+    data class SideNailed(val side: FenceSide, val boards: Int) : GameEvent
+
+    @Serializable
+    @SerialName("side_cleared")
+    data class SideCleared(val side: FenceSide, val dead: Int) : GameEvent
+
+    @Serializable
+    @SerialName("side_lured")
+    data class SideLured(val side: FenceSide) : GameEvent
+
+    /** At dawn, and one of them had this on. */
+    @Serializable
+    @SerialName("herd_left")
+    data class HerdLeft(val left: ItemTypeId) : GameEvent
+
+    /** All boards are gone, and so is the newest thing. */
+    @Serializable
+    @SerialName("home_damaged")
+    data class HomeDamaged(val lost: ItemTypeId?) : GameEvent
+
+    @Serializable
+    @SerialName("home_lost")
+    data object HomeLost : GameEvent
+
+    @Serializable
+    @SerialName("moved_in")
+    data class MovedIn(val name: String) : GameEvent
+
     @Serializable
     @SerialName("item_put_away")
     data class ItemPutAway(val stack: ItemStack) : GameEvent

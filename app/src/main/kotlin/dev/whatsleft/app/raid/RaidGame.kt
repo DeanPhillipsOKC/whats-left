@@ -39,7 +39,7 @@ class RaidGame private constructor(
     internal val brought: List<ItemTypeId> = emptyList(),
 ) {
     /** How it ended, or null while they live. */
-    val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, content) else null
+    val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, content, engine.isLost(snapshot.state)) else null
 
     /** The survivor got out, and there is only the way home. */
     val isOut: Boolean get() = snapshot.state.isAtHome

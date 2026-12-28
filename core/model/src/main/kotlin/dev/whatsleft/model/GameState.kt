@@ -15,8 +15,8 @@ data class GameState(
     val isAtHome: Boolean
         get() = raid.status == RaidStatus.LEFT
 
-    /** The survivor is dead, and nothing more can happen. */
-    val isOver: Boolean get() = raid.status == RaidStatus.DIED
+    /** The survivor is dead. Somebody else can still move in, as long as there is a home. */
+    val isOver: Boolean get() = raid.status == RaidStatus.DIED || survivor.health <= 0 || home.isLost
 }
 
 /** Everything that stays where it is when the survivor goes out. */
@@ -45,7 +45,39 @@ data class Home(
     val boards: Map<FenceSide, Int> = emptyMap(),
     /** The dead who got in at night. Nothing else can be done here until they are gone. */
     val inYard: List<Intruder> = emptyList(),
+    /** The herd comes in the night after this day. */
+    val herdDay: Int = 7,
+    /** How many herds this home has seen. */
+    val herds: Int = 0,
+    /** The night it comes, turn by turn. Null on every other. */
+    val herd: Herd? = null,
+    /** The day the survivor moved in. */
+    val movedIn: Int = 1,
+    /** Those who lived here before, in order. */
+    val former: List<Life> = emptyList(),
+    /** Nobody can live here any more. */
+    val isLost: Boolean = false,
 )
+
+/** The dead at the fence during that night. After so many turns it is dawn. */
+@Serializable
+data class Herd(
+    val turn: Int,
+    /** How many came in all. */
+    val size: Int,
+    val here: List<Intruder>,
+    val coming: List<Comer>,
+    /** Where a lure keeps them busy, and until which turn. */
+    val lured: Map<FenceSide, Int> = emptyMap(),
+)
+
+/** One of the dead who gets to this [side] on that [turn]. */
+@Serializable
+data class Comer(val side: FenceSide, val turn: Int)
+
+/** Somebody who is dead now, and how many days they lived in this home. */
+@Serializable
+data class Life(val name: String, val days: Int)
 
 /** A side of the fence, seen from above. The gate is in front. */
 @Serializable

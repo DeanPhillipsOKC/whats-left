@@ -108,12 +108,15 @@ Until there is a city, there is one home with raids around it ([ADR 0051](adr/00
 - **The day** has 10 hours of light, for the raid and home together. The road takes 1 hour each way, and an hour in a building that has begun counts as a whole one. Nobody goes out in the dark.
 - **Places:** three to choose from each morning. One that was searched less than 5 days ago is never among them. One of the three may be risky, with more of the dead and more to find.
 - **Known from outside:** how many dead, what the prize is, and what there is to eat. The map marks the room with the meal, and roughly where the prize is.
-- **At home:** the stash holds any number of items. Eating takes from it first. Sleep gives 5 health, costs 2 energy and lasts until the morning. Nobody is woken or hurt at night.
+- **At home:** the stash holds any number of items. Eating takes from it first. Sleep gives 5 health, costs 2 energy and lasts until the morning. Only the herd hurts anybody at night.
 - **Quiet and loud:** the button on the left is slow and silent, and the one on the right is fast and heard. Work takes hours of light. There is a garden, two books, and a stove that gets quieter in three stages ([ADR 0052](adr/0052-quiet-and-loud-at-home.md)).
 - **Noise at home** goes from 0 to 100 and falls by 30 a night. A raid that got as loud as 45 adds 15, and so does coming home in the dark. Under 40 nobody comes. From 40 two come at night, and from 75 four. They stand at the fence from the moment they are drawn. Each takes a board, and gets in where there is none.
 - **Things for the home** are the prize of some buildings: a propane grill, a hand drill, and a hot plate in risky ones.
 - **Scrap** is what everything at home is built from. It lies in three of four rooms behind the entry, 5 to a slot, and boards and nails break up into 2 each. What was carried home goes to the stash.
 - **The workbench** costs 3 scrap. It makes any blade or club hit 1 harder, twice at most, and board armor. **The fence** gets one more board on every side for 1 scrap, up to 6 ([ADR 0053](adr/0053-scrap-and-the-bench.md)).
+- **The herd** comes every seventh night, 6 strong, with 1 more for each 20 noise and 2 more for each herd before it. The number is on the screen all day. The night has 10 turns and four sides, and the screen shows where the next ones will be. Each breaks one board a turn, or hurts the survivor where there is none. A turn is one thing at one side: strike, nail, breathe, or use up boards, a propane tank or a lure. At dawn they leave something that no building has.
+- **The back door** always works. The survivor lives, and the home is damaged as if they had died.
+- **After a death** a stranger moves in the next morning. The home loses its boards and its newest thing, and keeps the stash. The next herd is at least 4 days away. A home with nothing left to lose is lost, and that ends the game ([ADR 0054](adr/0054-the-herd-and-the-stranger.md)).
 - **What carries over:** the pack, what is equipped, health, energy and skills. Noise starts again at 0, and the clock is counted from the door of each building.
 - **Harder:** every 2 days, one more of the dead is inside, up to 6 more.
 - **The prize:** every building has one named prize, such as a safe or a gun locker, in the room of its kind with the most doors between it and the way in. Opening it gives everything in it, and teaches one skill at home.
@@ -335,7 +338,7 @@ The agent working on `:platform:nano` should start from Google’s own [agent sk
 
 ### What is stored
 
-Today, before there is a city: `home.txt` (the home and its survivor, as plain names and numbers with a version), `run.txt` (the building they are in, as a door and the actions after it), `raids.txt` (one line for each death) and `days.txt` (the longest life). The home outlives every update ([ADR 0051](adr/0051-a-home-and-days.md)). The tables below are for the city.
+Today, before there is a city: `home.txt` (the home and its survivor, as plain names and numbers with a version), `run.txt` (the building they are in, as a door and the actions after it), `raids.txt` (one line for each life that ended) and `days.txt` (the longest life). The home outlives every update ([ADR 0051](adr/0051-a-home-and-days.md)). The tables below are for the city.
 
 | Table | Holds | Notes |
 | --- | --- | --- |

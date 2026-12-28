@@ -51,6 +51,11 @@ internal fun GameContent.sleepHealth(survivor: Survivor): Int = rules.home.sleep
 internal fun Draft.sleep(content: GameContent, neighborhood: Neighborhood) {
     restore(content.sleepHealth(state.survivor), energy = 0, content)
     nightVisit(content)
+    newDay(content, neighborhood)
+}
+
+/** What every night does to a home, whoever was in it. */
+internal fun Draft.newDay(content: GameContent, neighborhood: Neighborhood) {
     grow(content.rules.home.garden.perNight, content)
     changeHomeNoise(-content.rules.home.noise.fallsPerNight, content)
     changeHome { it.copy(day = it.day + 1, danger = it.danger + 1, hour = 0) }

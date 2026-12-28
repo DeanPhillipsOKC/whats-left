@@ -44,7 +44,7 @@ class ContentTest {
     fun `the shipped content loads`() {
         val content = loadContent()
         assertEquals(27, content.rooms.size)
-        assertEquals(43, content.items.size)
+        assertEquals(47, content.items.size)
         assertEquals(8, content.buildings.size)
         assertEquals(3, content.recipes.size)
     }
@@ -55,7 +55,7 @@ class ContentTest {
         val loot = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
         val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }.toSet()
         val made = content.recipes.values.mapNotNull { (it.makes as? Product.Item)?.item }.toSet()
-        val home = content.rules.home.run { finds.map { it.item } + garden.gives.item + scrap.item + bench.item + fence.drill.item }.toSet()
+        val home = content.rules.home.run { finds.map { it.item } + garden.gives.item + scrap.item + bench.item + fence.drill.item + herd.leaves }.toSet()
         assertEquals(content.items.keys - ItemTypeId("item.antibiotics"), loot + keys + made + home)
     }
 
@@ -351,7 +351,7 @@ class ContentTest {
     fun `everything there is to find does something`() {
         val content = loadContent()
         val found = (content.rooms.values.flatMap { room -> room.loot.map { it.item } } + content.buildings.values.flatMap { type -> type.prize.holds.map { it.item } }).toSet()
-        assertEquals(emptyList(), found.filter { !content.worksInARaid(it) })
+        assertEquals(emptyList(), found.filter { !content.worksInARaid(it) && it != content.rules.home.herd.tank })
     }
 
     @Test

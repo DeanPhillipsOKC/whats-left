@@ -169,9 +169,10 @@ class DayTest : RaidTest() {
     }
 
     @Test
-    fun `nothing can be done once the survivor is dead`() {
+    fun `nothing but moving in can be done once the survivor is dead`() {
         val dead = start(health = 1, enemies = listOf(awake(1, room = 0, waits = 1))).after(GameAction.Strike(EnemyId(1))).state
         assertEquals(RaidStatus.DIED to true, dead.raid.status to dead.isOver)
-        assertEquals(emptyList(), engine.legalActions(dead))
+        assertEquals(listOf<GameAction>(GameAction.MoveIn), engine.legalActions(dead.copy(home = dead.home.copy(things = listOf(rules.home.bench.item)))))
+        assertEquals(emptyList(), engine.legalActions(dead.copy(home = dead.home.copy(things = emptyList(), boards = emptyMap()))))
     }
 }

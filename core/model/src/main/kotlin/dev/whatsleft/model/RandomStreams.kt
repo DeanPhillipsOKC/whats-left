@@ -71,3 +71,12 @@ class RandomStreams(start: StreamPositions) {
 
 @Serializable
 data class StreamPositions(val city: Long, val loot: Long, val combat: Long, val stories: Long)
+
+fun <T> RandomStream.shuffled(list: List<T>): List<T> {
+    val result = list.toMutableList()
+    for (last in result.lastIndex downTo 1) {
+        val other = nextInt(last + 1)
+        result[last] = result[other].also { result[other] = result[last] }
+    }
+    return result
+}

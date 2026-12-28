@@ -491,7 +491,7 @@ private const val MOST_THREATS = 20
 private val FOOTPRINT = 2..30
 
 /** The ranges catch typing slips and impossible values. They leave plenty of room for tuning. */
-internal fun validateRules(rules: Rules, items: List<ItemType>?): List<ContentProblem> = Checker(RULES_FILE).apply {
+internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<Recipe>?): List<ContentProblem> = Checker(RULES_FILE).apply {
     val turns = 1..20
     val percent = 0..100
     val health = 1..100
@@ -652,6 +652,29 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?): List<ContentPr
             }
         }
     }
+    at("home.herd") {
+        val herd = rules.home.herd
+        fun item(field: String, id: ItemTypeId) {
+            if (items != null && items.none { it.id == id }) problem(field, "no item has the id \"${id.value}\"")
+        }
+        range("every", herd.every, 2..100)
+        range("dead", herd.dead, 1..100)
+        range("perNoise", herd.perNoise, 1..rules.home.noise.max)
+        range("perHerd", herd.perHerd, 0..100)
+        range("turns", herd.turns, 2..100)
+        range("awayAfterDeath", herd.awayAfterDeath, 0..herd.every)
+        item("tank", herd.tank)
+        herd.leaves.forEach { item("leaves", it) }
+        range("leaves", herd.leaves.size, 1..100)
+        if (recipes != null && recipes.none { it.id == herd.lure.recipe && it.makes is Product.Lure }) problem("lure.recipe", "no lure has the id \"${herd.lure.recipe.value}\"")
+        range("lure.turns", herd.lure.turns, 1..herd.turns)
+        for ((field, mending) in listOf("nail" to herd.nail, "boards" to herd.boards)) at(field) {
+            item("item", mending.item)
+            range("boards", mending.boards, 1..20)
+            range("energy", mending.energy, 0..energyMax)
+        }
+    }
+    if (rules.home.names.isEmpty() || rules.home.names.toSet().size != rules.home.names.size) problem("home.names", "needs names that are all different")
     range("lessonsOffered", rules.lessonsOffered, 1..4)
     at("noise") {
         val noise = rules.noise

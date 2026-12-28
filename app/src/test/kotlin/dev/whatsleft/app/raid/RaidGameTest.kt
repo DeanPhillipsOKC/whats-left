@@ -96,12 +96,12 @@ class RaidGameTest {
             Step(state, listOf(GameEvent.ItemFound(RoomId(0), ItemStack(ItemTypeId("item.$item"), count))))
         val tally = Tally().after(state, found("bandage", 1)).after(state, found("jerky", 1)).after(state, found("bandage", 2)).copy(lastHitBy = "runner")
         val room = content.rooms.getValue(over.raid.building.rooms.first { it.id == over.raid.room }.type).name
-        val summary = summaryOf(over, tally, content)
+        val summary = summaryOf(over, tally, content, isLost = false)
         val building = content.buildings.getValue(over.raid.building.type).name
         assertEquals("You died in the $room, on day 3.", summary.title)
         assertEquals(3 to "A runner got you.", summary.days to summary.killer)
         assertEquals(listOf("Bandage ×3" to 3), summary.carried.map { it.name to it.count })
-        assertEquals("$building · died in the $room to a runner, day 3 · prizes 0 · 41 turns · peak noise 0 · damage 0 · found Bandage ×3, Jerky · still had Bandage ×3", summary.record)
+        assertEquals("$building · died in the $room to a runner, day 3 · name Mara · prizes 0 · 41 turns · peak noise 0 · damage 0 · found Bandage ×3, Jerky · still had Bandage ×3", summary.record)
     }
 
     @Test
@@ -180,7 +180,7 @@ class RaidGameTest {
     @Test
     fun `every legal action has one button with its odds and cost`() = forEveryMoment { state, view ->
         val choices = view.choices()
-        assertEquals(engine.legalActions(state).toSet(), choices.map { it.action }.toSet())
+        assertEquals((engine.legalActions(state) - GameAction.MoveIn).toSet(), choices.map { it.action }.toSet())
         assertEquals(choices.size, choices.map { it.action }.toSet().size)
         for (choice in choices) {
             assertEquals(engine.chance(state, choice.action), choice.chance)

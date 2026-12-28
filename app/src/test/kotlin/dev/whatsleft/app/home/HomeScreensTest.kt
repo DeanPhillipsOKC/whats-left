@@ -13,6 +13,7 @@ import dev.whatsleft.app.raid.LocalReader
 import dev.whatsleft.model.Defense
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.Hold
 import dev.whatsleft.model.Home
 import dev.whatsleft.model.Intruder
 import dev.whatsleft.model.ItemStack
@@ -33,7 +34,7 @@ class HomeScreensTest : Drawn() {
     )
 
     @Composable
-    private fun Screen(game: HomeGame, onAct: (GameAction) -> Unit = {}, onGoOut: (GameAction.GoOut) -> Unit = {}) = HomeScreen(game, onAct, onGoOut, {}, {})
+    private fun Screen(game: HomeGame, onAct: (GameAction) -> Unit = {}, onGoOut: (GameAction.GoOut) -> Unit = {}) = HomeScreen(game, onAct, onGoOut, {}, {}, {})
 
     @Test
     fun home() = picture("home") { Screen(morning) }
@@ -71,6 +72,34 @@ class HomeScreensTest : Drawn() {
 
     @Test
     fun build() = picture("home-build", before = { tab("Build") }) { Screen(morning.with(change = workshop)) }
+
+    private val herdDay = { home: Home -> loud(home).copy(day = 7, danger = 7, noise = 45, boards = mapOf(FenceSide.BACK to 4, FenceSide.RIGHT to 2, FenceSide.FRONT to 3, FenceSide.LEFT to 1), stash = home.stash + ItemStack(ItemTypeId("item.propane_tank"), 1) + ItemStack(ItemTypeId("item.duct_tape"), 1) + ItemStack(ItemTypeId("item.nails"), 1)) }
+
+    @Test
+    fun herdDay() = picture("herd-day", before = { station("Bed") }) { Screen(morning.with(hour = 9, health = 9, energy = 7, change = herdDay)) }
+
+    private val night by lazy { morning.with(hour = 9, health = 8, energy = 6, pack = listOf("fire_axe"), change = herdDay).after(GameAction.FaceHerd) }
+
+    private fun HomeGame.hold(turns: Int): HomeGame = (1..turns).fold(this) { game, _ -> game.after(GameAction.HoldFence(FenceSide.BACK, Hold.BREATHE)) }
+
+    @Test
+    fun herd() = picture("herd") { Screen(night) }
+
+    @Test
+    fun herdLater() = picture("herd-later") { Screen(night.hold(3)) }
+
+    private val dead by lazy { generateSequence(night) { it.hold(1) }.first { it.summary != null } }
+
+    @Test
+    fun deathAtHome() = picture("death-home", before = { compose.mainClock.advanceTimeBy(1_000) }) { Screen(dead) }
+
+    @Test
+    fun stranger() = picture("stranger") { Screen(dead.after(GameAction.MoveIn)) }
+
+    private val lost by lazy { dead.after(GameAction.MoveIn).with(change = { it.copy(day = 15, danger = 15, herdDay = 15, things = emptyList(), boards = emptyMap()) }).after(GameAction.FaceHerd).after(GameAction.Flee) }
+
+    @Test
+    fun lost() = picture("home-lost", before = { compose.mainClock.advanceTimeBy(1_000) }) { Screen(lost) }
 
     @Test
     fun places() = picture("places", before = { press("Go outside") }) { Screen(offered) }
@@ -116,6 +145,26 @@ class HomeScreensTest : Drawn() {
         assertEquals(game.view.places[1].go.choice!!.action, gone)
     }
 
+    @Test
+    fun `the night of the herd can be played by hand`() {
+        var game by mutableStateOf(night)
+        show { Screen(game, { game = game.after(it) }) }
+        settle()
+        val first = game.view.herd!!.sides.first { it.here.isNotEmpty() }
+        chip(first.name).performClick()
+        press(first.strike.name)
+        settle()
+        assertEquals(9, game.view.herd!!.turnsLeft)
+        chip("Choose: Catch breath").performClick()
+        press("Catch breath")
+        settle()
+        assertEquals(8, game.view.herd!!.turnsLeft)
+        chip("Choose: Back door").performClick()
+        press("Back door")
+        settle()
+        assertEquals(null to 8, game.view.herd to game.view.day)
+    }
+
     private fun settle() {
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(8_000)
@@ -139,6 +188,11 @@ class HomeScreensTest : Drawn() {
             check({ tab("Build") }) { Screen(morning.with(change = workshop)) }
             for (thing in listOf("propane_grill", "hot_plate")) check({ station("Stove") }) { Screen(morning.with(energy = 3, change = { it.copy(things = listOf(ItemTypeId("item.$thing"))) })) }
             check { Screen(morning.with(change = { it.copy(inYard = List(4) { Intruder(FenceSide.LEFT, 2) }) })) }
+            check({ station("Bed") }) { Screen(morning.with(hour = 9, change = herdDay)) }
+            for (turns in listOf(0, 3)) for (way in listOf("Nail boards", "Catch breath", "Use boards", "Blow the tank", "Rig a lure", "Back door")) check({ chip("Choose: $way").performClick() }) { Screen(night.hold(turns).with(health = 6, energy = 6, pack = listOf("boards"))) }
+            check { Screen(dead) }
+            check { Screen(dead.after(GameAction.MoveIn)) }
+            check { Screen(lost) }
             check(::openPack) { Screen(morning.with(pack = listOf("fire_axe", "jerky"))) }
             check { Screen(taught) }
             assertEquals("At $scale", emptySet<String>(), cut)

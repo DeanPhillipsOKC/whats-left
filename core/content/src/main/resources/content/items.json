@@ -66,5 +66,12 @@
   { "id": "item.hot_plate", "name": "Hot plate", "tags": ["home"], "heavy": true, "cooks": 0 },
   { "id": "item.hand_drill", "name": "Hand drill", "tags": ["home"], "heavy": false },
   { "id": "item.workbench", "name": "Workbench", "tags": ["home"], "heavy": true },
-  { "id": "item.scrap", "name": "Scrap", "tags": ["material"], "heavy": false, "perSlot": 5 }
+  { "id": "item.scrap", "name": "Scrap", "tags": ["material"], "heavy": false, "perSlot": 5 },
+  { "id": "item.propane_tank", "name": "Propane tank", "tags": ["material"], "heavy": true },
+  { "id": "item.machete", "name": "Machete", "tags": ["melee"], "heavy": false,
+    "attack": { "turns": 1, "noise": 6, "chance": 85, "damage": { "min": 2, "max": 4 } } },
+  { "id": "item.combat_vest", "name": "Combat vest", "tags": ["clothing"], "heavy": false,
+    "armor": { "blocks": 2, "moreNoise": 0 } },
+  { "id": "item.trauma_kit", "name": "Trauma kit", "tags": ["first_aid"], "heavy": false,
+    "use": { "turns": 2, "noise": 0, "health": 10, "energy": 0 } }
 ]
