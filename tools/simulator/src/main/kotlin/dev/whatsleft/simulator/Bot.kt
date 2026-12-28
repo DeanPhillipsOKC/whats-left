@@ -74,6 +74,13 @@ enum class Style(
         takesRisksAbovePercent = 60, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.swarm.at },
     ),
 
+    /** Fights whatever it meets, as somebody new to the game does. It searches everything, and no noise ever sends it home. */
+    FIGHTER(
+        Pace.WALK, SearchCare.CAREFUL, Sleepers.ATTACK,
+        forcesDoors = true, breaksWindowsToLeave = false, guards = true,
+        takesRisksAbovePercent = 100, leavesAtHealthPercent = 30, leavesAtAwake = 4, leavesAtNoise = { null },
+    ),
+
     /** Fast and loud. Only leaves when it is nearly dead, full, or out of rooms. */
     RECKLESS(
         Pace.WALK, SearchCare.FAST, Sleepers.IGNORE,
@@ -117,6 +124,8 @@ class Bot(private val style: Style, private val content: GameContent, private va
             cameInWith = null
             // All bots learn whatever comes first, which mixes everything over many runs.
             view.legal.firstOrNull { it is GameAction.Learn }?.let { return it }
+            useItem(view)?.let { return it }
+            GameAction.Sleep.takeIf { it in view.legal && isWorthSleeping(view) }?.let { return it }
             val brave = view.survivor.health * 100 > style.takesRisksAbovePercent * view.limits.health
             return view.ahead.entries.first { it.value == brave }.key
         }
@@ -175,7 +184,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
     /**
      * Too hurt to look further, or with no room to carry more in a building that counts already. One who came in hurt still has to look for food, and
-     * turning around at the door would only mean starving, so then it takes a wound to send them out.
+     * turning around at the door would only mean starving later, so then it takes a wound to send them out.
      */
     private fun isSpent(view: View): Boolean {
         val health = view.survivor.health
@@ -190,22 +199,28 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
     private fun View.has(item: ItemTypeId, count: Int) = survivor.pack.any { it.item == item && it.count >= count }
 
+    /** Sleep is worth its price while there is enough left for the road and one good shove. */
+    private fun isWorthSleeping(view: View): Boolean = with(content.rules.energyCosts) {
+        view.limits.health - view.survivor.health >= content.rules.run.sleepHealth && view.survivor.energy >= sleep + road + shove
+    }
+
     private fun hasFood(view: View): Boolean = view.survivor.pack.any { ItemTag.FOOD in content.items.getValue(it.item).tags }
 
-    /** A full pack with no food in it means going hungry, so whatever is worth the least is left here. Nothing in use goes, but a spare one does. */
+    /** A full pack with no food in it means starving, so whatever is worth the least is left here. Nothing in use goes, but a spare one does. */
     private fun makeRoom(view: View): GameAction? {
         if (!isFull(view) || hasFood(view)) return null
         return view.legal.filterIsInstance<GameAction.DropItem>().filter { (it.item != view.survivor.inHand && it.item !in view.survivor.worn) || view.has(it.item, 2) }
             .minWithOrNull(compareBy({ content.items.getValue(it.item).let { item -> (item.use?.health ?: 0) + if (content.worksInARaid(item.id)) 1 else 0 } }, { it.item.value }))
     }
 
-    /** Heals once nothing would go to waste, and eats or drinks when too tired to shove. The same for every style. */
+    /** Heals, eats and drinks once nothing would go to waste, or before health has to pay for a shove. The same for every style. */
     private fun useItem(view: View): GameAction? {
         val rules = content.rules
         val missing = view.limits.health - view.survivor.health
+        val tired = view.limits.energy - view.survivor.energy
         return view.legal.filterIsInstance<GameAction.UseItem>().firstOrNull {
             val use = checkNotNull(content.items.getValue(it.item).use)
-            use.health in 1..missing || (use.stamina > 0 && view.survivor.stamina < rules.staminaCosts.shove)
+            use.health in 1..missing || use.energy in 1..tired || (use.energy > 0 && view.survivor.energy < rules.energyCosts.shove)
         }
     }
 
@@ -261,9 +276,15 @@ class Bot(private val style: Style, private val content: GameContent, private va
         if (target.kind == EnemyKind.BLOATER && view.survivor.health <= content.rules.enemies.bloater.bursts) return leave(view)
         if (style.guards) {
             val threat = view.aboutToHit.firstOrNull() ?: return strike
-            GameAction.Shove(threat.id).takeIf { it in view.legal }?.let { return it }
+            if (target.id == threat.id) sureKill(view, target)?.let { return it }
+            view.legal.firstOrNull { it is GameAction.Shove && it.enemy == threat.id && view.price(it).health == 0 }?.let { return it }
         }
         return shot ?: strike
+    }
+
+    /** Ends it before it hits, when an ordinary strike might not and there is energy to spare. */
+    private fun sureKill(view: View, target: Enemy): GameAction? = GameAction.Strike(target.id, sure = true).takeIf {
+        it in view.legal && view.mostDamage(it) >= target.health && view.price(it).run { health == 0 && view.survivor.energy - energy >= content.rules.energyCosts.shove }
     }
 
     /** Search here, or else head for the nearest room worth it, or else open a door. Null when nothing is left. */
@@ -310,7 +331,8 @@ class Bot(private val style: Style, private val content: GameContent, private va
         GameAction.UnlockDoor(door.id).takeIf { door.state == DoorState.LOCKED && view.survivor.pack.any { it.item == door.key || content.items.getValue(it.item).help == ItemHelp.PICK_LOCK } }
 
     private fun force(view: View, door: Door): GameAction? = GameAction.ForceDoor(door.id).takeIf {
-        style.forcesDoors && view.survivor.stamina >= content.rules.staminaCosts.forceDoor
+        // A room is not worth blood.
+        style.forcesDoors && door.boards == 0 && view.price(it).health == 0
     }
 
     /** By the nearest open exit. The way in never shuts, so there always is one. */
@@ -331,7 +353,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
     /** Slips or sprints past when something is in the way, because then nothing else is allowed. */
     private fun go(view: View, through: PassageId, pace: Pace): GameAction =
         listOf(GameAction.Leave(through), GameAction.Move(through, pace)).firstOrNull { it in view.legal }
-            ?: GameAction.SprintPast(through).takeIf { it in view.legal && view.chance(GameAction.SlipPast(through)) < RUNS_BELOW }
+            ?: GameAction.SprintPast(through).takeIf { it in view.legal && view.price(it).health == 0 && view.chance(GameAction.SlipPast(through)) < RUNS_BELOW }
             ?: GameAction.SlipPast(through)
 
     private companion object {
@@ -341,7 +363,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
         /** What the game itself advises to shoot. */
         val SHOT_AT_ONCE = setOf(EnemyKind.RIOT_DEAD, EnemyKind.BLOATER)
 
-        /** Any lower chance of slipping past is worth the stamina for a sprint. */
+        /** Any lower chance of slipping past is worth the energy for a sprint. */
         const val RUNS_BELOW = 65
     }
 }

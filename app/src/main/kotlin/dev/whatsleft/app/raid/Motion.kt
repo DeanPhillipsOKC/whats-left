@@ -150,9 +150,18 @@ data class Motion(
     fun drawn(now: Int): Float = strokes.sumOf { share(now, it.start, it.end - it.start).toDouble() }.toFloat()
 
     /** How red the edge of the screen is after a hit. */
-    fun flash(now: Int): Float = beats.filter { it.event is GameEvent.SurvivorHurt && it.at <= now }.maxOfOrNull { 1 - share(now, it.at, Ms.FLASH) } ?: 0f
+    fun flash(now: Int): Float = beats.filter { it.event.wounds() > 0 && it.at <= now }.maxOfOrNull { 1 - share(now, it.at, Ms.FLASH) } ?: 0f
 
-    fun damageTaken(now: Int): Int = beats.filter { it.at <= now }.sumOf { (it.event as? GameEvent.SurvivorHurt)?.damage ?: 0 }
+    fun damageTaken(now: Int): Int = beats.filter { it.at <= now }.sumOf { it.event.wounds() }
+
+    fun energySpent(now: Int): Int = beats.filter { it.at <= now }.sumOf { (it.event as? GameEvent.EnergySpent)?.energy ?: 0 }
+}
+
+/** The health it takes, whoever did it. */
+internal fun GameEvent.wounds(): Int = when (this) {
+    is GameEvent.SurvivorHurt -> damage
+    is GameEvent.EnergySpent -> health
+    else -> 0
 }
 
 /** How much of [length] is over, from 0 to 1. */
@@ -321,9 +330,9 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         for (beat in beats) {
             val event = beat.event
             if (event is GameEvent.SurvivorRestored) health += event.health
-            if (event is GameEvent.SurvivorHurt) {
+            if (event.wounds() > 0) {
                 val was = health
-                health -= event.damage
+                health -= event.wounds()
                 if (was > LOW && health in 1..LOW) return beat.at
             }
         }
@@ -361,7 +370,9 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
 
     /** Anything that is over in one go: a blow, a door that gives way, or a way that is not free. */
     private fun act(): Int = if (leaves) leave() else when (action) {
-        is GameAction.Strike, is GameAction.Shove, is GameAction.Shoot -> happens(Ms.LUNGE) + Ms.HIT + if (atOnce.any { it is GameEvent.SurvivorDied }) Ms.LAMP_OUT else 0
+        // One that is shoved out stumbles through the door.
+        is GameAction.Shove -> happens(Ms.LUNGE).let { at -> maxOf(at + Ms.HIT, atOnce.filter { it.walker() != null }.ifEmpty { null }?.let { pass(it, at) } ?: 0) }
+        is GameAction.Strike, is GameAction.Shoot -> happens(Ms.LUNGE) + Ms.HIT + if (atOnce.any { it is GameEvent.SurvivorDied }) Ms.LAMP_OUT else 0
         is GameAction.ForceDoor, is GameAction.BreakWindow -> {
             go(0, Ms.TO_DOOR, atDoor(door!!, 0.9f))
             val slam = happens(Ms.TO_DOOR + Ms.SWING)
@@ -466,6 +477,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
         is GameEvent.RoomBurned -> event.room
         is GameEvent.EnemyFreed -> event.room
         is GameEvent.DoorChanged -> nearestSide(event.door)
+        is GameEvent.DoorShut -> nearestSide(event.door)
         is GameEvent.WindowBroken -> nearestSide(event.window)
         is GameEvent.BoardsStruck -> nearestSide(event.door)
         else -> null
@@ -475,7 +487,7 @@ private class MotionMaker(before: GameState, private val action: GameAction, pri
 
     /** The floor plan looks different after it. */
     private fun GameEvent.redraws() = when (this) {
-        is GameEvent.RoomSearched, is GameEvent.PrizeOpened, is GameEvent.FeatureUsed, is GameEvent.DoorChanged, is GameEvent.WindowBroken, is GameEvent.Crafted, is GameEvent.BoardsTakenDown -> true
+        is GameEvent.RoomSearched, is GameEvent.PrizeOpened, is GameEvent.FeatureUsed, is GameEvent.DoorChanged, is GameEvent.DoorShut, is GameEvent.WindowBroken, is GameEvent.Crafted, is GameEvent.BoardsTakenDown -> true
         is GameEvent.BoardsStruck -> left == 0
         else -> false
     }

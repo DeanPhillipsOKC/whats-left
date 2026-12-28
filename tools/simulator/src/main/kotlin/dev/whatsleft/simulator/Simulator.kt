@@ -10,6 +10,7 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
+import dev.whatsleft.model.Toll
 import dev.whatsleft.worldgen.RaidGenerator
 
 enum class Ending {
@@ -33,13 +34,15 @@ data class RaidResult(
     val peakNoise: Int,
     /** Items picked up, not counting keys. */
     val found: Int,
-    /** Those of [found] that give back stamina. */
-    val foundForStamina: Int,
+    /** Those of [found] that give back energy. */
+    val foundForEnergy: Int,
     /** Those of [found] that do nothing in a raid yet. */
     val foundWithNoUse: Int,
-    val staminaSpent: Int,
-    /** During the raid and by the meal after it. */
-    val staminaRestored: Int,
+    val energySpent: Int,
+    /** During the raid and on the way to it. */
+    val energyRestored: Int,
+    /** At some moment in it there was no energy left. */
+    val ranDry: Boolean,
 )
 
 data class RunResult(
@@ -49,8 +52,10 @@ data class RunResult(
     val raids: List<RaidResult>,
     /** The buildings that counted. */
     val score: Int,
-    /** How many buildings the survivor went on from without a meal. */
-    val wentHungry: Int,
+    /** The last health went to the clock, and not to one of the dead. */
+    val starved: Boolean,
+    /** Health that paid for missing energy. */
+    val bled: Int,
     /** Names of the recipes that could be made at some moment, whether or not they were. */
     val couldMake: Set<String>,
     val damageTaken: Int,
@@ -74,12 +79,14 @@ class Simulator(private val content: GameContent) {
         var peakNoise = 0
         var spent = 0
         var restored = 0
+        var dry = false
         val found = mutableListOf<ItemStack>()
         fun finishRaid() {
-            raids += resultOf(state, peakNoise, found, spent, restored)
+            raids += resultOf(state, peakNoise, found, spent, restored, dry)
             peakNoise = 0
             spent = 0
             restored = 0
+            dry = false
             found.clear()
         }
         val couldMake = mutableSetOf<String>()
@@ -87,7 +94,8 @@ class Simulator(private val content: GameContent) {
         var blocked = 0
         var woreArmor = false
         var actions = 0
-        var wentHungry = 0
+        var starved = false
+        var bled = 0
         var ending: Ending? = null
         while (ending == null) {
             val view = View(state, engine)
@@ -101,15 +109,18 @@ class Simulator(private val content: GameContent) {
             if (ending == null) {
                 val action = player.choose(view)
                 val step = engine.reduce(state, action, random)
-                spent += engine.staminaCost(state, action)
-                restored += step.events.sumOf { (it as? GameEvent.SurvivorRestored)?.stamina ?: 0 }
+                val paid = step.events.filterIsInstance<GameEvent.EnergySpent>()
+                spent += paid.sumOf { it.energy }
+                bled += paid.sumOf { it.health }
+                starved = step.events.lastOrNull() is GameEvent.SurvivorDied && step.events.getOrNull(step.events.size - 2).let { it is GameEvent.EnergySpent && it.toll == Toll.CLOCK }
+                restored += step.events.sumOf { (it as? GameEvent.SurvivorRestored)?.energy ?: 0 }
                 if (step.events.any { it is GameEvent.BuildingEntered }) finishRaid()
-                wentHungry += step.events.count { it is GameEvent.SurvivorWentHungry }
                 for (hit in step.events.filterIsInstance<GameEvent.SurvivorHurt>()) {
                     damage += hit.damage
                     blocked += hit.blocked
                 }
                 state = step.state
+                dry = dry || state.survivor.energy == 0 && !state.isBetweenBuildings
                 woreArmor = woreArmor || engine.armor(state) > 0
                 actions++
                 peakNoise = maxOf(peakNoise, state.raid.noise)
@@ -117,20 +128,21 @@ class Simulator(private val content: GameContent) {
             }
         }
         finishRaid()
-        return RunResult(seed, ending, raids, state.run.score, wentHungry, couldMake, damage, blocked, woreArmor)
+        return RunResult(seed, ending, raids, state.run.score, starved, bled, couldMake, damage, blocked, woreArmor)
     }
 
-    private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int) = RaidResult(
+    private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int, dry: Boolean) = RaidResult(
         state.raid.building.type,
         risky = state.raid.risky,
         died = state.raid.status == RaidStatus.DIED,
         turns = state.turn - state.raid.startedAt,
         peakNoise,
         countLoot(found),
-        foundForStamina = countLoot(found.filter { (content.items.getValue(it.item).use?.stamina ?: 0) > 0 }),
+        foundForEnergy = countLoot(found.filter { (content.items.getValue(it.item).use?.energy ?: 0) > 0 }),
         foundWithNoUse = countLoot(found.filter { !content.worksInARaid(it.item) }),
-        staminaSpent = spent,
-        staminaRestored = restored,
+        energySpent = spent,
+        energyRestored = restored,
+        ranDry = dry,
     )
 
     private fun countLoot(items: List<ItemStack>): Int =

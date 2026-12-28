@@ -8,6 +8,7 @@ import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Toll
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -20,8 +21,10 @@ data class Tally(
     val damage: Int = 0,
     /** Everything searches turned up, whether or not there was room for it. */
     val found: Map<ItemTypeId, Int> = emptyMap(),
-    /** The last to land a hit, as a title. */
+    /** The last to take health, as a title. */
     val lastHitBy: String? = null,
+    /** The time in a building has taken health before. */
+    val hungry: Boolean = false,
     /** The kinds of the dead that were seen in this run. */
     val met: Set<EnemyKind> = emptySet(),
 ) {
@@ -30,14 +33,22 @@ data class Tally(
         val finds = step.events.filterIsInstance<GameEvent.ItemFound>().map { it.found } +
             step.events.filterIsInstance<GameEvent.ItemLeftBehind>().map { it.left }
         val kinds = (before.raid.enemies + step.state.raid.enemies).associate { it.id to it.kind }
+        val hungry = step.starves()
         return copy(
             peakNoise = maxOf(peakNoise, step.state.raid.noise),
             damage = damage + hits.sumOf { it.damage },
+            hungry = this.hungry || hungry,
             found = finds.fold(found) { all, stack -> all + (stack.item to (all[stack.item] ?: 0) + stack.count) },
-            lastHitBy = if (step.events.any { it is GameEvent.RoomBurned } && step.state.isOver) FIRE else hits.lastOrNull()?.let { kinds.getValue(it.by).title.lowercase() } ?: lastHitBy,
+            lastHitBy = if (step.events.any { it is GameEvent.RoomBurned } && step.state.isOver) FIRE else if (hungry && step.state.isOver) HUNGER else hits.lastOrNull()?.let { kinds.getValue(it.by).title.lowercase() } ?: lastHitBy,
         )
     }
 }
+
+/** Time took health, because there was no energy left. */
+internal fun Step.starves() = events.any { it is GameEvent.EnergySpent && it.toll == Toll.CLOCK && it.health > 0 }
+
+/** What killed somebody whose last health went to the clock. */
+private const val HUNGER = "hunger"
 
 /** What killed somebody who shot in the middle of the gas. */
 private const val FIRE = "fire"
@@ -74,11 +85,11 @@ internal fun summaryOf(state: GameState, tally: Tally, best: Int, content: GameC
         building = raid.building.type,
         score = score,
         best = if (score > best) "Your best yet" else if (best > 0) "Your best is $best" else "",
-        killer = if (tally.lastHitBy == FIRE) "The gas got you." else "A ${tally.lastHitBy} got you.",
+        killer = if (tally.lastHitBy == FIRE) "The gas got you." else if (tally.lastHitBy == HUNGER) "You had nothing left to go on." else "A ${tally.lastHitBy} got you.",
         carried = state.survivor.pack.map { Carried(it.item, content.nameOf(it), it.count) },
         record = listOfNotNull(
             buildings,
-            "died in the $room to a ${tally.lastHitBy}, building $number",
+            "died in the $room to ${if (tally.lastHitBy == HUNGER) HUNGER else "a ${tally.lastHitBy}"}, building $number",
             "score $score",
             "prizes ${state.run.prizes}",
             turns(state.turn),
@@ -108,7 +119,7 @@ internal class PastRun(line: String) {
     val all = if (isKnown) rest.map { part -> part.replaceFirstChar { it.uppercase() } } else listOf(line)
 
     private companion object {
-        val DIED = Regex("died in the (.+) to an? (.+), building \\d+")
+        val DIED = Regex("died in the (.+) to (?:an? )?(.+), building \\d+")
         /** From before hunger stopped at 1 health. */
         val STARVED = Regex("starved after building \\d+")
         const val SCORE = "score "

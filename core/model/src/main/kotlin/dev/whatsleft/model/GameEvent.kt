@@ -77,7 +77,12 @@ sealed interface GameEvent {
     @SerialName("boards_taken_down")
     data class BoardsTakenDown(val door: PassageId) : GameEvent
 
-    /** One of the dead struck the boards, which can take [left] more. At 0 the way is open, and the door is broken. */
+    /** Somebody was shoved out by it, and now it holds. */
+    @Serializable
+    @SerialName("door_shut")
+    data class DoorShut(val door: PassageId) : GameEvent
+
+    /** One of the dead struck the door or its boards, which can take [left] more. At 0 the way is open, and the door is broken. */
     @Serializable
     @SerialName("boards_struck")
     data class BoardsStruck(val door: PassageId, val by: EnemyId, val left: Int) : GameEvent
@@ -125,10 +130,10 @@ sealed interface GameEvent {
     @SerialName("odds_rolled")
     data class OddsRolled(val action: GameAction, val chance: Int, val success: Boolean) : GameEvent
 
-    /** What an item gave back, after the limits. */
+    /** What an item or sleep gave back, after the limits. */
     @Serializable
     @SerialName("survivor_restored")
-    data class SurvivorRestored(val health: Int, val stamina: Int) : GameEvent
+    data class SurvivorRestored(val health: Int, val energy: Int) : GameEvent
 
     /** Fired or otherwise gone from the pack. */
     @Serializable
@@ -204,8 +209,21 @@ sealed interface GameEvent {
     @SerialName("building_entered")
     data class BuildingEntered(val building: BuildingId) : GameEvent
 
-    /** There was nothing to eat on the way to the next building. */
+    /** What [toll] took: [energy] first, and [health] for whatever was missing. */
     @Serializable
-    @SerialName("survivor_went_hungry")
-    data class SurvivorWentHungry(val damage: Int) : GameEvent
+    @SerialName("energy_spent")
+    data class EnergySpent(val energy: Int, val health: Int, val toll: Toll) : GameEvent
+}
+
+/** What the survivor pays energy for. */
+@Serializable
+enum class Toll {
+    /** Something the player chose to do. */
+    @SerialName("deed") DEED,
+
+    /** The time in a building. */
+    @SerialName("clock") CLOCK,
+
+    /** The way to the next building. */
+    @SerialName("road") ROAD,
 }

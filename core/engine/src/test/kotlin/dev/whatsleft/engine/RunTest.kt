@@ -9,18 +9,17 @@ class RunTest : RaidTest() {
     private val usual = building(2, "pharmacy")
     private val risky = building(3, "clinic", risky = true)
     private val goOn = GameAction.GoOn(BuildingId(2))
-    private val jerky = ItemTypeId("item.jerky")
 
     /** Out of the first building, late, hurt and loud. */
     private fun between(health: Int = 4, pack: List<ItemStack> = bat, searched: Int = 0): GameState {
-        val inside = start(turn = 40, noise = 60, health = health, stamina = 3, pack = pack, ahead = listOf(usual, risky))
+        val inside = start(turn = 40, noise = 60, health = health, energy = 3, pack = pack, ahead = listOf(usual, risky))
         val rooms = inside.raid.building.rooms.mapIndexed { index, room -> if (index < searched) room.copy(search = SearchState.SEARCHED_FAST) else room }
         return inside.copy(raid = inside.raid.copy(building = inside.raid.building.copy(rooms = rooms))).after(GameAction.Leave(frontDoor)).state
     }
 
     @Test
-    fun `between buildings the only choice is where to go, and it takes no time`() {
-        val between = between()
+    fun `between buildings one who is not hurt can only choose where to go, and it takes no time`() {
+        val between = between(health = 10)
         assertEquals(true to false, between.isBetweenBuildings to between.isOver)
         assertEquals(listOf<GameAction>(goOn, GameAction.GoOn(BuildingId(3))), engine.legalActions(between))
         assertEquals(null, engine.chance(between, goOn))
@@ -35,36 +34,8 @@ class RunTest : RaidTest() {
         assertEquals(risky.copy(startedAt = 41), step.state.raid)
         assertEquals(listOf(BuildingTypeId("building.house")), step.state.run.behind)
         assertEquals(listOf(4, 5), step.state.run.ahead.map { it.building.id.value })
-        assertEquals(bat to bat.single().item, step.state.survivor.let { it.pack to it.inHand })
-        assertEquals(GameEvent.BuildingEntered(BuildingId(3)), step.events.last())
-    }
-
-    @Test
-    fun `a meal on the way gives back health and stamina, and the least useful food goes first`() {
-        val between = between(pack = listOf(ItemStack(beans, 2), ItemStack(jerky, 2)))
-        assertEquals(jerky, engine.meal(between))
-        val step = between.after(goOn)
-        assertEquals(listOf(ItemStack(beans, 2), ItemStack(jerky, 1)), step.state.survivor.pack)
-        assertEquals(4 + run.mealHealth to 3 + run.mealStamina, step.state.survivor.let { it.health to it.stamina })
-        assertEquals(emptyList(), step.all<GameEvent.SurvivorWentHungry>())
-    }
-
-    @Test
-    fun `without food going on costs health`() {
-        val step = between(pack = listOf(ItemStack(jug, 1))).after(goOn)
-        assertEquals(4 - run.hungryDamage to 3, step.state.survivor.let { it.health to it.stamina })
-        assertEquals(listOf(GameEvent.SurvivorWentHungry(run.hungryDamage)), step.all<GameEvent.SurvivorWentHungry>())
-        assertEquals(BuildingId(2), step.state.raid.building.id)
-    }
-
-    @Test
-    fun `hunger stops at 1 health, so a run ends in a room`() {
-        for (health in 1..run.hungryDamage) {
-            val step = between(health = health).after(goOn)
-            assertEquals(1 to BuildingId(2), step.state.survivor.health to step.state.raid.building.id)
-            assertEquals(listOf(GameEvent.SurvivorWentHungry(health - 1)), step.all<GameEvent.SurvivorWentHungry>())
-            assertEquals(RaidStatus.ACTIVE, step.state.raid.status)
-        }
+        assertEquals(between.survivor.pack to bat.single().item, step.state.survivor.let { it.pack to it.inHand })
+        assertEquals(listOf(GameEvent.EnergySpent(rules.energyCosts.road, 0, Toll.ROAD), GameEvent.BuildingEntered(BuildingId(3))), step.events)
     }
 
     @Test

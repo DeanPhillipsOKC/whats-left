@@ -3,6 +3,7 @@ package dev.whatsleft.engine.combat
 import dev.whatsleft.content.EnemyRules
 import dev.whatsleft.content.WalkerRules
 import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.die
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.movement.isBoarded
 import dev.whatsleft.engine.movement.isOpen
@@ -122,10 +123,7 @@ internal fun Draft.hurtSurvivor(by: EnemyId, hit: Int, armor: Int) {
     val damage = left.coerceAtMost(state.survivor.health)
     changeSurvivor { it.copy(health = it.health - damage) }
     record(GameEvent.SurvivorHurt(by, damage, blocked = hit - left))
-    if (state.survivor.health == 0) {
-        changeRaid { it.copy(status = RaidStatus.DIED) }
-        record(GameEvent.SurvivorDied(state.survivor.id, raid.room))
-    }
+    if (state.survivor.health == 0) die()
 }
 
 /**

@@ -74,15 +74,15 @@ internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): At
     )
 }
 
-/** A gun in hand is no better than a fist to strike with, and neither is a weapon the survivor is too tired to swing. */
+/** A gun in hand is no better than a fist to strike with, and neither is a weapon that takes more than the survivor has left to give. */
 internal fun GameContent.weaponFor(survivor: Survivor): ItemTypeId? =
     survivor.inHand?.takeIf { ItemTag.MELEE in items.getValue(it).tags && !isTooHeavy(it, survivor) }
 
 internal fun GameContent.strikeOf(survivor: Survivor): AttackRules = attackWith(weaponFor(survivor), survivor)
 
-/** Striking with it takes more stamina than there is left. */
+/** Striking with it would take the last health. */
 internal fun GameContent.isTooHeavy(weapon: ItemTypeId, survivor: Survivor): Boolean =
-    (items.getValue(weapon).attack?.stamina ?: 0) > survivor.stamina
+    !canPay(items.getValue(weapon).attack?.energy ?: 0, survivor)
 
 /** The same, with what it adds that [enemy] does not see it coming. */
 internal fun GameContent.strikeAt(enemy: Enemy, survivor: Survivor): AttackRules {

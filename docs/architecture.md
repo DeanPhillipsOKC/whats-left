@@ -84,6 +84,7 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 | Break a window | 1 | 25 |
 | Fire a gun | 1 | 45 for a pistol, 60 for a shotgun |
 | Shove | 1 | 5 |
+| Open a door that was shut on the dead | 1 | 1 |
 | Slip past | 1 | 3 |
 | Take a weapon in hand | 1 | 0 |
 | Put on gear, or take off armor | 1 | 0 |
@@ -103,9 +104,9 @@ A raid turn is five minutes. Daylight is 168 turns, and crossing a city block ta
 
 Until there is a city, a run is one building after another until the survivor dies.
 
-- **What carries over:** the pack, what is equipped, health, stamina and stats. Noise starts again at 0, and the turns until one of the dead comes in are counted from the door of each building.
+- **What carries over:** the pack, what is equipped, health, energy and stats. Noise starts again at 0, and the turns until one of the dead comes in are counted from the door of each building.
 - **Between buildings:** the survivor picks a usual building or a risky one, which has more of the dead and more to find. This takes no time.
-- **Food:** going on takes a meal, which gives back 3 health and 5 stamina. Going hungry costs up to 3 health, but never the last one, so a run always ends in a room. Every building has at least one meal.
+- **The road:** going on costs 1 energy. Before that the survivor can eat, use medicine, and sleep once: 4 energy for 4 health. Nobody dies between buildings, so a run always ends in a room. Every building has something to eat.
 - **Harder:** every 2 buildings, one more of the dead is inside, up to 6 more.
 - **The prize:** every building has one named prize, such as a safe or a gun locker, in the room of its kind with the most doors between it and the way in. The player is told what it is, and which ninth of the building it is in, before going in. Opening it gives everything in it.
 - **One rule for each building:** every kind has one thing that no other has, told in one line on the way in. See the table below.
@@ -126,10 +127,12 @@ Until there is a city, a run is one building after another until the survivor di
 
 ### The survivor
 
-- **Body:** 10 health and 10 stamina. Shoving and forcing doors cost 2 stamina, sprinting past the dead costs 5, and each strike with a heavy weapon costs 1 or 2. A night at home restores stamina.
-- **Supplies:** 1 food and 1 water each dawn. Missing either cuts maximum stamina by 2 until fixed.
+- **Body:** 10 health and 10 energy. Shoving and forcing doors cost 2 energy, sprinting past the dead costs 5, a sure strike 2 more than usual, and each strike with a heavy weapon 1 or 2.
+- **The clock:** every 10 turns in a building cost 1 energy, counted from its door, also while lying low.
+- **Running on nothing:** what energy can't pay, health pays, one for one. Nothing is locked at 0 energy. A price that the player chooses never takes the last health, but the clock can. A weapon too heavy for somebody with 1 health left is swung as bare hands.
+- **Supplies:** 1 food and 1 water each dawn. Missing either cuts maximum energy by 2 until fixed.
 - **Pack:** 12 slots. Heavy items take 2. What does not fit lies on the floor of the room. Anything can be dropped or picked up, except while an enemy is in the way.
-- **Using items:** during a raid, first aid restores health, and food and drink restore stamina. Each takes turns, and none can be used while an enemy is in the way. A flashlight in the pack shows every room behind an open door.
+- **Using items:** first aid and sleep give health, and food and drink give energy. Nothing gives both. Each takes turns, and none can be used while an enemy is in the way. A flashlight in the pack shows every room behind an open door.
 - **Stats:** Strength, Aim and Stealth, each 3 at the start. A point of Strength adds 1 damage to strikes, a point of Aim adds 10% to hit with any weapon, and a point of Stealth takes 25% off the noise of every action. Points below 3 do the opposite. All other numbers here are for a survivor with 3 in each.
 - **Equipment:** one weapon is in hand, and only that one counts. Changing it takes a turn, even in a fight. Gear such as work gloves, a headlamp or running shoes raises a stat by 1 once it is worn. Armor takes 1 or 2 off each hit, which still does at least 1, and makes every way of moving louder by 1 or 3. Only one piece of armor is worn at a time. All of it still takes pack slots.
 - **Traits:** two per survivor, drawn from a preset list. There is no experience grind; progress lives in the home and the city.
@@ -155,7 +158,7 @@ Six buildings in ten hold everything one recipe needs, together in one room.
 
 ### Fights
 
-Each enemy shows its next move, and each choice shows its odds before you commit. The options are strike, shove, shoot and slip past. The dead always head for the survivor by the shortest open way, or through boards if there is none. Something loud draws them away unless the survivor is in the same room. Their hits always land unless they are stopped first.
+Each enemy shows its next move, and each choice shows its odds before you commit. The options are strike, sure strike, shove, shoot and slip past. The dead always head for the survivor by the shortest open way, or through boards or a shut door if there is none. Something loud draws them away unless the survivor is in the same room. Their hits always land unless they are stopped first.
 
 | Choice | Chance | If it works |
 | --- | --- | --- |
@@ -167,7 +170,9 @@ Each enemy shows its next move, and each choice shows its odds before you commit
 | Strike, fire axe | 65% | 3 damage |
 | Shoot, pistol | 85% | 3 damage; uses a round either way |
 | Shoot, shotgun | 95% | 5 damage; uses a shell either way |
-| Shove | 80% | Staggers it for 2 turns, counting the shove |
+| Sure strike | Always | The most damage the weapon can do, for 2 energy more |
+| Shove through an open door | 80% | It stands in the next room, and the door is shut and takes 2 hits. Never through the only way out that the survivor knows |
+| Shove, with no such door | 80% | Staggers it for 2 turns, counting the shove |
 | Slip past | 75%, less 15 for each further enemy | Through the door, or out |
 
 | Enemy | Health | Hit | Behavior |

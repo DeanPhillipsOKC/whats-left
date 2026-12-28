@@ -9,6 +9,12 @@
   2. Play two buildings. Search a room slowly at least once, get into one fight, and open the pack.
   3. Say whether anything is hard to read, hard to reach or slow.
   4. Watch the walking and the light while a room is searched. Is it smooth? Nobody could measure that without the phone.
+- **[W-69](items/W-69.md) Did you feel the price of staying** (20 minutes.)
+  1. Install the newest build over the old app. A run that was going on starts over, and the journal stays.
+  2. Play two runs, each until you die or stop. Try the small switch on Strike and the one on Shove at least once.
+  3. Finish the sentence "I stopped because..." for each run.
+  4. Say whether you ever left a room alone because of the clock, and whether you ever paid with health on purpose.
+  5. Say whether it was too easy, too hard or about right. The bots find it easier than planned.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -20,10 +26,10 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-66](items/W-66.md) Energy, food and the clock | build | Todo | 4 | 5 |
-| 2 | [W-67](items/W-67.md) Sure strike and shoving through a door | build | Todo, waits for W-66 | 3 | 5 |
-| 3 | [W-68](items/W-68.md) Bots and tuning for energy | build | Todo, waits for W-67 | 2 | 4 |
-| 4 | [W-69](items/W-69.md) Did you feel the price of staying | playtest | Todo, waits for W-68 | 1 | 5 |
+| 1 | [W-66](items/W-66.md) Energy, food and the clock | build | Done | 4 | 5 |
+| 2 | [W-67](items/W-67.md) Sure strike and shoving through a door | build | Done | 3 | 5 |
+| 3 | [W-68](items/W-68.md) Bots and tuning for energy | build | Done | 2 | 4 |
+| 4 | [W-69](items/W-69.md) Did you feel the price of staying | playtest | Needs Dean | 1 | 5 |
 
 ## Later
 
@@ -35,4 +41,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-57 done, 1 dropped.
+60 done, 1 dropped.

@@ -48,6 +48,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -145,7 +146,7 @@ class ScreensTest {
             val node = chip(chip.said())
             node.assertIsDisplayed().performClick()
             val offer = chip.offer!!
-            for (deed in offer.deeds.filter { it.choice != null && it != offer.shot }) button(deed.words).assertIsDisplayed()
+            for (deed in offer.deeds.filter { it.choice != null && (it == offer.left || it == offer.right) }) button(deed.words).assertIsDisplayed()
             for (target in compose.onAllNodes(hasClickAction() and !isSelectable()).fetchSemanticsNodes()) {
                 assertTrue("${target.config}", target.boundsInRoot.height >= least - 1 && target.boundsInRoot.width >= least)
                 assertTrue(target.boundsInRoot.bottom <= screen.bottom)
@@ -245,12 +246,34 @@ class ScreensTest {
 
     @Test
     fun `with a loaded gun a switch changes the strike to a shot`() {
-        val game = firstMoment { it.view.fighting && it.view.within.any { dead -> dead.offer?.shot != null } }
+        val game = firstMoment { it.view.fighting && it.view.within.any { dead -> dead.offer?.lefts.orEmpty().any { it.kind == Swap.Kind.SHOOT } } }
         var chosen: GameAction? = null
         show { RaidScreen(game, onGoIn = {}, onChoose = { chosen = it.action }, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}) }
         compose.onNodeWithContentDescription("Shoot instead").performClick()
         button("Shoot").performClick()
         assertTrue(chosen is GameAction.Shoot)
+    }
+
+    @Test
+    fun `a switch changes the strike to a sure one, and only for one strike`() {
+        val start = firstMoment { it.view.fighting && it.view.energy.value > 5 && it.view.within.first().offer?.lefts.orEmpty().size == 2 }
+        var game by mutableStateOf(start)
+        show { Raid(game, onChoose = { game = game.after(it.action) }) }
+        compose.onNodeWithContentDescription("Sure strike instead").performClick()
+        button("Sure strike").performClick()
+        assertEquals(true, (game.motion?.action as? GameAction.Strike)?.sure)
+        compose.onNodeWithContentDescription("Strike instead").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the shove names its door, and a switch goes to the next one`() {
+        val game = firstMoment { it.view.fighting && it.view.within.first().offer?.rights.orEmpty().size >= 2 }
+        var chosen: GameAction? = null
+        picture("shove", { compose.onNodeWithContentDescription("Out by door", substring = true).performClick() }) { Raid(game, onChoose = { chosen = it.action }) }
+        button("Shove").performClick()
+        val doors = game.view.within.first().offer!!.rights
+        assertEquals(doors[1].deed.choice!!.action, chosen)
+        assertTrue(doors[1].deed.line.endsWith("by door ${doors[1].letter}"))
     }
 
     @Test
@@ -359,7 +382,8 @@ class ScreensTest {
         val game = firstMoment(drops = false) { !it.view.fighting && it.view.floorItems.any { item -> item.blocked != null } }
         picture("pack-full", before = {
             openPack()
-            chip(game.view.floorItems.first().title).performClick()
+            // The same thing may be in the pack too, and the floor is below it.
+            compose.onAllNodes(hasContentDescription(game.view.floorItems.first().title, substring = true) and isSelectable()).onLast().performScrollTo().performClick()
         }) { Raid(game) }
     }
 
@@ -371,7 +395,8 @@ class ScreensTest {
 
     @Test
     fun `the pack stays open while it is sorted out, and closes for anything else`() {
-        val start = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 2 && it.view.plan.enemies.isEmpty() && it.view.moreDeadIn > 5 && it.view.floorItems.isEmpty() && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } && it.view.packItems.all { item -> item.tag == null && item.count == 1 } }
+        val start = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 2 && it.view.plan.enemies.isEmpty() && it.view.moreDeadIn > 5 && it.view.floorItems.isEmpty() && it.view.packItems.any { item -> item.choices.any { c -> c.action is GameAction.WearItem } } && it.view.packItems.all { item -> item.tag == null && item.count == 1 } &&
+            it.view.packItems.first().pick.let { pick -> pick is Pick.Thing && !it.after(GameAction.DropItem(pick.item)).after(GameAction.TakeItem(pick.item)).view.fighting } }
         var game by mutableStateOf(start)
         show { RaidScreen(game, onGoIn = {}, onChoose = { game = game.after(it.action) }, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}) }
         openPack()
@@ -388,8 +413,32 @@ class ScreensTest {
 
     @Test
     fun between() {
-        val game = firstMoment { it.view.next?.places?.isNotEmpty() == true && it.view.packItems.size >= 2 }
+        val game = firstMoment { it.view.next?.sleep?.choice != null && it.view.packItems.size >= 2 }
         picture("between") { Raid(game) }
+    }
+
+    /** The pack can be opened out in the street too, and stays open while there is something to eat. */
+    @Test
+    fun eating() {
+        var game by mutableStateOf(firstMoment { game -> game.view.next?.sleep != null && game.view.packItems.count { item -> item.offer?.left?.choice?.action is GameAction.UseItem } >= 2 })
+        val food = game.view.packItems.filter { it.offer?.left?.choice?.action is GameAction.UseItem }
+        picture("eating", before = {
+            compose.onNodeWithText("Pack", substring = true).performClick()
+            compose.onNodeWithContentDescription(food[0].title, substring = true).performClick()
+        }) { Raid(game, onChoose = { game = game.after(it.action) }) }
+        val before = game.view
+        press("Use")
+        assertTrue(before.energy.value + before.health.value < game.view.energy.value + game.view.health.value)
+        compose.onNodeWithText("Your pack").assertExists()
+    }
+
+    /** Nothing left: hearts on the buttons, red bolts, and a dot on the pack with food in it. */
+    @Test
+    fun hungry() {
+        val game = firstMoment { it.view.energy.value == 0 && it.view.health.value > 2 && it.view.hasFood && it.view.fighting }
+        picture("hungry") { Raid(game) }
+        compose.onNodeWithContentDescription("Time to eat", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("Shove", substring = true).assertExists()
     }
 
     /** The prize is in this room, and the big button opens it. */
@@ -441,7 +490,7 @@ class ScreensTest {
 
     @Test
     fun lesson() {
-        val game = firstMoment { it.view.next?.lessons?.isNotEmpty() == true && it.view.learned != null }
+        val game = firstMoment(careful = true) { it.view.next?.lessons?.isNotEmpty() == true && it.view.learned != null }
         picture("lesson") { Raid(game) }
     }
 
@@ -556,12 +605,12 @@ class ScreensTest {
 
     @Test
     fun `a screen reader still gets the words and the numbers`() {
-        val game = firstMoment { it.view.warning != null && it.view.plan.alarms.isNotEmpty() && !it.view.fighting }
+        val game = firstMoment { it.view.warning != null && it.view.plan.alarms.isNotEmpty() && !it.view.fighting && it.view.energy.value > 0 }
         val view = game.view
         show { Raid(game) }
         for (words in listOf(
-            "Health ${view.health.value} of 10", "Stamina ${view.stamina.value} of 10", "Noise ${view.noise.value} of 100", view.warning!!,
-            "Turn ${view.turn}",
+            "Health ${view.health.value} of 10", "Energy ${view.energy.value} of 10", "Noise ${view.noise.value} of 100", view.warning!!,
+            "Turn ${view.turn}", "Time takes 1 energy in ${turns(view.tollIn)}",
         )) {
             compose.onNodeWithContentDescription(words, substring = true).assertExists()
         }
@@ -666,7 +715,7 @@ class ScreensTest {
 
     /** Somebody hits the survivor. */
     private val hurt: Pair<RaidGame, RaidGame> by lazy {
-        (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.motion?.beats.orEmpty().any { it.event is GameEvent.SurvivorHurt } }
+        (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.motion?.beats.orEmpty().any { it.event is GameEvent.SurvivorHurt && it.at > 500 } }
     }
 
     private val vibrator get() = compose.activity.getSystemService(VibratorManager::class.java).defaultVibrator
@@ -760,22 +809,24 @@ class ScreensTest {
     }
 
     @Composable
-    private fun Raid(game: RaidGame, speaker: Speaker = Silence) = RaidScreen(game, onGoIn = {}, onChoose = {}, onNewRun = {}, onOpenJournal = {}, onOpenMore = {}, speaker)
+    private fun Raid(game: RaidGame, speaker: Speaker = Silence, onChoose: (Choice) -> Unit = {}) = RaidScreen(game, onGoIn = {}, onChoose, {}, {}, {}, speaker)
 
     /** Every moment of one run that is played by tapping any button. The same seed always gives the same run. */
-    private fun play(seed: Long, drops: Boolean = true): Sequence<RaidGame> {
+    /** One that is [careful] always opens the prize, and never pays with health if there is anything else to do. */
+    private fun play(seed: Long, drops: Boolean = true, careful: Boolean = false): Sequence<RaidGame> {
         val dice = RandomStream(seed)
         return generateSequence(RaidGame.start(content, seed).goIn()) { game ->
             val view = game.view
             val choices = (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices }.filter { drops || it.action !is GameAction.DropItem } +
                 view.next?.choices.orEmpty()
-            if (choices.isEmpty()) null else game.after(choices[dice.nextInt(choices.size)].action).goIn()
+            val wise = if (!careful) emptyList() else choices.filter { it.action is GameAction.OpenPrize }.ifEmpty { choices.filter { it.price.health == 0 } }
+            if (choices.isEmpty()) null else game.after(wise.ifEmpty { choices }.let { it[dice.nextInt(it.size)] }.action).goIn()
         }
     }
 
     /** Searching from seed 1 always ends at the same moment, and still finds one after the game's numbers change. */
-    private fun firstMoment(drops: Boolean = true, wanted: (RaidGame) -> Boolean): RaidGame =
-        (1L..5_000L).asSequence().flatMap { play(it, drops) }.first(wanted)
+    private fun firstMoment(drops: Boolean = true, careful: Boolean = false, wanted: (RaidGame) -> Boolean): RaidGame =
+        (1L..5_000L).asSequence().flatMap { play(it, drops, careful) }.first(wanted)
 
     private fun picture(moment: String, before: () -> Unit = {}, screen: @Composable () -> Unit) {
         show(screen)

@@ -13,6 +13,7 @@ import dev.whatsleft.content.Lever
 import dev.whatsleft.content.Product
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.Price
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.Enemy
@@ -24,6 +25,7 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.SearchCare
@@ -57,7 +59,7 @@ data class Deed(
     val picture: Int,
     val turns: Int,
     val noise: Int,
-    val stamina: Int,
+    val price: Price,
     /** Null when it can't be used now. */
     val choice: Choice?,
     val warning: Boolean = false,
@@ -75,10 +77,18 @@ data class Offer(
     val line: String,
     val left: Deed?,
     val right: Deed?,
-    /** Shooting, when the gun in hand is loaded. A small switch on the left button changes to it. */
-    val shot: Deed? = null,
+    /** Other ways to do what the left button does, such as shooting. A small switch on it goes through them. */
+    val lefts: List<Swap> = emptyList(),
+    /** The same for the right button: every door to shove somebody through. */
+    val rights: List<Swap> = emptyList(),
 ) {
-    val deeds get() = listOfNotNull(left, right, shot)
+    val deeds get() = (listOfNotNull(left, right) + (lefts + rights).map { it.deed }).distinct()
+}
+
+/** One of the things a button can do. The switch that leads to it shows [picture], or else the [letter] of a door, and [words] say it. */
+data class Swap(val kind: Kind, val deed: Deed, val words: String, val picture: Int? = null, val letter: String? = null) {
+    /** What stays chosen from turn to turn. */
+    enum class Kind { STRIKE, SHOOT, SURE, DOOR }
 }
 
 /** Something to build, or boards to take down. [missing] says what it takes that isn't there. */
@@ -95,11 +105,11 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
     private fun deed(action: GameAction, name: String, line: String, blocked: String? = null, warning: Boolean = false, hold: Boolean = false, weapon: ItemTypeId? = null): Deed {
         val choice = choices.firstOrNull { it.action == action }.takeIf { blocked == null }
         val cost = engine.cost(state, action)
-        val stamina = engine.staminaCost(state, action)
+        val price = engine.price(state, action)
         val ahead = if (choice == null) null else engine.noiseAhead(state, action)
         val mark = if (action is GameAction.Leave) null else ahead?.passes?.let(::markWords)
         val odds = choice?.chance?.let { "$it%" }
-        val reason = blocked ?: if (choice == null) "Needs $stamina stamina".takeIf { stamina > state.survivor.stamina } ?: "Not now" else null
+        val reason = blocked ?: if (choice == null) "Would kill you".takeIf { price.health >= state.survivor.health } ?: "Not now" else null
         val shown = when {
             reason != null -> reason
             // What it does to the survivor matters more than who hears it.
@@ -107,13 +117,14 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
             else -> line
         }
         return Deed(
-            name, shown, Art.of(action, weapon), cost.turns, cost.noise, stamina, choice,
+            name, shown, Art.of(action, weapon), cost.turns, cost.noise, price, choice,
             warning = reason == null && (mark != null || warning), hold = hold && choice != null, noiseAfter = ahead?.to,
             words = listOfNotNull(
                 name, shown, line.takeIf { it != shown && reason == null }, choice?.damage?.let { "$it damage" }, choice?.effect,
                 if (cost.turns == 0) "no time" else turns(cost.turns),
                 if (cost.noise > 0) "${cost.noise} noise" else "silent",
-                if (stamina > 0) "$stamina stamina" else null,
+                if (price.energy > 0) "${price.energy} energy" else null,
+                if (price.health > 0) "costs ${price.health} health" else null,
             ).joinToString(),
         )
     }
@@ -207,6 +218,9 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
             beyond != null && !rooms.getValue(beyond).seen -> "You can’t see inside"
             else -> searchedWords(beyond)
         }
+        if (way is Door && way.shut) {
+            return Offer(head, "Holds ${if (way.boards == 1) "1 more hit" else "${way.boards} more hits"}", deed(GameAction.TakeDownBoards(way.id), "Open it", "Quietly"), null)
+        }
         if (way is Door && way.boards > 0) {
             val blows = way.boards
             return Offer(head, "$line, holds ${if (blows == 1) "1 more hit" else "$blows more hits"}", deed(GameAction.TakeDownBoards(way.id), "Take down", "Opens it again"), null)
@@ -224,11 +238,10 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
         if (way is Window && !open) return Offer(head, line, deed(GameAction.BreakWindow(way.id), "Break it", "Makes a way out"), null)
         if (street) {
             val short = tooFew() > 0
-            val hungry = engine.meal(state) == null
             val worth = engine.worth(state)
             val leave = deed(
-                GameAction.Leave(way.id), "Leave", if (short) "Hold: won’t count" else if (hungry) "Hold: no food" else if (worth > 1) "Counts double" else if (raid.building.prize.opened) "With the prize" else "Without the prize",
-                warning = short || hungry, hold = short || hungry,
+                GameAction.Leave(way.id), "Leave", if (short) "Hold: won’t count" else if (worth > 1) "Counts double" else if (raid.building.prize.opened) "With the prize" else "Without the prize",
+                warning = short, hold = short,
             )
             return Offer(head, line, null, leave)
         }
@@ -237,10 +250,14 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
 
     private fun tooFew() = if (engine.worth(state) > 0) 0 else rules.run.roomsToCount - raid.roomsSearched
 
-    private fun streetLine(): String = listOfNotNull(
-        tooFew().let { if (it == 0) "The way out" else "$it more ${if (it == 1) "room" else "rooms"} to count" },
-        if (engine.meal(state) == null) "no food" else null,
-    ).joinToString(" · ")
+    private fun streetLine(): String = tooFew().let { if (it == 0) "The way out" else "$it more ${if (it == 1) "room" else "rooms"} to count" }
+
+    fun sleep(): Deed = deed(
+        GameAction.Sleep, "Sleep", "+${engine.sleepHealth(state)} health",
+        blocked = if (allowed(GameAction.Sleep)) null else if (state.run.slept) "Not twice" else if (state.survivor.health == engine.limits(state).health) "Not hurt" else "Eat first",
+    )
+
+    fun road(action: GameAction.GoOn, risky: Boolean): Deed = deed(action, "Go there", if (risky) "Counts double" else "")
 
     private fun searchedWords(room: RoomId) = when (rooms.getValue(room).search) {
         SearchState.UNTOUCHED -> "Not searched"
@@ -279,29 +296,55 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
         val strike = GameAction.Strike(enemy.id)
         val shoot = GameAction.Shoot(enemy.id)
         val speed = if (!enemy.awake) null else if (enemy.kind == EnemyKind.SCREAMER) "+${rules.enemies.screamer.screams} noise a turn" else if (engine.walkingOutruns(enemy.kind)) "slow" else "fast"
-        val tired = if (engine.isTooTired(state)) "too tired to swing" else null
+        val hit = deed(strike, "Strike", if (enemy.kind == EnemyKind.BLOATER && near) "${choices.first { it.action == strike }.chance}%, bursts on you" else hits(strike), blocked = far, weapon = engine.strikesWith(state))
+        val shot = when {
+            choices.none { it.action == shoot } -> null
+            engine.feature(state) is Gas && raid.building.feature?.room == raid.room -> deed(shoot, "Shoot", "Hold: burns you too", warning = true, hold = true, weapon = state.survivor.inHand)
+            else -> deed(shoot, "Shoot", hits(shoot), weapon = state.survivor.inHand)
+        }
+        val sure = GameAction.Strike(enemy.id, sure = true)
+        val certain = if (near) deed(sure, "Sure strike", engine.damage(state, sure)!!.max.let { if (it >= enemy.health) "Kills it" else "Always hits for $it" }, weapon = engine.strikesWith(state)) else null
+        val shoves = doors(enemy)
         return Offer(
-            head, listOfNotNull(next, speed, tired).joinToString(" · "),
-            deed(strike, "Strike", if (enemy.kind == EnemyKind.BLOATER && near) "${choices.first { it.action == strike }.chance}%, bursts on you" else hits(strike), blocked = far, weapon = engine.strikesWith(state)),
-            deed(
+            head, listOfNotNull(next, speed).joinToString(" · "), hit,
+            shoves.firstOrNull()?.deed ?: deed(
                 GameAction.Shove(enemy.id), "Shove", "${rules.combat.shove.chance}%, stops it",
                 blocked = far ?: if (!enemy.awake) "It’s asleep" else if (enemy.staggered) "It’s off balance" else null,
             ),
-            shot = when {
-                choices.none { it.action == shoot } -> null
-                engine.feature(state) is Gas && raid.building.feature?.room == raid.room -> deed(shoot, "Shoot", "Hold: burns you too", warning = true, hold = true, weapon = state.survivor.inHand)
-                else -> deed(shoot, "Shoot", hits(shoot), weapon = state.survivor.inHand)
-            },
+            lefts = if (certain == null) emptyList() else listOfNotNull(
+                Swap(Swap.Kind.STRIKE, hit, "Strike instead", hit.picture),
+                shot?.let { Swap(Swap.Kind.SHOOT, it, "Shoot instead", it.picture) },
+                Swap(Swap.Kind.SURE, certain, "Sure strike instead"),
+            ),
+            rights = shoves,
         )
+    }
+
+    /** Every door this one can be shoved through. Those to rooms with nothing left in them come first. */
+    private fun doors(enemy: Enemy): List<Swap> {
+        val letters = wayLetters(raid)
+        val ways = choices.mapNotNull { (it.action as? GameAction.Shove)?.takeIf { shove -> shove.enemy == enemy.id }?.through }
+        return ways.sortedBy { letters.getValue(it) }.sortedBy { id ->
+            val way = raid.building.passages.first { it.id == id }
+            rooms.getValue(checkNotNull(if (way.from == raid.room) way.to else way.from)).search == SearchState.UNTOUCHED
+        }.map { id ->
+            val letter = letters.getValue(id)
+            Swap(Swap.Kind.DOOR, deed(GameAction.Shove(enemy.id, id), "Shove", "${rules.combat.shove.chance}%, by door $letter"), "Out by door $letter instead", letter = letter)
+        }
     }
 
     fun packed(item: ItemTypeId, head: String, purpose: String): Offer {
         val type = content.items.getValue(item)
+        // Out in the street there is only time to eat and to see to wounds.
+        if (raid.status != RaidStatus.ACTIVE) {
+            val use = type.use?.let { deed(GameAction.UseItem(item), "Use", givesBack(it.health, it.energy), blocked = if (allowed(GameAction.UseItem(item))) null else "Not needed now") }
+            return Offer(head, purpose, use, null)
+        }
         val drop = deed(GameAction.DropItem(item), "Drop", "Free and silent", blocked = if (fighting) "Not in a fight" else null)
         val fight = if (fighting) "Not in a fight" else null
         val use = when {
             type.use != null -> deed(
-                GameAction.UseItem(item), "Use", givesBack(type.use!!.health, type.use!!.stamina), blocked = fight ?: if (allowed(GameAction.UseItem(item))) null else "Not needed now",
+                GameAction.UseItem(item), "Use", givesBack(type.use!!.health, type.use!!.energy), blocked = fight ?: if (allowed(GameAction.UseItem(item))) null else "Not needed now",
             )
             type.attack != null -> deed(GameAction.HoldItem(item), "Hold", "Takes it in hand", blocked = if (item == state.survivor.inHand) "In your hand" else null)
             type.armor != null && item in state.survivor.worn -> deed(GameAction.TakeOffItem(item), "Take off", "Quieter without it", blocked = fight)
@@ -343,7 +386,7 @@ internal class OfferMaker(private val state: GameState, private val engine: Engi
                 BuildPlan(Offer(name, missing ?: "Uses ${content.partsOf(recipe)}", deed(action, "Build", does, blocked = reason), null), picture, missing ?: fight ?: nowhere)
             }
         }
-        val boards = raid.building.passages.filter { (it.from == raid.room || it.to == raid.room) && it is Door && it.boards > 0 }.map { door ->
+        val boards = raid.building.passages.filter { (it.from == raid.room || it.to == raid.room) && it is Door && it.boards > 0 && !it.shut }.map { door ->
             val action = GameAction.TakeDownBoards(door.id)
             BuildPlan(Offer("Take down door ${letters.getValue(door.id)}", "The boards break", deed(action, "Take down", "Opens it again", blocked = fight), null), Art.of(action), fight)
         }

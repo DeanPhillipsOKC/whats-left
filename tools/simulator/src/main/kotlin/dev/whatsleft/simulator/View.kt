@@ -4,6 +4,7 @@ import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.Gas
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Limits
+import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.movement.isOpen
@@ -38,6 +39,9 @@ class View(private val state: GameState, private val engine: Engine) {
     val aboutToHit: List<Enemy> = engine.nextMoves(state).let { moves ->
         deadHere.filter { enemy -> (moves[enemy.id] as? EnemyMove.Hit)?.inTurns == 1 }
     }
+
+    /** The energy and health that a legal [action] takes, as its button shows them. */
+    fun price(action: GameAction): Price = engine.price(state, action)
 
     val limits: Limits = engine.limits(state)
 

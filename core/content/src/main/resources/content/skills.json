@@ -3,9 +3,9 @@
   { "id": "skill.steady_hands", "name": "Steady hands", "most": 2, "stats": { "strength": 0, "aim": 1, "stealth": 0 } },
   { "id": "skill.light_feet", "name": "Light feet", "most": 2, "stats": { "strength": 0, "aim": 0, "stealth": 1 } },
   { "id": "skill.tough", "name": "Tough", "most": 3, "health": 3 },
-  { "id": "skill.good_lungs", "name": "Good lungs", "most": 2, "stamina": 3 },
+  { "id": "skill.good_lungs", "name": "Good lungs", "most": 2, "energy": 3 },
   { "id": "skill.deep_pockets", "name": "Deep pockets", "most": 2, "packSlots": 3 },
-  { "id": "skill.light_eater", "name": "Light eater", "most": 2, "meal": 3 },
+  { "id": "skill.light_eater", "name": "Light eater", "most": 2, "sleep": 3 },
   { "id": "skill.slippery", "name": "Slippery", "most": 2, "slipPast": 10 },
   { "id": "skill.keen_eye", "name": "Keen eye", "most": 1, "quickerSearch": 1 }
 ]

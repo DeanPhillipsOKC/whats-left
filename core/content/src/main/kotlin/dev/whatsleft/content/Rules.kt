@@ -13,7 +13,7 @@ data class Rules(
     val actions: ActionRules,
     val survivor: SurvivorRules,
     val stats: StatRules,
-    val staminaCosts: StaminaCosts,
+    val energyCosts: EnergyCosts,
     val supplies: SupplyRules,
     val pack: PackRules,
     val bite: BiteRules,
@@ -29,8 +29,7 @@ data class TimeRules(val minutesPerTurn: Int, val daylightTurns: Int, val crossB
  * A building counts for the score once [roomsToCount] of its rooms were searched and the survivor got out alive.
  *
  * What makes later buildings of a run harder, and the way from one to the next. One more of the dead is inside after
- * every [moreDeadEvery] buildings, up to [mostMoreDead]. A meal on the way gives back [mealHealth] and [mealStamina],
- * and going without costs [hungryDamage] health.
+ * every [moreDeadEvery] buildings, up to [mostMoreDead]. Sleep before the road gives back [sleepHealth].
  *
  * A building that counted lets the survivor learn one of [lessonsOffered] skills.
  */
@@ -42,9 +41,7 @@ data class RunRules(
     val mostMoreDead: Int,
     val strangers: StrangerRules,
     val risky: RiskyRules,
-    val mealHealth: Int,
-    val mealStamina: Int,
-    val hungryDamage: Int,
+    val sleepHealth: Int,
 ) {
     /** The dead inside building number [place] of the run, besides the usual ones for its type. */
     fun moreDead(place: Int, isRisky: Boolean): Int =
@@ -129,6 +126,7 @@ data class ActionRules(
     val takeOff: ActionCost,
     val drop: ActionCost,
     val take: ActionCost,
+    val openDoor: ActionCost,
     val takeDownBoards: ActionCost,
     val lieLow: ActionCost,
 )
@@ -141,7 +139,7 @@ data class ActionCost(val turns: Int, val noise: Int)
 data class SearchCost(val turns: Int, val noise: Int, val findsPercent: Int)
 
 @Serializable
-data class SurvivorRules(val health: Int, val stamina: Int, val traits: Int, val stats: Stats)
+data class SurvivorRules(val health: Int, val energy: Int, val traits: Int, val stats: Stats)
 
 /**
  * What each point of a stat above `survivor.stats` changes. A point below does the opposite.
@@ -151,10 +149,10 @@ data class SurvivorRules(val health: Int, val stamina: Int, val traits: Int, val
 data class StatRules(val damagePerStrength: Int, val chancePerAim: Int, val quieterPercentPerStealth: Int)
 
 @Serializable
-data class StaminaCosts(val shove: Int, val sprintPast: Int, val forceDoor: Int)
+data class EnergyCosts(val shove: Int, val sureStrike: Int, val sprintPast: Int, val forceDoor: Int, val sleep: Int, val road: Int, val clockTurns: Int)
 
 @Serializable
-data class SupplyRules(val foodPerDawn: Int, val waterPerDawn: Int, val missingCutsMaxStaminaBy: Int)
+data class SupplyRules(val foodPerDawn: Int, val waterPerDawn: Int, val missingCutsMaxEnergyBy: Int)
 
 /** An item takes one slot unless it is heavy. */
 @Serializable
@@ -187,12 +185,12 @@ data class AttackRules(
     val chance: Int,
     val damage: Span,
     /** What each strike takes, hit or miss. One who is too tired strikes with bare hands. */
-    val stamina: Int = 0,
+    val energy: Int = 0,
 )
 
-/** The enemy recovers after [staggersTurns], which include the turns the shove itself takes. */
+/** The enemy recovers after [staggersTurns], which include the turns the shove itself takes. A door shut behind it holds [doorHoldsBlows]. */
 @Serializable
-data class ShoveRules(val chance: Int, val staggersTurns: Int)
+data class ShoveRules(val chance: Int, val staggersTurns: Int, val doorHoldsBlows: Int)
 
 /** [chance] is for one enemy in the way. Each further one takes off [lessPerExtraEnemy], down to [lowestChance]. */
 @Serializable
@@ -208,7 +206,6 @@ data class EnemyRules(
     val riotDead: WalkerRules,
     val bloater: WalkerRules,
     val crawler: WalkerRules,
-    val former: FormerRules,
 )
 
 /** A move is walking one room or trying to land one hit, which works [chance] percent of the time. */
@@ -236,10 +233,6 @@ data class RunnerRules(
     val appearsAtNoise: Int,
     val percentOfArrivals: Int,
 )
-
-/** The design does not give the Former a speed yet. It joins in milestone 3. */
-@Serializable
-data class FormerRules(val health: Int, val hit: Int)
 
 /** Percentages of a block's level are rounded down. */
 @Serializable

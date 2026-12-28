@@ -62,7 +62,7 @@ fun duel(content: GameContent, kind: EnemyKind, way: Way, duels: Int): DuelResul
             val out = state.raid.building.frontDoor
             val action = when (way) {
                 Way.PISTOL -> GameAction.Shoot(enemy.id)
-                Way.GO -> listOf(GameAction.Leave(out), GameAction.Move(out, Pace.WALK), GameAction.Shove(enemy.id)).firstOrNull { it in legal } ?: GameAction.SlipPast(out)
+                Way.GO -> listOf(GameAction.Leave(out), GameAction.Move(out, Pace.WALK), legal.firstOrNull { it is GameAction.Shove }).firstOrNull { it in legal } ?: GameAction.SlipPast(out)
                 else -> GameAction.Strike(enemy.id)
             }
             state = engine.reduce(state, action, random).state

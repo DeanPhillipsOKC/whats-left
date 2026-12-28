@@ -58,7 +58,7 @@ class SavedGameTest {
     private val state = GameState(
         turn = 12,
         survivor = Survivor(
-            SurvivorId(1), "Mara", health = 8, stamina = 6, Stats(strength = 3, aim = 2, stealth = 4),
+            SurvivorId(1), "Mara", health = 8, energy = 6, Stats(strength = 3, aim = 2, stealth = 4),
             pack = listOf(ItemStack(bandage, 2), ItemStack(knife, 1), ItemStack(gloves, 1)), inHand = knife, worn = setOf(gloves),
         ),
         raid = raid,
@@ -71,12 +71,15 @@ class SavedGameTest {
         GameAction.OpenPrize,
         GameAction.UseFeature,
         GameAction.LieLow,
+        GameAction.Sleep,
         GameAction.UnlockDoor(PassageId(2)),
         GameAction.ForceDoor(PassageId(2)),
         GameAction.BreakWindow(PassageId(4)),
         GameAction.Leave(PassageId(0)),
         GameAction.Strike(EnemyId(0)),
         GameAction.Shove(EnemyId(0)),
+        GameAction.Shove(EnemyId(0), PassageId(2)),
+        GameAction.Strike(EnemyId(0), sure = true),
         GameAction.Shoot(EnemyId(0)),
         GameAction.SlipPast(PassageId(3)),
         GameAction.SprintPast(PassageId(3)),
@@ -120,7 +123,7 @@ class SavedGameTest {
         GameEvent.ItemHeld(knife),
         GameEvent.ItemWorn(gloves),
         GameEvent.ItemTakenOff(gloves),
-        GameEvent.SurvivorRestored(health = 2, stamina = 0),
+        GameEvent.SurvivorRestored(health = 2, energy = 0),
         GameEvent.EnemyStaggered(EnemyId(1)),
         GameEvent.EnemyRecovered(EnemyId(1)),
         GameEvent.EnemyHurt(EnemyId(1), 2),
@@ -138,7 +141,8 @@ class SavedGameTest {
         GameEvent.SurvivorDied(SurvivorId(1), RoomId(1)),
         GameEvent.SurvivorLeft(PassageId(0)),
         GameEvent.BuildingEntered(BuildingId(4)),
-        GameEvent.SurvivorWentHungry(3),
+        GameEvent.DoorShut(PassageId(1)),
+        GameEvent.EnergySpent(energy = 1, health = 2, Toll.CLOCK),
     )
 
     private inline fun <reified T> roundTrip(value: T): T =

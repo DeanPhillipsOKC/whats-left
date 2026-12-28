@@ -1,0 +1,56 @@
+package dev.whatsleft.engine
+
+import dev.whatsleft.content.EnergyCosts
+import dev.whatsleft.content.GameContent
+import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.GameState
+import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.Survivor
+import dev.whatsleft.model.Toll
+
+/** What something takes: [energy], and [health] for every point of energy that is missing. */
+data class Price(val energy: Int, val health: Int)
+
+internal fun priceOf(cost: Int, survivor: Survivor): Price =
+    cost.coerceAtMost(survivor.energy).let { Price(it, cost - it) }
+
+/** Nobody can choose to give their last health. */
+internal fun canPay(cost: Int, survivor: Survivor): Boolean = priceOf(cost, survivor).health < survivor.health
+
+/** The energy [action] is worth, before it is known who pays. */
+internal fun GameContent.energyFor(action: GameAction, survivor: Survivor): Int = when (action) {
+    is GameAction.Strike -> strikeOf(survivor).energy + if (action.sure) rules.energyCosts.sureStrike else 0
+    is GameAction.SprintPast -> rules.energyCosts.sprintPast
+    is GameAction.Shove -> rules.energyCosts.shove
+    is GameAction.ForceDoor -> rules.energyCosts.forceDoor
+    is GameAction.Sleep -> rules.energyCosts.sleep
+    is GameAction.GoOn -> rules.energyCosts.road
+    else -> 0
+}
+
+/** There has to be a way on, so the road leaves the last health alone and is open to everybody. */
+internal fun GameContent.priceOf(action: GameAction, survivor: Survivor): Price =
+    priceOf(energyFor(action, survivor), survivor).let { if (action is GameAction.GoOn) it.copy(health = it.health.coerceAtMost(survivor.health - 1)) else it }
+
+internal fun Draft.pay(price: Price, toll: Toll) {
+    if (price.energy == 0 && price.health == 0) return
+    changeSurvivor { it.copy(energy = it.energy - price.energy, health = it.health - price.health) }
+    record(GameEvent.EnergySpent(price.energy, price.health, toll))
+}
+
+/** The time in a building wears the survivor down, and one who has nothing left dies of it. */
+internal fun Draft.feelTheTime(costs: EnergyCosts) {
+    if (raid.status != RaidStatus.ACTIVE || (state.turn - raid.startedAt) % costs.clockTurns != 0) return
+    pay(priceOf(1, state.survivor), Toll.CLOCK)
+    if (state.survivor.health == 0) die()
+}
+
+/** The turn on which time takes the next point. */
+internal fun nextToll(state: GameState, costs: EnergyCosts): Int =
+    state.raid.startedAt + ((state.turn - state.raid.startedAt) / costs.clockTurns + 1) * costs.clockTurns
+
+internal fun Draft.die() {
+    changeRaid { it.copy(status = RaidStatus.DIED) }
+    record(GameEvent.SurvivorDied(state.survivor.id, raid.room))
+}

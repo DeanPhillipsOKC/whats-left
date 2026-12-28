@@ -116,6 +116,5 @@ private fun Draft.burn(room: RoomId) {
     dead.forEach { record(GameEvent.EnemyDied(it.id)) }
     if (room != raid.room) return
     changeSurvivor { it.copy(health = 0) }
-    changeRaid { it.copy(status = RaidStatus.DIED) }
-    record(GameEvent.SurvivorDied(state.survivor.id, room))
+    die()
 }

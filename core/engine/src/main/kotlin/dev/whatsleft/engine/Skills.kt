@@ -9,12 +9,12 @@ import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.SkillId
 import dev.whatsleft.model.Survivor
 
-/** The most health and stamina a survivor can have, and the slots in their pack. */
-data class Limits(val health: Int, val stamina: Int, val packSlots: Int)
+/** The most health and energy a survivor can have, and the slots in their pack. */
+data class Limits(val health: Int, val energy: Int, val packSlots: Int)
 
 internal fun GameContent.limitsOf(survivor: Survivor) = Limits(
     rules.survivor.health + skill(survivor) { health },
-    rules.survivor.stamina + skill(survivor) { stamina },
+    rules.survivor.energy + skill(survivor) { energy },
     rules.pack.slots + skill(survivor) { packSlots },
 )
 
@@ -40,6 +40,6 @@ private const val LESSONS = 1_000_000L
 /** What raises a limit fills it by as much, so it helps at once. */
 internal fun Draft.learn(action: GameAction.Learn, content: GameContent) {
     val skill = content.skills.getValue(action.skill)
-    changeSurvivor { it.copy(skills = it.skills + skill.id, health = it.health + skill.health, stamina = it.stamina + skill.stamina) }
+    changeSurvivor { it.copy(skills = it.skills + skill.id, health = it.health + skill.health, energy = it.energy + skill.energy) }
     record(GameEvent.SkillLearned(skill.id))
 }

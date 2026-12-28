@@ -38,23 +38,24 @@ class EquipmentTest : RaidTest() {
     }
 
     @Test
-    fun `a heavy weapon takes stamina, and one who is too tired uses bare hands`() {
-        val need = content.items.getValue(axe).attack!!.stamina
-        assertTrue(need > 0)
-        fun with(stamina: Int, item: ItemTypeId = axe) = start(stamina = stamina, pack = packOf(listOf(item)), inHand = item, enemies = fight)
-        assertEquals(need, engine.staminaCost(with(need), strike))
+    fun `a heavy weapon takes energy, and only the last health keeps anybody from swinging it`() {
+        val need = content.items.getValue(axe).attack!!.energy
+        fun with(energy: Int, health: Int = 10, item: ItemTypeId = axe) = start(energy = energy, health = health, pack = packOf(listOf(item)), inHand = item, enemies = fight)
+        assertEquals(Price(need, 0), engine.price(with(need), strike))
+        assertEquals(Price(need - 1, 1), engine.price(with(need - 1), strike))
         for (seed in 1L..20L) {
-            val step = with(need).after(strike, seed)
-            assertEquals(0, step.state.survivor.stamina)
-            // The strike that empties it is still one with the axe.
+            val step = with(energy = 0, health = need + 1).after(strike, seed)
+            assertEquals(listOf(GameEvent.EnergySpent(0, need, Toll.DEED)), step.all<GameEvent.EnergySpent>())
+            // The strike that takes nearly everything is still one with the axe.
             assertEquals(65, step.all<GameEvent.OddsRolled>().single().chance)
+            step.all<GameEvent.EnemyHurt>().forEach { assertEquals(3, it.damage) }
         }
-        val tired = with(need - 1)
-        assertTrue(engine.isTooTired(tired) && !engine.isTooTired(with(need)))
-        assertEquals(start(enemies = fight).shown(strike), tired.shown(strike))
-        assertEquals(need - 1, tired.after(strike).state.survivor.stamina)
+        val weak = with(energy = 0, health = need)
+        assertEquals(null, engine.strikesWith(weak))
+        assertEquals(start(enemies = fight).shown(strike), weak.shown(strike))
+        assertEquals(emptyList(), weak.after(strike).all<GameEvent.EnergySpent>())
         // A light one always works.
-        assertEquals(with(10, knife).shown(strike), with(0, knife).shown(strike))
+        assertEquals(with(10, item = knife).shown(strike), with(0, health = 1, item = knife).shown(strike))
     }
 
     @Test

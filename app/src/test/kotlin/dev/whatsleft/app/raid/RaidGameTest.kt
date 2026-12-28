@@ -2,6 +2,7 @@ package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.Step
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.*
@@ -112,6 +113,8 @@ class RaidGameTest {
         val died = PastRun("2026-01-06 20:15 · Diner, Police station · died in the Break room to a riot dead, building 2 · score 1 · 26 turns · peak noise 57 · found nothing · seed 6")
         assertEquals(listOf("1", "Riot dead", "Break room, Police station", "Jan 6"), listOf(died.score, died.killer, died.where, died.day))
         assertEquals(listOf("Diner, Police station", "26 turns", "Peak noise 57", "Found nothing", "Seed 6"), died.all)
+        val hungry = PastRun("2026-01-06 20:15 · Diner · died in the Break room to hunger, building 1 · score 0 · seed 6")
+        assertEquals("Hunger" to "Break room, Diner", hungry.killer to hungry.where)
         val starved = PastRun("2026-12-31 20:15 · Church · starved after building 1 · score 0 · seed 6")
         assertEquals(listOf("0", "Hunger", "Church", "Dec 31"), listOf(starved.score, starved.killer, starved.where, starved.day))
         val old = "2026-01-06 20:15 · House · left through the front door"
@@ -126,11 +129,13 @@ class RaidGameTest {
                 assertEquals(null, game.view.next)
                 assertEquals(place, game.view.place)
                 val leave = game.view.choices().first { it.action is GameAction.Leave }
-                assertEquals("won't count · no food", leave.effect)
+                assertEquals("won't count", leave.effect)
                 val out = game.after(leave.action)
                 val next = out.view.next!!
                 assertEquals(false to 0, (next.worth > 0) to next.score)
-                assertTrue(next.hungry && "−${content.rules.run.hungryDamage} health" in next.meal, next.meal)
+                assertEquals(listOf(Price(1, 0), Price(1, 0)), next.places.map { it.go.price })
+                // Nobody is hurt yet.
+                assertEquals("Not hurt", next.sleep!!.line)
                 assertEquals(listOf(false, true), next.places.map { it.risky })
                 assertEquals(null, out.record)
                 val chosen = next.places[(seed % 2).toInt()]
@@ -139,10 +144,42 @@ class RaidGameTest {
                 val type = content.buildings.values.first { it.name == chosen.building }
                 assertContains(content.stories.buildings.filter { it.building == type.id }.map { it.opening }, game.opening)
                 assertEquals(0, game.view.noise.value)
-                assertEquals(10 - place * content.rules.run.hungryDamage, game.view.health.value)
-                assertTrue(game.news.any { "hungry" in it })
+                assertEquals(10 to 10 - place, game.view.health.value to game.view.energy.value)
             }
         }
+    }
+
+    @Test
+    fun `every price is on its button before it is paid, and what health pays is told apart`() {
+        var bled = 0
+        for (seed in 1L..400L) playToTheEnd(seed) { before, now ->
+            val deeds = (before.view.chips + before.view.packItems + before.view.floorItems).mapNotNull { it.offer }.flatMap { it.deeds } +
+                before.view.next?.let { next -> next.places.map { it.go } + listOfNotNull(next.sleep) }.orEmpty()
+            for (deed in deeds.filter { it.choice != null }) {
+                val after = before.after(deed.choice!!.action)
+                // The clock, the dead and what helps come on top, so only a moment without them can be compared.
+                if (deed.turns >= before.view.tollIn || deed.choice.action is GameAction.UseItem || deed.choice.action is GameAction.Sleep) continue
+                if (after.view.building == before.view.building || before.view.next != null) assertEquals(before.view.energy.value - deed.price.energy, after.view.energy.value, "$deed")
+                if (deed.price.health > 0) {
+                    bled++
+                    assertEquals(0, before.view.energy.value - deed.price.energy)
+                    assertTrue("costs ${deed.price.health} health" in deed.words)
+                    assertTrue(after.view.health.value <= before.view.health.value - deed.price.health)
+                }
+            }
+        }
+        assertTrue(bled > 50, "Only $bled")
+    }
+
+    @Test
+    fun `the first time the clock takes health there is a line about it, and only then`() {
+        val line = "You are running on nothing. Eat."
+        val told = (1L..300L).map { seed ->
+            var lines = 0
+            playToTheEnd(seed) { _, now -> if (now.news.any { line in it }) lines++ }
+            lines
+        }
+        assertEquals(setOf(0, 1), told.toSet())
     }
 
     @Test
@@ -448,7 +485,11 @@ class RaidGameTest {
         assertEquals(listOf(null), effects(raidWith(), "Search"))
         assertEquals(listOf("wakes the sleeper"), effects(raidWith(asleep), "Search"))
         assertEquals(listOf("wakes 2 sleepers"), effects(raidWith(asleep, asleep), "Search"))
-        assertEquals(listOf("stops its next hit"), effects(raidWith(dead()), "Shove"))
+        val state = raidWith(dead())
+        assertEquals(listOf("out by door B"), effects(state, "Shove"))
+        // Without an open door it only loses its balance.
+        val shut = state.raid.building.let { it.copy(passages = it.passages.map { way -> (way as? dev.whatsleft.model.Door)?.takeIf { it.to != null }?.copy(state = DoorState.BROKEN) ?: way }) }
+        assertEquals(listOf("stops its next hit"), effects(state.copy(raid = state.raid.copy(building = shut)), "Shove"))
         assertEquals(listOf(null), effects(raidWith(dead()), "Strike"))
         assertEquals(listOf("+2 asleep"), effects(raidWith(asleep), "Strike"))
         assertEquals(listOf("+2 off guard"), effects(raidWith(dead().copy(staggered = true, offGuard = true)), "Strike"))
@@ -517,7 +558,7 @@ class RaidGameTest {
                     building = raid.raid.building.copy(rooms = raid.raid.building.rooms.map { it.copy(seen = true) }), room = gas, noise = noise, enemies = listOf(dead().copy(id = EnemyId(1), room = gas)),
                 ),
             )
-            val shot = raidView(state, engine, content).subjects.first { it.foe != null }.offer!!.shot!!
+            val shot = raidView(state, engine, content).subjects.first { it.foe != null }.offer!!.lefts.first { it.kind == Swap.Kind.SHOOT }.deed
             assertTrue(shot.hold && shot.warning)
             assertEquals("Hold: burns you too", shot.line)
         }
@@ -551,11 +592,11 @@ class RaidGameTest {
     }
 
     @Test
-    fun `in a fight each open way out has a button for slipping past and, with enough stamina, one for sprinting`() = forEveryMoment(runs = 150) { state, view ->
+    fun `in a fight each open way out has a button for slipping past and, for all who survive it, one for sprinting`() = forEveryMoment(runs = 150) { state, view ->
         if (view.fighting) {
             val open = state.raid.building.passages.count { (it.from == state.raid.room || it.to == state.raid.room) && it.isOpen() }
             assertEquals(List(open) { 1 }, view.ways.map { way -> way.choices.count { it.action is GameAction.SlipPast } })
-            val sprints = if (view.stamina.value >= content.rules.staminaCosts.sprintPast) 1 else 0
+            val sprints = if (view.energy.value + view.health.value > content.rules.energyCosts.sprintPast) 1 else 0
             assertEquals(List(open) { sprints }, view.ways.map { way -> way.choices.count { it.action is GameAction.SprintPast } })
         }
     }

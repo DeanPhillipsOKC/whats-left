@@ -30,7 +30,7 @@ class EngineTest : RaidTest() {
             val after = start(room, pack = key).after(action).state
             assertEquals(cost, ActionCost(after.turn, after.raid.noise), "$action")
             assertEquals(cost, engine.cost(start(room, pack = key), action), "$action")
-            assertEquals(10 - after.survivor.stamina, engine.staminaCost(start(room, pack = key), action), "$action")
+            assertEquals(Price(10 - after.survivor.energy, 0), engine.price(start(room, pack = key), action), "$action")
         }
     }
 
@@ -102,17 +102,17 @@ class EngineTest : RaidTest() {
         assertEquals(RoomId(2), unlocked.state.after(through).state.raid.room)
 
         val forced = noKey.after(GameAction.ForceDoor(lockedDoor)).state
-        assertEquals(10 - rules.staminaCosts.forceDoor, forced.survivor.stamina)
+        assertEquals(10 - rules.energyCosts.forceDoor, forced.survivor.energy)
         assertEquals(RoomId(2), forced.after(through).state.raid.room)
     }
 
     @Test
-    fun `a braced door can only be forced, and only with the stamina for it`() {
+    fun `a braced door can only be forced, and never with the last health`() {
         val doorActions = { state: GameState ->
             engine.legalActions(state).filter { it == GameAction.ForceDoor(bracedDoor) || it == GameAction.UnlockDoor(bracedDoor) }
         }
         assertEquals(listOf<GameAction>(GameAction.ForceDoor(bracedDoor)), doorActions(start(room = 2)))
-        assertEquals(emptyList(), doorActions(start(room = 2, stamina = rules.staminaCosts.forceDoor - 1)))
+        assertEquals(emptyList(), doorActions(start(room = 2, energy = rules.energyCosts.forceDoor - 1, health = 1)))
     }
 
     @Test
@@ -188,8 +188,8 @@ class EngineTest : RaidTest() {
         assertEquals(pack.drop(1), twice.state.survivor.pack)
         assertEquals(listOf(GameEvent.SurvivorRestored(1, 0)), twice.all<GameEvent.SurvivorRestored>())
 
-        val fed = start(stamina = 1, pack = pack).after(GameAction.UseItem(beans)).state.survivor
-        assertEquals(1 + checkNotNull(content.items.getValue(beans).use).stamina, fed.stamina)
+        val fed = start(energy = 1, pack = pack).after(GameAction.UseItem(beans)).state.survivor
+        assertEquals(1 + checkNotNull(content.items.getValue(beans).use).energy, fed.energy)
     }
 
     @Test
@@ -198,7 +198,7 @@ class EngineTest : RaidTest() {
         fun uses(state: GameState) = engine.legalActions(state).filterIsInstance<GameAction.UseItem>().map { it.item }
         assertEquals(emptyList(), uses(start(pack = pack)))
         assertEquals(listOf(pack[0].item), uses(start(health = 5, pack = pack)))
-        assertEquals(listOf(beans), uses(start(stamina = 5, pack = pack)))
+        assertEquals(listOf(beans), uses(start(energy = 5, pack = pack)))
 
         assertEquals(emptyList(), uses(start(health = 5, pack = pack, enemies = listOf(awake(1, room = 0)))))
         val shoved = awake(1, room = 0).copy(staggered = true)

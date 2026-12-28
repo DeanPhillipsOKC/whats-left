@@ -89,7 +89,7 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
             else -> null
         },
     )
-    is GameEvent.BoardsStruck -> listOf(Moment.BREAK)
+    is GameEvent.BoardsStruck, is GameEvent.DoorShut -> listOf(Moment.BREAK)
     is GameEvent.WindowBroken -> listOf(Moment.GLASS)
     is GameEvent.EnemyAppeared -> listOf(voiceOf(event.kind))
     is GameEvent.EnemyWoke -> listOf(voiceOf(motion.kinds[event.enemy]))

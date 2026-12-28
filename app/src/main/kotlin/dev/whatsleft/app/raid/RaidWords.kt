@@ -15,6 +15,7 @@ import dev.whatsleft.content.Skill
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Step
 import dev.whatsleft.model.ArrivalKind
+import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
@@ -22,15 +23,16 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.Stats
 import dev.whatsleft.model.Survivor
 
 internal fun turns(count: Int) = if (count == 1) "1 turn" else "$count turns"
 
-internal fun givesBack(health: Int, stamina: Int): String = listOfNotNull(
+internal fun givesBack(health: Int, energy: Int): String = listOfNotNull(
     if (health > 0) "+$health health" else null,
-    if (stamina > 0) "+$stamina stamina" else null,
+    if (energy > 0) "+$energy energy" else null,
 ).joinToString()
 
 /** Every skill learned, with how often, or null without any. */
@@ -45,9 +47,9 @@ internal fun GameContent.doesWhat(skill: Skill): String = with(skill) {
         if (stats.aim > 0) "${stats.aim * rules.stats.chancePerAim}% more likely to hit" else null,
         if (stats.stealth > 0) "${stats.stealth * rules.stats.quieterPercentPerStealth}% less noise, better surprises" else null,
         if (health > 0) "$health more health" else null,
-        if (stamina > 0) "$stamina more stamina" else null,
+        if (energy > 0) "$energy more energy" else null,
         if (packSlots > 0) "Room for $packSlots more" else null,
-        if (meal > 0) "$meal more health from meals" else null,
+        if (sleep > 0) "$sleep more health from sleep" else null,
         if (slipPast > 0) "$slipPast% better at slipping past" else null,
         if (quickerSearch > 0) "Slow searches take ${turns(quickerSearch)} less" else null,
     ).joinToString()
@@ -120,6 +122,8 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
     val burned = step.events.any { it is GameEvent.RoomBurned }
     fun roomName(id: RoomId) = content.rooms.getValue(after.building.rooms.first { it.id == id }.type).name.lowercase()
 
+    fun wasShut(door: PassageId) = listOf(before.raid, after).any { raid -> (raid.building.passages.first { it.id == door } as Door).shut }
+
     val lines = step.events.mapNotNull { event ->
         when (event) {
             is GameEvent.RoomSearched, is GameEvent.PrizeOpened -> listOfNotNull(
@@ -137,11 +141,11 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
             is GameEvent.OddsRolled -> when (val action = event.action) {
                 is GameAction.Strike, is GameAction.Shoot ->
                     if (event.success) (if (hurt?.damage == 0) "Its armor stops all of it." else "You hit it for ${hurt?.damage ?: 0}.") else "You miss."
-                is GameAction.Shove -> if (event.success) "You shove the ${name(action.enemy)} back." else "It does not budge."
+                is GameAction.Shove -> if (event.success) (if (action.through == null) "You shove the ${name(action.enemy)} back." else "You shove the ${name(action.enemy)} out and shut the door.") else "It does not budge."
                 is GameAction.SlipPast -> if (event.success) "You slip past." else "You cannot get past."
                 else -> null
             }
-            is GameEvent.SurvivorRestored -> "${if (step.events.any { it is GameEvent.BuildingEntered }) "You ate on the way" else "That helps"}: ${givesBack(event.health, event.stamina)}."
+            is GameEvent.SurvivorRestored -> "That helps: ${givesBack(event.health, event.energy)}."
             is GameEvent.ItemHeld -> "In hand: ${content.items.getValue(event.item).name}."
             is GameEvent.ItemWorn -> "Now worn: ${content.items.getValue(event.item).name}."
             is GameEvent.ItemTakenOff -> "No longer worn: ${content.items.getValue(event.item).name}."
@@ -152,15 +156,14 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 is Product.Lure -> "It hangs by the tape, for now."
                 is Product.Item -> "You made ${content.items.getValue(made.item).name.lowercase()}."
             }
-            is GameEvent.BoardsTakenDown -> "The boards come down."
+            is GameEvent.BoardsTakenDown -> if (wasShut(event.door)) "You open the door again." else "The boards come down."
             // Several blows during one action are one piece of news.
             is GameEvent.BoardsStruck -> when {
-                event.left == 0 -> "The boards give way."
+                event.left == 0 -> if (wasShut(event.door)) "The door gives way." else "The boards give way."
                 step.events.any { it is GameEvent.BoardsStruck && it.door == event.door && it.left < event.left } -> null
-                else -> "Something pounds on the boards."
+                else -> if (wasShut(event.door)) "Something pounds on the door." else "Something pounds on the boards."
             }
             is GameEvent.LureWentOff -> "Nails crash down in the ${roomName(event.room)}."
-            is GameEvent.SurvivorWentHungry -> "You came here hungry${if (event.damage > 0) ", and it cost you ${event.damage} health" else ""}."
             // The first of them speaks for all.
             is GameEvent.SneakedUpOn -> when {
                 event != step.events.first { it is GameEvent.SneakedUpOn } -> null
@@ -205,7 +208,7 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
                 ArrivalKind.WANDERER -> "One of the dead has found this place."
                 ArrivalKind.SWARM -> swarmNews
             }
-            is GameEvent.EnemyFreed, is GameEvent.TurnPassed, is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
+            is GameEvent.EnergySpent, is GameEvent.DoorShut, is GameEvent.EnemyFreed, is GameEvent.TurnPassed, is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
             is GameEvent.NoiseChanged, is GameEvent.ArrivalReached, is GameEvent.SurvivorHurt, is GameEvent.EnemyMissed,
             is GameEvent.ItemUsed, is GameEvent.EnemyStaggered, is GameEvent.EnemyRecovered, is GameEvent.EnemyHurt,
             is GameEvent.SurvivorDied, is GameEvent.SurvivorLeft,

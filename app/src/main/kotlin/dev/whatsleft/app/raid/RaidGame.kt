@@ -47,7 +47,7 @@ class RaidGame private constructor(
 
     /** The same for the same moment only. */
     internal val mark: String
-        get() = with(snapshot) { "${state.turn} ${state.raid.room.value} ${state.survivor.health} ${state.survivor.stamina} ${state.raid.noise} ${random.loot} ${random.combat} ${random.stories} ${opening != null}" }
+        get() = with(snapshot) { "${state.turn} ${state.raid.room.value} ${state.survivor.health} ${state.survivor.energy} ${state.raid.noise} ${random.loot} ${random.combat} ${random.stories} ${opening != null}" }
 
     fun goIn() = if (opening == null) this else changed(opening = null)
 
@@ -73,7 +73,8 @@ class RaidGame private constructor(
         val firstVisit = entered || raid.room !in traces.visited
         val active = raid.status == RaidStatus.ACTIVE
         val noticed = if (active && moved) StoryTeller(content).notice(raid, random) else null
-        val news = describe(state, step, content) + listOfNotNull(noticed)
+        val hungry = if (active && step.starves() && !tally.hungry) "You are running on nothing. Eat." else null
+        val news = listOfNotNull(hungry) + describe(state, step, content) + listOfNotNull(noticed)
         // The room's own line comes last, so it never pushes out something that matters more.
         val line = if (active && (firstVisit || news.isEmpty())) story.rooms.getValue(raid.room) else null
         val moment = Snapshot(step.state, random.positions())

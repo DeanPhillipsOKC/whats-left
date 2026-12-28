@@ -46,13 +46,15 @@ sealed interface GameAction {
     @SerialName("leave")
     data class Leave(val through: PassageId) : GameAction
 
+    /** One that is [sure] always hits as hard as it can, and takes more energy. */
     @Serializable
     @SerialName("strike")
-    data class Strike(val enemy: EnemyId) : GameAction
+    data class Strike(val enemy: EnemyId, val sure: Boolean = false) : GameAction
 
+    /** Pushes it out by the door [through] and shuts that behind it, or only off balance when that is null. */
     @Serializable
     @SerialName("shove")
-    data class Shove(val enemy: EnemyId) : GameAction
+    data class Shove(val enemy: EnemyId, val through: PassageId? = null) : GameAction
 
     @Serializable
     @SerialName("shoot")
@@ -62,7 +64,7 @@ sealed interface GameAction {
     @SerialName("slip_past")
     data class SlipPast(val through: PassageId) : GameAction
 
-    /** Gets past everything in the way for certain, at a price in stamina. */
+    /** Gets past everything in the way for certain, at a price in energy. */
     @Serializable
     @SerialName("sprint_past")
     data class SprintPast(val through: PassageId) : GameAction
@@ -101,11 +103,17 @@ sealed interface GameAction {
     @SerialName("craft")
     data class Craft(val recipe: RecipeId, val door: PassageId?) : GameAction
 
+    /** Also opens a door again that was only shut. */
     @Serializable
     @SerialName("take_down_boards")
     data class TakeDownBoards(val door: PassageId) : GameAction
 
-    /** Eats, and goes into one of the buildings ahead. */
+    /** Rests once before the next building, which gives health back. */
+    @Serializable
+    @SerialName("sleep")
+    data object Sleep : GameAction
+
+    /** Takes the road to one of the buildings ahead, and goes in. */
     @Serializable
     @SerialName("go_on")
     data class GoOn(val building: BuildingId) : GameAction

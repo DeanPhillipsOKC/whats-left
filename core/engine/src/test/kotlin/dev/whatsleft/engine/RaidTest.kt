@@ -45,7 +45,7 @@ abstract class RaidTest {
         noise: Int = 0,
         turn: Int = 0,
         health: Int = 10,
-        stamina: Int = 10,
+        energy: Int = 10,
         pack: List<ItemStack> = emptyList(),
         inHand: ItemTypeId? = pack.map { it.item }.firstOrNull { content.items.getValue(it).attack != null },
         worn: Set<ItemTypeId> = emptySet(),
@@ -57,7 +57,7 @@ abstract class RaidTest {
         ahead: List<Raid> = emptyList(),
     ) = GameState(
         turn = turn,
-        survivor = Survivor(SurvivorId(1), "Mara", health, stamina, rules.survivor.stats, pack, inHand, worn),
+        survivor = Survivor(SurvivorId(1), "Mara", health, energy, rules.survivor.stats, pack, inHand, worn),
         raid = Raid(
             building = Building(
                 BuildingId(1),

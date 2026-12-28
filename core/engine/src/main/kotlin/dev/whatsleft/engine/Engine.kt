@@ -10,6 +10,7 @@ import dev.whatsleft.content.Span
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.combat.chanceOf
 import dev.whatsleft.engine.combat.combatActions
+import dev.whatsleft.engine.combat.damageOf
 import dev.whatsleft.engine.combat.enemiesInTheWay
 import dev.whatsleft.engine.combat.enemy
 import dev.whatsleft.engine.combat.nextMove
@@ -45,6 +46,7 @@ import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.Stats
+import dev.whatsleft.model.Toll
 
 /** What one action led to. [events] are in the order they happened. */
 data class Step(val state: GameState, val events: List<GameEvent>)
@@ -78,25 +80,23 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
 
     /** The damage a legal strike or shot does if it hits. Null for anything else. */
     fun damage(state: GameState, action: GameAction): Span? = when (action) {
-        is GameAction.Strike -> content.strikeAt(state.raid.enemy(action.enemy), state.survivor).damage
+        is GameAction.Strike -> content.damageOf(action, state)
         is GameAction.Shoot -> content.shotAt(state.raid.enemy(action.enemy), state.survivor).damage
         else -> null
     }
 
-    /** What the survivor will eat on the way to the next building, or null when that means going hungry. */
-    fun meal(state: GameState): ItemTypeId? = content.mealOf(state.survivor)
+    /** The health that sleep gives back now, once it is paid for. */
+    fun sleepHealth(state: GameState): Int = content.sleepHealth(state.survivor)
+        .coerceAtMost(limits(state).health - state.survivor.health + price(state, GameAction.Sleep).health)
 
-    /** The health a meal on the way gives back. */
-    fun mealHealth(state: GameState): Int = content.mealHealth(state.survivor)
+    /** The next turn on which the time in this building takes a point. */
+    fun nextToll(state: GameState): Int = nextToll(state, content.rules.energyCosts)
 
-    /** The most health and stamina the survivor can have, and their pack slots. */
+    /** The most health and energy the survivor can have, and their pack slots. */
     fun limits(state: GameState): Limits = content.limitsOf(state.survivor)
 
     /** What the armor worn takes off each hit. */
     fun armor(state: GameState): Int = content.armorOf(state.survivor)?.blocks ?: 0
-
-    /** The weapon in hand takes more stamina than there is left, so a strike is one with bare hands. */
-    fun isTooTired(state: GameState): Boolean = state.survivor.inHand?.let { content.isTooHeavy(it, state.survivor) } ?: false
 
     /** What a strike is made with now, or null for bare hands. */
     fun strikesWith(state: GameState): ItemTypeId? = content.weaponFor(state.survivor)
@@ -136,7 +136,7 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
                 return content.attackWith(survivor.inHand, survivor).let { ActionCost(it.turns, it.noise) }
             is GameAction.SlipPast -> costs.slipPast
             is GameAction.SprintPast -> costs.sprintPast
-            is GameAction.UseItem ->
+            is GameAction.UseItem -> if (state.isBetweenBuildings) return ActionCost(turns = 0, noise = 0) else
                 checkNotNull(content.items.getValue(action.item).use).let { ActionCost(it.turns, it.noise) }
             is GameAction.HoldItem -> costs.hold
             is GameAction.WearItem -> costs.wear
@@ -144,9 +144,9 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             is GameAction.DropItem -> costs.drop
             is GameAction.TakeItem -> costs.take
             is GameAction.Craft -> content.recipes.getValue(action.recipe).let { ActionCost(it.turns, it.noise) }
-            is GameAction.TakeDownBoards -> costs.takeDownBoards
+            is GameAction.TakeDownBoards -> if ((state.raid.passage(action.door) as Door).shut) costs.openDoor else costs.takeDownBoards
             // The noise and the clock of the next building start fresh.
-            is GameAction.GoOn, is GameAction.Learn -> ActionCost(turns = 0, noise = 0)
+            is GameAction.GoOn, is GameAction.Sleep, is GameAction.Learn -> ActionCost(turns = 0, noise = 0)
         }
         val moves = action is GameAction.Move || action is GameAction.SlipPast || action is GameAction.SprintPast || action is GameAction.Leave
         val rattle = if (moves) content.armorOf(survivor)?.moreNoise ?: 0 else 0
@@ -162,14 +162,8 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     /** How much more the noise falls on each turn of this [action]. */
     private fun hush(action: GameAction): Int = if (action is GameAction.LieLow) content.rules.noise.fallsLyingLow else 0
 
-    /** The stamina an action takes, whether or not it works. */
-    fun staminaCost(state: GameState, action: GameAction): Int = when (action) {
-        is GameAction.Strike -> content.strikeOf(state.survivor).stamina
-        is GameAction.SprintPast -> content.rules.staminaCosts.sprintPast
-        is GameAction.Shove -> content.rules.staminaCosts.shove
-        is GameAction.ForceDoor -> content.rules.staminaCosts.forceDoor
-        else -> 0
-    }
+    /** The energy an action takes, whether or not it works, and the health that pays for what energy is missing. */
+    fun price(state: GameState, action: GameAction): Price = content.priceOf(action, state.survivor)
 
     /**
      * What each enemy does next if the survivor stays in this room. It covers every enemy,
@@ -223,13 +217,14 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
     fun reduce(state: GameState, action: GameAction, random: RandomStreams): Step {
         require(action in legalActions(state)) { "$action is not possible now" }
         val draft = Draft(state)
-        draft.perform(action, random)
+        draft.pay(price(state, action), if (action is GameAction.GoOn) Toll.ROAD else Toll.DEED)
+        draft.perform(action, random, state)
         draft.lightUp(content)
         draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state), content.alarmDuring(state.raid, action), hush(action))
         return Step(draft.state, draft.events)
     }
 
-    private fun Draft.perform(action: GameAction, random: RandomStreams) {
+    private fun Draft.perform(action: GameAction, random: RandomStreams, before: GameState) {
         val rules = content.rules
         when (action) {
             is GameAction.Move -> {
@@ -243,10 +238,10 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             is GameAction.OpenPrize -> openPrize(content)
             is GameAction.UseFeature -> useFeature(content)
             is GameAction.UnlockDoor -> unlockDoor(action)
-            is GameAction.ForceDoor -> forceDoor(action, rules)
+            is GameAction.ForceDoor -> forceDoor(action)
             is GameAction.BreakWindow -> breakWindow(action)
             is GameAction.Leave -> leave(action, rules)
-            is GameAction.Strike -> strike(action, content, random.combat)
+            is GameAction.Strike -> strike(action, before, content, random.combat)
             is GameAction.Shove -> shove(action, content, random.combat)
             is GameAction.Shoot -> shoot(action, content, random.combat)
             is GameAction.SlipPast -> slipPast(action, content, random.combat)
@@ -259,7 +254,8 @@ class Engine(private val content: GameContent, private val buildings: NextBuildi
             is GameAction.TakeItem -> take(action.item, content)
             is GameAction.Craft -> craft(action, content)
             is GameAction.TakeDownBoards -> takeDownBoards(action)
-            is GameAction.GoOn -> goOn(action, content, buildings)
+            is GameAction.Sleep -> sleep(content)
+            is GameAction.GoOn -> goOn(action, buildings)
             is GameAction.Learn -> learn(action, content)
         }
     }

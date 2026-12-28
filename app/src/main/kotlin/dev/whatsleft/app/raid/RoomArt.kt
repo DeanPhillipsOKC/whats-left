@@ -204,6 +204,11 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
                 drawCircle(OUTLINE, 0.075f * square, between(from, to, 0.8f))
                 drawCircle(Look.lamp, 0.055f * square, between(from, to, 0.8f))
             }
+            // Shut and nothing more, so it has no lock on it.
+            WayLook.SHUT_DOOR -> {
+                slab(0f, 1f, 0.07f, DOOR)
+                posts()
+            }
             WayLook.BRACED_DOOR -> {
                 slab(0f, 1f, 0.07f, DOOR)
                 posts()

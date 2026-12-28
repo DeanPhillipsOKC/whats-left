@@ -33,7 +33,7 @@ class NewKindsTest : RaidTest() {
     fun `a screamer is quiet once it is dead, reeling or in another room`() {
         val screamer = facing(EnemyKind.SCREAMER)
         assertEquals(emptyList(), screamer.hitting(strike).all<GameEvent.EnemyScreamed>())
-        assertEquals(emptyList(), screamer.hitting(GameAction.Shove(EnemyId(1))).all<GameEvent.EnemyScreamed>())
+        assertEquals(emptyList(), screamer.hitting(GameAction.Shove(EnemyId(1), hallDoor)).all<GameEvent.EnemyScreamed>())
         assertEquals(emptyList(), screamer.after(GameAction.SprintPast(hallDoor)).all<GameEvent.EnemyScreamed>())
         assertEquals(rules.actions.sprintPast.noise, engine.noiseAhead(screamer, GameAction.SprintPast(hallDoor)).to)
     }

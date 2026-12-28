@@ -1,6 +1,9 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.content.ItemTag
+import dev.whatsleft.content.Span
 import dev.whatsleft.engine.combat.EnemyMove
+import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.model.*
 import kotlin.math.abs
 import kotlin.random.Random
@@ -108,10 +111,12 @@ class CombatTest : RaidTest() {
     fun `an enemy in the way leaves only fighting and getting past`() {
         val state = start(room = 1, enemies = listOf(awake(1, room = 1)))
         assertEquals(
-            setOf(strike, shove) + listOf(hallDoor, kitchenDoor).flatMap { listOf(GameAction.SlipPast(it), GameAction.SprintPast(it)) },
+            setOf(strike, GameAction.Strike(enemy, sure = true), shove) + listOf(hallDoor, kitchenDoor).flatMap { listOf(GameAction.SlipPast(it), GameAction.SprintPast(it)) },
             engine.legalActions(state).toSet(),
         )
-        assertTrue(shove !in engine.legalActions(start(room = 1, stamina = 1, enemies = listOf(awake(1, room = 1)))))
+        // Health pays for a shove, but never the last of it.
+        fun weak(health: Int) = engine.legalActions(start(room = 3, energy = 1, health = health, enemies = listOf(awake(1, room = 3))))
+        assertEquals(listOf(false, true), listOf(1, 2).map { shove in weak(it) })
     }
 
     @Test
@@ -200,45 +205,118 @@ class CombatTest : RaidTest() {
     }
 
     @Test
-    fun `a shove costs stamina and buys time to walk away`() {
-        val state = start(room = 1, enemies = listOf(awake(1, room = 1, waits = 1)))
+    fun `a shove costs energy and buys time to walk away`() {
+        val state = start(room = 3, enemies = listOf(awake(1, room = 3, waits = 1)))
         val shoved = state.afterRoll(true, shove)
-        assertEquals(10 - rules.staminaCosts.shove, shoved.state.survivor.stamina)
+        assertEquals(10 - rules.energyCosts.shove, shoved.state.survivor.energy)
         assertEquals(10, shoved.state.survivor.health)
         assertEquals(EnemyMove.Recover(inTurns = 1), shoved.state.nextMove())
-        val away = shoved.state.after(GameAction.Move(hallDoor, Pace.WALK))
-        assertEquals(EnemyMove.Walk(hallDoor, RoomId(0), inTurns = 2), away.state.nextMove())
+        val away = shoved.state.after(GameAction.Move(kitchenDoor, Pace.WALK))
+        assertEquals(EnemyMove.Walk(kitchenDoor, RoomId(1), inTurns = 2), away.state.nextMove())
 
         val failed = state.afterRoll(false, shove)
-        assertEquals(10 - rules.staminaCosts.shove, failed.state.survivor.stamina)
+        assertEquals(10 - rules.energyCosts.shove, failed.state.survivor.energy)
         assertEquals(8, failed.state.survivor.health)
     }
 
     @Test
     fun `a shove that works stops the next hit of every kind`() {
         for (kind in EnemyKind.entries) {
-            val state = start(enemies = listOf(awake(1, room = 0, kind, waits = 1)))
+            val state = start(room = 3, enemies = listOf(awake(1, room = 3, kind, waits = 1)))
             val shoved = state.afterRoll(true, shove)
             assertEquals(emptyList(), shoved.all<GameEvent.SurvivorHurt>(), "$kind")
             assertEquals(emptyList(), shoved.state.after(GameAction.Search(SearchCare.FAST)).all<GameEvent.SurvivorHurt>(), "$kind")
         }
     }
 
+    private fun GameState.withRooms(change: (Room) -> Room) =
+        copy(raid = raid.copy(building = raid.building.copy(rooms = raid.building.rooms.map(change))))
+
+    private fun GameState.withDoor(id: PassageId, change: (Door) -> Door) =
+        copy(raid = raid.copy(building = raid.building.copy(passages = raid.building.passages.map { if (it.id == id) change(it as Door) else it })))
+
     @Test
-    fun `sprinting always gets past, at a price in stamina`() {
+    fun `one that is shoved through a door stands on the other side of it, and the door holds for a while`() {
+        val out = GameAction.Shove(enemy, kitchenDoor)
+        val state = start(room = 1, enemies = listOf(awake(1, room = 1, waits = 1)), noise = 30).let { it.withRooms { room -> room.copy(seen = true, search = SearchState.SEARCHED_FAST) } }
+        val step = state.afterRoll(true, out)
+        assertEquals(10 - rules.energyCosts.shove, step.state.survivor.energy)
+        assertEquals(RoomId(3) to true, step.state.raid.enemies.single().let { it.room to it.awake })
+        val door = step.state.raid.building.passages.first { it.id == kitchenDoor } as Door
+        assertTrue(door.shut && !door.isOpen() && door.boards == rules.combat.shove.doorHoldsBlows)
+        assertEquals(listOf(GameEvent.EnemyMoved(enemy, RoomId(1), RoomId(3), kitchenDoor)), step.all<GameEvent.EnemyMoved>())
+        assertEquals(listOf(GameEvent.DoorShut(kitchenDoor)), step.all<GameEvent.DoorShut>())
+
+        // It pounds its way back in, and breaks the door.
+        var now = step.state
+        while (now.raid.enemies.single().room == RoomId(3)) {
+            now = now.after(GameAction.LieLow).state
+        }
+        assertTrue(now.turn - step.state.turn in 4..6, "${now.turn - step.state.turn} turns")
+        assertEquals(DoorState.BROKEN to false, (now.raid.building.passages.first { it.id == kitchenDoor } as Door).let { it.state to it.shut })
+        assertEquals(emptyList(), engine.legalActions(now).filter { it is GameAction.Shove && it.through != null })
+
+        val failed = state.afterRoll(false, out)
+        assertEquals(RoomId(1), failed.state.raid.enemies.single().room)
+        assertEquals(emptyList(), failed.all<GameEvent.DoorShut>())
+    }
+
+    @Test
+    fun `nobody is shoved through the only way out, a broken or boarded door, or into the street`() {
+        fun doors(state: GameState) = engine.legalActions(state).filterIsInstance<GameAction.Shove>().map { it.through }
+        val here = listOf(awake(1, room = 1))
+        val state = start(room = 1, enemies = here).withRooms { it.copy(seen = true) }
+        // Somebody who has not seen the way out can't know which door leads to it.
+        assertEquals(listOf<PassageId?>(null), doors(state.withRooms { it.copy(seen = it.id == RoomId(1)) }))
+        // The way out is by the hall.
+        assertEquals(listOf<PassageId?>(kitchenDoor), doors(state))
+        assertEquals(listOf<PassageId?>(null), doors(state.withDoor(kitchenDoor) { it.copy(state = DoorState.BROKEN) }))
+        assertEquals(listOf<PassageId?>(null), doors(state.withDoor(kitchenDoor) { it.copy(boards = 2) }))
+        assertEquals(listOf<PassageId?>(null), doors(start(room = 3, enemies = listOf(awake(1, room = 3)))))
+        // In the hall the front door is a way out of its own, so the door to the rest of the house can be shut.
+        assertEquals(listOf<PassageId?>(hallDoor), doors(start(enemies = listOf(awake(1, room = 0)))))
+    }
+
+    @Test
+    fun `a door that was only shut is opened again without a sound worth hearing`() {
+        val shut = start(room = 1).withDoor(kitchenDoor) { it.copy(boards = 2, shut = true) }
+        val open = GameAction.TakeDownBoards(kitchenDoor)
+        assertEquals(rules.actions.openDoor, engine.cost(shut, open))
+        assertTrue(GameAction.Move(kitchenDoor, Pace.WALK) !in engine.legalActions(shut))
+        val after = shut.after(open).state
+        assertTrue(GameAction.Move(kitchenDoor, Pace.WALK) in engine.legalActions(after))
+        assertEquals(false, (after.raid.building.passages.first { it.id == kitchenDoor } as Door).shut)
+    }
+
+    @Test
+    fun `a sure strike never misses, does the most the weapon can, and takes more energy`() {
+        val sure = GameAction.Strike(enemy, sure = true)
+        val weapons = content.items.values.filter { ItemTag.MELEE in it.tags }.map { it.id } + listOf(null)
+        for (weapon in weapons) for (awake in listOf(true, false)) {
+            val foe = awake(1, room = 1).copy(health = 50, awake = awake)
+            val state = start(room = 1, pack = listOfNotNull(weapon?.let { ItemStack(it, 1) }), enemies = listOf(foe))
+            assertEquals(null, engine.chance(state, sure))
+            val most = engine.damage(state, strike)!!.max
+            assertEquals(Span(most, most), engine.damage(state, sure))
+            assertEquals(engine.price(state, strike).energy + rules.energyCosts.sureStrike, engine.price(state, sure).energy)
+            assertEquals(engine.cost(state, strike), engine.cost(state, sure))
+            for (seed in 1L..30L) assertEquals(listOf(most), state.after(sure, seed).all<GameEvent.EnemyHurt>().map { it.damage })
+        }
+    }
+
+    @Test
+    fun `sprinting always gets past, at a price in energy`() {
         val sprint = GameAction.SprintPast(kitchenDoor)
         val crowd = start(room = 1, enemies = (1..5).map { awake(it, room = 1) })
         assertEquals(null, engine.chance(crowd, sprint))
-        assertEquals(rules.staminaCosts.sprintPast, engine.staminaCost(crowd, sprint))
+        assertEquals(Price(rules.energyCosts.sprintPast, 0), engine.price(crowd, sprint))
         for (seed in 1L..50L) {
             val step = crowd.after(sprint, seed)
             assertEquals(RoomId(3), step.state.raid.room)
-            assertEquals(10 - rules.staminaCosts.sprintPast, step.state.survivor.stamina)
+            assertEquals(10 - rules.energyCosts.sprintPast, step.state.survivor.energy)
         }
         assertEquals(RaidStatus.LEFT, start(enemies = crowd.raid.enemies.map { it.copy(room = RoomId(0)) }).after(GameAction.SprintPast(frontDoor)).state.raid.status)
-        // Not for the tired, and not without anybody to get past.
-        val tired = crowd.copy(survivor = crowd.survivor.copy(stamina = rules.staminaCosts.sprintPast - 1))
-        assertTrue(engine.legalActions(tired).none { it is GameAction.SprintPast })
+        // Not without anybody to get past.
         assertTrue(engine.legalActions(start(room = 1)).none { it is GameAction.SprintPast })
     }
 
@@ -336,9 +414,10 @@ class CombatTest : RaidTest() {
     }
 
     @Test
-    fun `every fight choice but sprinting shows its odds, and nothing else has any`() {
+    fun `every fight choice that can fail shows its odds, and nothing else has any`() {
         val state = start(room = 0, pack = pistol, enemies = listOf(awake(1, room = 0)))
-        for (action in engine.legalActions(state)) if (action !is GameAction.SprintPast) assertTrue(engine.chance(state, action) in 1..100, "$action")
+        fun isCertain(action: GameAction) = action is GameAction.SprintPast || action is GameAction.Strike && action.sure
+        for (action in engine.legalActions(state)) if (!isCertain(action)) assertTrue(engine.chance(state, action) in 1..100, "$action")
         val calm = start(pack = pistol, enemies = listOf(awake(1, room = 3)))
         for (action in engine.legalActions(calm)) assertNull(engine.chance(calm, action), "$action")
         assertFailsWith<IllegalArgumentException> { engine.chance(calm, strike) }
@@ -361,7 +440,7 @@ class CombatTest : RaidTest() {
             Triple(start(enemies = crowd(1)), strike, hurt),
             Triple(start(enemies = crowd(1), pack = bat), strike, hurt),
             Triple(start(enemies = crowd(1), pack = pistol), shoot, hurt),
-            Triple(start(enemies = crowd(1)), shove, staggered),
+            Triple(start(room = 3, enemies = listOf(awake(1, room = 3))), shove, staggered),
             Triple(start(enemies = crowd(1)), slip, left),
             Triple(start(enemies = crowd(3)), slip, left),
             Triple(start(enemies = crowd(9)), slip, left),
@@ -414,9 +493,10 @@ class CombatTest : RaidTest() {
         assertTrue(acted > 1000, "Only checked $acted moves")
     }
 
-    /** Opening a way through gives the dead a new route, and going through one changes where they head. */
+    /** Opening or shutting a way through gives the dead a new route, and going through one changes where they head. */
     private fun GameAction.leavesPlansAlone() =
-        this !is GameAction.TakeDownBoards && this !is GameAction.UnlockDoor && this !is GameAction.ForceDoor && this !is GameAction.BreakWindow
+        this !is GameAction.TakeDownBoards && this !is GameAction.UnlockDoor && this !is GameAction.ForceDoor && this !is GameAction.BreakWindow &&
+            (this as? GameAction.Shove)?.through == null
 
     private fun GameAction.target() = when (this) {
         is GameAction.Strike -> enemy

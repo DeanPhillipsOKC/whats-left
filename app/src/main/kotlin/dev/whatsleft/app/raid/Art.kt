@@ -80,6 +80,7 @@ internal object Art {
         is GameAction.UnlockDoor -> R.drawable.icon_key
         is GameAction.ForceDoor, is GameAction.BreakWindow -> R.drawable.icon_force_door
         is GameAction.Leave, is GameAction.GoOn -> R.drawable.icon_walk
+        is GameAction.Sleep -> R.drawable.icon_sleep
         is GameAction.Strike, is GameAction.Shoot -> weapon?.let { of(it) } ?: R.drawable.icon_shove
         is GameAction.Shove -> R.drawable.icon_shove
         is GameAction.SlipPast -> R.drawable.icon_slip_past

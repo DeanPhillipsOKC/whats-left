@@ -86,6 +86,11 @@ private fun rows(cells: List<Cell>, slots: Int): List<List<Cell>> {
 /** Everything carried, one square for each slot, and what lies on the floor of this room. */
 @Composable
 internal fun PackSheet(view: RaidView, chosen: Pick, onPick: (Pick) -> Unit) = Sheet("Your pack") {
+    // They are under the paper now, and what to eat depends on them.
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+        Health(view, Modifier.weight(1f), onPaper = true)
+        Energy(view, Modifier.weight(1f), onPaper = true)
+    }
     Grid(view.packItems, view.packSlots.max, chosen, onPick)
     if (view.floorItems.isNotEmpty()) {
         Words("On the floor", size = 19, bold = true)

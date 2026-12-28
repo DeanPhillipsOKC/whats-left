@@ -16,6 +16,7 @@ import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.content.Span
 import dev.whatsleft.app.R
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.RoughSpot
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.model.BuildingTypeId
@@ -54,8 +55,12 @@ data class RaidView(
     val turn: Int,
     /** Turns until more of the dead come in, however quiet it is. */
     val moreDeadIn: Int,
+    /** Turns until the time in here takes a point of energy. */
+    val tollIn: Int,
     val health: Meter,
-    val stamina: Meter,
+    val energy: Meter,
+    /** There is something in the pack that gives energy. */
+    val hasFood: Boolean,
     val stats: List<StatView>,
     /** What was learned on this run, or null for nothing yet. */
     val learned: String?,
@@ -113,6 +118,9 @@ internal const val UNSEEN = "Unseen room"
 
 private val OUTFITS = mapOf("item.leather_jacket" to Outfit.JACKET, "item.police_vest" to Outfit.VEST, "item.board_armor" to Outfit.BOARDS)
 
+/** With this much energy left or less, it is time to eat. */
+internal const val TIRED = 2
+
 /** With this many turns left or fewer, more of the dead are close. */
 internal const val CLOSE = 3
 
@@ -123,9 +131,8 @@ data class NextView(
     /** What the building just left added to the score. */
     val worth: Int,
     val score: Int,
-    val meal: String,
-    /** Going on means losing health, or worse. */
-    val hungry: Boolean,
+    /** Null while there is something to learn first. */
+    val sleep: Deed?,
     /** What the survivor can get better at first. Until one is chosen there is nowhere to go. */
     val lessons: List<Lesson>,
     val places: List<NextPlace>,
@@ -135,7 +142,7 @@ data class NextView(
 data class Lesson(val name: String, val detail: String, val picture: Int, val choice: Choice)
 
 /** One building to go to next, with what is known about it from outside. */
-data class NextPlace(val type: BuildingTypeId, val building: String, val dead: IntRange, val detail: String, val risky: Boolean, val prize: String, val choice: Choice)
+data class NextPlace(val type: BuildingTypeId, val building: String, val dead: IntRange, val detail: String, val risky: Boolean, val prize: String, val choice: Choice, val go: Deed)
 
 /** [raised] while something worn adds to it. */
 data class StatView(val name: String, val value: Int, val raised: Boolean)
@@ -198,6 +205,7 @@ enum class WayLook(val title: String) {
     BRACED_DOOR("Braced door"),
     BROKEN_DOOR("Broken door"),
     BOARDED_DOOR("Boarded door"),
+    SHUT_DOOR("Shut door"),
     WINDOW("Window"),
     BROKEN_WINDOW("Broken window"),
 }
@@ -251,7 +259,7 @@ data class Choice(
     val damage: Span?,
     val turns: Int,
     val noise: Int,
-    val stamina: Int,
+    val price: Price,
     /** What else it does that the player should know before choosing it. */
     val effect: String?,
 )
@@ -286,6 +294,7 @@ private class RaidViewBuilder(
     private val moves = engine.nextMoves(state)
     private val fighting = engine.isFight(state)
     private val limits = engine.limits(state)
+    private val wayLabels = wayLetters(raid)
     private val choices = engine.legalActions(state).map(::choice)
     private val offers = OfferMaker(state, engine, content, choices)
 
@@ -301,7 +310,6 @@ private class RaidViewBuilder(
     private val enemyLabels = enemies.withIndex().associate { (index, enemy) -> enemy.id to "${index + 1}" }
 
     private val waysHere = waysHere(raid)
-    private val wayLabels = wayLetters(raid)
 
     private val coming = raid.arrivals.filter { it.turn > state.turn }
 
@@ -315,8 +323,10 @@ private class RaidViewBuilder(
         place = state.run.behind.size + 1,
         turn = state.turn,
         moreDeadIn = (coming.map { it.turn } + engine.nextWanderer(state)).min() - state.turn,
+        tollIn = engine.nextToll(state) - state.turn,
         health = Meter(state.survivor.health, limits.health),
-        stamina = Meter(state.survivor.stamina, limits.stamina),
+        energy = Meter(state.survivor.energy, limits.energy),
+        hasFood = state.survivor.pack.any { (content.items.getValue(it.item).use?.energy ?: 0) > 0 },
         stats = stats(),
         learned = content.learned(state.survivor),
         packSlots = Meter(engine.slotsUsed(state), limits.packSlots),
@@ -345,7 +355,7 @@ private class RaidViewBuilder(
                 heavy = content.items.getValue(stack.item).heavy, count = stack.count,
                 tag = if (stack.item == state.survivor.inHand) "In hand" else if (stack.item in state.survivor.worn) "Worn" else null,
                 pick = Pick.Thing(stack.item, onFloor = false),
-                offer = if (raid.status == RaidStatus.ACTIVE) offers.packed(stack.item, content.nameOf(stack), purposeOf(content.items.getValue(stack.item))) else null,
+                offer = if (raid.status != RaidStatus.DIED) offers.packed(stack.item, content.nameOf(stack), purposeOf(content.items.getValue(stack.item))) else null,
             )
         },
         floorItems = if (raid.status == RaidStatus.ACTIVE) floorItems() else emptyList(),
@@ -358,17 +368,11 @@ private class RaidViewBuilder(
     )
 
     private fun next(): NextView {
-        val meal = engine.meal(state)
         val run = rules.run
         return NextView(
             worth = engine.worth(state),
             score = state.run.score,
-            meal = when {
-                meal != null -> "Eat ${content.items.getValue(meal).name.lowercase()}: ${givesBack(engine.mealHealth(state), run.mealStamina)}"
-                state.survivor.health > 1 -> "No food: −${minOf(run.hungryDamage, state.survivor.health - 1)} health"
-                else -> "No food"
-            },
-            hungry = meal == null,
+            sleep = if (choices.any { it.action is GameAction.Learn }) null else offers.sleep(),
             lessons = choices.mapNotNull { choice ->
                 val skill = content.skills.getValue((choice.action as? GameAction.Learn ?: return@mapNotNull null).skill)
                 Lesson(skill.name + if (skill.id in state.survivor.skills) ", again" else "", content.doesWhat(skill), Art.of(skill.id), choice)
@@ -381,7 +385,7 @@ private class RaidViewBuilder(
                     type.id, type.name, dead,
                     "${type.prize.name}, ${dead.first} to ${dead.last} dead, ${if (ahead.risky) "more to find, and with the prize it counts double" else "the usual to find"}",
                     ahead.risky, type.prize.name,
-                    choices.first { it.action == GameAction.GoOn(ahead.building.id) },
+                    choices.first { it.action == GameAction.GoOn(ahead.building.id) }, offers.road(GameAction.GoOn(ahead.building.id), ahead.risky),
                 )
             },
         )
@@ -662,9 +666,9 @@ private class RaidViewBuilder(
         val use = item.use
         val wear = item.wear
         val attack = if (item.attack == null) null else engine.attackWith(state, item.id)
-        val hits = attack?.let { "${it.chance}% for ${it.damage}, +${it.noise} noise${if (it.stamina > 0) ", −${it.stamina} stamina" else ""}" }
+        val hits = attack?.let { "${it.chance}% for ${it.damage}, +${it.noise} noise${if (it.energy > 0) ", −${it.energy} energy" else ""}" }
         return when {
-            use != null -> givesBack(use.health, use.stamina)
+            use != null -> givesBack(use.health, use.energy)
             wear != null -> raises(wear)
             item.help == ItemHelp.LIGHT -> "Shows who is in the next room"
             item.help == ItemHelp.PICK_LOCK -> "Opens a lock without its key, in ${turns(rules.actions.pickLock.turns)}"
@@ -683,7 +687,7 @@ private class RaidViewBuilder(
         val cost = engine.cost(state, action)
         return Choice(
             action, titleOf(action), engine.chance(state, action), engine.damage(state, action),
-            cost.turns, cost.noise, engine.staminaCost(state, action), effectOf(action),
+            cost.turns, cost.noise, engine.price(state, action), effectOf(action),
         )
     }
 
@@ -691,14 +695,14 @@ private class RaidViewBuilder(
         if (action is GameAction.Craft) content.recipes.getValue(action.recipe).name else action.title
 
     private fun effectOf(action: GameAction): String? = when (action) {
-        is GameAction.Shove -> "stops its next hit"
+        is GameAction.Shove -> if (action.through == null) "stops its next hit" else "out by door ${wayLabels.getValue(action.through!!)}"
         is GameAction.Strike -> raid.enemies.first { it.id == action.enemy }.let {
             when {
                 !it.awake -> "+${rules.combat.ambush.moreDamage} asleep"
                 it.offGuard -> "+${rules.combat.ambush.moreDamage} off guard"
                 else -> null
             }
-        }.let { more -> listOfNotNull(more, if (engine.isTooTired(state)) "bare hands, too tired" else null).joinToString(" · ").ifEmpty { null } }
+        }
         is GameAction.SprintPast -> "always works"
         // Not for an unseen room, because it gives away that somebody is there.
         is GameAction.Move -> {
@@ -712,10 +716,7 @@ private class RaidViewBuilder(
             else -> "wakes $woken sleepers"
         }
         // What the player would regret not knowing.
-        is GameAction.Leave -> listOfNotNull(
-            if (engine.worth(state) == 0) "won't count" else null,
-            if (engine.meal(state) == null) "no food" else null,
-        ).joinToString(" · ").ifEmpty { null }
+        is GameAction.Leave -> if (engine.worth(state) == 0) "won't count" else null
         is GameAction.TakeDownBoards -> {
             val boards = (raid.building.passages.first { it.id == action.door } as Door).boards
             "holds ${if (boards == 1) "1 more hit" else "$boards more hits"}"
@@ -735,7 +736,7 @@ private class RaidViewBuilder(
 }
 
 private fun Passage.look(): WayLook = when (this) {
-    is Door -> if (boards > 0) WayLook.BOARDED_DOOR else when (state) {
+    is Door -> if (shut) WayLook.SHUT_DOOR else if (boards > 0) WayLook.BOARDED_DOOR else when (state) {
         DoorState.UNLOCKED -> WayLook.OPEN_DOOR
         DoorState.LOCKED -> WayLook.LOCKED_DOOR
         DoorState.BRACED -> WayLook.BRACED_DOOR
@@ -755,7 +756,7 @@ private val GameAction.title: String
         is GameAction.ForceDoor -> "Force it"
         is GameAction.BreakWindow -> "Break it"
         is GameAction.Leave -> "Leave"
-        is GameAction.Strike -> "Strike"
+        is GameAction.Strike -> if (sure) "Sure strike" else "Strike"
         is GameAction.Shove -> "Shove"
         is GameAction.Shoot -> "Shoot"
         is GameAction.SlipPast -> "Slip past"
@@ -769,6 +770,7 @@ private val GameAction.title: String
         is GameAction.Craft -> "Make"
         is GameAction.TakeDownBoards -> "Take down"
         is GameAction.GoOn -> "Go on"
+        is GameAction.Sleep -> "Sleep"
         is GameAction.Learn -> "Learn"
     }
 

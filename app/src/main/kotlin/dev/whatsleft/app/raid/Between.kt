@@ -55,17 +55,20 @@ private fun Modifier.choice(words: String, picked: Boolean, onPick: () -> Unit) 
 
 /** Out of one building, before the next: something to learn if it counted, and then two buildings to choose from. */
 @Composable
-internal fun Between(next: NextView, chosen: Int, onPick: (Int) -> Unit) = Night {
+internal fun Between(view: RaidView, next: NextView, chosen: Int, onPick: (Int) -> Unit) = Night {
     if (next.lessons.isNotEmpty()) {
         Words("You got better.", size = 26, bold = true, color = Look.paper)
         next.lessons.forEachIndexed { index, lesson -> LessonCard(lesson, index == chosen, Modifier.weight(1f)) { onPick(index) } }
         return@Night
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        Words("You got out.", Modifier.alignByBaseline(), size = 26, bold = true, color = Look.paper)
+        Words(if (next.worth > 1) "Out. Counts double." else if (next.worth == 1) "Out. That one counts." else "Out. Didn’t count.", Modifier.alignByBaseline(), size = 26, bold = true, color = Look.paper)
         Words("Score ${next.score}", Modifier.alignByBaseline(), size = 20, bold = true, color = Look.lamp)
     }
-    Words("${if (next.worth > 1) "That one counts double." else if (next.worth == 1) "That one counts." else "That one doesn’t count."}", size = 17, color = DIM)
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+        Health(view, Modifier.weight(1f))
+        Energy(view, Modifier.weight(1f))
+    }
     next.places.forEachIndexed { index, place -> PlaceCard(place, index == chosen, Modifier.weight(1f)) { onPick(index) } }
 }
 

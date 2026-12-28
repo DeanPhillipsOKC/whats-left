@@ -5,10 +5,13 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Rules
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.canPay
+import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.armorOf
 import dev.whatsleft.engine.attackWith
 import dev.whatsleft.engine.movement.goThrough
 import dev.whatsleft.engine.movement.isOpen
+import dev.whatsleft.engine.movement.shut
 import dev.whatsleft.engine.passage
 import dev.whatsleft.engine.shotAt
 import dev.whatsleft.engine.shotInHere
@@ -17,6 +20,10 @@ import dev.whatsleft.engine.statsOf
 import dev.whatsleft.engine.strikeAt
 import dev.whatsleft.engine.strikeOf
 import dev.whatsleft.engine.takeOneFromPack
+import dev.whatsleft.model.Door
+import dev.whatsleft.model.DoorState
+import dev.whatsleft.model.Passage
+import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
@@ -30,12 +37,16 @@ import dev.whatsleft.model.Survivor
 internal fun combatActions(state: GameState, content: GameContent): List<GameAction> {
     val raid = state.raid
     val inTheWay = raid.enemiesInTheWay()
-    val canShove = state.survivor.stamina >= content.rules.staminaCosts.shove
+    val canShove = canPay(content.rules.energyCosts.shove, state.survivor)
+    // Without a door to push them out by, they only lose their balance.
+    val doors: List<PassageId?> = state.doorsToShoveThrough().ifEmpty { listOf(null) }
+    val canStrikeSurely = canPay(content.strikeOf(state.survivor).energy + content.rules.energyCosts.sureStrike, state.survivor)
     val canShoot = content.loadedAmmo(state.survivor) != null
     return buildList {
         for (enemy in raid.enemies.filter { it.room == raid.room && !it.isHidden }) {
             add(GameAction.Strike(enemy.id))
-            if (canShove && enemy in inTheWay) add(GameAction.Shove(enemy.id))
+            if (canStrikeSurely) add(GameAction.Strike(enemy.id, sure = true))
+            if (canShove && enemy in inTheWay) doors.forEach { add(GameAction.Shove(enemy.id, it)) }
             if (canShoot) add(GameAction.Shoot(enemy.id))
         }
         raid.building.passages
@@ -43,7 +54,7 @@ internal fun combatActions(state: GameState, content: GameContent): List<GameAct
             .filter { inTheWay.isNotEmpty() || (it.to == null && state.isContested(it.id)) }
             .forEach {
                 add(GameAction.SlipPast(it.id))
-                if (state.survivor.stamina >= content.rules.staminaCosts.sprintPast) add(GameAction.SprintPast(it.id))
+                if (canPay(content.rules.energyCosts.sprintPast, state.survivor)) add(GameAction.SprintPast(it.id))
             }
     }
 }
@@ -52,7 +63,7 @@ internal fun combatActions(state: GameState, content: GameContent): List<GameAct
 internal fun chanceOf(action: GameAction, state: GameState, content: GameContent): Int? {
     val combat = content.rules.combat
     return when (action) {
-        is GameAction.Strike -> content.strikeOf(state.survivor).chance
+        is GameAction.Strike -> if (action.sure) null else content.strikeOf(state.survivor).chance
         is GameAction.Shoot -> content.attackWith(state.survivor.inHand, state.survivor).chance
         is GameAction.Shove -> combat.shove.chance
         is GameAction.SlipPast -> {
@@ -65,20 +76,41 @@ internal fun chanceOf(action: GameAction, state: GameState, content: GameContent
         is GameAction.BreakWindow, is GameAction.Leave, is GameAction.UseItem,
         is GameAction.HoldItem, is GameAction.WearItem, is GameAction.TakeOffItem, is GameAction.DropItem, is GameAction.TakeItem,
         is GameAction.Craft, is GameAction.TakeDownBoards,
-        is GameAction.GoOn, is GameAction.Learn, is GameAction.SprintPast,
+        is GameAction.GoOn, is GameAction.Sleep, is GameAction.Learn, is GameAction.SprintPast,
         -> null
     }
 }
 
-internal fun Draft.strike(action: GameAction.Strike, content: GameContent, random: RandomStream) {
-    val cost = content.strikeOf(state.survivor).stamina
-    attack(action, action.enemy, content.strikeAt(state.raid.enemy(action.enemy), state.survivor), content, random)
-    changeSurvivor { it.copy(stamina = it.stamina - cost) }
+/** As the survivor was [before] paying for it, because the price may leave them too weak to do the same again. */
+internal fun Draft.strike(action: GameAction.Strike, before: GameState, content: GameContent, random: RandomStream) =
+    attack(action, action.enemy, content.damageOf(action, before), chanceOf(action, before, content) ?: SURE, content, random)
+
+/** What a strike does if it hits. */
+internal fun GameContent.damageOf(action: GameAction.Strike, state: GameState): Span =
+    strikeAt(state.raid.enemy(action.enemy), state.survivor).damage.let { if (action.sure) Span(it.max, it.max) else it }
+
+private const val SURE = 100
+
+/**
+ * The open doors to another room that can be shut on somebody. One without which there would be no open way to the
+ * street is left out, so a door never shuts the survivor in. Only what the survivor has seen
+ * counts, because a way out that nobody knows of is no help, and the choice must not give it away.
+ */
+internal fun GameState.doorsToShoveThrough(): List<PassageId> {
+    val building = raid.building
+    val seen = building.rooms.filter { it.seen }.map { it.id }.toSet()
+    fun isKnown(way: Passage) = way.from in seen || way.to in seen
+    val exits = building.passages.filter { it.to == null && it.from in seen && it.isOpen() }.map { it.from }
+    return building.passages.filter { it is Door && it.to != null && it.state == DoorState.UNLOCKED && it.isOpen() && (it.from == raid.room || it.to == raid.room) }
+        .map { it.id }.filter { door ->
+            val distances = distancesFrom(raid.room, building) { it.id != door && isKnown(it) && it.isOpen() }
+            exits.any { it in distances }
+        }
 }
 
 internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random: RandomStream) {
     val ammo = checkNotNull(content.loadedAmmo(state.survivor))
-    attack(action, action.enemy, content.shotAt(state.raid.enemy(action.enemy), state.survivor), content, random)
+    attack(action, action.enemy, content.shotAt(state.raid.enemy(action.enemy), state.survivor).damage, checkNotNull(chanceOf(action, state, content)), content, random)
     takeOneFromPack(ammo)
     shotInHere(content)
 }
@@ -86,13 +118,14 @@ internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random:
 private fun Draft.attack(
     action: GameAction,
     target: EnemyId,
-    attack: AttackRules,
+    span: Span,
+    chance: Int,
     content: GameContent,
     random: RandomStream,
 ) {
     val kind = raid.enemy(target).kind
-    if (roll(action, content, random)) {
-        val damage = random.within(attack.damage).coerceAtMost(raid.enemy(target).health)
+    if (roll(action, chance, random)) {
+        val damage = random.within(span).coerceAtMost(raid.enemy(target).health)
         changeEnemy(target) { it.copy(health = it.health - damage) }
         record(GameEvent.EnemyHurt(target, damage))
         if (raid.enemy(target).health == 0) {
@@ -112,10 +145,18 @@ private fun Draft.attack(
 
 internal fun Draft.shove(action: GameAction.Shove, content: GameContent, random: RandomStream) {
     val rules = content.rules
-    changeSurvivor { it.copy(stamina = it.stamina - rules.staminaCosts.shove) }
     if (roll(action, content, random)) {
-        changeEnemy(action.enemy) { it.copy(staggered = true, waits = rules.combat.shove.staggersTurns) }
-        record(GameEvent.EnemyStaggered(action.enemy))
+        val through = action.through
+        if (through == null) {
+            changeEnemy(action.enemy) { it.copy(staggered = true, waits = rules.combat.shove.staggersTurns) }
+            record(GameEvent.EnemyStaggered(action.enemy))
+        } else {
+            val way = raid.passage(through)
+            val out = checkNotNull(if (way.from == raid.room) way.to else way.from)
+            changeEnemy(action.enemy) { it.copy(room = out, waits = rules.enemies.of(it.kind).turnsPerMove) }
+            record(GameEvent.EnemyMoved(action.enemy, raid.room, out, way.id))
+            shut(way.id, rules.combat.shove.doorHoldsBlows)
+        }
     }
 }
 
@@ -153,13 +194,12 @@ internal fun Draft.slipPast(action: GameAction.SlipPast, content: GameContent, r
 internal fun RandomStream.within(span: Span): Int = span.min + nextInt(span.max - span.min + 1)
 
 /** The swarm at an exit has no time to grab at one who runs. */
-internal fun Draft.sprintPast(action: GameAction.SprintPast, rules: Rules) {
-    changeSurvivor { it.copy(stamina = it.stamina - rules.staminaCosts.sprintPast) }
-    goThrough(raid.passage(action.through), rules)
-}
+internal fun Draft.sprintPast(action: GameAction.SprintPast, rules: Rules) = goThrough(raid.passage(action.through), rules)
 
-private fun Draft.roll(action: GameAction, content: GameContent, random: RandomStream): Boolean {
-    val chance = checkNotNull(chanceOf(action, state, content))
+private fun Draft.roll(action: GameAction, content: GameContent, random: RandomStream): Boolean =
+    roll(action, checkNotNull(chanceOf(action, state, content)), random)
+
+private fun Draft.roll(action: GameAction, chance: Int, random: RandomStream): Boolean {
     val success = random.nextInt(100) < chance
     record(GameEvent.OddsRolled(action, chance, success))
     return success

@@ -40,7 +40,7 @@ class RaidGenerator(private val content: GameContent) : NextBuildings {
         val state = GameState(
             turn = 0,
             survivor = Survivor(
-                SurvivorId(1), "Mara", rules.health, rules.stamina, rules.stats,
+                SurvivorId(1), "Mara", rules.health, rules.energy, rules.stats,
                 pack = emptyList(), inHand = null, worn = emptySet(),
             ),
             raid = raid(BuildingId(1), type, seed, place = 1, risky = false, random),

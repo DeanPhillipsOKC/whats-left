@@ -95,8 +95,8 @@ class CraftingTest : RaidTest() {
     }
 
     @Test
-    fun `boards can always be taken down, even without stamina`() {
-        val shut = start(3, stamina = 0, pack = planks).after(GameAction.Craft(boardUp, kitchenDoor)).state
+    fun `boards can always be taken down, even without energy`() {
+        val shut = start(3, energy = 0, pack = planks).after(GameAction.Craft(boardUp, kitchenDoor)).state
         val step = shut.after(GameAction.TakeDownBoards(kitchenDoor))
         assertEquals(listOf(GameEvent.BoardsTakenDown(kitchenDoor)), step.all<GameEvent.BoardsTakenDown>())
         assertEquals(DoorState.UNLOCKED to 0, step.state.door(kitchenDoor).let { it.state to it.boards })

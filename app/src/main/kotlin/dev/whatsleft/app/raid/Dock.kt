@@ -208,7 +208,7 @@ internal fun NoButton(modifier: Modifier) = Spacer(
 
 /**
  * A picture, a name, one line and the price. [ready] is false for a moment after something moved, so that a tap meant
- * for the last turn does nothing. [onTouch] hears when a finger goes down and up. [swap] sits in the corner.
+ * for the last turn does nothing. [onTouch] hears when a finger goes down and up. [swap] sits in the corner, beside the price.
  */
 @Composable
 internal fun BigButton(
@@ -271,25 +271,26 @@ internal fun BigButton(
                 Price(deed)
             }
         }
-        if (swap != null) Box(Modifier.align(Alignment.TopEnd)) { swap() }
+        if (swap != null) Box(Modifier.align(Alignment.BottomEnd).padding(bottom = EDGE)) { swap() }
     }
 }
 
-/** A dot for each turn, the noise and the stamina. */
+/** A dot for each turn, the noise, the energy, and in red the health that pays for missing energy. */
 @Composable
 private fun Price(deed: Deed) {
-    Row(Modifier.padding(start = 3.dp).height(20.dp.grown()), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 3.dp).height(20.dp.grown()), Arrangement.spacedBy(if (deed.price.energy > 0 && deed.price.health > 0) 9.dp else 13.dp), Alignment.CenterVertically) {
         if (deed.turns > 0) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(deed.turns) { Spacer(Modifier.size(8.dp).background(Look.ink, CircleShape)) } }
         if (deed.noise > 0) Amount(Icons.sound, "+${deed.noise}")
-        if (deed.stamina > 0) Amount(Icons.bolt, "−${deed.stamina}")
+        if (deed.price.energy > 0) Amount(Icons.bolt, "−${deed.price.energy}")
+        if (deed.price.health > 0) Amount(Icons.heart, "−${deed.price.health}", Look.danger)
     }
 }
 
 @Composable
-private fun Amount(icon: Icon, amount: String) {
+private fun Amount(icon: Icon, amount: String, color: Color = Look.ink) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Picture(icon, 17.dp, Look.ink)
-        Words(amount, bold = true, lines = 1)
+        Picture(icon, 17.dp, color)
+        Words(amount, color = color, bold = true, lines = 1)
     }
 }
 
@@ -299,11 +300,12 @@ private fun Modifier.fills(motion: Motion, now: () -> Int) = drawBehind {
     drawRect(Look.lamp, size = Size(size.width * share, size.height), alpha = 0.45f)
 }
 
-/** Changes the button beside it from the weapon to the gun and back. */
+/** Changes what the button beside it does, and shows what it would do then: a picture, the letter of a door, or a target. */
 @Composable
-internal fun WeaponSwitch(picture: Int, words: String, onSwitch: () -> Unit) {
+internal fun Switch(next: Swap, onSwitch: () -> Unit) {
+    val words = next.words
     Box(
-        Modifier.size(54.dp, 48.dp).clickable(onClick = onSwitch, role = Role.Switch)
+        Modifier.size(48.dp).clickable(onClick = onSwitch, role = Role.Switch)
             .clearAndSetSemantics {
                 contentDescription = words
                 role = Role.Switch
@@ -311,7 +313,13 @@ internal fun WeaponSwitch(picture: Int, words: String, onSwitch: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(42.dp, 34.dp).background(Look.chip, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Painted(picture, Modifier.size(28.dp)) }
+        Box(Modifier.size(37.dp, 34.dp).background(Look.chip, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            when {
+                next.letter != null -> Badge(next.letter, 24.dp, back = Look.ink, front = Look.paper)
+                next.picture != null -> Painted(next.picture, Modifier.size(28.dp))
+                else -> Picture(Icons.target, 24.dp, Look.ink)
+            }
+        }
     }
 }
 
@@ -323,23 +331,27 @@ internal enum class Panel(val title: String, val picture: Int) {
     MORE("More", R.drawable.icon_settings),
 }
 
+/** [hungry] puts a dot on the pack: there is food in it, and it is time to eat. */
 @Composable
-internal fun Bar(open: Panel?, pack: String?, allowed: (Panel) -> Boolean, onPackPlaced: (LayoutCoordinates) -> Unit, onOpen: (Panel) -> Unit) {
+internal fun Bar(open: Panel?, pack: String?, hungry: Boolean = false, allowed: (Panel) -> Boolean, onPackPlaced: (LayoutCoordinates) -> Unit, onOpen: (Panel) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(Look.line))
         Row(Modifier.fillMaxWidth().padding(top = 6.dp).height(56.dp.grown())) {
-            for (panel in Panel.entries) BarButton(panel, panel == open, allowed(panel), if (panel == Panel.PACK && pack != null) "Pack $pack" else panel.title, if (panel == Panel.PACK) onPackPlaced else null) { onOpen(panel) }
+            for (panel in Panel.entries) BarButton(panel, panel == open, allowed(panel), if (panel == Panel.PACK && pack != null) "Pack $pack" else panel.title, if (panel == Panel.PACK) onPackPlaced else null, dot = hungry && panel == Panel.PACK) { onOpen(panel) }
         }
     }
 }
 
 @Composable
-private fun RowScope.BarButton(panel: Panel, open: Boolean, enabled: Boolean, title: String, onPlaced: ((LayoutCoordinates) -> Unit)?, onOpen: () -> Unit) {
+private fun RowScope.BarButton(panel: Panel, open: Boolean, enabled: Boolean, title: String, onPlaced: ((LayoutCoordinates) -> Unit)?, dot: Boolean, onOpen: () -> Unit) {
     Column(
         Modifier.weight(1f).fillMaxHeight().alpha(if (enabled) 1f else 0.42f).selectable(open, enabled, Role.Tab, onClick = onOpen).semantics(mergeDescendants = true) {},
         Arrangement.Center, Alignment.CenterHorizontally,
     ) {
-        Painted(panel.picture, Modifier.size(32.dp).then(if (onPlaced != null) Modifier.onGloballyPositioned(onPlaced) else Modifier))
+        Box {
+            Painted(panel.picture, Modifier.size(32.dp).then(if (onPlaced != null) Modifier.onGloballyPositioned(onPlaced) else Modifier))
+            if (dot) Spacer(Modifier.align(Alignment.TopEnd).offset(x = 6.dp).size(12.dp).background(Look.danger, CircleShape).semantics { contentDescription = "Time to eat" })
+        }
         Words(title, size = 14, color = if (open) Look.ink else Look.soft, bold = open, lines = 1, least = 9)
     }
 }

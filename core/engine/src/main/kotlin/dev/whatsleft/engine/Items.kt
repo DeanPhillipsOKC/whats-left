@@ -12,7 +12,7 @@ internal fun itemActions(state: GameState, content: GameContent): List<GameActio
     val most = content.limitsOf(survivor)
     return survivor.pack.filter { stack ->
         val use = content.items.getValue(stack.item).use
-        use != null && ((use.health > 0 && survivor.health < most.health) || (use.stamina > 0 && survivor.stamina < most.stamina))
+        use != null && ((use.health > 0 && survivor.health < most.health) || (use.energy > 0 && survivor.energy < most.energy))
     }.map { GameAction.UseItem(it.item) }
 }
 
@@ -20,18 +20,17 @@ internal fun itemActions(state: GameState, content: GameContent): List<GameActio
 internal fun Draft.useItem(action: GameAction.UseItem, content: GameContent) {
     val use = checkNotNull(content.items.getValue(action.item).use)
     takeOneFromPack(action.item)
-    restore(use.health, use.stamina, content)
+    restore(use.health, use.energy, content)
 }
 
-internal fun Draft.restore(health: Int, stamina: Int, content: GameContent) {
+internal fun Draft.restore(health: Int, energy: Int, content: GameContent) {
     val most = content.limitsOf(state.survivor)
     val before = state.survivor
     changeSurvivor {
-        it.copy(health = (it.health + health).coerceAtMost(most.health), stamina = (it.stamina + stamina).coerceAtMost(most.stamina))
+        it.copy(health = (it.health + health).coerceAtMost(most.health), energy = (it.energy + energy).coerceAtMost(most.energy))
     }
     val after = state.survivor
-    // A meal on the way is eaten even by one who needs nothing.
-    if (after != before) record(GameEvent.SurvivorRestored(after.health - before.health, after.stamina - before.stamina))
+    if (after != before) record(GameEvent.SurvivorRestored(after.health - before.health, after.energy - before.energy))
 }
 
 internal fun Draft.takeOneFromPack(item: ItemTypeId) {

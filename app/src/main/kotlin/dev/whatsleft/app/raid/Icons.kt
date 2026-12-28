@@ -46,4 +46,6 @@ internal object Icons {
     val heart = Icon("M12 21C2 13 3 4 8 4c3 0 4 3 4 3s1-3 4-3c5 0 6 9-4 17z", filled = true)
     val bolt = Icon("M14 2L4 14h7l-2 8 11-13h-7z", filled = true)
     val sound = Icon("M3 9v6h4l5 4V5L7 9zM16 9c1.5 2 1.5 4 0 6M19 6c3 4 3 8 0 12", width = 2f)
+    /** A strike that can't miss. */
+    val target = Icon("M12 4a8 8 0 1 0 0.01 0zM12 9a3 3 0 1 0 0.01 0zM12 1v5M12 18v5M1 12h5M18 12h5", width = 2f)
 }

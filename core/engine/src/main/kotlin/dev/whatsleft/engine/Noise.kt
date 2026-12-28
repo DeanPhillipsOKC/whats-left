@@ -22,7 +22,7 @@ import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RoomId
 
 /**
- * Moves the clock and changes the noise. On each turn the enemies act, and then whatever is due comes in.
+ * Moves the clock and changes the noise. On each turn the enemies act, time takes its toll, and then whatever is due comes in.
  * The building quietens while the turns pass, and the action's own noise lands at the end.
  */
 internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream, armor: Int, alarm: Int, hush: Int) {
@@ -34,6 +34,7 @@ internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream
         record(GameEvent.TurnPassed(turn))
         raid.lures.filter { it.from == turn }.forEach { goOff(it, rules) }
         enemiesAct(allRules.enemies, random, armor)
+        feelTheTime(allRules.energyCosts)
         if (raid.status == RaidStatus.DIED) return
         for (enemy in raid.watchers()) allRules.enemies.of(enemy.kind).screams.takeIf { it > 0 }?.let { screams ->
             record(GameEvent.EnemyScreamed(enemy.id))

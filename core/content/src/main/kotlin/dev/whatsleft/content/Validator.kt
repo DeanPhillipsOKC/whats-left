@@ -39,7 +39,7 @@ private class Checker(private val file: String) {
         range("noise", attack.noise, 0..100)
         range("chance", attack.chance, 1..100)
         span("damage", attack.damage, 1..100)
-        range("stamina", attack.stamina, 0..100)
+        range("energy", attack.energy, 0..100)
     }
 
     fun stats(field: String, stats: Stats) = at(field) {
@@ -104,9 +104,10 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
                 range("turns", use.turns, 1..20)
                 range("noise", use.noise, 0..100)
                 range("health", use.health, 0..100)
-                range("stamina", use.stamina, 0..100)
+                range("energy", use.energy, 0..100)
             }
-            if (use.health == 0 && use.stamina == 0) problem("use", "gives back nothing")
+            if (use.health == 0 && use.energy == 0) problem("use", "gives back nothing")
+            if (use.health > 0 && (ItemTag.FOOD in item.tags || ItemTag.WATER in item.tags)) problem("use", "food and drink give energy only")
         }
     }
 }.problems
@@ -159,9 +160,9 @@ internal fun validateSkills(skills: List<Skill>, rules: Rules?): List<ContentPro
             range("most", skill.most, 1..10)
             stats("stats", skill.stats)
             range("health", skill.health, 0..100)
-            range("stamina", skill.stamina, 0..100)
+            range("energy", skill.energy, 0..100)
             range("packSlots", skill.packSlots, 0..100)
-            range("meal", skill.meal, 0..100)
+            range("sleep", skill.sleep, 0..100)
             range("slipPast", skill.slipPast, 0..100)
             range("quickerSearch", skill.quickerSearch, 0..20)
             if (skill == Skill(skill.id, skill.name, skill.most)) problem("most", "the skill does nothing")
@@ -488,7 +489,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
     val health = 1..100
     // Upper limits that depend on another field stay usable even when that field is itself wrong.
     val noiseMax = rules.noise.max.coerceIn(4, 1000)
-    val staminaMax = rules.survivor.stamina.coerceIn(1, 100)
+    val energyMax = rules.survivor.energy.coerceIn(1, 100)
     val biteSteps = rules.bite.steps.coerceIn(1, 100)
     val hordeMax = rules.horde.maxLevel.coerceIn(1, 100)
 
@@ -513,9 +514,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
             range("moreFinds", run.risky.moreFinds, 1..5)
             range("prizeCounts", run.risky.prizeCounts, 1..10)
         }
-        range("mealHealth", run.mealHealth, 0..rules.survivor.health.coerceIn(1, 100))
-        range("mealStamina", run.mealStamina, 0..staminaMax)
-        range("hungryDamage", run.hungryDamage, 1..rules.survivor.health.coerceIn(1, 100))
+        range("sleepHealth", run.sleepHealth, 1..rules.survivor.health.coerceIn(1, 100))
     }
     at("noise") {
         val noise = rules.noise
@@ -588,12 +587,13 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
             range("noise", actions.drop.noise, 0..noiseMax)
         }
         cost("take", actions.take)
+        cost("openDoor", actions.openDoor)
         cost("takeDownBoards", actions.takeDownBoards)
         cost("lieLow", actions.lieLow)
     }
     at("survivor") {
         range("health", rules.survivor.health, health)
-        range("stamina", rules.survivor.stamina, 1..100)
+        range("energy", rules.survivor.energy, 1..100)
         range("traits", rules.survivor.traits, 0..10)
         stats("stats", rules.survivor.stats)
     }
@@ -602,15 +602,19 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
         range("chancePerAim", rules.stats.chancePerAim, percent)
         range("quieterPercentPerStealth", rules.stats.quieterPercentPerStealth, percent)
     }
-    at("staminaCosts") {
-        range("shove", rules.staminaCosts.shove, 0..staminaMax)
-        range("sprintPast", rules.staminaCosts.sprintPast, 0..staminaMax)
-        range("forceDoor", rules.staminaCosts.forceDoor, 0..staminaMax)
+    at("energyCosts") {
+        range("shove", rules.energyCosts.shove, 0..energyMax)
+        range("sureStrike", rules.energyCosts.sureStrike, 1..energyMax)
+        range("sprintPast", rules.energyCosts.sprintPast, 0..energyMax)
+        range("forceDoor", rules.energyCosts.forceDoor, 0..energyMax)
+        range("sleep", rules.energyCosts.sleep, 0..energyMax)
+        range("road", rules.energyCosts.road, 0..energyMax)
+        range("clockTurns", rules.energyCosts.clockTurns, 1..100)
     }
     at("supplies") {
         range("foodPerDawn", rules.supplies.foodPerDawn, 0..10)
         range("waterPerDawn", rules.supplies.waterPerDawn, 0..10)
-        range("missingCutsMaxStaminaBy", rules.supplies.missingCutsMaxStaminaBy, 0..staminaMax)
+        range("missingCutsMaxEnergyBy", rules.supplies.missingCutsMaxEnergyBy, 0..energyMax)
     }
     at("pack") {
         range("slots", rules.pack.slots, 1..100)
@@ -630,6 +634,7 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
             // An enemy that recovers before the shove is over was never worth shoving.
             val shoveTurns = rules.actions.shove.turns.coerceIn(turns)
             range("staggersTurns", combat.shove.staggersTurns, shoveTurns + 1..turns.last + 1)
+            range("doorHoldsBlows", combat.shove.doorHoldsBlows, 1..20)
         }
         at("ambush") {
             range("moreDamage", combat.ambush.moreDamage, 0..100)
@@ -666,10 +671,6 @@ internal fun validateRules(rules: Rules): List<ContentProblem> = Checker(RULES_F
             range("turnsPerMove", runner.turnsPerMove, turns)
             range("appearsAtNoise", runner.appearsAtNoise, 0..noiseMax)
             range("percentOfArrivals", runner.percentOfArrivals, percent)
-        }
-        at("former") {
-            range("health", rules.enemies.former.health, health)
-            range("hit", rules.enemies.former.hit, health)
         }
     }
     at("horde") {

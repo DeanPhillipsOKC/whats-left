@@ -33,6 +33,8 @@ data class Run(
     val prizes: Int,
     /** Where the survivor can go after this one. Each is ready to start, and only one is ever entered. */
     val ahead: List<Raid>,
+    /** Once is all there is time for between two buildings. */
+    val slept: Boolean = false,
 )
 
 @Serializable
@@ -40,7 +42,7 @@ data class Survivor(
     val id: SurvivorId,
     val name: String,
     val health: Int,
-    val stamina: Int,
+    val energy: Int,
     /** Without what is worn. The engine adds that. */
     val stats: Stats,
     val pack: List<ItemStack>,
@@ -209,8 +211,10 @@ data class Door(
     /** The item that unlocks it, or null if it can only be forced. */
     val key: ItemTypeId?,
     override val spot: WallSpot,
-    /** How many more blows the boards across it can take. Nobody gets through until it is 0. */
+    /** How many more blows it can take, with boards across it or only [shut]. Nobody gets through until it is 0. */
     val boards: Int = 0,
+    /** Slammed shut on one of the dead, without any boards. */
+    val shut: Boolean = false,
 ) : Passage
 
 @Serializable
@@ -249,7 +253,7 @@ data class Enemy(
     val isHidden: Boolean get() = kind == EnemyKind.CRAWLER && !awake
 }
 
-/** Each kind follows its own rules in the engine. The Former joins in milestone 3. */
+/** Each kind follows its own rules in the engine. */
 @Serializable
 enum class EnemyKind {
     @SerialName("shambler") SHAMBLER,

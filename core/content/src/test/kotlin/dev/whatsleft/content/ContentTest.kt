@@ -211,7 +211,7 @@ class ContentTest {
 
     @Test
     fun `using an item must do something`() = assertOnly(
-        problemsAfter("items.json", "\"stamina\": 3", "\"stamina\": 0"),
+        problemsAfter("items.json", "\"energy\": 6", "\"energy\": 0"),
         "items.json", "[0].use", "gives back nothing",
     )
 
@@ -252,9 +252,15 @@ class ContentTest {
     )
 
     @Test
-    fun `going hungry always costs something`() = assertOnly(
-        problemsAfter("rules.json", "\"hungryDamage\": 3", "\"hungryDamage\": 0"),
-        "rules.json", "run.hungryDamage", "0 is out of range, expected 1 to 10",
+    fun `sleep always helps`() = assertOnly(
+        problemsAfter("rules.json", "\"sleepHealth\": 4", "\"sleepHealth\": 0"),
+        "rules.json", "run.sleepHealth", "0 is out of range, expected 1 to 10",
+    )
+
+    @Test
+    fun `food never heals`() = assertOnly(
+        problemsAfter("items.json", "\"health\": 0, \"energy\": 6", "\"health\": 1, \"energy\": 6"),
+        "items.json", "[0].use", "food and drink give energy only",
     )
 
     @Test

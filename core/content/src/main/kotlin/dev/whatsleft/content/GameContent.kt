@@ -77,7 +77,10 @@ data class BuildingType(
     val feature: FeatureType,
 )
 
-/** What a building is worth going into. It is in one of these [rooms], as far from the way in as any of them can be. */
+/**
+ * What a building is worth going into. It is in one of these [rooms], as far from the way in as any of them can be. What
+ * it [holds] goes into the pack in this order until that is full, so the food comes first.
+ */
 @Serializable
 data class PrizeType(val name: String, val rooms: List<RoomTypeId>, val holds: List<PrizePart>)
 
@@ -162,7 +165,7 @@ data class ItemType(
 
 /**
  * Something a survivor can get better at, up to [most] times in a run. Each time adds all of its numbers.
- * [health] and [stamina] raise the most there can be, and [meal] is health from food on the way to the next building.
+ * [health] and [energy] raise the most there can be, and [sleep] is health from sleep before the next building.
  */
 @Serializable
 data class Skill(
@@ -171,18 +174,18 @@ data class Skill(
     val most: Int,
     val stats: Stats = Stats(0, 0, 0),
     val health: Int = 0,
-    val stamina: Int = 0,
+    val energy: Int = 0,
     val packSlots: Int = 0,
-    val meal: Int = 0,
+    val sleep: Int = 0,
     /** Percent added to the chance of slipping past. */
     val slipPast: Int = 0,
     /** Turns taken off a careful search. */
     val quickerSearch: Int = 0,
 )
 
-/** Gives back [health] and [stamina], up to the survivor's limits. */
+/** Gives back [health] and [energy], up to the survivor's limits. */
 @Serializable
-data class ItemUse(val turns: Int, val noise: Int, val health: Int, val stamina: Int)
+data class ItemUse(val turns: Int, val noise: Int, val health: Int, val energy: Int)
 
 /** What an item counts as. Rules and effect presets ask for a tag, not for one exact item. */
 @Serializable

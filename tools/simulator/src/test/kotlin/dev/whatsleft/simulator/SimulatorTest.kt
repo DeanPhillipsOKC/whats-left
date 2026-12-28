@@ -46,6 +46,31 @@ class SimulatorTest {
         assertTrue(prize >= quick, "prize $prize, two rooms $quick")
     }
 
+    /** Turns cost energy now, so waiting is a price and never a habit. */
+    @Test
+    fun `lying low whenever it is calm scores far less than doing it now and then`() {
+        val always = (1L..2_000L step 100).toList().parallelStream().map { first ->
+            (first..<first + 100).map { seed ->
+                val bot = Bot(Style.PRIZE, content)
+                simulator.play(seed) { view ->
+                    GameAction.LieLow.takeIf { it in view.legal && view.deadSeen.none { dead -> dead.awake } } ?: bot.choose(view)
+                }
+            }
+        }.toList().flatten().averageScore()
+        val sometimes = runs.getValue(Style.PRIZE).averageScore()
+        assertTrue(always < 0.8 * sometimes, "always $always, sometimes $sometimes")
+    }
+
+    @Test
+    fun `energy runs out often, but starving is rare`() {
+        for ((style, results) in runs) assertTrue(results.count { it.starved } <= results.size / 10, "$style: ${results.count { it.starved }} starved")
+        for (style in listOf(Style.GREEDY, Style.FIGHTER, Style.PRIZE)) {
+            val raids = runs.getValue(style).flatMap { run -> run.raids.filterIndexed { place, _ -> place in 1..3 } }
+            val dry = 100.0 * raids.count { it.ranDry } / raids.size
+            assertTrue(dry in 20.0..40.0, "$style ran dry in $dry%")
+        }
+    }
+
     @Test
     fun `later buildings hurt more than the first`() {
         fun deaths(style: Style, places: IntRange) = runs.getValue(style).flatMap { run -> run.raids.filterIndexed { index, _ -> index in places } }.let { raids -> raids.count { it.died }.toDouble() / raids.size }
@@ -104,7 +129,7 @@ class SimulatorTest {
             }
             assertTrue(result.ending != Ending.STUCK, "Stuck in building ${result.raids.size} from seed $seed")
         }
-        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOn", "UseFeature", "LieLow")
+        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOn", "UseFeature", "LieLow", "Sleep")
         assertEquals(all, used - "Leave")
         assertEquals(content.recipes.keys, made.toSet())
     }
@@ -151,27 +176,27 @@ class SimulatorTest {
     @Test
     fun `the report shows how far each bot gets, and each building on its own`() {
         fun raid(turns: Int, noise: Int, found: Int, died: Boolean = false, building: String = "house") =
-            RaidResult(BuildingTypeId("building.$building"), risky = false, died, turns, noise, found, foundForStamina = 1, foundWithNoUse = 0, staminaSpent = 3, staminaRestored = 2)
+            RaidResult(BuildingTypeId("building.$building"), risky = false, died, turns, noise, found, foundForEnergy = 1, foundWithNoUse = 0, energySpent = 3, energyRestored = 2, ranDry = died)
         val text = report(
             mapOf(
                 Style.CAREFUL to listOf(
-                    RunResult(5, Ending.DIED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), score = 2, wentHungry = 2, setOf("Board up"), damageTaken = 4, damageBlocked = 1, woreArmor = true),
-                    RunResult(6, Ending.DIED, listOf(raid(30, 40, 2, died = true)), score = 0, wentHungry = 0, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
+                    RunResult(5, Ending.DIED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), score = 2, starved = true, bled = 2, setOf("Board up"), damageTaken = 4, damageBlocked = 1, woreArmor = true),
+                    RunResult(6, Ending.DIED, listOf(raid(30, 40, 2, died = true)), score = 0, starved = false, bled = 0, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
                 ),
                 Style.GREEDY to listOf(
-                    RunResult(5, Ending.DIED, listOf(raid(5, 6, 7)), score = 1, wentHungry = 1, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
-                    RunResult(7, Ending.STUCK, listOf(raid(9, 9, 9), raid(3, 3, 3, building = "shop")), score = 0, wentHungry = 0, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
+                    RunResult(5, Ending.DIED, listOf(raid(5, 6, 7)), score = 1, starved = false, bled = 1, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
+                    RunResult(7, Ending.STUCK, listOf(raid(9, 9, 9), raid(3, 3, 3, building = "shop")), score = 0, starved = false, bled = 0, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
                 ),
             ),
         ) { it.value.removePrefix("building.") }
 
         val rows = text.lines().map { it.trim().split(Regex(" {2,}")) }
-        assertContains(rows, listOf("Whole runs", "Entered 2", "Entered", "Score", "Best score", "Went hungry", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped", "Could board up"))
-        assertContains(rows, listOf("Careful", "50.0%", "1.5 (1-1)", "1.0 (0-0)", "2", "1.00", "30.0 (30-30)", "4.0 (2-2)", "4.00", "100.0%", "1.00", "50.0%"))
-        assertContains(rows, listOf("Building 2", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet", "Stamina spent", "Restored"))
+        assertContains(rows, listOf("Whole runs", "Entered 2", "Entered", "Score", "Best score", "Starved", "Health paid", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped", "Could board up"))
+        assertContains(rows, listOf("Careful", "50.0%", "1.5 (1-1)", "1.0 (0-0)", "2", "50.0%", "1.00", "30.0 (30-30)", "4.0 (2-2)", "4.00", "100.0%", "1.00", "50.0%"))
+        assertContains(rows, listOf("Building 2", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For energy", "No use yet", "Energy spent", "Restored", "Ran dry"))
         // The house is also the first building of both runs. The other table is for the usual ones, not the risky ones.
-        assertEquals(2, rows.count { it == listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00", "3.00", "2.00") })
-        assertEquals(2, rows.count { it == listOf("Greedy", "1", "0.0%", "3.0 (3-3)", "3.0 (3-3)", "3.0 (3-3)", "1.00", "0.00", "3.00", "2.00") })
+        assertEquals(2, rows.count { it == listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00", "3.00", "2.00", "50.0%") })
+        assertEquals(2, rows.count { it == listOf("Greedy", "1", "0.0%", "3.0 (3-3)", "3.0 (3-3)", "3.0 (3-3)", "1.00", "0.00", "3.00", "2.00", "0.0%") })
         assertContains(text, "PROBLEM: runs that went wrong: 1")
         assertContains(text, "STUCK in building 2 after 12 turns: greedy, seed 7")
     }

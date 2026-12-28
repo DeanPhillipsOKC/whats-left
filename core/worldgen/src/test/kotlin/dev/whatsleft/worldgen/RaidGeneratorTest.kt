@@ -50,7 +50,7 @@ class RaidGeneratorTest {
         assertEquals(raid.entry(), raid.room, name)
         assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id }, name)
         val rules = content.rules.survivor
-        assertEquals(listOf(rules.health, rules.stamina), listOf(state.survivor.health, state.survivor.stamina), name)
+        assertEquals(listOf(rules.health, rules.energy), listOf(state.survivor.health, state.survivor.energy), name)
         assertEquals(listOf(0, 0), listOf(state.turn, raid.noise), name)
         assertEquals(RaidStatus.ACTIVE, raid.status, name)
     }

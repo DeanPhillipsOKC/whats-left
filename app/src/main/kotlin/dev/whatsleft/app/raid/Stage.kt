@@ -5,6 +5,7 @@ import dev.whatsleft.model.Area
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.Toll
 import dev.whatsleft.model.WallSpot
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -131,6 +132,7 @@ internal class Stage(
             val event = beat.event
             when {
                 attack != null && attack.target == dead.enemy.id && now >= beat.at -> by += when {
+                    attack.out && attack.success -> Offset.Zero
                     attack.shove && attack.success -> away.unit() * (PUSH * dp * ease(passed) * (1 - ease(share(now, beat.at + Ms.HIT, Ms.RECOVER))))
                     attack.success -> away.unit() * (KNOCK * dp * sin(passed * PI.toFloat()))
                     attack.shove -> Offset.Zero
@@ -161,15 +163,15 @@ internal class Stage(
         Slash(survivor.at, target.at, attack.success, attack.shot, passed)
     }
 
-    /** What floats up from the survivor. Two hits in a row float side by side. */
-    fun rising(now: Int): List<Rising> = motion?.beats.orEmpty().filter { it.event is GameEvent.SurvivorHurt || it.event is GameEvent.SurvivorRestored }
+    /** What floats up from the survivor: hits, what helps, and what time takes. A price they chose is on the button, so only the health in it shows. Two hits in a row float side by side. */
+    fun rising(now: Int): List<Rising> = motion?.beats.orEmpty().filter { it.event is GameEvent.SurvivorRestored || it.event.wounds() > 0 || it.event.isToll() }
         .mapIndexedNotNull { index, beat ->
             val passed = share(now, beat.at, Ms.FLOAT)
             if (now < beat.at || passed >= 1f) return@mapIndexedNotNull null
             val event = beat.event
-            val hurt = event is GameEvent.SurvivorHurt
-            val amount = if (event is GameEvent.SurvivorHurt) event.damage else (event as GameEvent.SurvivorRestored).run { health + stamina }
-            Rising("${if (hurt) "−" else "+"}$amount", hurt, survivorTrack.at(beat.at).at + Offset(index * 16 * dp, 0f), passed)
+            val hurt = event.wounds() > 0
+            val words = if (event is GameEvent.SurvivorRestored) "+${event.health + event.energy}" else if (hurt) "−${event.wounds()}" else "−${(event as GameEvent.EnergySpent).energy} energy"
+            Rising(words, hurt, survivorTrack.at(beat.at).at + Offset(index * 16 * dp, 0f), passed)
         }
 
     /** How far the whole map is shaken. */
@@ -197,7 +199,7 @@ internal class Stage(
     /** How wide the lamp shines. */
     fun lampSize(now: Int): Float {
         fun size(plan: PlanLayout) = if (plan.weak) WEAK else 1f
-        val hurt = motion?.beats?.lastOrNull { it.event is GameEvent.SurvivorHurt || it.event is GameEvent.SurvivorRestored } ?: return size(after)
+        val hurt = motion?.beats?.lastOrNull { it.event.wounds() > 0 || it.event is GameEvent.SurvivorRestored } ?: return size(after)
         return mix(size(before), size(after), share(now, hurt.at, Ms.DIM))
     }
 
@@ -373,17 +375,21 @@ private fun Float.since(motion: Motion?) = if (motion == null) 1f else this
 /** One swing from the survivor to one of the dead. */
 internal data class Slash(val from: Offset, val to: Offset, val hits: Boolean, val shot: Boolean, val passed: Float)
 
+/** The time in the building took its point. */
+private fun GameEvent.isToll() = this is GameEvent.EnergySpent && toll == Toll.CLOCK
+
 /** A number that rises and fades. */
 internal data class Rising(val text: String, val danger: Boolean, val from: Offset, val passed: Float)
 
-private class Attack(val target: EnemyId, val success: Boolean, val shove: Boolean, val shot: Boolean)
+/** [out] when it goes through a door, which its own steps show. */
+private class Attack(val target: EnemyId, val success: Boolean, val shove: Boolean, val shot: Boolean, val out: Boolean = false)
 
 private fun Beat.attack(): Attack? {
     val rolled = event as? GameEvent.OddsRolled ?: return null
     return when (val action = rolled.action) {
         is GameAction.Strike -> Attack(action.enemy, rolled.success, shove = false, shot = false)
         is GameAction.Shoot -> Attack(action.enemy, rolled.success, shove = false, shot = true)
-        is GameAction.Shove -> Attack(action.enemy, rolled.success, shove = true, shot = false)
+        is GameAction.Shove -> Attack(action.enemy, rolled.success, shove = true, shot = false, out = action.through != null)
         else -> null
     }
 }

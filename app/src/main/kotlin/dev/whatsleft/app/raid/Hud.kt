@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,9 +36,11 @@ internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modif
     // These only change a few times during a motion, and not on every frame.
     val motion = show.motion.takeIf { show.busy }
     val damage by remember(motion) { derivedStateOf { motion?.damageTaken(show.now) ?: 0 } }
+    val tired by remember(motion) { derivedStateOf { motion?.energySpent(show.now) ?: 0 } }
     val turns by remember(motion) { derivedStateOf { motion?.turnsOver(show.now) ?: 0 } }
     val view = before.copy(
-        turn = before.turn + turns, moreDeadIn = (before.moreDeadIn - turns).coerceAtLeast(0), health = before.health.copy(value = before.health.value - damage),
+        turn = before.turn + turns, moreDeadIn = (before.moreDeadIn - turns).coerceAtLeast(0), tollIn = (before.tollIn - turns).coerceAtLeast(0),
+        energy = before.energy.copy(value = (before.energy.value - tired).coerceAtLeast(0)), health = before.health.copy(value = before.health.value - damage),
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -45,40 +48,57 @@ internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modif
             if (view.status == RaidStatus.ACTIVE) MoreDead(view)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-            Points("Health", Icons.heart, view.health, if (view.health.value <= LOW) Look.alarm else Look.paper, Modifier.weight(1f))
-            Points("Stamina", Icons.bolt, view.stamina, Look.paper, Modifier.weight(1f))
+            Health(view, Modifier.weight(1f))
+            Energy(view, Modifier.weight(1f))
         }
         NoiseBar(view.noise, view.noiseMarks, noiseAfter)
     }
 }
 
 @Composable
+internal fun Health(view: RaidView, modifier: Modifier, onPaper: Boolean = false) = Points("Health", Icons.heart, view.health, view.health.value <= LOW, modifier, onPaper)
+
+@Composable
+internal fun Energy(view: RaidView, modifier: Modifier, onPaper: Boolean = false) = Points("Energy", Icons.bolt, view.energy, view.energy.value <= TIRED, modifier, onPaper)
+
+/** The clock: when more of the dead come in, and when the time takes the next point. */
+@Composable
 private fun MoreDead(view: RaidView) {
     val close = view.moreDeadIn <= CLOSE
-    val words = listOfNotNull("Turn ${view.turn}", "More dead in ${turns(view.moreDeadIn)}", view.warning).joinToString(". ")
-    Box(
+    val words = listOfNotNull("Turn ${view.turn}", "More dead in ${turns(view.moreDeadIn)}", view.warning, "Time takes ${if (view.energy.value > 0) "1 energy" else "1 health"} in ${turns(view.tollIn)}").joinToString(". ")
+    Row(
         Modifier.clip(RoundedCornerShape(15.dp)).background(if (close) Look.danger else Look.paper.copy(alpha = 0.14f))
             .padding(horizontal = 12.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = words },
-    ) { Words("More dead in ${view.moreDeadIn}", color = Look.paper, lines = 1) }
+        Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+    ) {
+        Words("More dead in ${view.moreDeadIn}", color = Look.paper, lines = 1)
+        Spacer(Modifier.width(5.dp))
+        // Without energy it is health that goes next.
+        val color = if (view.energy.value > 0 || close) Look.paper else Look.alarm
+        Picture(if (view.energy.value > 0) Icons.bolt else Icons.heart, 15.dp, color)
+        Words("${view.tollIn}", color = color, lines = 1)
+    }
 }
 
 private val TRACK = Look.paper.copy(alpha = 0.17f)
 
-/** One part for each point. */
+/** One part for each point, in red when there are few left. It is light on the map and dark [onPaper]. */
 @Composable
-private fun Points(name: String, icon: Icon, meter: Meter, color: Color, modifier: Modifier) {
+private fun Points(name: String, icon: Icon, meter: Meter, few: Boolean, modifier: Modifier, onPaper: Boolean) {
+    val color = if (onPaper) (if (few) Look.danger else Look.ink) else if (few) Look.alarm else Look.paper
+    val track = if (onPaper) Look.line else TRACK
     Row(
         modifier.clearAndSetSemantics { contentDescription = "$name ${meter.value} of ${meter.max}" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Picture(icon, 18.dp, Look.paper)
+        Picture(icon, 18.dp, color)
         Canvas(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp))) {
             val wide = size.width / meter.max
             val gap = 2.dp.toPx()
             for (index in 0 until meter.max) {
                 val last = if (index == meter.max - 1) 0f else gap
-                drawRect(if (index < meter.value) color else TRACK, Offset(index * wide, 0f), Size(wide - last, size.height))
+                drawRect(if (index < meter.value) color else track, Offset(index * wide, 0f), Size(wide - last, size.height))
             }
         }
     }

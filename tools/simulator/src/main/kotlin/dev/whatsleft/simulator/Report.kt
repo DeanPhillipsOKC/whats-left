@@ -3,7 +3,7 @@ package dev.whatsleft.simulator
 import dev.whatsleft.model.BuildingTypeId
 import java.util.Locale
 
-private val RAID_HEADINGS = listOf("Raids", "Died", "Turns", "Peak noise", "Loot found", "For stamina", "No use yet", "Stamina spent", "Restored")
+private val RAID_HEADINGS = listOf("Raids", "Died", "Turns", "Peak noise", "Loot found", "For energy", "No use yet", "Energy spent", "Restored", "Ran dry")
 
 /** Few runs get further than this, so later buildings have no table of their own. */
 private const val PLACES = 8
@@ -41,7 +41,7 @@ val RunResult.turns: Int get() = raids.sumOf { it.turns }
 private fun StringBuilder.appendRuns(results: Map<Style, List<RunResult>>) {
     val most = minOf(PLACES, results.values.flatten().maxOf { it.raids.size })
     val recipes = results.values.flatten().flatMap { it.couldMake }.distinct().sorted()
-    val headings = (2..most).map { "Entered $it" } + listOf("Entered", "Score", "Best score", "Went hungry", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped") +
+    val headings = (2..most).map { "Entered $it" } + listOf("Entered", "Score", "Best score", "Starved", "Health paid", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped") +
         recipes.map { "Could ${it.lowercase()}" }
     appendTable(listOf("Whole runs") + headings, results) { runs ->
         fun share(matches: (RunResult) -> Boolean) = percent(runs.count(matches), runs.size)
@@ -49,7 +49,8 @@ private fun StringBuilder.appendRuns(results: Map<Style, List<RunResult>>) {
             spread(runs.map { it.raids.size }),
             spread(runs.map { it.score }),
             number(runs.maxOf { it.score }),
-            average(runs.map { it.wentHungry }),
+            share { it.starved },
+            average(runs.map { it.bled }),
             spread(runs.map { it.turns }),
             spread(runs.map { run -> run.raids.sumOf { it.found } }),
             average(runs.map { it.damageTaken }),
@@ -74,10 +75,11 @@ private fun StringBuilder.appendRaids(
         spread(raids.map { it.turns }),
         spread(raids.map { it.peakNoise }),
         spread(raids.map { it.found }),
-        average(raids.map { it.foundForStamina }),
+        average(raids.map { it.foundForEnergy }),
         average(raids.map { it.foundWithNoUse }),
-        average(raids.map { it.staminaSpent }),
-        average(raids.map { it.staminaRestored }),
+        average(raids.map { it.energySpent }),
+        average(raids.map { it.energyRestored }),
+        percent(raids.count { it.ranDry }, raids.size),
     )
 }
 
