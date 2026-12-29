@@ -7,9 +7,10 @@ An example for the builder. **Not ready to build yet.** It waits for the end of 
 
 ## How it works
 
-1. **A face is 13 small numbers,** one for each part: head, skin, eyes, eye color, brows, nose, mouth, hair, hair color, beard, age, details and coat. That is all a save needs.
+1. **A face is 13 small numbers and woman or man,** one for each part: head, skin, eyes, eye color, brows, nose, mouth, hair, hair color, beard, age, details and coat. That is all a save needs.
 2. **`face(numbers, mood)` draws it.** Nothing in it is random, so a person always looks the same. Every face has every mood: warm, wary and afraid.
 3. **`person(seed)`** picks parts that go together. Hair turns gray with age.
+   **Women look like women and men like men.** Jaw, brows, lashes, lips, neck and shoulders follow it, and so does the choice of hair and beard. One in ten has hair you would not expect. Screens also say it in words ("Woman, was a farmer").
 4. **`child(a, b, seed)`** takes each part from one of the parents, and a skin between the two.
 5. Hair has a part behind the face and one in front. It is drawn once and stretched to the width of the head.
 

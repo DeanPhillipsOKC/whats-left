@@ -28,6 +28,10 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - **A background for your character,** such as former cop or housewife. It decides the gear and the skills you start with.
 - **Players love their character.** A death may cost something without always losing them. Options for how brutal it is.
 - **Portraits made from parts,** so that nobody has to draw each person. The same parts could become the character screen. [An example](faces/README.md).
+- **You can tell women from men** at a glance, and the game says it in words, above all where romance is possible.
+- **Characters on the map look like their portrait.** Two styles to choose from, not decided yet: [figures](figures/README.md).
+- **More to do than gathering.** People learn, train, build and work on vehicles.
+- **You always see how long food and wood will last** against how long they have to.
 - **Vehicles:** a bicycle, and motor vehicles that need gas and parts.
 - **No AI while people play.** Money: about $2 for the game as it is, about $10 when it is complete. Ads or not is open.
 
@@ -54,6 +58,9 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - Each person has two or three possible secrets, and each game picks one. The clues always match it.
 - Many short talks of two to four steps that meet again at the end. What changes is trust and what people remember. No giant trees.
 - People react to your background.
+
+- Work that keeps you alive pays for work that moves you forward (learning, building, the truck).
+- You go out yourself and play it. Others who go out alone come back with a short report.
 
 ## Not now
 

@@ -1,6 +1,7 @@
 // The rules of the mockup, apart from the screen, so that a script can play them too.
 const AUTUMN=8,WINTER=18;
-const JOBS={garden:{n:'Garden',v:'in the garden'},wood:{n:'Wood',v:'at the woodpile'},scout:{n:'Go out',v:'out in the streets'},fix:{n:'Fix the house',v:'on the walls'},cook:{n:'Cook',v:'at the stove'},rest:{n:'Rest',v:'in the house'}};
+const JOBS={garden:{n:'Garden',v:'in the garden'},wood:{n:'Wood',v:'at the woodpile'},scout:{n:'Go out',v:'out in the streets'},fix:{n:'Fix walls',v:'on the walls'},cook:{n:'Cook',v:'at the stove'},rest:{n:'Rest',v:'in the house'},learn:{n:'Learn',v:'with a book'},truck:{n:'Truck',v:'under the truck'}};
+const TRUCK=8,LESSONS=3;
 const SKILLS={garden:{n:'Grows things',was:['farmer','florist','beekeeper']},wood:{n:'Good with an axe',was:['park ranger','carpenter','logger']},scout:{n:'Finds things',was:['locksmith','night guard','bus driver']},fix:{n:'Fixes things',was:['roofer','plumber','welder','school janitor']},cook:{n:'Cooks well',was:['baker','line cook']},heal:{n:'Looks after the hurt',was:['paramedic','midwife','vet’s assistant']},song:{n:'Cheers people up',was:['wedding singer','radio host','kindergarten teacher']}};
 const KNOW=[
  '{n} counted stairs, before. Every stair, every day. Now {he} counts boards.',
@@ -22,7 +23,7 @@ const rngOf=s=>()=>{s.r=(s.r+0x6D2B79F5)|0;let t=Math.imul(s.r^s.r>>>15,1|s.r);t
 const R=(s,n)=>rngOf(s)()*n|0,pick=(s,a)=>a[R(s,a.length)];
 let id=0;
 function make(s,skill,names){let p;do p=F.person(R(s,1e9));while(names.includes(p.name)||p.years>74);return{...p,id:id++,skill,job:skill==='heal'||skill==='song'?'garden':skill,was:pick(s,SKILLS[skill].was),mood:5,health:2,hurt:0,days:{},rem:[],known:0}}
-function start(seed){const s={r:seed|0,day:1,food:6,wood:4,med:1,fixed:0,phase:'plan',used:[],notes:[],bond:{},talk:0,frost:0,lost:[]};id=0;const names=['You'];
+function start(seed){const s={r:seed|0,truck:0,day:1,food:6,wood:4,med:1,fixed:0,phase:'plan',used:[],notes:[],bond:{},talk:0,frost:0,lost:[]};id=0;const names=['You'];
 s.people=[{id:id++,you:1,name:'You',skill:null,job:'wood',mood:7,health:3,hurt:0,days:{},rem:[],...{f:0,head:0,skin:2,eyes:0,eyeColor:1,brows:0,nose:0,mouth:0,hair:2,hairColor:1,beard:1,age:1,extra:0,coat:1}}];
 for(const set of[['garden'],['fix','wood'],['cook','heal'],['song','scout','heal','wood']]){const have=s.people.map(p=>p.skill);const p=make(s,pick(s,set.filter(k=>!have.includes(k))),names);names.push(p.name);s.people.push(p)}
 const o=s.people.slice(1),i=R(s,4),j=(i+1+R(s,3))%4;s.rivals=[o[i].id,o[j].id];return s}
@@ -31,14 +32,17 @@ const feel=(p,n)=>{if(!p.you)p.mood=Math.max(0,Math.min(10,p.mood+n))},others=s=
 const rate=s=>4.2-s.fixed*.35,mouths=s=>s.people.reduce((n,p)=>n+(p.kid?.5:1),0),needFood=s=>mouths(s)*WINTER,needWood=s=>rate(s)*WINTER;
 const lasts=s=>({food:Math.min(WINTER,s.food/mouths(s)),wood:Math.min(WINTER,s.wood/rate(s))});
 /** What one day of this work brings, as the button shows it. */
-function gives(s,p,job){const good=p.skill===job,pal=s.people.some(q=>q!==p&&q.job===job&&!q.hurt&&friends(s,p,q));let n={garden:good?5:3,wood:good?5:3,scout:good?6:4,fix:good?2:1,cook:good?2:1,rest:0}[job];if(job==='garden'&&s.frost)n=Math.ceil(n/2);if(job==='fix')n=Math.min(n,6-s.fixed);else if(job!=='cook'&&job!=='rest'){if(pal)n++;if(!p.you&&p.mood<3)n=Math.ceil(n/2)}return n}
+const can=(p,job)=>p.skill===job||p.also===job||job==='truck'&&(p.skill==='fix'||p.also==='fix');
+/** What somebody would learn next: what the fewest here can do. */
+const lesson=(s,p)=>['cook','garden','wood','fix','scout'].filter(j=>!can(p,j)).sort((a,b)=>s.people.filter(q=>can(q,a)).length-s.people.filter(q=>can(q,b)).length)[0];
+function gives(s,p,job){const good=can(p,job),pal=s.people.some(q=>q!==p&&q.job===job&&!q.hurt&&friends(s,p,q));let n={garden:good?5:3,wood:good?5:3,scout:good?6:4,fix:good?2:1,cook:good?2:1,rest:0,learn:1,truck:good?2:1}[job];if(job==='garden'&&s.frost)n=Math.ceil(n/2);if(job==='fix')n=Math.min(n,6-s.fixed);else if(job==='truck')n=Math.min(n,TRUCK-s.truck);else if(!['cook','rest','learn'].includes(job)){if(pal)n++;if(!p.you&&p.mood<3)n=Math.ceil(n/2)}return n}
 /** One day. Everybody works, tires and talks. */
 function day(s){const out={by:[],food:0,wood:0,lines:[]},at={};s.people.forEach(p=>{if(p.kid||p.hurt)p.job='rest';(at[p.job]=at[p.job]||[]).push(p)});s.hurtAt=null;
 for(const p of s.people){const j=p.job,n=gives(s,p,j);let got='';p.days[j]=(p.days[j]||0)+1;
-if(j==='garden'||j==='scout'){s.food+=n;out.food+=n;got=`+${n} food`}if(j==='wood'){s.wood+=n;out.wood+=n;got=`+${n} wood`}if(j==='fix'&&n){s.fixed+=n;got='Warmer'}if(j==='cook')got='Hot food';
-if(j==='scout'&&rngOf(s)()<.3){s.med++;got+=', medicine'}if((j==='scout'&&rngOf(s)()<(p.skill==='scout'?.08:.2)||j==='wood'&&rngOf(s)()<.07)&&!s.hurtAt)s.hurtAt=p.id;
-if(j==='rest'){feel(p,p.kid?0:3)}else feel(p,-1);out.by.push({id:p.id,got})}
-const cook=(at.cook||[]).reduce((n,p)=>n+(p.skill==='cook'?2:1),0);if(cook)all(s,Math.min(3,cook));
+if(j==='garden'||j==='scout'){s.food+=n;out.food+=n;got=`+${n} food`}if(j==='wood'){s.wood+=n;out.wood+=n;got=`+${n} wood`}if(j==='fix'&&n){s.fixed+=n;got='Warmer'}if(j==='cook')got='Hot food';if(j==='truck'){s.truck+=n;got='Truck '+Math.round(100*s.truck/TRUCK)+'%';if(s.truck>=TRUCK&&!s.runs){s.runs=1;out.lines.unshift('The truck coughs, shakes, and runs. Everybody comes out to hear it.');all(s,2)}}if(j==='learn'&&!p.also){p.study=(p.study||0)+1;got='Studies';if(p.study>=LESSONS){p.also=lesson(s,p);got='Learned!';out.lines.unshift(`${p.you?'You have':p.name+' has'} learned something: ${SKILLS[p.also].n.toLowerCase()}.`)}}
+if(j==='scout'&&rngOf(s)()<.3){s.med++;got+=', medicine'}if((j==='scout'&&rngOf(s)()<(can(p,'scout')?.08:.2)||j==='wood'&&rngOf(s)()<.07)&&!s.hurtAt)s.hurtAt=p.id;
+if(j==='rest'){feel(p,p.kid?0:3)}else if(j!=='learn')feel(p,-1);out.by.push({id:p.id,got})}
+const cook=(at.cook||[]).reduce((n,p)=>n+(can(p,'cook')?2:1),0);if(cook)all(s,Math.min(3,cook));
 if(others(s).some(p=>p.skill==='song')){const low=others(s).filter(p=>p.skill!=='song').sort((a,b)=>a.mood-b.mood)[0];feel(low,1)}
 if(s.people.some(p=>p.kid))feel(others(s).sort((a,b)=>a.mood-b.mood)[0],1);
 for(const j in at)for(let a=0;a<at[j].length;a++)for(let b=a+1;b<at[j].length;b++){const p=at[j][a],q=at[j][b];if(j==='rest')continue;if(rival(s,p,q)){feel(p,-1);feel(q,-1)}else{const was=friends(s,p,q);tie(s,p,q,1);if(!was&&friends(s,p,q)&&!p.you&&!q.you)out.lines.push(`${p.name} and ${q.name} have become friends. They get more done together.`)}}
@@ -59,11 +63,11 @@ function evening(s){let k=null,w=null;const order=['hurt'];const rest=['jars','g
 for(const x of order){w=EV[x].who(s);if(w&&(w.length||x==='frost'||x==='radio')){k=x;break}w=null}if(!k)return null;if(k!=='hurt')s.used.push(k);if(EV[k].kid){const kid=F.child(w[0],F.person(R(s,1e9)),R(s,1e6));w.push({...kid,id:id++,skill:null,job:'rest',mood:7,health:2,hurt:0,days:{},rem:[],was:''})}EV[k].pre&&EV[k].pre(s);
 return{k,who:w,say:EV[k].say(s,w),opt:EV[k].opt(s,w).filter(Boolean)}}
 // ---------- Winter ----------
-function winterDay(s){s.w=(s.w||0)+1;if(s.w>WINTER)return{end:1};const o=s.people.filter(p=>!p.you);
+function winterDay(s){if(s.people[0].health<=0)return{end:1,you:1};s.w=(s.w||0)+1;if(s.w>WINTER)return{end:1};const o=s.people.filter(p=>!p.you);
 s.food-=mouths(s)*(s.half?.6:1);s.wood-=rate(s)-(s.room?1.2:0);const noFood=s.food<0,noWood=s.wood<0;s.food=Math.max(0,s.food);s.wood=Math.max(0,s.wood);
 if(noFood&&!s.askedFood){s.askedFood=1;return{ask:1,say:`Day ${s.w}. The shelf is empty. Everybody has seen it, and nobody says it.`,opt:[{t:'“Half portions, for everybody.”',r:'You cut one potato into very fair pieces.',do(){s.half=1;s.food+=mouths(s)*1.2;all(s,-1)}},{t:'Go out into the snow yourself',r:'You come back after dark with a sack, and two toes you can’t feel.',do(){s.food+=mouths(s)*2;s.people[0].health--;others(s).forEach(p=>p.rem.length<4&&p.id%2&&p.rem.push('You went out into the snow for us.'))}},{t:'The seeds are food too',r:'You eat next summer. It tastes of nothing.',do(){s.food+=mouths(s)*2.5;s.notes.push('There are no seeds for spring.')}}]}}
 if(noWood&&!s.askedWood){s.askedWood=1;return{ask:1,say:`Day ${s.w}. That was the last log. The window has ice on the inside.`,opt:[{t:'Burn the fence',r:'It burns well. You try not to look at the gap.',do(){s.wood+=7;s.notes.push('Half of the fence is gone.')}},{t:'Burn the books',r:'You read the first page of each one before it goes.',do(){s.wood+=4;all(s,-2);s.notes.push('The shelf of books is empty.')}},{t:'“Everybody into the kitchen.”',r:'Seven elbows, one blanket too few. By morning you know each other very well.',do(){s.room=1;s.wood+=2;others(s).forEach((p,i,a)=>a.slice(i+1).forEach(q=>tie(s,p,q,1)))}}]}}
 if(noFood||noWood){const t=o.concat(s.people[0]).filter(p=>p.health>0).sort((a,b)=>(a.health-b.health)||(b.years||30)-(a.years||30)),v=t[R(s,Math.min(2,t.length))];v.health--;if(v.health<=0){if(v.you)return{end:1,you:1};s.people=s.people.filter(p=>p!==v);s.lost.push(v);all(s,-3);return{say:`Day ${s.w}. ${v.name} doesn’t wake up. The ground is too hard, so you wait for spring.`,lost:v}}if(s.med>0){s.med--;v.health++;return{say:`Day ${s.w}. ${v.you?'You have':v.name+' has'} a fever. The last of the medicine gets ${v.you?'you':v.f?'her':'him'} through the night.`}}return{say:`Day ${s.w}. ${v.you?'You cough':v.name+' coughs'} all night. ${noFood?'There is soup, if you call it that.':'The fire is out by four.'}`,bad:1}}
 const g=others(s),a=g[R(s,g.length)]||s.people[0],b=g.filter(p=>p!==a)[R(s,Math.max(1,g.length-1))]||s.people[0];s.warm=s.warm||WARM.slice().sort(()=>rngOf(s)()-.5);return{say:`Day ${s.w}. `+s.warm[(s.w-1)%WARM.length].replaceAll('{a}',a.you?'Somebody':a.name).replaceAll('{b}',b.you?'somebody':b.name)}}
-return{start,day,evening,winterDay,gives,lasts,rate,mouths,needFood,needWood,friends,bond,rival,by,others,feel}}
-if(typeof module!=='undefined')module.exports={Logic,JOBS,SKILLS,AUTUMN,WINTER};
+return{can,lesson,start,day,evening,winterDay,gives,lasts,rate,mouths,needFood,needWood,friends,bond,rival,by,others,feel}}
+if(typeof module!=='undefined')module.exports={Logic,TRUCK,LESSONS,JOBS,SKILLS,AUTUMN,WINTER};

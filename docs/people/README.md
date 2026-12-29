@@ -13,10 +13,11 @@ Is it fun to run a home full of people, or is it a chore? Only Dean can say.
 ## What keeps it from being a chore
 
 1. **Everybody keeps doing what they did yesterday.** The player only changes what should change.
-2. **Two numbers and one date.** Food and wood are shown as days of winter, not as amounts.
+2. **Two rows and one date.** Each row has 18 squares, one for each day of winter, and fills up with food or wood. The row never changes its scale. A first version did, and Dean could not see his food running out.
 3. **One decision each evening,** and it is about a person, not about a number.
 4. **A face shows how somebody is.** No bar for it.
 5. **You are one of them.** Whoever you work beside, you get to know.
+6. **Two kinds of work.** Some keeps you alive (garden, wood, going out). Some moves you forward (learning, the truck) and has to be paid for with the first kind. Dean asked for this.
 
 ## The rules in short
 
@@ -29,9 +30,12 @@ Is it fun to run a home full of people, or is it a chore? Only Dean can say.
 
 | How it is played | Winters in which nobody dies |
 | --- | --- |
-| With an eye on the two bars | about 99% |
+| With an eye on the two rows | about 99% |
+| The same, and repairing the truck too | about 88% |
 | Never changing anybody's work | about 60% |
-| At random | about 20% |
+| At random | about 5% |
+
+**What Dean said (2026-12-29):** by itself it is not very fun yet, but he thinks it will be with the rest around it. Going out gives food at the tap of a button here. In the game he goes out himself and plays it.
 
 **A weakness:** the kind answer is nearly always the best one. In the game, kindness has to cost something more often.
 
