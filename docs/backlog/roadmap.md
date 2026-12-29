@@ -66,6 +66,7 @@ From P7 on there are five steps: features first, balance once, and only then the
 - **Status:** Current
 - **Goal:** The first complete version: wake up, choose a place, raid it, get home, do things there, sleep safely, and get ready for the herd. A stranger takes over when somebody dies. The plan is "Step 2" in `docs/survival/PLAN.md`.
 - **Exit question:** Did you pick a place because home needed something?
+- **Answer so far:** No, 2026-12-29. "I keep picking the easiest place" (W-82).
 
 ## P5 Outside
 
@@ -81,6 +82,8 @@ From P7 on there are five steps: features first, balance once, and only then the
 - **Exit question:** Did you lose, and know why?
 - **Written down for it:**
   - Since the hour (W-74), energy runs out in 16% of the raids of the fighting bot. It was meant to be 20 to 40%. The check for that is gone.
+  - A miss should make no noise, or less (Dean, 2026-12-29, W-82). Today it is as loud as a hit. Three misses in a row made him stop.
+  - He always picks the easiest place (W-82).
 
 ## P9 Finish and sell
 
