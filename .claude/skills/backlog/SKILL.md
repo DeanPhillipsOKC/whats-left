@@ -78,7 +78,7 @@ Order decides what comes next. Effort and value only explain it. You may reorder
 3. At most one new mechanic for each playtest, and only if it changes what he would tap.
 4. "Nothing to play for": stop fixing and go to the next step of the roadmap.
 
-**In P8 and P5 this waits.** There is no balance playtest and no tuning for one. Every new number is easy on purpose, and Dean's complaints about numbers are written down for P10. The four rules are in `docs/survival/PLAN.md`, "Adding features without balancing them".
+**In P11 and P5 this waits.** There is no balance playtest and no tuning for one. Every new number is easy on purpose, and Dean's complaints about numbers are written down for P10. The four rules are in `docs/survival/PLAN.md`, "Adding features without balancing them".
 
 ## Close a phase
 

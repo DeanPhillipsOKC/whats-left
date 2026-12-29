@@ -4,13 +4,12 @@ Answers `BRIEF.md`. Dean decided the points marked **Dean** on 2026-12-28. The r
 
 ## Start here
 
-Step 1 is built, and its playtest is answered: the price was not felt (W-69, `BRIEF-2.md`). **Step 2 starts now.**
+Steps 1 and 2 are built and played. Dean's answers are in W-69 and W-82. **Step 3 is now**, as phase P11.
 
-1. Record Dean's answers in W-69, close P7 with "No", and make P8 the current phase. Its goal is now the [first complete version](#the-first-complete-version).
-2. Add the items in [Step 2](#step-2-a-safe-place-to-come-home-to) with the next free IDs, in that order. Merge that, then work them.
-3. The mockup of the home screen, the streets and the herd is in `docs/survival/mockup/`. Open `index.html` in a browser. It shows the look and the feel. Where it and this plan differ, the plan wins.
-4. The AI lab stays "Work ahead".
-5. Don't wait for Dean before the playtest at the end of the step. Decide gaps yourself.
+1. Work [the items of step 3](#step-3-a-town-worth-crossing) in order, W-83 to W-90. They are in the backlog.
+2. Where step 3 changes a rule of step 2, step 3 wins.
+3. The mockup of the home and the streets is in `docs/survival/mockup/`. It shows the look and the feel. Where it and this plan differ, the plan wins.
+4. Don't wait for Dean before the playtest at the end of the step. Decide gaps yourself.
 
 # What Dean decided
 
@@ -24,31 +23,34 @@ Step 1 is built, and its playtest is answered: the price was not felt (W-69, `BR
 
 # Roadmap
 
-Five steps. Features first, balance once, and only then the finish. Only the current one is planned in detail.
+Six steps so far. Features first, balance once, and only then the finish. Only the current one is planned in detail.
 
 | Step | What is new | Question for Dean |
 | --- | --- | --- |
 | 1. Turns cost something | Energy, food, two moves | Did you feel the price of staying? **No** |
-| 2. A safe place to come home to: **the first complete version** | Days, a home with things to do in it, noise at home, the herd, a home that outlives you | Did you pick a building because home needed something? |
-| 3. Outside | A map of the streets, two ways to every place, places that stay empty, where you died | Did you choose a way, and not only a place? |
-| 4. One round of balance | Numbers only, for everything at once | Did you lose, and know why? |
-| 5. Finish and sell | Levels of difficulty, painted art | Would a stranger pay for this? |
+| 2. A safe place to come home to | Days, a home with things to do in it, noise at home, the herd, a home that outlives you | Did you pick a place because home needed something? **No** |
+| 3. A town worth crossing | A map with near and far, skills that grow, a fall that isn't the end, a herd that everybody meets | Did you go further than you had to, because there was something you wanted? |
+| 4. Outside | Two ways to a place, fights in the street | Did you choose a way, and not only a place? |
+| 5. One round of balance | Numbers only, for everything at once | Did you lose, and know why? |
+| 6. Finish and sell | Levels of difficulty, painted art, a tutorial, a price | Would a stranger pay for this? |
+
+**More steps will come before the round of balance.** Dean sees a large game: characters to love, romance and children, a long climb in skills. Those ideas are in `docs/backlog/ideas.md`, and he decides them one at a time.
 
 **On the side:** the AI lab, marked "Work ahead". It is a test app and never holds up a step.
 
 What moves:
 
 - W-64, W-35, W-36, W-37 and W-65 leave the current phase and wait for the verdict of the lab.
-- W-19 (streets) goes to step 3.
+- W-19 (streets) goes to step 4.
 - W-58 stays open.
 
 ## Adding features without balancing them
 
-Dean: "I would almost rather keep adding cool features", but would that "just produce too many variables when nothing has been balanced"? It would, unless these four rules hold in steps 2 and 3:
+Dean: "I would almost rather keep adding cool features", but would that "just produce too many variables when nothing has been balanced"? It would, unless these four rules hold until the round of balance:
 
 1. **Easy on purpose.** Every new number is set so that the player can afford it. A game that is too easy still shows whether a feature is fun. One that is too hard hides it.
 2. **No new meters.** A feature uses health, energy, hours, noise or scrap. Five variables stay five, however many features there are.
-3. **Every number is in the content JSON,** so step 4 can change all of them without touching a rule.
+3. **Every number is in the content JSON,** so step 5 can change all of them without touching a rule.
 4. **Each feature must work alone.** Dean may play any build for ten minutes. The only question is "would you do that again?" If not, the feature is changed or cut, not tuned.
 
 Bots check only that nothing is broken: no crash, no endless loop, nothing that wins every time.
@@ -180,7 +182,7 @@ The numbers agree. In a trial with days and a home, hits of 1 to 2 in place of 1
 
 This step ends in one: wake up, choose a place, raid it, get home, do things there, sleep safely, and get ready for the herd. A stranger takes over when somebody dies.
 
-**Until all of that works, there is no playtest about balance and no tuning for one.** What Dean says about balance is written down for step 4.
+**There was no tuning for balance in this step.** What Dean says about balance is written down for step 5.
 
 ## The rules
 
@@ -255,7 +257,7 @@ Later steps can add rungs without a new rule: a rain barrel in place of the pump
 
 ## What the player sees
 
-- **The mockup** shows the home, the streets and the herd: `docs/survival/mockup/`. Streets are step 3. In step 2 the three places stay cards.
+- **The mockup** shows the home, the streets and the herd: `docs/survival/mockup/`. The map of the town is step 3.
 - **The sun** is where "More dead in" was: hours of light left, and in a raid a ring that fills until the hour strikes. In the last 3 turns the ring turns red, with "+1 dead" and "-1" energy beside it. The picture gets a little darker with each hour.
 - **Home** is seen from above, with the yard and the fence. Tap a thing, and the dock offers its two buttons with hours, scrap and noise on them. "Quiet" is written in green.
 - **What isn't built yet** is an outline on the floor. The stove, the bench, the garden and the boards change their picture when they get better or worse.
@@ -304,15 +306,153 @@ One evening, or a few short sittings. Play until the first herd is over.
 3. Did you ever do something slowly, to keep it quiet?
 4. What did you want for home when you stopped?
 
-If the answer to 2 is yes, step 3 starts. Complaints about numbers wait for step 4.
+If the answer to 2 is yes, step 3 starts. Complaints about numbers wait for step 5.
 
-# Step 3: Outside
+# Step 3: A town worth crossing
 
-A sketch. It is planned in detail when step 2 has been played.
+Planned on 2026-12-29, after Dean had played step 2 and after a review of it (`REVIEW.md`). This is phase P11.
 
-- The three cards become **a map of the streets** around home, seen from above. The mockup has a first picture of it.
+## What Dean said
+
+- **He never met a herd.** Every death near the seventh day put it off.
+- **"I keep picking the easiest place."** Nothing at home made him want another.
+- **"I wish there was more to do at home,"** such as study that takes days for one point.
+- **He stopped after three misses in a row.** The noise overwhelmed him.
+- **It may become a big game,** with a character that players love and a long climb. A game that lasts seven days on average isn't that. A death may have a price without losing the character for good.
+- **He plays as somebody new.** What is hard for him isn't always wrong. So this step teaches before anything is rebalanced.
+
+## What this step changes
+
+| Today | After it |
+| --- | --- |
+| A death puts the herd off | The herd belongs to the town, and everybody meets it |
+| 0 health ends a life and loses the best gear | The first fall costs time, health and a trip back for the pack |
+| Two books, finished by day 4 | Five skills that take weeks |
+| Three cards, all 1 hour away | One town with near and far, that empties as you use it |
+| A grill, a drill and a hot plate, by luck | Things you wish for, with parts in known kinds of places |
+
+## The rules
+
+### The herd
+
+1. **The herd belongs to the town.** A death never moves its day. If somebody dies on that day, it comes the night after.
+2. **The first comes in the night of day 4,** with 3 of the dead. After that it comes every 7 nights, on day 11, 18 and so on. The second has 6, and each one after it 2 more. Noise adds to it as before.
+3. **Half as many come,** rounded up, if the survivor moved in less than 7 days before.
+4. **No home is lost before its first herd,** however bare it is.
+
+This replaces rule 19 and a part of rules 25 and 26 of step 2.
+
+| Share of homes that saw a herd (200 to 300 homes for each bot) | Careless bot | The others |
+| --- | --- | --- |
+| Today | 15% | 79 to 100% |
+| Rules 1 to 3 | 51% | 98 to 100% |
+| Rules 1 to 4 | **100%** | **100%** |
+
+### A fall
+
+5. **At 0 health in a building, the survivor is left for dead.** They wake up at home the next morning, as after a night in bed, without the pack. The clock can cause a fall too.
+6. **They are wounded for 3 nights.** Another fall in that time is a death.
+7. **At the fence,** a fall damages the home as the back door does.
+8. **The pack stays in the room where it was lost,** after a fall and after a death. The place is marked, and can always be chosen until somebody has taken it. A dead survivor lies there too, and never gets up.
+9. **How many falls somebody survives** is one number in the content. Levels of difficulty can use it later, from "never" to "always".
+
+Nobody comes back from death. Whoever fell was never dead.
+
+### Skills
+
+10. **Five skills, five levels each.** They grow by doing and by reading, last through a fall, and end with a death.
+
+| Skill | Grows by | What it gives | Books are in |
+| --- | --- | --- | --- |
+| Fighting | Putting down the dead | 3% more to hit for each level. From level 3 a miss makes half the noise | Police station |
+| Carpentry | Work on the fence and the bench | From level 1 as the book does now. From level 3 quiet work takes an hour less | Hardware store, church |
+| First aid | Using medicine | Sleep and medicine heal more. From level 3 a wound lasts 1 night less | Clinic, pharmacy |
+| Quiet feet | Sneaking into rooms unnoticed | Less noise from moving and searching | School |
+| Mechanics | Building and repairing things with parts | Needed for the bicycle, and later for more | Hardware store, house |
+
+11. **A sitting is 2 hours** and gives points, not a level. The first level takes about 3 sittings, and each one after it about twice as many. Doing gives points too, a few each day.
+12. **A book teaches up to a level:** a first book to 2, a second one to 4. Level 5 only comes from doing.
+13. **A book is a thing for the home.** It is the prize of a building, shown on the card, and stays after a death. So the next survivor learns faster.
+
+What a prize teaches today stays as it is.
+
+### The town
+
+14. **One map, always the same.** Home, and 24 places: about 6 near (1 hour each way), 9 across town (2 hours) and 9 at the edge (3 hours). There are no other maps to load.
+15. **A searched place stays empty for 14 days.** So near ones run out first, and then the player goes further.
+16. **The edge is dark** until somebody has been across town. Known places show what the cards show today.
+17. **A trip that can't end in daylight** says so before it is chosen, and can still be made.
+
+| Where | A whole trip on foot | By bicycle |
+| --- | --- | --- |
+| Near | about 5 h | 5 h |
+| Across town | about 7 h | 5 h |
+| The edge | about 9 h | 7 h |
+
+This replaces rule 5 of step 2.
+
+### Wishes
+
+18. **Two things stand at home as outlines:** a bicycle and a rain barrel. Each shows its scrap, its parts and what it does.
+19. **A part lies only in certain kinds of places.** The bicycle needs a frame from a house and a chain from a hardware store, and level 1 in mechanics. The barrel comes from a diner or a church.
+20. **One wish can be pinned.** The map then marks where a part might be, and what the road would take on the bicycle.
+21. **The bicycle** makes the far roads 1 hour shorter each way, without a sound. It stays where its rider falls. **The rain barrel** makes the garden grow 1 more each night.
+
+### Who you are
+
+22. **A new home starts with a person:** a name, a trade, hair and a coat. A trade gives one level in one skill, and two or three things.
+23. **A stranger has all of that too,** and one line about them.
+24. **One page tells their story so far:** days, skills, falls, and what they did.
+
+### Knowing why
+
+25. **A fight adds up what is coming,** and the herd does too: "Up to 9 next turn. You have 5."
+26. **The sure strike is named on the screen,** and mentioned once after a miss.
+27. **A strike that would cross a mark of the noise** says what that wakes.
+28. **After a fall or a death,** three lines say what drew them, how fast it went, and the last moment with a good way out. They come from what happened, never from a guess.
+29. **The gate mentions** a better weapon that was left in the stash.
+
+## The items, in order
+
+| Order | Item | Rules | Effort | Value |
+| --- | --- | --- | --- | --- |
+| 1 | W-83 Everybody meets the herd | 1 to 4 | 2 | 5 |
+| 2 | W-84 Left for dead | 5 to 9 | 4 | 5 |
+| 3 | W-85 Skills that grow | 10 to 13 | 5 | 5 |
+| 4 | W-86 A town with near and far | 14 to 17 | 5 | 5 |
+| 5 | W-87 The bicycle and the rain barrel | 18 to 21 | 4 | 4 |
+| 6 | W-88 Who you are | 22 to 24 | 3 | 4 |
+| 7 | W-89 A fight that warns, and an end that explains | 25 to 29 | 3 | 5 |
+| 8 | W-90 Two weeks in town (playtest) | | 1 | 5 |
+
+What each needs to be done is in its file. All numbers are first guesses, and easy on purpose.
+
+## Two weeks in town: the playtest
+
+About an hour, in as many sittings as Dean likes. Play until the second herd is over, on day 11.
+
+1. "I stopped because..."
+2. Did you go further than you had to, because there was something you wanted?
+3. When you fell or died, did you know why?
+4. Did you care what happened to your survivor?
+
+If the answer to 2 is yes, the step is done. Complaints about numbers wait for step 5.
+
+## Left out of this step
+
+| What | Why |
+| --- | --- |
+| Romance, children, others in the house | They need a character who lasts. That comes first, here |
+| Full character creation | A name, a trade and looks are the start of it |
+| A motor vehicle | It needs somewhere to go that a bicycle can't reach |
+| A tutorial | The rules still change. Rules 25 to 29 teach in place |
+| The noise of a miss, and every other pure number | One round of balance, in step 5 |
+
+# Step 4: Outside
+
+A sketch. It is planned in detail when step 3 has been played.
+
 - **Two ways to every place,** by the rule of home: back yards are slow and quiet, the main road is fast, and some follow you back.
-- **The map grows.** It is dark at the edge, and each trip shows more. Places stay searched, wrecks and bodies stay where they are, and so does the pack of a survivor who died out there.
 - W-19 is part of it: a fight in the street, with cars and fences in place of walls.
 
 # What else survival games have
@@ -320,6 +460,7 @@ A sketch. It is planned in detail when step 2 has been played.
 | System | When |
 | --- | --- |
 | A stove, fuel, books, a garden | Step 2 |
-| Bites and infection, the dark, wear and repair | After step 3, if the game still needs them |
+| Skills that grow, a map, a bicycle | Step 3 |
+| Bites and infection, the dark, wear and repair | Later, if the game still needs them |
 | Weight | As it is: 12 slots |
 | Wounds with their own treatment, spoiling, weather, morale | Not planned |
