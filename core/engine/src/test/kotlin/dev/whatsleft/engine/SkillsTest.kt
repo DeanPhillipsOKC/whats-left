@@ -1,17 +1,16 @@
 package dev.whatsleft.engine
 
-import dev.whatsleft.engine.combat.CombatAction
-import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SkillsTest : RaidTest() {
-    private val leave = RaidAction.Leave(frontDoor)
+    private val leave = IndoorAction.Leave(you, frontDoor)
 
     /** Just out of a building, with [prizes] taken so far and [skills] learned. */
     private fun out(prizes: Int, skills: List<String> = emptyList(), seed: Long = 1): GameState {
@@ -68,13 +67,14 @@ class SkillsTest : RaidTest() {
         assertEquals(rules.home.sleep.health + 6, engine.sleepHealth(tired))
         assertEquals(1, engine.sleepHealth(plain.copy(people = plain.people.withPerson(plain.survivor.copy(health = 9)))))
 
-        val careful = RaidAction.Search(SearchCare.CAREFUL)
+        val careful = IndoorAction.Search(you, SearchCare.CAREFUL)
         assertEquals(2, engine.cost(with("keen_eye"), careful).turns)
-        assertEquals(1, engine.cost(with("keen_eye"), RaidAction.Search(SearchCare.FAST)).turns)
+        assertEquals(1, engine.cost(with("keen_eye"), IndoorAction.Search(you, SearchCare.FAST)).turns)
 
-        val slip = CombatAction.SlipPast(frontDoor)
-        val fight = start(enemies = listOf(awake(1, room = 0)))
-        assertEquals(engine.chance(fight, slip)!! + 20, engine.chance(with("slippery", "slippery", state = fight), slip))
+        // Whoever has one of the dead on them needs a whole turn to get away.
+        val caught = start(dead = listOf(dead(1, room = 0, at = Place(9, 26))))
+        val away = Place(6, 18)
+        assertEquals(rules.fight.actions to 1, engine.reach(caught, you, Pace.WALK)[away] to engine.reach(with("slippery", state = caught), you, Pace.WALK)[away])
     }
 
     @Test
@@ -84,13 +84,13 @@ class SkillsTest : RaidTest() {
         assertEquals(7, tough.survivor.health)
         val bandage = ItemStack(ItemTypeId("item.bandage"), 1)
         val full = with("tough", state = start(health = 12, pack = listOf(bandage)))
-        assertEquals(13, full.after(GearAction.UseItem(bandage.item)).state.survivor.health)
+        assertEquals(13, full.after(IndoorAction.Use(you, bandage.item)).state.survivor.health)
     }
 
     @Test
     fun `a bigger pack holds more`() {
         val water = ItemStack(jug, 20)
-        val found = { state: GameState -> state.after(RaidAction.Search(SearchCare.CAREFUL)).state.survivor.pack.sumOf { it.count } }
+        val found = { state: GameState -> state.after(IndoorAction.Search(you, SearchCare.CAREFUL)).state.survivor.pack.sumOf { it.count } }
         assertEquals(found(start(loot = listOf(water))) + 3 / engine.slotsUsed(start(pack = listOf(ItemStack(jug, 1)))), found(with("deep_pockets", state = start(loot = listOf(water)))))
     }
 }

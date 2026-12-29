@@ -1,5 +1,6 @@
 package dev.whatsleft.engine.walking
 
+import dev.whatsleft.model.Area
 import dev.whatsleft.model.BODY
 import dev.whatsleft.model.Box
 import dev.whatsleft.model.Building
@@ -18,47 +19,51 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * Where a body fits in a [building], and what a hand or a look goes through. It knows nothing about who is there.
- * Only [open] passages let anybody or anything through, and only furniture that is [high] hides what is behind it.
+ * Where a body fits in a building, and what a hand or a look goes through, point by point. It is the same for as long as nothing in
+ * the building opens, shuts or falls, so [mapOf] keeps the last few of them, and each keeps the last few ways through it.
  */
-class Ground(private val building: Building, high: (FurnitureId) -> Boolean, open: (Passage) -> Boolean) {
-    internal val columns = building.rooms.maxOf { it.area.x + it.area.width } * POINTS_PER_SQUARE + 1
-    internal val rows = building.rooms.maxOf { it.area.y + it.area.height } * POINTS_PER_SQUARE + 1
-    private val level = columns * rows
+internal class PointMap(plan: Plan) {
+    val columns = plan.rooms.maxOf { it.area.x + it.area.width } * POINTS_PER_SQUARE + 1
+    val rows = plan.rooms.maxOf { it.area.y + it.area.height } * POINTS_PER_SQUARE + 1
+    val level = columns * rows
+    val size = level * LEVELS
 
     /** For each point, whether the middle of somebody can be there. */
-    private val fits = BooleanArray(level * LEVELS)
+    val fits = BooleanArray(size)
 
     /** For each point, whether a hand gets through it, and a look. */
-    private val clear = BooleanArray(level * LEVELS)
-    private val airy = BooleanArray(level * LEVELS)
+    val clear = BooleanArray(size)
+    val airy = BooleanArray(size)
 
-    /** Both ends of the ladder of each door in the floor that is open. */
-    private val ladders = mutableMapOf<Int, Int>()
+    /** From one end of the ladder of each door in the floor that is open to the other one, or -1. */
+    val ladders = IntArray(size) { -1 }
 
-    internal val size get() = fits.size
+    private val ways = Recent<Walk, Ways>(WAYS_KEPT)
+
+    /** The same number for all points between which somebody could walk. Nobody can be where it is 0. */
+    private val parts by lazy(LazyThreadSafetyMode.NONE) { findParts() }
 
     init {
-        for (room in building.rooms) {
-            val (floor, below) = room.area.box() to (room.under != null)
+        for (room in plan.rooms) {
+            val (floor, below) = room.area.box() to room.isBelow
             fill(fits, floor.grown(-WALL - BODY), below, true)
             fill(clear, floor.grown(-WALL), below, true)
             fill(airy, floor.grown(-WALL), below, true)
-            for (thing in room.furniture) for (part in thing.solid) {
+            for ((solid, isHigh) in room.things) for (part in solid) {
                 fill(fits, part.grown(BODY - 1), below, false)
                 fill(clear, part, below, false)
-                if (high(thing.type)) fill(airy, part, below, false)
+                if (isHigh) fill(airy, part, below, false)
             }
         }
-        for (passage in building.passages.filter(open)) {
-            if (building.isHatch(passage)) {
-                val top = passage.spot.square().run { Place(x + width / 2, y + height / 2) }
+        for ((spot, isHatch) in plan.openings) {
+            if (isHatch) {
+                val top = spot.square().run { Place(x + width / 2, y + height / 2) }
                 val (up, down) = indexOf(top) to indexOf(top.copy(below = true))
                 ladders[up] = down
                 ladders[down] = up
             } else {
-                fill(fits, passage.spot.gap(GAP - BODY, WALL + BODY), below = false, true)
-                for (map in listOf(clear, airy)) fill(map, passage.spot.gap(GAP, WALL), below = false, true)
+                fill(fits, spot.gap(GAP - BODY, WALL + BODY), below = false, true)
+                for (map in listOf(clear, airy)) fill(map, spot.gap(GAP, WALL), below = false, true)
             }
         }
     }
@@ -69,18 +74,91 @@ class Ground(private val building: Building, high: (FurnitureId) -> Boolean, ope
         }
     }
 
-    internal fun isInside(place: Place) = place.x in 0..<columns && place.y in 0..<rows
+    fun isInside(place: Place) = place.x in 0..<columns && place.y in 0..<rows
 
-    internal fun indexOf(place: Place) = place.y * columns + place.x + if (place.below) level else 0
+    fun indexOf(place: Place) = place.y * columns + place.x + if (place.below) level else 0
 
-    internal fun placeAt(index: Int) = Place(index % level % columns, index % level / columns, index >= level)
+    fun placeAt(index: Int) = Place(index % level % columns, index % level / columns, index >= level)
 
-    internal fun fits(index: Int) = fits[index]
+    /** Whether there is a way from one to the other, as long as nobody stands in it. */
+    fun connects(one: Place, other: Place): Boolean = isInside(one) && isInside(other) && parts[indexOf(one)].let { it != 0 && it == parts[indexOf(other)] }
 
-    internal fun ladderFrom(index: Int): Int? = ladders[index]
+    private fun findParts(): IntArray {
+        val parts = IntArray(size)
+        val waiting = IntArray(size)
+        var part = 0
+        for (start in 0..<size) {
+            if (!fits[start] || parts[start] != 0) continue
+            var left = 0
+            fun add(point: Int) {
+                if (!fits[point] || parts[point] != 0) return
+                parts[point] = part
+                waiting[left++] = point
+            }
+            part++
+            add(start)
+            while (left > 0) {
+                val at = waiting[--left]
+                val (x, y) = at % columns to at / columns % rows
+                for (toY in (y - 1).coerceAtLeast(0)..(y + 1).coerceAtMost(rows - 1)) for (toX in (x - 1).coerceAtLeast(0)..(x + 1).coerceAtMost(columns - 1)) add(at + (toY - y) * columns + toX - x)
+                if (ladders[at] >= 0) add(ladders[at])
+            }
+        }
+        return parts
+    }
+
+    /** The same as [find] gives, without looking for it again. */
+    fun waysFor(walk: Walk, find: () -> Ways): Ways = ways.getOrPut(walk, find)
+
+    companion object {
+        private const val LEVELS = 2
+        private const val WAYS_KEPT = 24
+        private const val MAPS_KEPT = 6
+        private val maps = ThreadLocal.withInitial { Recent<Plan, PointMap>(MAPS_KEPT) }
+
+        fun mapOf(plan: Plan): PointMap = maps.get().getOrPut(plan) { PointMap(plan) }
+    }
+}
+
+/** What a [PointMap] is made of, and nothing else. */
+internal data class Plan(val rooms: List<PlanRoom>, val openings: List<Pair<WallSpot, Boolean>>)
+
+/** Each of the [things] covers some boxes and may be too high to look over. */
+internal data class PlanRoom(val area: Area, val isBelow: Boolean, val things: List<Pair<List<Box>, Boolean>>)
+
+/** From one place around [others], no longer than [atMost], and only until [goal] is in reach when there is one. */
+internal data class Walk(val from: Place, val others: Set<Place>, val atMost: Int, val goal: Place? = null)
+
+/** Remembers the last [most] things that were worked out. They only ever depend on their key. Each thread has its own. */
+private class Recent<K, V>(private val most: Int) {
+    private val kept = object : LinkedHashMap<K, V>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<K, V>) = size > most
+    }
+
+    fun getOrPut(key: K, make: () -> V): V = kept[key] ?: make().also { kept[key] = it }
+}
+
+/**
+ * Where a body fits in a [building], and what a hand or a look goes through. It knows nothing about who is there.
+ * Only [open] passages let anybody or anything through, and only furniture that is [high] hides what is behind it.
+ */
+class Ground(private val building: Building, high: (FurnitureId) -> Boolean, open: (Passage) -> Boolean) {
+    internal val map = PointMap.mapOf(
+        Plan(
+            building.rooms.map { room -> PlanRoom(room.area, room.under != null, room.furniture.map { it.solid to high(it.type) }) },
+            building.passages.filter(open).map { it.spot to building.isHatch(it) },
+        ),
+    )
+
+    internal fun isInside(place: Place) = map.isInside(place)
+
+    internal fun indexOf(place: Place) = map.indexOf(place)
+
+    /** Whether there is a way from one to the other, as long as nobody stands in it. */
+    internal fun connects(one: Place, other: Place): Boolean = map.connects(one, other)
 
     /** Whether somebody can stand here, as far as walls and furniture go. */
-    fun fits(place: Place): Boolean = isInside(place) && fits[indexOf(place)]
+    fun fits(place: Place): Boolean = isInside(place) && map.fits[indexOf(place)]
 
     /** The room that this place is in. Whoever stands in a doorway is in the room that it is counted from. */
     fun roomAt(place: Place): Room? =
@@ -119,10 +197,10 @@ class Ground(private val building: Building, high: (FurnitureId) -> Boolean, ope
     internal fun middleOf(room: Room): Place = room.area.box().run { Place(x + width / 2, y + height / 2, below = room.under != null) }.let { middle -> placesIn(room).minBy { it.squaredTo(middle) } }
 
     /** Close enough to touch each other, with nothing in between. */
-    fun canTouch(one: Place, other: Place): Boolean = one.squaredTo(other) <= FARTHEST_TOUCH && isFree(clear, one, other)
+    fun canTouch(one: Place, other: Place): Boolean = one.squaredTo(other) <= FARTHEST_TOUCH && isFree(map.clear, one, other)
 
     /** Whether they see each other. That is always so for both or for neither. People and the dead hide nobody. */
-    fun canSee(one: Place, other: Place): Boolean = isFree(airy, one, other)
+    fun canSee(one: Place, other: Place): Boolean = isFree(map.airy, one, other)
 
     /** Whether none of [others] stands in the line of a shot. It says nothing about walls. */
     fun isLineFree(from: Place, to: Place, others: Collection<Place>): Boolean = others.none { it.isBetween(from, to) }
@@ -137,40 +215,40 @@ class Ground(private val building: Building, high: (FurnitureId) -> Boolean, ope
         return along in 1..<length && 5 * across * across < 8 * length
     }
 
-    private fun isFree(map: BooleanArray, one: Place, other: Place): Boolean {
+    private fun isFree(free: BooleanArray, one: Place, other: Place): Boolean {
         if (one.below != other.below || !isInside(one) || !isInside(other)) return false
         // Always from the same end, so that rounding is the same for both.
         val (from, to) = if (indexOf(one) <= indexOf(other)) one to other else other to one
         val (dx, dy) = to.x - from.x to to.y - from.y
         val parts = 2 * max(abs(dx), abs(dy))
+        val columns = map.columns
+        val start = if (from.below) map.level else 0
         for (part in 1..<parts) {
             val x = Math.floorDiv(2 * (from.x * parts + dx * part) + parts, 2 * parts)
             val y = Math.floorDiv(2 * (from.y * parts + dy * part) + parts, 2 * parts)
-            if (!map[y * columns + x + if (from.below) level else 0]) return false
+            if (!free[start + y * columns + x]) return false
         }
         return true
     }
 
-    companion object {
-        private const val LEVELS = 2
-
-        /** From the middle of a door to its frame. */
-        private const val GAP = 3
-
+    internal companion object {
         /** Two bodies are never closer than this, and touch each other up to that. Both are squares of the distance in points. */
-        internal const val CLOSEST = 9
+        const val CLOSEST = 9
         private const val FARTHEST_TOUCH = 23
+    }
+}
 
-        /** The points around the middle of an opening: [wide] to each side, and [deep] into both rooms. */
-        private fun WallSpot.gap(wide: Int, deep: Int): Box {
-            val step = doorstep()
-            return when (side) {
-                Side.TOP -> Box(step.x - wide, square().y - deep, 2 * wide, 2 * deep)
-                Side.BOTTOM -> Box(step.x - wide, square().bottom - deep, 2 * wide, 2 * deep)
-                Side.LEFT -> Box(square().x - deep, step.y - wide, 2 * deep, 2 * wide)
-                Side.RIGHT -> Box(square().right - deep, step.y - wide, 2 * deep, 2 * wide)
-            }
-        }
+/** From the middle of a door to its frame. */
+private const val GAP = 3
+
+/** The points around the middle of an opening: [wide] to each side, and [deep] into both rooms. */
+private fun WallSpot.gap(wide: Int, deep: Int): Box {
+    val step = doorstep()
+    return when (side) {
+        Side.TOP -> Box(step.x - wide, square().y - deep, 2 * wide, 2 * deep)
+        Side.BOTTOM -> Box(step.x - wide, square().bottom - deep, 2 * wide, 2 * deep)
+        Side.LEFT -> Box(square().x - deep, step.y - wide, 2 * deep, 2 * wide)
+        Side.RIGHT -> Box(square().right - deep, step.y - wide, 2 * deep, 2 * wide)
     }
 }
 

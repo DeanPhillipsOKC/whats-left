@@ -1,9 +1,10 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.*
 import kotlin.random.Random
@@ -47,7 +48,7 @@ class PeopleTest : RaidTest() {
         val out = two(energy = 5).after(goOut).state
         val home = out.copy(you = jonas)
         val legal = engine.legalActions(home)
-        assertTrue(work("tend") in legal && legal.none { it is RaidAction.Move || it is TownAction.GoOut }, "$legal")
+        assertTrue(work("tend") in legal && legal.none { it is IndoorAction || it is FightAction || it is TownAction.GoOut }, "$legal")
         val after = home.after(work("cook", beans)).state
         assertEquals(out.raid, after.raid)
         assertEquals(out.people.getValue(mara), after.people.getValue(mara))

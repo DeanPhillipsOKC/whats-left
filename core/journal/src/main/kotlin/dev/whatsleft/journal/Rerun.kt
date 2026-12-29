@@ -55,7 +55,7 @@ class Rerun(private val content: GameContent) {
             val played = mutableListOf<Played>()
             var stopped: Move? = null
             for (move in part.drop(1).filterIsInstance<Move>()) {
-                val again = if (move.action in engine.legalActions(moment.state)) after(moment, move.action).let { (step, next) -> Played(move, moment, step, next) } else null
+                val again = if (engine.isLegal(moment.state, move.action)) after(moment, move.action).let { (step, next) -> Played(move, moment, step, next) } else null
                 if (again?.same != true) {
                     stopped = move
                     break

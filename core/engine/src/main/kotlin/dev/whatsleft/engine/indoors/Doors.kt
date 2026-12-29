@@ -68,9 +68,9 @@ internal fun GameContent.doorCost(action: IndoorAction.AtDoor, raid: Raid, perso
     val costs = rules.actions
     val door = raid.passage(action.door) as? Door
     val whole = when (action) {
-        is IndoorAction.Shut, is IndoorAction.Open -> costs.openDoor.copy(turns = 0)
-        is IndoorAction.Unlock -> costs.unlockDoor.copy(turns = 0)
-        is IndoorAction.Leave -> costs.leave.copy(turns = 0)
+        is IndoorAction.Shut, is IndoorAction.Open -> costs.openDoor
+        is IndoorAction.Unlock -> costs.unlockDoor
+        is IndoorAction.Leave -> costs.leave
         is IndoorAction.PickLock -> costs.pickLock
         is IndoorAction.Force -> costs.forceDoor
         is IndoorAction.SmashWindow -> costs.breakWindow
@@ -91,7 +91,7 @@ private fun GameContent.barricade(): Recipe = recipes.values.first { it.makes is
 internal fun Draft.workAtDoor(action: IndoorAction.AtDoor, isLast: Boolean, content: GameContent) {
     val id = action.door
     when (action) {
-        is IndoorAction.Shut -> shut(id, content.rules.combat.shove.doorHoldsBlows)
+        is IndoorAction.Shut -> shut(id, content.rules.fight.shutDoorHolds)
         is IndoorAction.Open -> {
             changePassage(id) { (it as Door).copy(boards = 0, shut = false) }
             record(RaidEvent.BoardsTakenDown(id))

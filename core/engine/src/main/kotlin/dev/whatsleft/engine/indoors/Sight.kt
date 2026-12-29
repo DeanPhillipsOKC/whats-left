@@ -3,7 +3,6 @@ package dev.whatsleft.engine.indoors
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.walking.Ground
-import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.Crowd
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.EnemyId
@@ -37,11 +36,8 @@ internal class Look(state: GameState, ground: Ground) {
 
 internal fun Crowd.inView(ground: Ground): List<Dead> = dead.filter { one -> !one.isHidden && people.values.any { ground.canSee(it.at, one.at) } }
 
-private fun Crowd.comingFrom(seen: Collection<Dead>, ground: Ground): Set<EnemyId> {
-    val hunting = seen.filter { it.mood == Mood.HUNTING }
-    val ways = hunting.mapNotNull { it.after }.distinct().filter { it in people }.associateWith { ground.waysFrom(people.getValue(it).at) }
-    return hunting.filter { ways[it.after]?.contains(it.at) == true }.map { it.id }.toSet()
-}
+private fun Crowd.comingFrom(seen: Collection<Dead>, ground: Ground): Set<EnemyId> =
+    seen.filter { dead -> dead.mood == Mood.HUNTING && people[dead.after].let { it != null && ground.connects(it.at, dead.at) } }.map { it.id }.toSet()
 
 /** One of the dead who is after somebody, and can get there, is in view. Then everything goes one turn at a time. */
 internal fun isFight(state: GameState, content: GameContent): Boolean = state.raid.crowd != null && Look(state, content.groundOf(state.raid)).coming.isNotEmpty()

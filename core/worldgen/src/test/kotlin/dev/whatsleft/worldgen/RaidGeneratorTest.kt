@@ -7,7 +7,7 @@ import dev.whatsleft.content.Span
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.distancesFrom
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,10 +39,10 @@ class RaidGeneratorTest {
 
     @Test
     fun `every raid starts with a legal action`() = forEveryRaid { state, name ->
-        val actions = engine.legalActions(state)
-        assertTrue(RaidAction.Search(SearchCare.CAREFUL) in actions, name)
+        val actions = engine.legalActions(engine.withPlaces(state, RandomStreams.fromSeed(1)))
+        assertTrue(IndoorAction.Search(state.you, SearchCare.CAREFUL) in actions, name)
         // The way in is also a way straight back out.
-        assertTrue(RaidAction.Leave(state.raid.building.frontDoor) in actions, name)
+        assertTrue(IndoorAction.Leave(state.you, state.raid.building.frontDoor) in actions, name)
     }
 
     @Test
@@ -67,15 +67,13 @@ class RaidGeneratorTest {
             assertNotEquals(raid.entry(), enemy.room, name)
             val room = raid.building.rooms.first { it.id == enemy.room }
             val weights = content.rooms.getValue(room.type).threatWeights
-            val rules = content.rules.enemies
-            val (weight, stats) = when (enemy.kind) {
-                EnemyKind.SHAMBLER -> weights.shambler to rules.shambler
-                EnemyKind.SLEEPER -> weights.sleeper to rules.sleeper
+            val weight = when (enemy.kind) {
+                EnemyKind.SHAMBLER -> weights.shambler
+                EnemyKind.SLEEPER -> weights.sleeper
                 else -> error("${enemy.kind} in $name")
             }
             assertTrue(weight > 0, name)
             assertEquals(enemy.kind != EnemyKind.SLEEPER, enemy.awake, name)
-            assertEquals(stats.health to stats.turnsPerMove, enemy.health to enemy.waits, name)
         }
     }
 
@@ -246,8 +244,8 @@ class RaidGeneratorTest {
                 val next = engine.reduce(state, actions[dice.nextInt(actions.size)], random).state
                 if (next.home.day != state.home.day) assertEquals(generator.placesFor(next.home), next.home.places)
                 if (state.isAtHome && !next.isAtHome) {
-                    // A flashlight in the pack shows more of it at once.
-                    fun Raid.dark() = copy(startedAt = 0, team = emptyList(), building = building.copy(rooms = building.rooms.map { it.copy(seen = false) }))
+                    // A flashlight in the pack shows more of it at once, and everybody has a place now.
+                    fun Raid.dark() = copy(startedAt = 0, team = emptyList(), crowd = null, enemies = emptyList(), building = building.copy(rooms = building.rooms.map { it.copy(seen = false) }))
                     assertTrue(next.raid.dark() in state.home.places.map { it.dark() })
                 }
                 state = next

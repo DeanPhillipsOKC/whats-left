@@ -21,10 +21,6 @@ sealed interface RaidEvent : GameEvent {
     data class TurnPassed(val turn: Int) : RaidEvent
 
     @Serializable
-    @SerialName("survivor_moved")
-    data class SurvivorMoved(val from: RoomId, val to: RoomId, val through: PassageId) : RaidEvent
-
-    @Serializable
     @SerialName("room_seen")
     data class RoomSeen(val room: RoomId) : RaidEvent
 
@@ -67,7 +63,7 @@ sealed interface RaidEvent : GameEvent {
     @SerialName("boards_taken_down")
     data class BoardsTakenDown(val door: PassageId) : RaidEvent
 
-    /** Somebody was shoved out by it, and now it holds. */
+    /** Now the dead have to break it. */
     @Serializable
     @SerialName("door_shut")
     data class DoorShut(val door: PassageId) : RaidEvent

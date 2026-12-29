@@ -3,11 +3,14 @@ package dev.whatsleft.engine
 import dev.whatsleft.content.Job
 import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.indoors.inView
 import dev.whatsleft.model.*
 
 /**
- * The test building. Room 4 is three rooms from the entry.
+ * The test building. Every room has 4 by 4 squares and no furniture. Room 4 is three rooms from the entry.
  *
  *     street =0= [0 entry] =1= [1 hall] =2 locked= [2 office] =3 braced= [4 store] =5 window= street
  *                                  |=4= [3 kitchen]
@@ -19,8 +22,9 @@ abstract class RaidTest {
     protected val neighborhood = Neighborhood { home -> listOf(building(2 * home.day, "pharmacy"), building(2 * home.day + 1, "clinic", risky = true)) }
     protected val engine = Engine(content, neighborhood)
 
+    /** Nobody has gone in yet. */
     protected fun building(id: Int, type: String, risky: Boolean = false): Raid = start().raid.let {
-        it.copy(building = it.building.copy(BuildingId(id), BuildingTypeId("building.$type")), risky = risky)
+        it.copy(crowd = null, building = it.building.copy(BuildingId(id), BuildingTypeId("building.$type")), risky = risky)
     }
 
     protected val officeKey = ItemTypeId("item.office_key")
@@ -37,8 +41,15 @@ abstract class RaidTest {
     protected val bracedDoor = PassageId(3)
     protected val window = PassageId(5)
 
-    /** The rules do not care where a door sits in its wall. */
-    protected val spot = WallSpot(0, 0, Side.TOP)
+    protected val you = SurvivorId(1)
+
+    private val corners = listOf(0 to 0, 4 to 0, 8 to 0, 4 to 4, 12 to 0)
+
+    /** Where you stand in each room, in a corner. Nobody looks from there into another room. */
+    protected fun yourPlace(room: Int) = corners[room].let { (x, y) -> Place(8 * x + 6, 8 * y + 26) }
+
+    /** Where the dead are in each room, two and a half steps from [yourPlace] and in view of it. The [nth] one is so many steps higher up. */
+    protected fun theirPlace(room: Int, nth: Int = 0) = yourPlace(room).let { Place(it.x + 18, it.y - 4 * nth) }
 
     /** The same building as another type, with what only that type has in this [room]. */
     protected fun GameState.withFeature(type: String, room: Int, prize: Prize = raid.building.prize) =
@@ -55,7 +66,7 @@ abstract class RaidTest {
         worn: Set<ItemTypeId> = emptySet(),
         loot: List<ItemStack> = emptyList(),
         floor: List<ItemStack> = emptyList(),
-        enemies: List<Enemy> = emptyList(),
+        dead: List<Dead> = emptyList(),
         arrivals: List<Arrival> = emptyList(),
         lures: List<Lure> = emptyList(),
         places: List<Raid> = emptyList(),
@@ -69,15 +80,15 @@ abstract class RaidTest {
                 BuildingId(1),
                 BuildingTypeId("building.house"),
                 rooms = listOf("entry_hall", "living_room", "office", "kitchen", "storeroom").mapIndexed { i, type ->
-                    Room(RoomId(i), RoomTypeId("room.$type"), seen = i == room, SearchState.UNTOUCHED, loot, floor, Area(i, 0, 1, 1))
+                    Room(RoomId(i), RoomTypeId("room.$type"), seen = i == room, SearchState.UNTOUCHED, loot, floor, corners[i].let { (x, y) -> Area(x, y, 4, 4) })
                 },
                 passages = listOf(
-                    Door(frontDoor, RoomId(0), null, DoorState.UNLOCKED, key = null, spot),
-                    Door(hallDoor, RoomId(0), RoomId(1), DoorState.UNLOCKED, key = null, spot),
-                    Door(lockedDoor, RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey, spot),
-                    Door(bracedDoor, RoomId(2), RoomId(4), DoorState.BRACED, key = null, spot),
-                    Door(PassageId(4), RoomId(1), RoomId(3), DoorState.UNLOCKED, key = null, spot),
-                    Window(window, RoomId(4), null, broken = false, spot),
+                    Door(frontDoor, RoomId(0), null, DoorState.UNLOCKED, key = null, WallSpot(1, 0, Side.TOP)),
+                    Door(hallDoor, RoomId(0), RoomId(1), DoorState.UNLOCKED, key = null, WallSpot(3, 1, Side.RIGHT)),
+                    Door(lockedDoor, RoomId(1), RoomId(2), DoorState.LOCKED, key = officeKey, WallSpot(7, 1, Side.RIGHT)),
+                    Door(bracedDoor, RoomId(2), RoomId(4), DoorState.BRACED, key = null, WallSpot(11, 1, Side.RIGHT)),
+                    Door(PassageId(4), RoomId(1), RoomId(3), DoorState.UNLOCKED, key = null, WallSpot(6, 3, Side.BOTTOM)),
+                    Window(window, RoomId(4), null, broken = false, WallSpot(15, 1, Side.RIGHT)),
                 ),
                 frontDoor = frontDoor,
                 meal = Meal(RoomId(1), ItemTypeId("item.jerky")),
@@ -87,13 +98,36 @@ abstract class RaidTest {
             room = RoomId(room),
             noise = noise,
             startedAt = 0,
-            enemies = enemies,
+            enemies = emptyList(),
             nextEnemy = EnemyId(100),
             arrivals = arrivals,
             lures = lures,
             status = RaidStatus.ACTIVE,
+            crowd = Crowd(mapOf(SurvivorId(1) to Stand(yourPlace(room), Facing(1, 0), rules.fight.actions)), dead),
         ),
         home = Home(seed = 1, day = 1, hour, danger = 1, stash, searched = emptyMap(), places),
+    ).let { state ->
+        // Whoever is in view was seen before.
+        val seen = checkNotNull(state.raid.crowd).inView(content.groundOf(state.raid)).map { it.id }.toSet()
+        state.changed { it.copy(known = seen, met = seen) }
+    }
+
+    protected fun GameState.crowd() = checkNotNull(raid.crowd)
+
+    protected fun GameState.changed(change: (Crowd) -> Crowd) = copy(raid = raid.copy(crowd = change(crowd())))
+
+    /** With you right in front of this door or window, in the room that you are in. */
+    protected fun GameState.at(door: PassageId): GameState {
+        val ground = content.groundOf(raid)
+        val step = ground.doorsteps(raid.passage(door)).first { ground.roomAt(it)?.id == raid.room }
+        return changed { it.copy(people = it.people + (you to it.people.getValue(you).copy(at = step))) }
+    }
+
+    protected fun GameState.walking(to: Place, pace: Pace = Pace.WALK) = after(FightAction.Walk(you, to, pace))
+
+    /** With this against the back wall of the hall. */
+    protected fun GameState.withFurniture(type: FurnitureId) = copy(
+        raid = raid.copy(building = raid.building.copy(rooms = raid.building.rooms.map { if (it.id == RoomId(1)) it.copy(furniture = listOf(Furniture(type, Box(36, 1, 14, 4), Side.TOP))) else it })),
     )
 
     /** On the first morning at home, with two places to go to. */
@@ -111,11 +145,10 @@ abstract class RaidTest {
 
     protected inline fun <reified R : Outcome> GameAction.leadsTo(): Boolean = this is HomeAction.Work && content.jobs.getValue(job).result is R
 
-    protected fun sleeper(id: Int, room: Int) =
-        Enemy(EnemyId(id), EnemyKind.SLEEPER, RoomId(room), health = 3, awake = false, waits = 2, staggered = false)
+    protected fun dead(id: Int, room: Int, kind: EnemyKind = EnemyKind.SHAMBLER, mood: Mood = Mood.HUNTING, at: Place = theirPlace(room)) =
+        Dead(EnemyId(id), kind, at, Facing(-1, 0), rules.fight.kinds.getValue(kind).health, mood, SurvivorId(1).takeIf { mood == Mood.HUNTING })
 
-    protected fun awake(id: Int, room: Int, kind: EnemyKind = EnemyKind.SHAMBLER, waits: Int = 2) =
-        Enemy(EnemyId(id), kind, RoomId(room), health = 3, awake = true, waits = waits, staggered = false)
+    protected fun sleeper(id: Int, room: Int, at: Place = theirPlace(room)) = dead(id, room, EnemyKind.SLEEPER, Mood.ASLEEP, at)
 
     protected inline fun <reified T : GameEvent> Step.all(): List<T> = events.filterIsInstance<T>()
 

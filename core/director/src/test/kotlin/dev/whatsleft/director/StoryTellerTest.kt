@@ -3,9 +3,11 @@ package dev.whatsleft.director
 import dev.whatsleft.content.DOOR_SLOT
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.*
 import dev.whatsleft.worldgen.RaidGenerator
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -50,6 +52,10 @@ class StoryTellerTest {
         }
     }
 
+    private fun Raid.roomOf(dead: Dead): RoomId? = building.rooms.firstOrNull { room ->
+        (room.under != null) == dead.at.below && room.area.box().run { dead.at.x in x + 1..<right && dead.at.y in y + 1..<bottom }
+    }?.id
+
     private fun Raid.beyond(door: PassageId): Room {
         val passage = building.passages.single { it.id == door }
         assertTrue(passage is Door)
@@ -60,12 +66,12 @@ class StoryTellerTest {
 
     @Test
     fun `everything noticed is true, through whole raids`() {
-        val told = mutableSetOf<String>()
-        for (type in content.buildings.keys) for (seed in 1L..500L) {
+        val told = ConcurrentHashMap.newKeySet<String>()
+        content.buildings.keys.flatMap { type -> (1L..500L).map { type to it } }.parallelStream().forEach { (type, seed) ->
             val start = RaidGenerator(content).start(seed, type)
             val random = RandomStreams(start.random)
             val dice = RandomStream(seed)
-            var state = start.state
+            var state = engine.withPlaces(start.state, random)
             var entered = true
             while (true) {
                 val raid = state.raid
@@ -73,24 +79,27 @@ class StoryTellerTest {
                     told += sense.text
                     val door = sense.door
                     val where = if (door == null) raid.room else raid.beyond(door).id
-                    val there = raid.enemies.filter { it.room == where }
+                    val there = raid.crowd!!.dead.filter { raid.roomOf(it) == where }
                     assertEquals(door != null, DOOR_SLOT in sense.text)
                     if (door != null) assertTrue(!raid.beyond(door).seen)
                     when (sense.text) {
-                        in stories.clues.awake, in stories.here.awake -> assertTrue(there.any { it.awake })
-                        in stories.clues.asleep, in stories.here.asleep -> assertTrue(there.any { !it.awake })
+                        in stories.clues.awake, in stories.here.awake -> assertTrue(there.any { it.mood != Mood.ASLEEP })
+                        in stories.clues.asleep, in stories.here.asleep -> assertTrue(there.any { it.mood == Mood.ASLEEP })
                         else -> error("Unknown text: ${sense.text}")
                     }
                 }
-                val actions = engine.legalActions(state).let { all -> all.filter { it !is RaidAction.Leave }.ifEmpty { all } }
-                if (actions.isEmpty() || state.turn > 100) break
-                val step = engine.reduce(state, actions[dice.nextInt(actions.size)], random)
+                if (state.isOver || state.isAtHome || state.turn > 100) break
+                val actions = engine.legalActions(state).let { all -> all.filter { it !is IndoorAction.Leave }.ifEmpty { all } }
+                // Half of the time somewhere else, or it would never see much of the building.
+                val places = if (dice.nextInt(2) == 0) emptyList() else engine.reach(state, state.you, Pace.WALK).keys.toList()
+                val action = if (places.isEmpty()) actions[dice.nextInt(actions.size)] else FightAction.Walk(state.you, places[dice.nextInt(places.size)])
+                val step = engine.reduce(state, action, random)
                 entered = step.state.raid.room != raid.room
                 state = step.state
             }
         }
         val all = with(stories) { clues.awake + clues.asleep + here.awake + here.asleep }
-        assertEquals(all.toSet(), told)
+        assertEquals(all.toSet(), told.toSet())
     }
 
     @Test
@@ -99,17 +108,18 @@ class StoryTellerTest {
         val start = raid(1, type)
         val door = start.building.passages.first { it is Door && it.to != null && (it.from == start.room || it.to == start.room) }
         val beyond = start.beyond(door.id).id
-        val enemy = Enemy(EnemyId(0), EnemyKind.SLEEPER, beyond, health = 3, awake = false, waits = 2, staggered = false)
+        val sleeper = Dead(EnemyId(0), EnemyKind.SLEEPER, start.building.rooms.single { it.id == beyond }.area.box().run { Place(x + 4, y + 4) }, Facing(0, 1), health = 3, Mood.ASLEEP, after = null)
+        val quiet = start.copy(crowd = Crowd(emptyMap(), emptyList()))
+        val raid = quiet.copy(crowd = Crowd(emptyMap(), listOf(sleeper)))
         val random = RandomStream(1)
-        val heard = (1..10_000).count { teller.sense(start.copy(enemies = listOf(enemy)), random) != null }
+        val heard = (1..10_000).count { teller.sense(raid, random) != null }
         assertTrue(heard / 100 in stories.clues.percent - 2..stories.clues.percent + 2, "$heard of 10,000")
 
         // Once the map shows the room, there is nothing left to hint at.
-        val seen = start.copy(
-            enemies = listOf(enemy),
+        val seen = raid.copy(
             building = start.building.copy(rooms = start.building.rooms.map { it.copy(seen = true) }),
         )
         assertTrue((1..100).all { teller.sense(seen, random) == null })
-        assertTrue((1..100).all { teller.sense(start.copy(enemies = emptyList()), random) == null })
+        assertTrue((1..100).all { teller.sense(quiet, random) == null })
     }
 }

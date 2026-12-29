@@ -48,7 +48,7 @@ class SavedGameTest {
         noise = 31,
         startedAt = 5,
         enemies = EnemyKind.entries.mapIndexed { index, kind ->
-            Enemy(EnemyId(index), kind, RoomId(2), health = 3, awake = index > 0, waits = 2, staggered = index == 2)
+            Enemy(EnemyId(index), kind, RoomId(2), awake = index > 0)
         },
         nextEnemy = EnemyId(3),
         arrivals = ArrivalKind.entries.map { Arrival(it, PassageId(0), turn = 17) },

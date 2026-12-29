@@ -16,6 +16,6 @@ internal object TownPart : Part<TownAction>(TownAction::class) {
     override fun offers(moment: Moment, state: GameState, content: GameContent): List<TownAction> = if (moment == Moment.HOME) outActions(state, content) else emptyList()
 
     override fun Draft.perform(action: TownAction, turn: Turn) = when (action) {
-        is TownAction.GoOut -> goOut(action, turn.content)
+        is TownAction.GoOut -> goOut(action, turn.content, turn.random.combat)
     }
 }

@@ -1,11 +1,11 @@
 package dev.whatsleft.engine
 
-import dev.whatsleft.engine.combat.CombatAction
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.gear.GearEvent
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.engine.town.TownEvent
@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 class DayTest : RaidTest() {
     private val day = rules.day
     private val goOut = TownAction.GoOut(BuildingId(2))
-    private val leave = RaidAction.Leave(frontDoor)
+    private val leave = IndoorAction.Leave(SurvivorId(1), frontDoor)
     private val knife = ItemStack(ItemTypeId("item.kitchen_knife"), 1)
 
     @Test
@@ -37,7 +37,11 @@ class DayTest : RaidTest() {
     fun `going out takes the survivor and the road, and starts the clock of the building`() {
         val home = home(health = 4, pack = bat).copy(turn = 40)
         val step = home.after(TownAction.GoOut(BuildingId(3)))
-        assertEquals(home.home.places[1].copy(startedAt = 40), step.state.raid)
+        val place = home.home.places[1]
+        assertEquals(place.copy(startedAt = 40, crowd = step.state.raid.crowd, enemies = emptyList()), step.state.raid)
+        // Everybody has a place now, and you are at the front door.
+        assertEquals(setOf(SurvivorId(1)), step.state.crowd().people.keys)
+        assertEquals(place.building.passages.first { it.id == frontDoor }.spot.doorstep(), step.state.crowd().people.getValue(SurvivorId(1)).at)
         assertEquals(home.survivor, step.state.survivor)
         assertEquals(day.road, step.state.home.hour)
         assertEquals(listOf(2), step.state.home.places.map { it.building.id.value })
@@ -49,9 +53,8 @@ class DayTest : RaidTest() {
     fun `an hour that has begun counts as a whole one, and so does the road back`() {
         for ((turns, hours) in listOf(1 to 1, 9 to 1, 10 to 1, 11 to 2, 20 to 2, 21 to 3)) {
             var state = home().after(goOut).state
-            // The last turn is the one through the door.
-            state = state.copy(turn = state.turn + turns - 1)
-            assertEquals(day.light - day.road - (turns - 1) / rules.hour.turns, engine.lightLeft(state))
+            state = state.copy(turn = state.turn + turns)
+            assertEquals(day.light - day.road - turns / rules.hour.turns, engine.lightLeft(state))
             val out = state.after(leave).state
             assertEquals(2 * day.road + hours, out.home.hour, "after $turns turns")
             assertEquals(day.light - out.home.hour, engine.lightLeft(out))
@@ -66,7 +69,7 @@ class DayTest : RaidTest() {
         for ((hour, dead) in listOf(1 to rules.hour.dead, day.light - 3 to rules.hour.dead, day.light - 2 to day.deadAfterDark, day.light + 4 to day.deadAfterDark)) {
             val inside = start(room = 1, turn = 24, hour = hour)
             assertEquals(dead, engine.deadWithTheHour(inside))
-            val step = inside.after(RaidAction.Move(PassageId(4), Pace.WALK))
+            val step = inside.after(IndoorAction.Search(you, SearchCare.FAST))
             assertEquals(List(dead) { Arrival(ArrivalKind.WANDERER, frontDoor, 30) }, step.all<RaidEvent.ArrivalExpected>().map { it.arrival })
         }
         // The first hour brings nobody, day or night.
@@ -134,31 +137,31 @@ class DayTest : RaidTest() {
         assertEquals(0 to 7, twice.home.stash.size to twice.survivor.energy)
         assertTrue(eat !in engine.legalActions(twice))
         // In a building the stash is out of reach.
-        assertTrue(eat !in engine.legalActions(start(energy = 1, stash = listOf(ItemStack(beans, 1)))))
+        assertTrue(IndoorAction.Use(you, beans) !in engine.legalActions(start(energy = 1, stash = listOf(ItemStack(beans, 1)))))
     }
 
     @Test
     fun `the prize holds what it says, and teaches something once the survivor is out`() {
+        val open = IndoorAction.OpenPrize(you)
         val before = start(room = 3)
-        assertEquals(rules.actions.openPrize, engine.cost(before, RaidAction.OpenPrize))
-        val step = before.after(RaidAction.OpenPrize)
+        assertEquals(rules.actions.openPrize, engine.cost(before, open))
+        val step = before.after(open)
         assertEquals(before.raid.building.prize.holds, step.state.survivor.pack)
         assertEquals(Prize(RoomId(3), emptyList(), opened = true), step.state.raid.building.prize)
-        assertEquals(false, RaidAction.OpenPrize in engine.legalActions(step.state))
+        assertEquals(false, open in engine.legalActions(step.state))
         assertEquals(0, step.state.survivor.prizes)
-        val out = step.state.after(RaidAction.Move(PassageId(4), Pace.WALK)).state.after(RaidAction.Move(hallDoor, Pace.WALK)).state.after(leave).state
+        val out = step.state.walking(yourPlace(0)).state.after(leave).state
         assertEquals(1, out.survivor.prizes)
         assertEquals(rules.lessonsOffered, engine.legalActions(out).count { it is HomeAction.Learn })
-        assertEquals(false, RaidAction.OpenPrize in engine.legalActions(start(room = 1)))
+        assertEquals(false, open in engine.legalActions(start(room = 1)))
     }
 
     @Test
     fun `what does not fit in the pack stays on the floor beside the prize, and whoever sleeps there wakes`() {
-        val full = start(room = 3, pack = listOf(ItemStack(beans, rules.pack.slots - 2)), enemies = listOf(sleeper(1, 3), sleeper(2, 1)))
-        assertEquals(1, engine.wokenBySearch(full))
-        val step = full.after(RaidAction.OpenPrize)
+        val full = start(room = 3, pack = listOf(ItemStack(beans, rules.pack.slots - 2)), dead = listOf(sleeper(1, 3), sleeper(2, 1)))
+        val step = full.after(IndoorAction.OpenPrize(you))
         assertEquals(listOf(ItemStack(ItemTypeId("item.shotgun_shells"), 4)), step.state.raid.building.rooms[3].floor)
-        assertEquals(listOf(true, false), step.state.raid.enemies.map { it.awake })
+        assertEquals(listOf(Mood.HUNTING, Mood.ASLEEP), step.state.crowd().dead.map { it.mood })
     }
 
     @Test
@@ -168,7 +171,7 @@ class DayTest : RaidTest() {
         val due = 41 + hour.deadFrom * hour.turns
         assertEquals(41 + hour.turns, engine.nextHour(state))
         while (state.turn < due) {
-            val step = state.after(RaidAction.Move(hallDoor, Pace.WALK))
+            val step = state.after(FightAction.EndTurn)
             val expected = if (step.state.turn == due - hour.noticedTurnsAhead) 1 else 0
             assertEquals(expected, step.all<RaidEvent.ArrivalExpected>().size, "turn ${step.state.turn}")
             assertEquals(if (step.state.turn == due) 1 else 0, step.all<RaidEvent.ArrivalReached>().size)
@@ -179,7 +182,7 @@ class DayTest : RaidTest() {
 
     @Test
     fun `nothing but moving in can be done once the survivor is dead`() {
-        val dead = start(health = 1, enemies = listOf(awake(1, room = 0, waits = 1))).after(CombatAction.Strike(EnemyId(1))).state
+        val dead = start(health = 1, dead = listOf(dead(1, room = 0, at = Place(9, 26)))).after(FightAction.EndTurn).state
         assertEquals(RaidStatus.DIED to true, dead.raid.status to dead.isOver)
         assertEquals(listOf<GameAction>(HomeAction.MoveIn), engine.legalActions(dead.copy(home = dead.home.copy(things = listOf(rules.home.bench.item)))))
         assertEquals(emptyList(), engine.legalActions(dead.copy(home = dead.home.copy(things = emptyList(), boards = emptyMap()))))

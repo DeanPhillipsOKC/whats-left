@@ -3,7 +3,6 @@ package dev.whatsleft.worldgen
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.SleepingWard
-import dev.whatsleft.content.WalkerRules
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.BuildingTypeId
@@ -119,27 +118,20 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
 
     /** The [strangers] take the place of the usual kinds. Each one is placed on its own, so a room can hold several. The entry is always clear. */
     private fun placeEnemies(building: Building, entry: RoomId, more: Int, strangers: List<EnemyKind>, random: RandomStream): List<Enemy> {
-        val rules = content.rules.enemies
         val starts = building.rooms.filter { it.id != entry }.flatMap { room ->
             val weights = content.rooms.getValue(room.type).threatWeights
             listOf(
-                Start(room.id, EnemyKind.SHAMBLER, rules.shambler, awake = true, weights.shambler),
-                Start(room.id, EnemyKind.SLEEPER, rules.sleeper, awake = false, weights.sleeper),
+                Start(room.id, EnemyKind.SHAMBLER, awake = true, weights.shambler),
+                Start(room.id, EnemyKind.SLEEPER, awake = false, weights.sleeper),
             )
         }
         val usual = List(random.pick(content.buildings.getValue(building.type).threats) + more) { index ->
-            val (room, kind, stats, awake) = random.pickWeighted(starts) { it.weight }
-            val stranger = strangers.getOrNull(index) ?: return@List Enemy(EnemyId(index), kind, room, stats.health, awake, waits = stats.turnsPerMove, staggered = false)
-            val its = when (stranger) {
-                EnemyKind.SCREAMER -> rules.screamer
-                EnemyKind.RIOT_DEAD -> rules.riotDead
-                EnemyKind.BLOATER -> rules.bloater
-                else -> rules.crawler
-            }
-            Enemy(EnemyId(index), stranger, room, its.health, awake = stranger != EnemyKind.CRAWLER, waits = its.turnsPerMove, staggered = false)
+            val (room, kind, awake) = random.pickWeighted(starts) { it.weight }
+            val stranger = strangers.getOrNull(index) ?: return@List Enemy(EnemyId(index), kind, room, awake)
+            Enemy(EnemyId(index), stranger, room, awake = stranger != EnemyKind.CRAWLER)
         }
         val ward = content.buildings.getValue(building.type).feature as? SleepingWard ?: return usual
-        return usual + List(ward.sleepers) { Enemy(EnemyId(usual.size + it), EnemyKind.SLEEPER, checkNotNull(building.feature).room, rules.sleeper.health, awake = false, waits = rules.sleeper.turnsPerMove, staggered = false) }
+        return usual + List(ward.sleepers) { Enemy(EnemyId(usual.size + it), EnemyKind.SLEEPER, checkNotNull(building.feature).room, awake = false) }
     }
 }
 
@@ -155,7 +147,6 @@ private const val THINGS = 4_000_000
 private data class Start(
     val room: RoomId,
     val kind: EnemyKind,
-    val stats: WalkerRules,
     val awake: Boolean,
     val weight: Int,
 )

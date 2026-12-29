@@ -10,7 +10,7 @@ import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Draft
-import dev.whatsleft.engine.combat.loadedAmmo
+import dev.whatsleft.engine.gear.loadedAmmo
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.changeDead

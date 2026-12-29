@@ -219,7 +219,7 @@ data class Skill(
     val energy: Int = 0,
     val packSlots: Int = 0,
     val sleep: Int = 0,
-    /** Percent added to the chance of slipping past. */
+    /** Above 0, getting away from one of the dead takes no longer than any other walk. */
     val slipPast: Int = 0,
     /** Turns taken off a careful search. */
     val quickerSearch: Int = 0,

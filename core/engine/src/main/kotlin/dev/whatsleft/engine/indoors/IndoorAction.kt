@@ -108,7 +108,7 @@ sealed interface IndoorAction : GameAction {
 
     /** Out of the building. */
     @Serializable
-    @SerialName("go_out")
+    @SerialName("leave")
     data class Leave(override val who: SurvivorId, override val door: PassageId) : AtDoor
 
     /** Pulls over what stands at this [index] in the [room], onto whoever is in front of it. */

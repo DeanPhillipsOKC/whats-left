@@ -1,5 +1,6 @@
 package dev.whatsleft.engine.fight
 
+import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.Blocks
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.Draft
@@ -10,7 +11,7 @@ import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Toll
 import dev.whatsleft.engine.Turn
 import dev.whatsleft.engine.canPay
-import dev.whatsleft.engine.combat.loadedAmmo
+import dev.whatsleft.engine.gear.loadedAmmo
 import dev.whatsleft.engine.gear.attackWith
 import dev.whatsleft.engine.gear.takeOneFromPack
 import dev.whatsleft.engine.indoors.burn
@@ -18,6 +19,7 @@ import dev.whatsleft.engine.indoors.endIfDone
 import dev.whatsleft.engine.indoors.gasAround
 import dev.whatsleft.engine.indoors.loseSight
 import dev.whatsleft.engine.skill
+import dev.whatsleft.engine.gear.moving
 import dev.whatsleft.engine.gear.quietened
 import dev.whatsleft.engine.gear.strikeOf
 import dev.whatsleft.engine.indoors.Look
@@ -76,6 +78,26 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
             action is FightAction.EndTurn -> true
             else -> super.allows(action, moment, state, content)
         }
+    }
+
+    /** What each of them does is over in a moment. A long walk out of a fight ends so many turns on its way, and is heard on each. */
+    override fun cost(action: FightAction, state: GameState, content: GameContent): ActionCost {
+        val rules = content.rules
+        if (action is FightAction.Walk) {
+            val scene = Scene(state, content, content.groundOf(state.raid), action.who, isFight(state, content))
+            val turns = (rules.fight.actions - scene.stand.actions + checkNotNull(scene.actionsTo(action.to, action.pace))) / rules.fight.actions
+            val noise = if (action.pace == Pace.SNEAK) 0 else content.moving(ActionCost(turns = 0, rules.fight.walkNoise), scene.person).noise
+            return ActionCost(turns, turns.coerceAtLeast(1) * noise)
+        }
+        return ActionCost(
+            turns = 0,
+            when (action) {
+                is FightAction.Strike -> content.strikeOf(state.people.getValue(action.who)).noise
+                is FightAction.Shove -> content.quietened(rules.actions.shove, state.people.getValue(action.who)).noise
+                is FightAction.Shoot -> state.people.getValue(action.who).let { content.attackWith(it.inHand, it).noise }
+                is FightAction.Walk, is FightAction.Guard, is FightAction.EndTurn -> 0
+            },
+        )
     }
 
     override fun price(action: FightAction, state: GameState, content: GameContent): Price = when (action) {

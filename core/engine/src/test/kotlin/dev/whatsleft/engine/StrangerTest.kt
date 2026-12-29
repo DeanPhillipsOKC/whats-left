@@ -1,7 +1,6 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.engine.home.HomeAction
-import dev.whatsleft.engine.raid.die
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState

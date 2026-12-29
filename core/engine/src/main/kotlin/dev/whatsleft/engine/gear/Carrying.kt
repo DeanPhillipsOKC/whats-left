@@ -1,22 +1,15 @@
 package dev.whatsleft.engine.gear
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Recipe
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.limitsOf
 import dev.whatsleft.engine.minusOne
 import dev.whatsleft.engine.plusStack
 import dev.whatsleft.engine.room
-import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Survivor
-
-/** Anything can be dropped, and anything on the floor here can be taken if there is room for it. */
-internal fun carryActions(state: GameState, content: GameContent): List<GearAction> {
-    val pack = state.survivor.pack
-    return pack.map { GearAction.DropItem(it.item) } +
-        state.raid.room(state.raid.room).floor.filter { content.roomFor(state.survivor, it.item) > 0 }.map { GearAction.TakeItem(it.item) }
-}
 
 internal fun Draft.drop(item: ItemTypeId) {
     changeSurvivor {
@@ -51,3 +44,7 @@ internal fun GameContent.roomFor(survivor: Survivor, item: ItemTypeId): Int {
     val has = survivor.pack.firstOrNull { it.item == item }?.count ?: 0
     return free / (if (type.heavy) rules.pack.heavyItemSlots else 1) * type.perSlot + (type.perSlot - has % type.perSlot) % type.perSlot
 }
+
+internal fun Survivor.canMake(recipe: Recipe): Boolean =
+    recipe.uses.all { part -> pack.any { it.item == part.item && it.count >= part.count } } &&
+        (recipe.tools.isEmpty() || pack.any { it.item in recipe.tools })

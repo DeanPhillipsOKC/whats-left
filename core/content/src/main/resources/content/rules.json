@@ -46,51 +46,30 @@
     "wakeSleepers": { "at": 30, "withinRooms": 2 },
     "drawRunner": { "at": 45, "arrivesInTurns": 5 },
     "drawGroup": { "at": 70, "arrivesInTurns": 5, "size": 2 },
-    "swarm": { "at": 90, "arrivesInTurns": 5, "comeInPerExit": 1, "holdEachExit": 2, "lastsDays": 3 }
+    "swarm": { "at": 90, "arrivesInTurns": 5, "comeInPerExit": 1, "lastsDays": 3 },
+    "runners": { "from": 70, "percent": 50 }
   },
   "actions": {
-    "sneak": { "turns": 3, "noise": 1 },
-    "walk": { "turns": 1, "noise": 3 },
     "searchCarefully": { "turns": 3, "noise": 2, "findsPercent": 100 },
     "searchFast": { "turns": 1, "noise": 8, "findsPercent": 50 },
     "openPrize": { "turns": 1, "noise": 2 },
-    "unlockDoor": { "turns": 1, "noise": 1 },
+    "unlockDoor": { "turns": 0, "noise": 1 },
     "pickLock": { "turns": 3, "noise": 2 },
     "forceDoor": { "turns": 1, "noise": 20 },
     "breakWindow": { "turns": 1, "noise": 25 },
-    "shove": { "turns": 1, "noise": 5 },
-    "slipPast": { "turns": 1, "noise": 3 },
-    "sprintPast": { "turns": 1, "noise": 8 },
-    "leave": { "turns": 1, "noise": 3 },
-    "hold": { "turns": 1, "noise": 0 },
+    "shove": { "turns": 0, "noise": 5 },
+    "leave": { "turns": 0, "noise": 3 },
     "wear": { "turns": 1, "noise": 0 },
     "takeOff": { "turns": 1, "noise": 0 },
-    "drop": { "turns": 0, "noise": 0 },
-    "take": { "turns": 1, "noise": 0 },
-    "openDoor": { "turns": 1, "noise": 1 },
+    "openDoor": { "turns": 0, "noise": 1 },
     "takeDownBoards": { "turns": 2, "noise": 8 }
   },
   "survivor": { "health": 10, "energy": 10, "traits": 2, "stats": { "strength": 3, "aim": 3, "stealth": 3 } },
   "stats": { "damagePerStrength": 1, "chancePerAim": 10, "quieterPercentPerStealth": 25 },
-  "energyCosts": { "shove": 2, "sureStrike": 2, "sprintPast": 5, "forceDoor": 2 },
+  "energyCosts": { "forceDoor": 2 },
   "supplies": { "foodPerDawn": 1, "waterPerDawn": 1, "missingCutsMaxEnergyBy": 2 },
   "pack": { "slots": 12, "heavyItemSlots": 2 },
   "bite": { "steps": 6, "stepsPerDawn": 1, "medicineTurnsBack": 2 },
-  "combat": {
-    "strikeUnarmed": { "turns": 1, "noise": 7, "chance": 65, "damage": { "min": 1, "max": 2 }, "hits": 1 },
-    "shove": { "chance": 80, "staggersTurns": 2, "doorHoldsBlows": 2 },
-    "slipPast": { "chance": 75, "lessPerExtraEnemy": 15, "lowestChance": 10 },
-    "ambush": { "moreDamage": 2, "chance": 60, "chancePerStealth": 10 }
-  },
-  "enemies": {
-    "shambler": { "health": 3, "chance": 75, "hit": { "min": 1, "max": 3 }, "turnsPerMove": 2 },
-    "sleeper": { "health": 3, "chance": 75, "hit": { "min": 1, "max": 3 }, "turnsPerMove": 2 },
-    "runner": { "health": 2, "chance": 75, "hit": { "min": 1, "max": 2 }, "turnsPerMove": 1, "appearsAtNoise": 70, "percentOfArrivals": 50 },
-    "screamer": { "health": 2, "chance": 50, "hit": { "min": 1, "max": 1 }, "turnsPerMove": 2, "screams": 20 },
-    "riotDead": { "health": 5, "chance": 75, "hit": { "min": 1, "max": 3 }, "turnsPerMove": 2, "blocks": 1 },
-    "bloater": { "health": 3, "chance": 60, "hit": { "min": 1, "max": 2 }, "turnsPerMove": 3, "bursts": 2 },
-    "crawler": { "health": 2, "chance": 80, "hit": { "min": 1, "max": 3 }, "turnsPerMove": 4 }
-  },
   "horde": {
     "maxLevel": 10,
     "movesPercent": 25,
@@ -100,6 +79,7 @@
   },
   "fight": {
     "actions": 2, "walkSteps": 3, "sneakSteps": 1, "hitsOpen": 5, "shoveChance": 85, "guardEnergy": 1, "walkNoise": 2, "hearsSteps": 3,
+    "strikeUnarmed": { "noise": 7, "chance": 65, "hits": 1 }, "shutDoorHolds": 2,
     "topple": { "damage": 3, "noise": 15, "reach": 8 },
     "kinds": {
       "shambler": { "health": 3, "steps": 2, "bite": 2 },

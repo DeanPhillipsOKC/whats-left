@@ -205,10 +205,10 @@ class ContentTest {
     @Test
     fun `no weapon is worse than bare hands`() {
         val content = loadContent()
-        val fists = content.rules.combat.strikeUnarmed
+        val fists = content.rules.fight.strikeUnarmed
         for (item in content.items.values.filter { ItemTag.MELEE in it.tags }) {
             val attack = checkNotNull(item.attack)
-            assertTrue(attack.chance >= fists.chance && attack.damage.min + attack.damage.max >= fists.damage.min + fists.damage.max, item.name)
+            assertTrue(attack.chance >= fists.chance && attack.hits > fists.hits, item.name)
         }
     }
 
@@ -222,12 +222,6 @@ class ContentTest {
     fun `using an item must do something`() = assertOnly(
         problemsAfter("items.json", "\"energy\": 3", "\"energy\": 0"),
         "items.json", "[0].use", "gives back nothing",
-    )
-
-    @Test
-    fun `a shove must outlast its own turns`() = assertOnly(
-        problemsAfter("rules.json", "\"staggersTurns\": 2", "\"staggersTurns\": 1"),
-        "rules.json", "combat.shove.staggersTurns", "1 is out of range, expected 2 to 21",
     )
 
     @Test

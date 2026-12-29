@@ -2,17 +2,18 @@ package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.GameContent
-import dev.whatsleft.engine.combat.CombatAction
-import dev.whatsleft.engine.combat.CombatEvent
+import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.fight.FightEvent
+import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.indoors.IndoorEvent
+import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.gear.GearEvent
 import dev.whatsleft.engine.gear.take
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.home.SideVisit
-import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.engine.raid.RaidEvent
-import dev.whatsleft.engine.raid.noiseAhead
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.engine.town.TownEvent
 import dev.whatsleft.model.*
@@ -46,7 +47,7 @@ private object TunePart : Part<TuneAction>(TuneAction::class) {
 
     override fun offers(moment: Moment, state: GameState, content: GameContent) = if (moment == Moment.RAID) listOf(TuneAction.Whistle(2)) else emptyList()
 
-    override fun cost(action: TuneAction, state: GameState, content: GameContent) = ActionCost(turns = 3, noise = 10)
+    override fun cost(action: TuneAction, state: GameState, content: GameContent) = ActionCost(turns = 0, noise = 10)
 
     override fun price(action: TuneAction, state: GameState, content: GameContent) = priceOf(1, state.survivor)
 
@@ -58,8 +59,11 @@ private object TunePart : Part<TuneAction>(TuneAction::class) {
 }
 
 /** Every kind of action there is. It stops when a part is missing. */
-internal val everyAction: Set<Class<*>> = listOf(RaidAction::class, CombatAction::class, HomeAction::class, TownAction::class, GearAction::class).also { check(it.size == PARTS.size) }
-    .flatMap { it.java.permittedSubclasses.toList() }.toSet()
+internal val everyAction: Set<Class<*>> = listOf(FightAction::class, IndoorAction::class, HomeAction::class, TownAction::class, GearAction::class).also { check(it.size == PARTS.size) }
+    .flatMap { it.java.kinds() }.toSet()
+
+/** Everything that is one of these, also through another list of them. */
+internal fun Class<*>.kinds(): List<Class<*>> = if (isSealed) permittedSubclasses.flatMap { it.kinds() } else listOf(this)
 
 class PartsTest : RaidTest() {
     /** Done when, W-94. All of it is in the part above, and its place in this list. */
@@ -70,11 +74,11 @@ class PartsTest : RaidTest() {
         val state = start()
         val whistle = TuneAction.Whistle(2)
         assertEquals(engine.legalActions(state) + whistle, whistling.legalActions(state))
-        assertEquals(ActionCost(3, 10) to 40, whistling.cost(state, whistle) to whistling.chance(state, whistle))
+        assertEquals(ActionCost(0, 10) to 40, whistling.cost(state, whistle) to whistling.chance(state, whistle))
         val step = whistling.reduce(state, whistle, RandomStreams.fromSeed(1))
-        // It is paid for, it happens, time passes, and it is heard.
-        assertEquals(listOf(SharedEvent.EnergySpent(1, 0, Toll.DEED, state.you), TuneEvent.Whistled(2), RaidEvent.TurnPassed(1)), step.events.take(3))
-        assertEquals(listOf(state.turn + 3, state.survivor.energy - 1, whistling.noiseAhead(state, whistle).to), step.state.run { listOf(turn, survivor.energy, raid.noise) })
+        // It is paid for and it happens.
+        assertEquals(listOf(SharedEvent.EnergySpent(1, 0, Toll.DEED, state.you), TuneEvent.Whistled(2)), step.events)
+        assertEquals(state.survivor.energy - 1, step.state.survivor.energy)
         val json = jsonOf(parts)
         assertEquals("""{"type":"whistle","times":2}""", json.encodeToString<GameAction>(whistle))
         assertEquals(step.events, json.decodeFromString<List<GameEvent>>(json.encodeToString(step.events)))
@@ -93,31 +97,39 @@ class PartsTest : RaidTest() {
     private val boardUp = RecipeId("recipe.board_up")
 
     private val actions = listOf<GameAction>(
-        RaidAction.Move(PassageId(1), Pace.SNEAK),
-        RaidAction.Search(SearchCare.CAREFUL),
-        RaidAction.OpenPrize,
-        RaidAction.UseFeature,
-        RaidAction.LieLow,
+        FightAction.Walk(you, Place(12, 7), Pace.SNEAK),
+        FightAction.Strike(you, EnemyId(0)),
+        FightAction.Shove(you, EnemyId(0)),
+        FightAction.Shoot(you, EnemyId(0)),
+        FightAction.Guard(you),
+        FightAction.EndTurn,
+        IndoorAction.Search(you, SearchCare.CAREFUL),
+        IndoorAction.Use(you, bandage),
+        IndoorAction.Make(you, boardUp),
+        IndoorAction.OpenPrize(you),
+        IndoorAction.UseFeature(you),
+        IndoorAction.Hold(you, knife),
+        IndoorAction.Wear(you, gloves),
+        IndoorAction.TakeOff(you, gloves),
+        IndoorAction.Drop(you, bandage),
+        IndoorAction.PickUp(you, bandage),
+        IndoorAction.Unlock(you, PassageId(2)),
+        IndoorAction.PickLock(you, PassageId(2)),
+        IndoorAction.Force(you, PassageId(2)),
+        IndoorAction.SmashWindow(you, PassageId(4)),
+        IndoorAction.Shut(you, PassageId(1)),
+        IndoorAction.Open(you, PassageId(1)),
+        IndoorAction.BoardUp(you, PassageId(1)),
+        IndoorAction.TakeDownBoards(you, PassageId(1)),
+        IndoorAction.Leave(you, PassageId(0)),
+        IndoorAction.PullOver(you, RoomId(2), index = 3),
+        IndoorAction.LieLow,
+        IndoorAction.Wait,
         HomeAction.Sleep,
-        RaidAction.UnlockDoor(PassageId(2)),
-        RaidAction.ForceDoor(PassageId(2)),
-        RaidAction.BreakWindow(PassageId(4)),
-        RaidAction.Leave(PassageId(0)),
-        CombatAction.Strike(EnemyId(0)),
-        CombatAction.Shove(EnemyId(0)),
-        CombatAction.Shove(EnemyId(0), PassageId(2)),
-        CombatAction.Strike(EnemyId(0), sure = true),
-        CombatAction.Shoot(EnemyId(0)),
-        CombatAction.SlipPast(PassageId(3)),
-        CombatAction.SprintPast(PassageId(3)),
         GearAction.UseItem(bandage),
         GearAction.HoldItem(knife),
         GearAction.WearItem(gloves),
         GearAction.TakeOffItem(gloves),
-        GearAction.DropItem(bandage),
-        GearAction.TakeItem(bandage),
-        GearAction.Craft(boardUp, PassageId(1)),
-        RaidAction.TakeDownBoards(PassageId(1)),
         TownAction.GoOut(BuildingId(4)),
         GearAction.PutAway(bandage),
         work("nap"),
@@ -129,7 +141,6 @@ class PartsTest : RaidTest() {
 
     private val events = listOf<GameEvent>(
         RaidEvent.TurnPassed(12),
-        RaidEvent.SurvivorMoved(RoomId(0), RoomId(1), PassageId(1)),
         RaidEvent.RoomSeen(RoomId(1)),
         RaidEvent.RoomSearched(RoomId(1), SearchCare.FAST),
         RaidEvent.PrizeOpened(RoomId(2)),
@@ -148,29 +159,37 @@ class PartsTest : RaidTest() {
         RaidEvent.ArrivalExpected(Arrival(ArrivalKind.GROUP, PassageId(0), turn = 17)),
         RaidEvent.ArrivalReached(Arrival(ArrivalKind.SWARM, PassageId(0), turn = 17)),
         RaidEvent.ArrivalPassed(Arrival(ArrivalKind.SWARM, PassageId(0), turn = 17)),
-        CombatEvent.EnemyAppeared(EnemyId(2), EnemyKind.RUNNER, RoomId(0), PassageId(0)),
-        CombatEvent.EnemyWoke(EnemyId(1)),
-        CombatEvent.EnemyMoved(EnemyId(1), RoomId(2), RoomId(1), PassageId(2)),
-        SharedEvent.OddsRolled(CombatAction.Strike(EnemyId(1)), chance = 70, success = true),
+        SharedEvent.OddsRolled(FightAction.Strike(you, EnemyId(1)), chance = 70, success = true),
         GearEvent.ItemUsed(bandage),
         GearEvent.ItemHeld(knife),
         GearEvent.ItemWorn(gloves),
         GearEvent.ItemTakenOff(gloves),
         SharedEvent.SurvivorRestored(health = 2, energy = 0, SurvivorId(1)),
-        CombatEvent.EnemyStaggered(EnemyId(1)),
-        CombatEvent.EnemyRecovered(EnemyId(1)),
-        CombatEvent.EnemyHurt(EnemyId(1), 2),
-        CombatEvent.EnemyDied(EnemyId(1)),
-        CombatEvent.EnemyScreamed(EnemyId(1)),
-        CombatEvent.EnemyBurst(EnemyId(1)),
+        FightEvent.PersonWalked(you, listOf(Place(12, 7), Place(12, 8)), Pace.WALK),
+        FightEvent.PersonGuards(you),
+        FightEvent.DeadHurt(EnemyId(1), 2, dies = false),
+        FightEvent.DeadPushed(EnemyId(1), Place(12, 7)),
+        FightEvent.DeadFell(EnemyId(1)),
+        FightEvent.DeadGotUp(EnemyId(1)),
+        FightEvent.DeadNoticed(EnemyId(1), you),
+        FightEvent.DeadWalked(EnemyId(1), listOf(Place(12, 7, below = true))),
+        FightEvent.PersonBitten(you, EnemyId(1), 2, blocked = 1),
+        FightEvent.BiteStopped(you, EnemyId(1)),
+        FightEvent.DeadBurst(EnemyId(1)),
+        FightEvent.PersonHurt(you, EnemyId(1), 2),
+        FightEvent.PersonFell(you),
+        IndoorEvent.Stopped(Interruption.WOKE, EnemyId(1), turnsLeft = 2),
+        IndoorEvent.DeadHeard(EnemyId(1)),
+        IndoorEvent.DeadScreamed(EnemyId(1)),
+        IndoorEvent.DeadFreed(EnemyId(1), EnemyKind.SHAMBLER, Place(12, 7)),
+        IndoorEvent.PulledOver(you, RoomId(1), index = 2),
+        IndoorEvent.BoardsPutUp(PassageId(1), half = true),
+        IndoorEvent.PersonLeft(you, PassageId(1)),
+        IndoorEvent.DeadCameIn(EnemyId(1), EnemyKind.RUNNER, Place(12, 7), PassageId(0)),
         RaidEvent.FeatureUsed(RoomId(1)),
         RaidEvent.AlarmRang(RoomId(1)),
         RaidEvent.RoomBurned(RoomId(1)),
-        CombatEvent.EnemyFreed(EnemyId(1), EnemyKind.SHAMBLER, RoomId(1)),
-        CombatEvent.SurvivorHurt(EnemyId(0), 2, blocked = 1),
-        CombatEvent.EnemyMissed(EnemyId(0)),
         HomeEvent.SkillLearned(SkillId("skill.tough")),
-        CombatEvent.SneakedUpOn(EnemyId(0), caught = true),
         RaidEvent.SurvivorDied(SurvivorId(1), RoomId(1)),
         RaidEvent.SurvivorLeft(PassageId(0)),
         TownEvent.BuildingEntered(BuildingId(4)),
@@ -196,20 +215,20 @@ class PartsTest : RaidTest() {
         SharedEvent.EnergySpent(energy = 1, health = 2, Toll.CLOCK, SurvivorId(1)),
     )
 
-    private val news = listOf(RaidEvent::class, CombatEvent::class, HomeEvent::class, TownEvent::class, GearEvent::class, SharedEvent::class)
+    private val news = listOf(RaidEvent::class, FightEvent::class, IndoorEvent::class, HomeEvent::class, TownEvent::class, GearEvent::class, SharedEvent::class)
 
     @Test
     fun `every action and event survives JSON`() {
         // Java's list of permitted types catches a new action or event missing from the samples.
         assertEquals(everyAction, actions.map { it.javaClass }.toSet<Any>())
-        assertEquals(news.flatMap { it.java.permittedSubclasses.toList() }.toSet(), events.map { it.javaClass }.toSet<Any>())
+        assertEquals(news.flatMap { it.java.kinds() }.toSet(), events.map { it.javaClass }.toSet<Any>())
         assertEquals(actions, GameJson.decodeFromString<List<GameAction>>(GameJson.encodeToString(actions)))
         assertEquals(events, GameJson.decodeFromString<List<GameEvent>>(GameJson.encodeToString(events)))
     }
 
     @Test
     fun `saved names do not depend on class names`() {
-        assertEquals("""{"type":"move","through":1,"pace":"sneak"}""", GameJson.encodeToString(actions.first()))
+        assertEquals("""{"type":"step_to","who":1,"to":{"x":12,"y":7},"pace":"sneak"}""", GameJson.encodeToString(actions.first()))
     }
 
     @Test

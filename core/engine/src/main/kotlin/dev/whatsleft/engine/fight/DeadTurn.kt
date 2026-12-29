@@ -7,12 +7,11 @@ import dev.whatsleft.engine.movement.isBoarded
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.movement.strikeBoards
 import dev.whatsleft.engine.raid.RaidEvent
-import dev.whatsleft.engine.raid.die
 import dev.whatsleft.engine.room
 import dev.whatsleft.engine.walking.Ground
-import dev.whatsleft.engine.walking.Ways
 import dev.whatsleft.engine.walking.steps
 import dev.whatsleft.engine.walking.waysFrom
+import dev.whatsleft.engine.walking.waysToTouch
 import dev.whatsleft.model.Crowd
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.EnemyId
@@ -21,6 +20,7 @@ import dev.whatsleft.model.Mood
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.Stand
+import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.SurvivorId
 
 /** What one of the dead does if the turn ends now. */
@@ -107,7 +107,7 @@ internal fun Draft.deadTurn(content: GameContent, ground: Ground) {
 /** The nearest that it sees. Nobody notices somebody behind them who is quiet. */
 private fun Draft.notice(dead: Dead, ground: Ground): Boolean {
     val seen = crowd.people.filterValues { ground.canSee(dead.at, it.at) && !(it.noise == 0 && isBehind(it.at, dead)) }
-    val who = nearest(dead, seen, ground.waysFrom(dead.at)) ?: return false
+    val who = nearest(dead, seen, ground) ?: return false
     changeDead(dead.id) { it.copy(mood = Mood.HUNTING, after = who, facing = it.at.facingTo(seen.getValue(who).at, it.facing)) }
     record(FightEvent.DeadNoticed(dead.id, who))
     return true
@@ -140,7 +140,9 @@ internal fun Draft.hurt(who: SurvivorId, amount: Int, content: GameContent, even
 internal fun Draft.goDown(who: SurvivorId) {
     changeCrowd { it.copy(people = it.people - who) }
     record(FightEvent.PersonFell(who))
-    if (crowd.people.isEmpty()) die()
+    if (crowd.people.isNotEmpty()) return
+    changeRaid { it.copy(status = RaidStatus.DIED) }
+    record(RaidEvent.SurvivorDied(who, raid.room))
 }
 
 /** Where the nearest loud thing is that it can walk to. */
@@ -152,10 +154,11 @@ private fun Draft.loudFor(dead: Dead, content: GameContent, ground: Ground): Pla
 
 /** As near as it gets to [goal]. When others stand in the way, it goes along behind them. False when there is no way there. */
 private fun Draft.comeCloser(dead: Dead, goal: Place, content: GameContent, ground: Ground): Boolean {
+    if (!ground.connects(dead.at, goal)) return false
     val length = steps(content.rules.fight.of(dead).steps)
-    val around = ground.waysFrom(dead.at, crowd.others(dead))
+    val around = ground.waysToTouch(goal, dead.at, crowd.others(dead))
     val to = around.nearest { ground.canTouch(it, goal) }
-        ?: ground.waysFrom(dead.at).run { nearest { ground.canTouch(it, goal) }?.let { near -> pathTo(near).lastOrNull { it in around } ?: dead.at } }
+        ?: ground.waysToTouch(goal, dead.at).run { nearest { ground.canTouch(it, goal) }?.let { near -> pathTo(near).lastOrNull { it in around } ?: dead.at } }
         ?: return false
     val end = around.along(to, length)
     if (end == dead.at) return true
@@ -168,8 +171,9 @@ private fun Draft.comeCloser(dead: Dead, goal: Place, content: GameContent, grou
 /** Only boards or a shut door are between it and [goal], so it goes there and strikes at them. */
 private fun Draft.breakThrough(dead: Dead, goal: Place, content: GameContent, ground: Ground) {
     val barred = raid.building.passages.filter { it.isBoarded() }.ifEmpty { return }
-    val ways = content.groundOf(raid) { it.isOpen() || it.isBoarded() }.waysFrom(dead.at)
-    if (goal !in ways) return
+    val through = content.groundOf(raid) { it.isOpen() || it.isBoarded() }
+    if (!through.connects(dead.at, goal)) return
+    val ways = through.waysFrom(dead.at)
     val path = listOf(dead.at) + ways.pathTo(goal)
     // The first of them on its way.
     val (before, door) = path.zipWithNext().firstNotNullOfOrNull { (from, to) ->
@@ -185,13 +189,18 @@ private fun Draft.chooseWhomToFollow(ground: Ground) {
         return changeCrowd { crowd -> crowd.copy(dead = crowd.dead.map { if (it.mood == Mood.HUNTING) it.copy(after = only) else it }) }
     }
     for (dead in crowd.dead.filter { it.mood == Mood.HUNTING }) {
-        val who = nearest(dead, crowd.people, ground.waysFrom(dead.at)) ?: dead.after?.takeIf { it in crowd.people } ?: crowd.people.keys.first()
+        val who = nearest(dead, crowd.people, ground) ?: dead.after?.takeIf { it in crowd.people } ?: crowd.people.keys.first()
         changeDead(dead.id) { it.copy(after = who, facing = it.at.facingTo(crowd.people.getValue(who).at, it.facing)) }
     }
 }
 
-internal fun nearest(dead: Dead, people: Map<SurvivorId, Stand>, ways: Ways): SurvivorId? =
-    people.keys.filter { people.getValue(it).at in ways }.minWithOrNull(compareBy({ ways.lengthTo(people.getValue(it).at) }, { it != dead.after }, { it.value }))
+/** Whoever has the shortest way to it. */
+internal fun nearest(dead: Dead, people: Map<SurvivorId, Stand>, ground: Ground): SurvivorId? {
+    val near = people.keys.filter { ground.connects(dead.at, people.getValue(it).at) }
+    if (near.size < 2) return near.firstOrNull()
+    val ways = ground.waysFrom(dead.at)
+    return near.minWithOrNull(compareBy({ ways.lengthTo(people.getValue(it).at) }, { it != dead.after }, { it.value }))
+}
 
 /** Where everybody else is. */
 internal fun Crowd.others(dead: Dead): List<Place> = this.dead.filter { it.id != dead.id && !it.isHidden }.map { it.at } + people.values.map { it.at }

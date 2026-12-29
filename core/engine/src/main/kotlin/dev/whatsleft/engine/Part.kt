@@ -4,10 +4,10 @@ import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemCount
 import dev.whatsleft.content.Span
-import dev.whatsleft.engine.combat.CombatPart
+import dev.whatsleft.engine.fight.FightPart
 import dev.whatsleft.engine.gear.GearPart
 import dev.whatsleft.engine.home.HomePart
-import dev.whatsleft.engine.raid.RaidPart
+import dev.whatsleft.engine.indoors.IndoorPart
 import dev.whatsleft.engine.town.TownPart
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
@@ -65,18 +65,12 @@ internal abstract class Part<A : GameAction>(private val type: KClass<A>) {
     /** The chance that it works, as a percentage, or null when it always does. */
     open fun chance(action: A, state: GameState, content: GameContent): Int? = null
 
-    /** What it does to one of the dead if it hits, or null when it isn't meant to. */
-    open fun damage(action: A, state: GameState, content: GameContent): Span? = null
-
-    /** The door or window it leads through, or null when you stay where you are. */
-    open fun through(action: A): PassageId? = null
-
     /** What it does, once it is paid for and before any time has passed. */
     abstract fun Draft.perform(action: A, turn: Turn)
 }
 
 /** All parts of the game, in the order in which they offer their actions. */
-internal val PARTS: List<Part<*>> = listOf(RaidPart, CombatPart, HomePart, TownPart, GearPart)
+internal val PARTS: List<Part<*>> = listOf(FightPart, IndoorPart, HomePart, TownPart, GearPart)
 
 /** The one JSON format for a game that goes on, its actions and its events. An unknown or missing field is an error, not a guess. */
 val GameJson: Json = jsonOf(PARTS)

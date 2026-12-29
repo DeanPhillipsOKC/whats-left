@@ -350,23 +350,9 @@ data class Window(
     override val spot: WallSpot,
 ) : Passage
 
+/** One of the dead in a building that nobody has gone into yet. From then on it is a [Dead]. */
 @Serializable
-data class Enemy(
-    val id: EnemyId,
-    val kind: EnemyKind,
-    val room: RoomId,
-    val health: Int,
-    val awake: Boolean,
-    /** Turns until its next move happens. It does not count down while the enemy lies still. */
-    val waits: Int,
-    /** Shoved off balance. Its next move is to recover, and until then it is in nobody's way. */
-    val staggered: Boolean,
-    /** It has not noticed the survivor who sneaked in. It is [staggered] too, and comes round in the same way. */
-    val offGuard: Boolean = false,
-) {
-    /** Nobody knows that it is there until its room is searched, so nothing may tell the player about it. */
-    val isHidden: Boolean get() = kind == EnemyKind.CRAWLER && !awake
-}
+data class Enemy(val id: EnemyId, val kind: EnemyKind, val room: RoomId, val awake: Boolean)
 
 /** Each kind follows its own rules in the engine. */
 @Serializable

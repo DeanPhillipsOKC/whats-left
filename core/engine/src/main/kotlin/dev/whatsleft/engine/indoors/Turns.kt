@@ -1,10 +1,10 @@
 package dev.whatsleft.engine.indoors
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.content.Rules
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.Toll
-import dev.whatsleft.engine.combat.comingKind
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.changeDead
@@ -133,7 +133,7 @@ private fun Draft.listen(heard: List<Pair<Place, Int>>, content: GameContent) {
 internal fun Draft.hear(content: GameContent, who: (Dead) -> Boolean) {
     val open by lazy { content.groundOf(raid) { true } }
     for (dead in crowd.dead.filter(who)) {
-        val person = nearest(dead, crowd.people, open.waysFrom(dead.at)) ?: continue
+        val person = nearest(dead, crowd.people, open) ?: continue
         // It crawls out from under something, right next to whoever stands there.
         val at = if (dead.isHidden) open.waysFrom(dead.at).nearest { open.isFree(it, crowd.others(dead)) } ?: dead.at else dead.at
         changeDead(dead.id) { it.copy(at = at, mood = Mood.HUNTING, after = person, facing = at.facingTo(crowd.people.getValue(person).at, it.facing)) }
@@ -164,14 +164,14 @@ private fun Draft.arrive(arrival: Arrival, content: GameContent, random: RandomS
 /** Through a shut door or window if it has to. It knows already where everybody is. */
 private fun Draft.comeIn(exit: PassageId, content: GameContent, random: RandomStream, certainly: EnemyKind?) {
     if (!raid.passage(exit).isOpen()) breakOpen(exit)
-    val kind = certainly ?: comingKind(content.rules, random)
+    val kind = certainly ?: comingKind(content.rules.noise, random)
     val ground: Ground = content.groundOf(raid)
     val taken = crowd.dead.map { it.at } + crowd.people.values.map { it.at }
     val door = raid.passage(exit).spot.doorstep()
     val at = checkNotNull(ground.waysFrom(door).nearest { ground.isFree(it, taken) }) { "The building is full" }
     val id = raid.nextEnemy
     val new = Dead(id, kind, at, Facing(0, 1), content.rules.fight.kinds.getValue(kind).health, Mood.HUNTING, after = null)
-    val after = nearest(new, crowd.people, ground.waysFrom(at)) ?: crowd.people.keys.first()
+    val after = nearest(new, crowd.people, ground) ?: crowd.people.keys.first()
     changeRaid { it.copy(nextEnemy = EnemyId(id.value + 1)) }
     changeCrowd { it.copy(dead = it.dead + new.copy(after = after, facing = at.facingTo(it.people.getValue(after).at, new.facing))) }
     record(IndoorEvent.DeadCameIn(id, kind, at, exit))
@@ -186,3 +186,7 @@ internal fun Draft.loseSight(now: Look) {
 internal fun Draft.endIfDone(content: GameContent, random: RandomStream, before: Look) {
     if (raid.status == RaidStatus.ACTIVE && crowd.people.values.all { it.actions == 0 } && !isFight(state, content)) passTurn(content, random, before)?.let(::record)
 }
+
+/** Runners only join when it is loud. */
+private fun Draft.comingKind(rules: NoiseRules, random: RandomStream): EnemyKind =
+    if (raid.noise >= rules.runners.from && random.nextInt(100) < rules.runners.percent) EnemyKind.RUNNER else EnemyKind.SHAMBLER

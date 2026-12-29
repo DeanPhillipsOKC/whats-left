@@ -5,7 +5,7 @@ import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.gear.take
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.BookId
 import dev.whatsleft.model.FenceSide
@@ -102,11 +102,11 @@ class ChoresTest : RaidTest() {
             // A short loud trip first, and then a late one on the same day.
             run {
                 val early = home.after(TownAction.GoOut(home.home.places.first().building.id)).state
-                home = early.copy(raid = early.raid.copy(loudest = 100)).after(RaidAction.Leave(frontDoor)).state
+                home = early.copy(raid = early.raid.copy(loudest = 100)).after(IndoorAction.Leave(you, frontDoor)).state
             }
             val out = home.after(TownAction.GoOut(home.home.places.first().building.id)).state
             val late = out.copy(raid = out.raid.copy(loudest = 100), home = out.home.copy(hour = rules.day.light))
-            home = late.after(RaidAction.Leave(frontDoor)).state
+            home = late.after(IndoorAction.Leave(you, frontDoor)).state
             assertEquals(house.noise.afterLoudRaid + house.noise.afterDark, home.home.noise)
             home = home.copy(home = home.home.copy(hour = 0))
             for (action in legal(home).filter { engine.cost(home, it).noise == 0 && it !is TownAction.GoOut && it !is HomeAction.Sleep && it !is GearAction.PutAway }) if (action in legal(home)) home = home.after(action).state
@@ -181,7 +181,7 @@ class ChoresTest : RaidTest() {
 
     @Test
     fun `what was carried home for the home gets its place`() {
-        val out = start(pack = listOf(ItemStack(grill, 1), ItemStack(beans, 1))).after(RaidAction.Leave(frontDoor))
+        val out = start(pack = listOf(ItemStack(grill, 1), ItemStack(beans, 1))).after(IndoorAction.Leave(you, frontDoor))
         assertEquals(listOf(grill), out.state.home.things)
         assertEquals(listOf(beans), out.state.survivor.pack.map { it.item })
         assertEquals(listOf(grill), out.all<HomeEvent.ThingAdded>().map { it.item })
@@ -229,7 +229,7 @@ class ChoresTest : RaidTest() {
         val home = shed(5, things = listOf(bench), pack = listOf(ItemStack(knife, 1)))
         val first = home.after(file).state
         val second = first.after(file).state
-        assertEquals(listOf(0, 1, 2), listOf(home, first, second).map { engine.attackWith(it, knife).damage.min - engine.attackWith(home, knife).damage.min })
+        assertEquals(listOf(0, 1, 2), listOf(home, first, second).map { engine.attackWith(it, knife).hits - engine.attackWith(home, knife).hits })
         assertTrue(file !in legal(second))
         assertTrue(legal(second).none { it.leadsTo<Outcome.Improve>() })
     }
@@ -275,7 +275,7 @@ class ChoresTest : RaidTest() {
 
     @Test
     fun `scrap that was carried home goes to the stash`() {
-        val out = start(pack = listOf(ItemStack(scrap, 4), ItemStack(beans, 1))).after(RaidAction.Leave(frontDoor)).state
+        val out = start(pack = listOf(ItemStack(scrap, 4), ItemStack(beans, 1))).after(IndoorAction.Leave(you, frontDoor)).state
         assertEquals(listOf(beans), out.survivor.pack.map { it.item })
         assertEquals(4, out.home.stash.first { it.item == scrap }.count)
     }

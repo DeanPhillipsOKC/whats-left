@@ -8,11 +8,6 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.Span
-import dev.whatsleft.engine.combat.EnemyMove
-import dev.whatsleft.engine.combat.enemiesInTheWay
-import dev.whatsleft.engine.combat.nextMove
-import dev.whatsleft.engine.combat.of
-import dev.whatsleft.engine.combat.surpriseChance
 import dev.whatsleft.engine.fight.Blow
 import dev.whatsleft.engine.fight.DeadMove
 import dev.whatsleft.engine.fight.FightAction
@@ -34,22 +29,21 @@ import dev.whatsleft.engine.home.passHours
 import dev.whatsleft.engine.home.scrapAt
 import dev.whatsleft.engine.home.sleepHealth
 import dev.whatsleft.engine.home.visitors
+import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.indoors.NoiseAhead
+import dev.whatsleft.engine.indoors.hides
+import dev.whatsleft.engine.indoors.inView
 import dev.whatsleft.engine.indoors.isFight
-import dev.whatsleft.engine.movement.hasKeyTo
+import dev.whatsleft.engine.indoors.noiseAhead
+import dev.whatsleft.engine.indoors.withPlaces
 import dev.whatsleft.engine.movement.lightUp
-import dev.whatsleft.engine.raid.NoiseAhead
-import dev.whatsleft.engine.raid.canShootIn
 import dev.whatsleft.engine.raid.deadWithTheHour
 import dev.whatsleft.engine.raid.featureOf
-import dev.whatsleft.engine.raid.hides
 import dev.whatsleft.engine.raid.nextHour
-import dev.whatsleft.engine.raid.noiseAhead
-import dev.whatsleft.engine.raid.of
-import dev.whatsleft.engine.raid.passTurns
-import dev.whatsleft.engine.raid.sleepersHere
 import dev.whatsleft.engine.town.comeHome
 import dev.whatsleft.engine.town.lightLeft
 import dev.whatsleft.model.Building
+import dev.whatsleft.model.Dead
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
@@ -95,6 +89,9 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** Whether [action] can be done now. It also knows the walks, which [legalActions] leaves out because there are so many. */
     fun isLegal(state: GameState, action: GameAction): Boolean = parts.any { it.has(action) } && partOf(action).allows(action, momentOf(state), state, content)
 
+    /** A raid that has begun without anybody having a place in it yet. Going out does this too, so it is only for one that begins in any other way. */
+    fun withPlaces(state: GameState, random: RandomStreams): GameState = content.withPlaces(state, random.combat)
+
     /** Every place that [who] gets to, in this turn when it is a fight, and the actions it takes. */
     fun reach(state: GameState, who: SurvivorId, pace: Pace): Map<Place, Int> = Scene(state, content, content.groundOf(state.raid), who, isFight(state)).run { ways(pace).places.mapNotNull { place -> actionsTo(place, pace)?.let { place to it } }.toMap() }
 
@@ -109,15 +106,6 @@ class Engine internal constructor(private val content: GameContent, private val 
         require(isLegal(state, action)) { "$action is not possible now" }
         return partOf(action).chance(action, state, content)
     }
-
-    /**
-     * The chance that sneaking this way catches those awake in the next room off guard, or null when nobody is. It
-     * tells that somebody is there, so a screen shows it only for a room already seen.
-     */
-    fun ambushChance(state: GameState, action: GameAction): Int? = surpriseChance(action, state, content)
-
-    /** The damage a legal strike or shot does if it hits. Null for anything else. */
-    fun damage(state: GameState, action: GameAction): Span? = partOf(action).damage(action, state, content)
 
     /** The health that sleep gives back now, once it is paid for. */
     fun sleepHealth(state: GameState): Int = content.sleepHealth(state.survivor)
@@ -157,7 +145,7 @@ class Engine internal constructor(private val content: GameContent, private val 
     fun lightLeft(state: GameState): Int = state.lightLeft(content.rules.day, content.rules.hour)
 
     /** Whoever lies low now is not found before the hour strikes. */
-    fun hides(state: GameState): Boolean = content.hides(state)
+    fun hides(state: GameState): Boolean = hides(state, content)
 
     /** The most health and energy the survivor can have, and their pack slots. */
     fun limits(state: GameState): Limits = content.limitsOf(state.survivor)
@@ -182,28 +170,20 @@ class Engine internal constructor(private val content: GameContent, private val 
         if (state.isAtHome) ActionCost(turns = 0, noise = it.effort(action, state, content).noise) else it.cost(action, state, content)
     }
 
-    /** Without it, only something that picks locks opens this [door] quietly. */
-    fun hasKey(state: GameState, door: PassageId): Boolean = state.hasKeyTo(state.raid.passage(door) as Door)
-
-    /** What [action] does to the noise, which also falls while the turns pass. */
-    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = content.noiseAhead(state, action, cost(state, action), partOf(action).through(action))
+    /** What [action] in a building does to the noise, which also falls while the turns pass. */
+    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = content.noiseAhead(state, cost(state, action), hush = if (action is IndoorAction.LieLow) content.rules.noise.fallsLyingLow else 0)
 
     /** The energy an action takes, whether or not it works, and the health that pays for what energy is missing. */
     fun price(state: GameState, action: GameAction): Price = partOf(action).price(action, state, content)
 
-    /**
-     * What each enemy does next if the survivor stays in this room. It covers every enemy,
-     * so a screen has to leave out the ones the survivor cannot see.
-     */
-    fun nextMoves(state: GameState): Map<EnemyId, EnemyMove> =
-        state.raid.enemies.associate { it.id to nextMove(it, state.raid, content.rules.enemies, actsAt = state.turn + it.waits) }
+    /** One of the dead that is in view comes for somebody, and can get there. Then everything goes one turn at a time. */
+    fun isFight(state: GameState): Boolean = state.raid.status == RaidStatus.ACTIVE && isFight(state, content)
 
-    /** One of the dead is in the way, so only a fight, a way past or another weapon is possible. */
-    fun isFight(state: GameState): Boolean =
-        state.raid.status == RaidStatus.ACTIVE && if (state.raid.crowd == null) state.raid.enemiesInTheWay().isNotEmpty() else isFight(state, content)
+    /** The dead that somebody sees now. A screen shows no others. */
+    fun deadInView(state: GameState): List<Dead> = checkNotNull(state.raid.crowd).inView(content.groundOf(state.raid))
 
     /** What each of this [kind] starts with. */
-    fun healthOf(kind: EnemyKind): Int = content.rules.enemies.of(kind).health
+    fun healthOf(kind: EnemyKind): Int = content.rules.fight.kinds.getValue(kind).health
 
     /** Where in the building the prize is, as far as it can be known from outside. */
     fun roughSpot(building: Building): RoughSpot {
@@ -215,19 +195,6 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     /** What only this kind of building has, or null once it is used up. */
     fun feature(state: GameState): FeatureType? = content.featureOf(state.raid)
-
-    /** The room with the gas is in sight behind an open door, so a shot can go in. */
-    fun canShootIn(state: GameState): Boolean = feature(state) is Gas && state.canShootIn()
-
-    /** An alarm rings until it is smashed. */
-    fun alarmRings(state: GameState): Boolean = feature(state) is Alarm && state.raid.building.prize.opened
-
-    /** How many sleepers any search of this room would wake. */
-    fun wokenBySearch(state: GameState): Int = state.raid.sleepersHere().size
-
-    /** A survivor who walks from room to room gets farther ahead of this kind with each one. */
-    fun walkingOutruns(kind: EnemyKind): Boolean =
-        content.rules.actions.walk.turns < content.rules.enemies.of(kind).turnsPerMove
 
     /**
      * The only way the game changes. [random] moves as it is drawn from.
@@ -252,7 +219,6 @@ class Engine internal constructor(private val content: GameContent, private val 
             draft.changeHomeNoise(effort.noise, content)
         }
         draft.lightUp(content)
-        if (!state.isAtHome && state.raid.crowd == null) draft.passTurns(action, cost(state, action), state, content, random.combat)
         if (!state.isAtHome && draft.state.isAtHome) draft.comeHome(content, neighborhood)
         return Step(draft.state, draft.events)
     }

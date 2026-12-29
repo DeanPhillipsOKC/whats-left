@@ -24,8 +24,6 @@ data class Rules(
     val supplies: SupplyRules,
     val pack: PackRules,
     val bite: BiteRules,
-    val combat: CombatRules,
-    val enemies: EnemyRules,
     val horde: HordeRules,
     val fight: FightRules,
 )
@@ -137,7 +135,12 @@ data class NoiseRules(
     val drawRunner: DrawRunner,
     val drawGroup: DrawGroup,
     val swarm: Swarm,
+    val runners: RunnerShare,
 )
+
+/** While the noise is at least [from], [percent] of the dead who come in are runners. */
+@Serializable
+data class RunnerShare(val from: Int, val percent: Int)
 
 @Serializable
 data class WakeSleepers(val at: Int, val withinRooms: Int)
@@ -151,22 +154,18 @@ data class DrawRunner(val at: Int, val arrivesInTurns: Int)
 data class DrawGroup(val at: Int, val arrivesInTurns: Int, val size: Int)
 
 /**
- * [comeInPerExit] enter through every exit. The rest stay outside, and each exit
- * then counts as [holdEachExit] enemies in the way. The building stays swarmed.
+ * [comeInPerExit] enter through every exit. The building stays swarmed.
  */
 @Serializable
 data class Swarm(
     val at: Int,
     val arrivesInTurns: Int,
     val comeInPerExit: Int,
-    val holdEachExit: Int,
     val lastsDays: Int,
 )
 
 @Serializable
 data class ActionRules(
-    val sneak: ActionCost,
-    val walk: ActionCost,
     val searchCarefully: SearchCost,
     val searchFast: SearchCost,
     val openPrize: ActionCost,
@@ -176,18 +175,14 @@ data class ActionRules(
     val forceDoor: ActionCost,
     val breakWindow: ActionCost,
     val shove: ActionCost,
-    val slipPast: ActionCost,
-    val sprintPast: ActionCost,
     val leave: ActionCost,
-    val hold: ActionCost,
     val wear: ActionCost,
     val takeOff: ActionCost,
-    val drop: ActionCost,
-    val take: ActionCost,
     val openDoor: ActionCost,
     val takeDownBoards: ActionCost,
 )
 
+/** With 0 [turns] it takes one action of a turn. */
 @Serializable
 data class ActionCost(val turns: Int, val noise: Int)
 
@@ -206,7 +201,7 @@ data class SurvivorRules(val health: Int, val energy: Int, val traits: Int, val 
 data class StatRules(val damagePerStrength: Int, val chancePerAim: Int, val quieterPercentPerStealth: Int)
 
 @Serializable
-data class EnergyCosts(val shove: Int, val sureStrike: Int, val sprintPast: Int, val forceDoor: Int)
+data class EnergyCosts(val forceDoor: Int)
 
 @Serializable
 data class SupplyRules(val foodPerDawn: Int, val waterPerDawn: Int, val missingCutsMaxEnergyBy: Int)
@@ -219,36 +214,19 @@ data class PackRules(val slots: Int, val heavyItemSlots: Int)
 @Serializable
 data class BiteRules(val steps: Int, val stepsPerDawn: Int, val medicineTurnsBack: Int)
 
-/** What the survivor can do in a fight. Every chance is a percentage. */
-@Serializable
-data class CombatRules(
-    val strikeUnarmed: AttackRules,
-    val shove: ShoveRules,
-    val slipPast: SlipPastRules,
-    val ambush: AmbushRules,
-)
-
-/**
- * A strike at one that sleeps or is off guard does [moreDamage]. Sneaking into a room catches those awake in it off
- * guard with [chance], and each point of stealth adds [chancePerStealth].
- */
-@Serializable
-data class AmbushRules(val moreDamage: Int, val chance: Int, val chancePerStealth: Int)
-
+/** What an attack is like. [chance] is a percentage. */
 @Serializable
 data class AttackRules(
-    val turns: Int,
     val noise: Int,
     val chance: Int,
-    val damage: Span,
-    /** The health it takes, always the same, where there are places. */
+    /** The health it takes, always the same. */
     val hits: Int,
     /** What each strike takes, hit or miss. One who is too tired strikes with bare hands. */
     val energy: Int = 0,
 )
 
 /**
- * A fight with places. Everybody has so many [actions] a turn, and one of them takes a person [walkSteps] or [sneakSteps] far.
+ * How everybody moves and fights. Everybody has so many [actions] a turn, and one of them takes a person [walkSteps] or [sneakSteps] far.
  * One of the dead that can't see it coming takes at least [hitsOpen]. To be on guard takes [guardEnergy].
  * A turn in which somebody walks makes [walkNoise], and each point of noise carries [hearsSteps] far to one of the dead that stands around.
  */
@@ -262,6 +240,10 @@ data class FightRules(
     val guardEnergy: Int,
     val walkNoise: Int,
     val hearsSteps: Int,
+    /** With bare hands. */
+    val strikeUnarmed: AttackRules,
+    /** The blows that a door takes when somebody shut it. */
+    val shutDoorHolds: Int,
     val topple: ToppleRules,
     val kinds: Map<EnemyKind, DeadRules>,
 )
@@ -283,52 +265,6 @@ data class DeadRules(
 /** Something tall that is pulled over lands up to [reach] points in front of its place. */
 @Serializable
 data class ToppleRules(val damage: Int, val noise: Int, val reach: Int)
-
-/** The enemy recovers after [staggersTurns], which include the turns the shove itself takes. A door shut behind it holds [doorHoldsBlows]. */
-@Serializable
-data class ShoveRules(val chance: Int, val staggersTurns: Int, val doorHoldsBlows: Int)
-
-/** [chance] is for one enemy in the way. Each further one takes off [lessPerExtraEnemy], down to [lowestChance]. */
-@Serializable
-data class SlipPastRules(val chance: Int, val lessPerExtraEnemy: Int, val lowestChance: Int)
-
-@Serializable
-data class EnemyRules(
-    val shambler: WalkerRules,
-    /** Lies still until `noise.wakeSleepers` or a search of its room wakes it. */
-    val sleeper: WalkerRules,
-    val runner: RunnerRules,
-    val screamer: WalkerRules,
-    val riotDead: WalkerRules,
-    val bloater: WalkerRules,
-    val crawler: WalkerRules,
-)
-
-/** A move is walking one room or trying to land one hit, which works [chance] percent of the time. */
-@Serializable
-data class WalkerRules(
-    val health: Int,
-    val chance: Int,
-    val hit: Span,
-    val turnsPerMove: Int,
-    /** What it takes off every hit it gets, down to nothing. */
-    val blocks: Int = 0,
-    /** The noise it makes on each turn that it is awake, steady and in the survivor's room. */
-    val screams: Int = 0,
-    /** The damage to a survivor who kills it with a strike. */
-    val bursts: Int = 0,
-)
-
-/** While noise is [appearsAtNoise] or more, [percentOfArrivals] of the dead who come in are runners. */
-@Serializable
-data class RunnerRules(
-    val health: Int,
-    val chance: Int,
-    val hit: Span,
-    val turnsPerMove: Int,
-    val appearsAtNoise: Int,
-    val percentOfArrivals: Int,
-)
 
 /** Percentages of a block's level are rounded down. */
 @Serializable

@@ -37,10 +37,8 @@ private class Checker(private val file: String) {
     }
 
     fun attack(field: String, attack: AttackRules) = at(field) {
-        range("turns", attack.turns, 1..20)
         range("noise", attack.noise, 0..100)
         range("chance", attack.chance, 1..100)
-        span("damage", attack.damage, 1..100)
         range("hits", attack.hits, 1..100)
         range("energy", attack.energy, 0..100)
     }
@@ -200,7 +198,7 @@ internal fun validateSkills(skills: List<Skill>, rules: Rules?): List<ContentPro
             range("energy", skill.energy, 0..100)
             range("packSlots", skill.packSlots, 0..100)
             range("sleep", skill.sleep, 0..100)
-            range("slipPast", skill.slipPast, 0..100)
+            range("slipPast", skill.slipPast, 0..1)
             range("quickerSearch", skill.quickerSearch, 0..20)
             if (skill == Skill(skill.id, skill.name, skill.most)) problem("most", "the skill does nothing")
         }
@@ -602,6 +600,8 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("guardEnergy", fight.guardEnergy, 0..energyMax)
         range("walkNoise", fight.walkNoise, 0..noiseMax)
         range("hearsSteps", fight.hearsSteps, 0..100)
+        attack("strikeUnarmed", fight.strikeUnarmed)
+        range("shutDoorHolds", fight.shutDoorHolds, 1..20)
         at("topple") {
             range("damage", fight.topple.damage, health)
             range("noise", fight.topple.noise, 0..noiseMax)
@@ -752,13 +752,16 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
             range("at", noise.swarm.at, groupAt + 1..noiseMax)
             range("arrivesInTurns", noise.swarm.arrivesInTurns, turns)
             range("comeInPerExit", noise.swarm.comeInPerExit, 0..10)
-            range("holdEachExit", noise.swarm.holdEachExit, 1..10)
             range("lastsDays", noise.swarm.lastsDays, 0..30)
+        }
+        at("runners") {
+            range("from", noise.runners.from, 0..noiseMax)
+            range("percent", noise.runners.percent, percent)
         }
     }
     at("actions") {
-        fun cost(field: String, cost: ActionCost) = at(field) {
-            range("turns", cost.turns, turns)
+        fun cost(field: String, cost: ActionCost, inTurns: IntRange = turns) = at(field) {
+            range("turns", cost.turns, inTurns)
             range("noise", cost.noise, 0..noiseMax)
         }
         fun search(field: String, cost: SearchCost) = at(field) {
@@ -767,29 +770,18 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
             range("findsPercent", cost.findsPercent, 1..100)
         }
         val actions = rules.actions
-        cost("sneak", actions.sneak)
-        cost("walk", actions.walk)
         search("searchCarefully", actions.searchCarefully)
         search("searchFast", actions.searchFast)
         cost("openPrize", actions.openPrize)
-        cost("unlockDoor", actions.unlockDoor)
+        cost("unlockDoor", actions.unlockDoor, inTurns = 0..0)
         cost("pickLock", actions.pickLock)
         cost("forceDoor", actions.forceDoor)
         cost("breakWindow", actions.breakWindow)
-        cost("shove", actions.shove)
-        cost("slipPast", actions.slipPast)
-        cost("sprintPast", actions.sprintPast)
-        cost("leave", actions.leave)
-        cost("hold", actions.hold)
+        cost("shove", actions.shove, inTurns = 0..0)
+        cost("leave", actions.leave, inTurns = 0..0)
         cost("wear", actions.wear)
         cost("takeOff", actions.takeOff)
-        // Dropping may be free, because taking the same thing back never is.
-        at("drop") {
-            range("turns", actions.drop.turns, 0..turns.last)
-            range("noise", actions.drop.noise, 0..noiseMax)
-        }
-        cost("take", actions.take)
-        cost("openDoor", actions.openDoor)
+        cost("openDoor", actions.openDoor, inTurns = 0..0)
         cost("takeDownBoards", actions.takeDownBoards)
         // They come down in halves.
         if (actions.takeDownBoards.turns != 2) problem("takeDownBoards", "takes ${actions.takeDownBoards.turns} turns, expected 2, one for each half")
@@ -806,9 +798,6 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("quieterPercentPerStealth", rules.stats.quieterPercentPerStealth, percent)
     }
     at("energyCosts") {
-        range("shove", rules.energyCosts.shove, 0..energyMax)
-        range("sureStrike", rules.energyCosts.sureStrike, 1..energyMax)
-        range("sprintPast", rules.energyCosts.sprintPast, 0..energyMax)
         range("forceDoor", rules.energyCosts.forceDoor, 0..energyMax)
     }
     at("supplies") {
@@ -824,54 +813,6 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("steps", rules.bite.steps, 1..100)
         range("stepsPerDawn", rules.bite.stepsPerDawn, 1..biteSteps)
         range("medicineTurnsBack", rules.bite.medicineTurnsBack, 0..biteSteps)
-    }
-    at("combat") {
-        val combat = rules.combat
-        val chance = 1..100
-        attack("strikeUnarmed", combat.strikeUnarmed)
-        at("shove") {
-            range("chance", combat.shove.chance, chance)
-            // An enemy that recovers before the shove is over was never worth shoving.
-            val shoveTurns = rules.actions.shove.turns.coerceIn(turns)
-            range("staggersTurns", combat.shove.staggersTurns, shoveTurns + 1..turns.last + 1)
-            range("doorHoldsBlows", combat.shove.doorHoldsBlows, 1..20)
-        }
-        at("ambush") {
-            range("moreDamage", combat.ambush.moreDamage, 0..100)
-            range("chance", combat.ambush.chance, chance)
-            range("chancePerStealth", combat.ambush.chancePerStealth, percent)
-        }
-        at("slipPast") {
-            range("chance", combat.slipPast.chance, chance)
-            range("lessPerExtraEnemy", combat.slipPast.lessPerExtraEnemy, percent)
-            range("lowestChance", combat.slipPast.lowestChance, 1..combat.slipPast.chance.coerceIn(chance))
-        }
-    }
-    at("enemies") {
-        fun walker(field: String, enemy: WalkerRules) = at(field) {
-            range("health", enemy.health, health)
-            range("chance", enemy.chance, 1..100)
-            span("hit", enemy.hit, health)
-            range("turnsPerMove", enemy.turnsPerMove, turns)
-            range("blocks", enemy.blocks, 0..<health.last)
-            range("screams", enemy.screams, 0..noiseMax)
-            range("bursts", enemy.bursts, 0..health.last)
-        }
-        walker("shambler", rules.enemies.shambler)
-        walker("sleeper", rules.enemies.sleeper)
-        walker("screamer", rules.enemies.screamer)
-        walker("riotDead", rules.enemies.riotDead)
-        walker("bloater", rules.enemies.bloater)
-        walker("crawler", rules.enemies.crawler)
-        at("runner") {
-            val runner = rules.enemies.runner
-            range("health", runner.health, health)
-            range("chance", runner.chance, 1..100)
-            span("hit", runner.hit, health)
-            range("turnsPerMove", runner.turnsPerMove, turns)
-            range("appearsAtNoise", runner.appearsAtNoise, 0..noiseMax)
-            range("percentOfArrivals", runner.percentOfArrivals, percent)
-        }
     }
     at("horde") {
         range("maxLevel", rules.horde.maxLevel, 1..100)

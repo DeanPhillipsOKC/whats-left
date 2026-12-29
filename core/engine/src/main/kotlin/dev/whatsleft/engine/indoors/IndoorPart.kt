@@ -29,6 +29,7 @@ import dev.whatsleft.engine.gear.takeOff
 import dev.whatsleft.engine.gear.takeOneFromPack
 import dev.whatsleft.engine.gear.wear
 import dev.whatsleft.engine.jsonFor
+import dev.whatsleft.engine.jsonForEvents
 import dev.whatsleft.engine.limitsOf
 import dev.whatsleft.engine.minusStack
 import dev.whatsleft.engine.passage
@@ -58,10 +59,14 @@ import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Searching
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
+import kotlinx.serialization.modules.SerializersModule
 
 /** Searching, waiting and whatever else takes whole turns. */
 internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
-    override val written = jsonFor<IndoorAction, IndoorEvent>()
+    override val written = SerializersModule {
+        include(jsonFor<IndoorAction, IndoorEvent>())
+        include(jsonForEvents<RaidEvent>())
+    }
 
     override fun offers(moment: Moment, state: GameState, content: GameContent): List<IndoorAction> {
         val crowd = state.raid.crowd ?: return emptyList()
@@ -354,7 +359,7 @@ private fun GameContent.searchCost(care: SearchCare, person: Survivor): ActionCo
 }
 
 /** The noise of one [part] of something that makes so much [noise] in all its [turns]. */
-private fun share(noise: Int, turns: Int, part: Int): Int = noise * (part + 1) / turns - noise * part / turns
+internal fun share(noise: Int, turns: Int, part: Int): Int = noise * (part + 1) / turns - noise * part / turns
 
 /** Whether the noise is low enough by the time the hour strikes. What will go off until then is counted in. */
 internal fun hides(state: GameState, content: GameContent): Boolean {

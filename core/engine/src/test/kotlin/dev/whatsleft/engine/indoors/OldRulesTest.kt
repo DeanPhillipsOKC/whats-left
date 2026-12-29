@@ -342,7 +342,7 @@ class OldRulesTest : TwoRooms() {
         assertEquals(DeadMove.Walk::class, engine.deadMoves(shut).getValue(EnemyId(1))::class)
         val struck = generateSequence(shut) { it.does(FightAction.EndTurn).state }.first { engine.deadMoves(it)[EnemyId(1)] is DeadMove.StrikeDoor }
         val open = generateSequence(struck) { it.does(FightAction.EndTurn).state }.takeWhile { !it.way().isOpen() }.count()
-        assertEquals(content.rules.combat.shove.doorHoldsBlows, open)
+        assertEquals(content.rules.fight.shutDoorHolds, open)
         // A long action goes on behind it, and stops when it breaks.
         val waited = shut.does(IndoorAction.Wait)
         assertEquals(DoorState.BROKEN, waited.state.way().state)

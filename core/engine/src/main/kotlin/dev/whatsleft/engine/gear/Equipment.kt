@@ -10,15 +10,13 @@ import dev.whatsleft.content.Rules
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.canPay
-import dev.whatsleft.engine.combat.of
 import dev.whatsleft.engine.raid.of
-import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Stats
 import dev.whatsleft.model.Survivor
 
-/** Every other weapon in the pack. Possible in a fight too, at the price of a turn. */
+/** Every other weapon in the pack. */
 internal fun holdActions(state: GameState, content: GameContent): List<GearAction> =
     state.survivor.pack.map { it.item }
         .filter { content.items.getValue(it).attack != null && it != state.survivor.inHand }
@@ -63,7 +61,7 @@ internal fun GameContent.statsOf(survivor: Survivor): Stats =
 /** Attacking with [weapon], or bare hands for null, with stats counted in. Strength does nothing for a bullet. */
 internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): AttackRules {
     val item = weapon?.let(items::getValue)
-    val attack = if (item == null) rules.combat.strikeUnarmed else checkNotNull(item.attack) { "$weapon is no weapon" }
+    val attack = if (item == null) rules.fight.strikeUnarmed else checkNotNull(item.attack) { "$weapon is no weapon" }
     val stats = statsOf(survivor)
     val usual = rules.survivor.stats
     val stronger = if (item != null && ItemTag.GUN in item.tags) 0 else stats.strength - usual.strength
@@ -72,7 +70,6 @@ internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): At
         noise = quietened(attack.noise, survivor),
         chance = (attack.chance + (stats.aim - usual.aim) * rules.stats.chancePerAim).coerceIn(1, 100),
         hits = (attack.hits + stronger * rules.stats.damagePerStrength + honed).coerceAtLeast(1),
-        damage = (stronger * rules.stats.damagePerStrength + honed).let { Span((attack.damage.min + it).coerceAtLeast(1), (attack.damage.max + it).coerceAtLeast(1)) },
     )
 }
 
@@ -85,23 +82,6 @@ internal fun GameContent.strikeOf(survivor: Survivor): AttackRules = attackWith(
 /** Striking with it would take the last health. */
 internal fun GameContent.isTooHeavy(weapon: ItemTypeId, survivor: Survivor): Boolean =
     !canPay(items.getValue(weapon).attack?.energy ?: 0, survivor)
-
-/** The same, with what it adds that [enemy] does not see it coming. */
-internal fun GameContent.strikeAt(enemy: Enemy, survivor: Survivor): AttackRules {
-    val strike = strikeOf(survivor)
-    if (enemy.awake && !enemy.offGuard) return strike.against(enemy, rules)
-    val more = rules.combat.ambush.moreDamage
-    return strike.copy(damage = Span(strike.damage.min + more, strike.damage.max + more)).against(enemy, rules)
-}
-
-/** A shot at [enemy] with the gun in hand. */
-internal fun GameContent.shotAt(enemy: Enemy, survivor: Survivor): AttackRules = attackWith(survivor.inHand, survivor).against(enemy, rules)
-
-/** What is left of it once the armor of the dead has taken its part, which can be nothing. */
-private fun AttackRules.against(enemy: Enemy, rules: Rules): AttackRules {
-    val blocks = rules.enemies.of(enemy.kind).blocks
-    return copy(damage = Span((damage.min - blocks).coerceAtLeast(0), (damage.max - blocks).coerceAtLeast(0)))
-}
 
 /** Moving about in armor makes more noise. */
 internal fun GameContent.moving(cost: ActionCost, survivor: Survivor): ActionCost =
@@ -116,3 +96,7 @@ private fun GameContent.quietened(noise: Int, survivor: Survivor): Int {
     val percent = (100 - points * rules.stats.quieterPercentPerStealth).coerceAtLeast(0)
     return (noise * percent + 50) / 100
 }
+
+/** What the next shot uses up, or null without a gun in hand and something it fires. */
+internal fun GameContent.loadedAmmo(survivor: Survivor): ItemTypeId? =
+    survivor.inHand?.let { items.getValue(it).ammo }?.takeIf { ammo -> survivor.pack.any { it.item == ammo } }
