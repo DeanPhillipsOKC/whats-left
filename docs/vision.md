@@ -24,7 +24,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - **Romance** with anybody, if you play your cards right or fit together. Children later.
 - **Some people are bad.** They come to steal, or worse. Whom can you trust?
 - **Talks with replies to pick,** which have consequences. Replies that need a skill, like in Fallout, sound fun. They must make sense, and not everybody is met in every game.
-- **Turn-based combat that is strategy, not quick hands.** More moves, such as grappling and defense, from the skill tree. [The latest example](fight-walk/README.md), which Dean has to play: walk anywhere, tap a zombie, go and hit it, without squares. Before it came [one with squares](fight/README.md) ("a lot of fun", but not sure about the squares) and [one with places](fight-places/README.md) (no way to go to a zombie, so it is out). Luck is fine.
+- **Turn-based combat that is strategy, not quick hands.** More moves, such as grappling and defense, from the skill tree. **[Walk and fight](fight-walk/README.md) is the one.** Dean: "This is much better. Would be nice to have more options but as a POC it's really fun." Before it came [one with squares](fight/README.md) ("a lot of fun", but not sure about the squares) and [one with places](fight-places/README.md) (no way to go to a zombie, so it is out). Luck is fine.
 - **No hints.** People work out the strategy themselves, even if that is a little frustrating sometimes.
 - **A journal for support.** Every move, what else was possible and what came of it, to send to Claude when something feels wrong. [How it works](fight-places/README.md#the-journal-for-support).
 - **A background for your character,** such as former cop or housewife. It decides the gear and the skills you start with.
@@ -73,6 +73,8 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 
 - **Written before each update** and shipped inside the game, so players cost nothing. Dean prefers this to an AI version of the game only for him.
 - Idea from Claude: Dean shares his play log now and then, and what really happened to him becomes the seed for new talks and people.
+
+Where version 1 ends is proposed in [version-1.md](version-1.md).
 
 ## Topics still to talk through
 

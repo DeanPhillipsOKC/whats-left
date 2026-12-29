@@ -1,6 +1,6 @@
 # Walk and fight
 
-An example for the builder. **Not ready to build yet.** It waits for Dean to play it, and for the end of the brainstorm in [vision.md](../vision.md).
+An example for the builder. **Not ready to build yet.** It waits for the end of the brainstorm in [vision.md](../vision.md). Dean has played it: "This is much better. Would be nice to have more options but as a POC it's really fun." Where the options come from is in [version-1.md](../version-1.md).
 
 It is the third try. [With squares](../fight/README.md) was "a lot of fun", but Dean wasn't sure about the squares. [With places and turns](../fight-places/README.md) failed: "There's no way to move to the zombie and attack it."
 
