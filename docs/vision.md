@@ -24,7 +24,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - **Romance** with anybody, if you play your cards right or fit together. Children later.
 - **Some people are bad.** They come to steal, or worse. Whom can you trust?
 - **Talks with replies to pick,** which have consequences. Replies that need a skill, like in Fallout, sound fun. They must make sense, and not everybody is met in every game.
-- **Turn-based combat that is strategy, not quick hands.** More moves, such as grappling and defense, from the skill tree.
+- **Turn-based combat that is strategy, not quick hands.** More moves, such as grappling and defense, from the skill tree. [An example with two people](fight/README.md), which Dean has to play.
 - **A background for your character,** such as former cop or housewife. It decides the gear and the skills you start with.
 - **Players love their character.** A death may cost something without always losing them. Options for how brutal it is.
 - **Portraits made from parts,** so that nobody has to draw each person. The same parts could become the character screen. [An example](faces/README.md).
