@@ -1,6 +1,6 @@
 # The same fight, without squares
 
-An example for the builder. **Not ready to build yet.** It waits for Dean to play it, and for the end of the brainstorm in [vision.md](../vision.md).
+**Out.** Dean, 2026-12-29: "There's only preset areas where you can move, and if you have a melee weapon, there's never any zombies next to it. There's no way to move to the zombie and attack it." [The next try](../fight-walk/README.md) fixes that. The part about the journal below still counts.
 
 Dean on [the fight with squares](../fight/README.md): "It's a lot of fun but I don't know how I feel about the square tiles. I kind of like combat the way it was but with more options."
 

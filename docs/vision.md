@@ -24,7 +24,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - **Romance** with anybody, if you play your cards right or fit together. Children later.
 - **Some people are bad.** They come to steal, or worse. Whom can you trust?
 - **Talks with replies to pick,** which have consequences. Replies that need a skill, like in Fallout, sound fun. They must make sense, and not everybody is met in every game.
-- **Turn-based combat that is strategy, not quick hands.** More moves, such as grappling and defense, from the skill tree. Two examples: [with squares](fight/README.md), which Dean called a lot of fun, but he isn't sure about the squares, and [without](fight-places/README.md), like combat today with more options, which he has to play. Luck is fine.
+- **Turn-based combat that is strategy, not quick hands.** More moves, such as grappling and defense, from the skill tree. [The latest example](fight-walk/README.md), which Dean has to play: walk anywhere, tap a zombie, go and hit it, without squares. Before it came [one with squares](fight/README.md) ("a lot of fun", but not sure about the squares) and [one with places](fight-places/README.md) (no way to go to a zombie, so it is out). Luck is fine.
 - **No hints.** People work out the strategy themselves, even if that is a little frustrating sometimes.
 - **A journal for support.** Every move, what else was possible and what came of it, to send to Claude when something feels wrong. [How it works](fight-places/README.md#the-journal-for-support).
 - **A background for your character,** such as former cop or housewife. It decides the gear and the skills you start with.
