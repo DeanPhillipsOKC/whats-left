@@ -4,7 +4,13 @@
 
 ## Waiting on Dean
 
-Nothing right now.
+- **[W-98](items/W-98.md) The same game, and a journal** (about 10 minutes.)
+  1. Install the build over the old app. Do not uninstall first.
+  2. Open it and tap Continue. Your old home should be there, with everything in it. If you were in a building, you go on there.
+  3. Play one day with one raid, then sleep.
+  4. Tap Journal at the bottom. Your last moves should be at the top, in sentences.
+  5. Tap Share, and send the file to yourself or save it. Then add it to the chat with Claude.
+  6. Answer one question: is anything worse than before?
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -23,7 +29,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 5 | [W-95](items/W-95.md) Work at home is content, and every day has an end | build | Done | 4 | 5 |
 | 6 | [W-96](items/W-96.md) Each part saves itself | build | Done | 3 | 5 |
 | 7 | [W-97](items/W-97.md) A journal that says why | build | Done | 4 | 5 |
-| 8 | [W-98](items/W-98.md) The same game, and a journal | playtest | Todo | 1 | 4 |
+| 8 | [W-98](items/W-98.md) The same game, and a journal | playtest | Needs Dean | 1 | 4 |
 
 ## Later
 
