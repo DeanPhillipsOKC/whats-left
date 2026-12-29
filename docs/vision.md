@@ -29,7 +29,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - **Players love their character.** A death may cost something without always losing them. Options for how brutal it is.
 - **Portraits made from parts,** so that nobody has to draw each person. The same parts could become the character screen. [An example](faces/README.md).
 - **You can tell women from men** at a glance, and the game says it in words, above all where romance is possible.
-- **Characters on the map look like their portrait.** Two styles to choose from, not decided yet: [figures](figures/README.md).
+- **Characters on the map look like their portrait.** Small bodies with the portrait's head, facing eight ways: [figures](figures/README.md).
 - **More to do than gathering.** People learn, train, build and work on vehicles.
 - **You always see how long food and wood will last** against how long they have to.
 - **Vehicles:** a bicycle, and motor vehicles that need gas and parts.

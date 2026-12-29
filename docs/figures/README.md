@@ -1,20 +1,30 @@
 # Characters on the map
 
-An example for the builder. **Not ready to build yet.** Dean picks the style first.
+An example for the builder. **Not ready to build yet.** It waits for the end of the brainstorm in [vision.md](../vision.md).
 
-- `index.html`: the diner, exploring and fighting, with three looks to switch between.
+- `index.html`: the diner with these characters, and a page that shows one of them from every side.
 - `figures.js`: the source of the drawing. It uses `../faces/faces.js`.
 
-| Look | What it is |
+A character is a small body with the head of the portrait. It is drawn from the same numbers, so there is nothing extra to save.
+
+## Eight directions from five drawings
+
+| Drawn | Mirrored |
 | --- | --- |
-| Today | What the game has now |
-| From above | The same view with real hair, coat, beard and glasses |
-| Facing you | A small body with the head of the portrait. Claude recommends this one |
+| Toward you | |
+| Half toward you, right | Half toward you, left |
+| Right | Left |
+| Half away, right | Half away, left |
+| Away | |
 
-## Rules for "Facing you"
+- **No image files.** Eyes, brows, nose and mouth sit on a round head, and one angle moves them. Only the hair from the side and from behind has shapes of its own.
+- **A new hairstyle needs a look at three more views.** Most are fine with the shared side and back shapes. That is the whole price of the directions. A new coat or face part costs nothing extra.
+- **The rules of the game don't know about directions.** `:app` picks the drawing from the way somebody walks, or from whom they are fighting.
+- Mirroring moves a scar or an earring to the other side when somebody turns around. Accepted, because nobody sees it at this size.
 
-- Drawn from the same numbers as the portrait, so there is nothing extra to save.
+## Rules
+
 - The dead are drawn from the same parts, so no two look alike.
 - Whoever stands lower on the screen is drawn on top.
 - The number of a zombie sits at its feet, on the side where it hides no face.
-- Each pose is drawn once and kept as a picture.
+- Each pose is drawn once when it is first needed and kept as a picture, with a limit on how many are kept.
