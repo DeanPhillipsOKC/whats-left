@@ -77,7 +77,7 @@
   "pack": { "slots": 12, "heavyItemSlots": 2 },
   "bite": { "steps": 6, "stepsPerDawn": 1, "medicineTurnsBack": 2 },
   "combat": {
-    "strikeUnarmed": { "turns": 1, "noise": 7, "chance": 65, "damage": { "min": 1, "max": 2 } },
+    "strikeUnarmed": { "turns": 1, "noise": 7, "chance": 65, "damage": { "min": 1, "max": 2 }, "hits": 1 },
     "shove": { "chance": 80, "staggersTurns": 2, "doorHoldsBlows": 2 },
     "slipPast": { "chance": 75, "lessPerExtraEnemy": 15, "lowestChance": 10 },
     "ambush": { "moreDamage": 2, "chance": 60, "chancePerStealth": 10 }
@@ -97,5 +97,17 @@
     "entersPerDawn": 1,
     "threatsPercentOfLevel": 50,
     "cityLostAtAverage": 8
+  },
+  "fight": {
+    "actions": 2, "walkSteps": 3, "sneakSteps": 1, "hitsOpen": 5, "shoveChance": 85, "guardEnergy": 1,
+    "kinds": {
+      "shambler": { "health": 3, "steps": 2, "bite": 2 },
+      "sleeper": { "health": 3, "steps": 2, "bite": 2 },
+      "runner": { "health": 2, "steps": 4, "bite": 1 },
+      "screamer": { "health": 2, "steps": 2, "bite": 1 },
+      "riot_dead": { "health": 5, "steps": 2, "bite": 2, "blocks": 1, "isHeavy": true },
+      "bloater": { "health": 3, "steps": 1, "bite": 1 },
+      "crawler": { "health": 2, "steps": 1, "bite": 2 }
+    }
   }
 }

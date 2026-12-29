@@ -153,6 +153,8 @@ data class Raid(
     val loudest: Int = 0,
     /** Who is in it. Nobody, before it begins and once they are home again. */
     val team: List<SurvivorId> = emptyList(),
+    /** Where everybody is, once the raid is played with places. */
+    val crowd: Crowd? = null,
 ) {
     init {
         require(team.size <= MOST_IN_A_TEAM && team.distinct().size == team.size) { "Not a team: $team" }

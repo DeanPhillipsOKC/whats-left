@@ -1,0 +1,60 @@
+package dev.whatsleft.engine.fight
+
+import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.Pace
+import dev.whatsleft.model.Place
+import dev.whatsleft.model.SurvivorId
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** What happens between the dead and the living, in places. */
+@Serializable
+sealed interface FightEvent : GameEvent {
+    @Serializable
+    @SerialName("person_walked")
+    data class PersonWalked(val who: SurvivorId, val path: List<Place>, val pace: Pace) : FightEvent
+
+    @Serializable
+    @SerialName("person_guards")
+    data class PersonGuards(val who: SurvivorId) : FightEvent
+
+    @Serializable
+    @SerialName("dead_hurt")
+    data class DeadHurt(val target: EnemyId, val damage: Int, val dies: Boolean) : FightEvent
+
+    /** Shoved from where it stood to another place. */
+    @Serializable
+    @SerialName("dead_pushed")
+    data class DeadPushed(val target: EnemyId, val to: Place) : FightEvent
+
+    @Serializable
+    @SerialName("dead_fell")
+    data class DeadFell(val target: EnemyId) : FightEvent
+
+    @Serializable
+    @SerialName("dead_got_up")
+    data class DeadGotUp(val target: EnemyId) : FightEvent
+
+    @Serializable
+    @SerialName("dead_noticed")
+    data class DeadNoticed(val target: EnemyId, val who: SurvivorId) : FightEvent
+
+    @Serializable
+    @SerialName("dead_walked")
+    data class DeadWalked(val target: EnemyId, val path: List<Place>) : FightEvent
+
+    /** [blocked] is what armor took off it. */
+    @Serializable
+    @SerialName("person_bitten")
+    data class PersonBitten(val who: SurvivorId, val by: EnemyId, val damage: Int, val blocked: Int = 0) : FightEvent
+
+    /** Whoever was on guard threw it off. */
+    @Serializable
+    @SerialName("bite_stopped")
+    data class BiteStopped(val who: SurvivorId, val by: EnemyId) : FightEvent
+
+    @Serializable
+    @SerialName("person_fell")
+    data class PersonFell(val who: SurvivorId) : FightEvent
+}

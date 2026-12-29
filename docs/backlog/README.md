@@ -18,8 +18,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | --- | --- | --- | --- | --- | --- |
 | 1 | [W-99](items/W-99.md) Furniture that is really there | build | Done | 3 | 4 |
 | 2 | [W-100](items/W-100.md) Walking anywhere | build | Done | 4 | 5 |
-| 3 | [W-101](items/W-101.md) Two actions, then the dead | build | Todo | 5 | 5 |
-| 4 | [W-102](items/W-102.md) Time in a building, and being interrupted | build | Todo, waits for W-101 | 5 | 5 |
+| 3 | [W-101](items/W-101.md) Two actions, then the dead | build | Done | 5 | 5 |
+| 4 | [W-102](items/W-102.md) Time in a building, and being interrupted | build | Todo | 5 | 5 |
 | 5 | [W-103](items/W-103.md) Everything that was there before | build | Todo, waits for W-102 | 5 | 4 |
 | 6 | [W-104](items/W-104.md) The new fight on the screen | build | Todo, waits for W-103 | 5 | 5 |
 | 7 | [W-105](items/W-105.md) People who look like people | build | Todo, waits for W-104 | 3 | 4 |
@@ -39,4 +39,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-79 done, 15 dropped.
+80 done, 15 dropped.

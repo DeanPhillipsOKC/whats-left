@@ -1,0 +1,149 @@
+package dev.whatsleft.engine.fight
+
+import dev.whatsleft.content.GameContent
+import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.gear.armorOf
+import dev.whatsleft.engine.raid.die
+import dev.whatsleft.engine.walking.Ground
+import dev.whatsleft.engine.walking.Ways
+import dev.whatsleft.engine.walking.steps
+import dev.whatsleft.engine.walking.waysFrom
+import dev.whatsleft.model.Crowd
+import dev.whatsleft.model.Dead
+import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.GameState
+import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Place
+import dev.whatsleft.model.Stand
+import dev.whatsleft.model.SurvivorId
+
+/** What one of the dead does if the turn ends now. */
+sealed interface DeadMove {
+    /** [damage] is what armor leaves of it. It is 0 when a guard throws it off. */
+    data class Bite(val who: SurvivorId, val damage: Int) : DeadMove
+
+    data class Walk(val path: List<Place>) : DeadMove
+
+    data object GetUp : DeadMove
+
+    /** It sees somebody, and that is all it does. */
+    data class Notice(val who: SurvivorId) : DeadMove
+}
+
+/** What each of the dead does if the turn ends now. Whoever does nothing is left out. None of it is a matter of chance, so it is exactly what happens. */
+internal fun deadMoves(state: GameState, content: GameContent, ground: Ground): Map<EnemyId, DeadMove> {
+    val moves = mutableMapOf<EnemyId, DeadMove>()
+    for (event in Draft(state).apply { deadTurn(content, ground) }.events) when (event) {
+        is FightEvent.PersonBitten -> moves[event.by] = DeadMove.Bite(event.who, event.damage)
+        is FightEvent.BiteStopped -> moves[event.by] = DeadMove.Bite(event.who, damage = 0)
+        is FightEvent.DeadWalked -> moves[event.target] = DeadMove.Walk(event.path)
+        is FightEvent.DeadGotUp -> moves[event.target] = DeadMove.GetUp
+        is FightEvent.DeadNoticed -> moves[event.target] = DeadMove.Notice(event.who)
+        else -> Unit
+    }
+    return moves
+}
+
+/**
+ * The dead take their turn, one after the other. Each does one thing: it gets up, notices somebody, bites, or walks. So whoever
+ * has just come close never bites in the same turn, and every bite could be seen coming before the turn ended.
+ */
+internal fun Draft.deadTurn(content: GameContent, ground: Ground) {
+    // Whoever is thrown off in this turn stays on the floor for the next one.
+    val wasDown = crowd.dead.filter { it.isDown }.map { it.id }.toSet()
+    for (id in crowd.dead.map { it.id }) {
+        if (crowd.people.isEmpty()) break
+        val dead = crowd.dead.first { it.id == id }
+        val target = dead.after?.let(crowd.people::get)
+        when {
+            dead.isDown -> if (id in wasDown) {
+                changeDead(id) { it.copy(isDown = false) }
+                record(FightEvent.DeadGotUp(id))
+            }
+            dead.mood == Mood.ASLEEP -> Unit
+            dead.mood == Mood.IDLE -> notice(dead, ground)
+            target != null && ground.canTouch(dead.at, target.at) -> bite(dead, checkNotNull(dead.after), content)
+            else -> comeCloser(dead, content, ground)
+        }
+    }
+    if (crowd.people.isEmpty()) return die()
+    chooseWhomToFollow(ground)
+    changeCrowd { crowd -> crowd.copy(people = crowd.people.mapValues { (_, stand) -> stand.copy(actions = content.rules.fight.actions, guards = false, isQuiet = true) }) }
+}
+
+/** The nearest that it sees. Nobody notices somebody behind them who is quiet. */
+private fun Draft.notice(dead: Dead, ground: Ground) {
+    val seen = crowd.people.filterValues { ground.canSee(dead.at, it.at) && !(it.isQuiet && isBehind(it.at, dead)) }
+    val who = nearest(dead, seen, ground.waysFrom(dead.at)) ?: return
+    changeDead(dead.id) { it.copy(mood = Mood.HUNTING, after = who, facing = it.at.facingTo(seen.getValue(who).at, it.facing)) }
+    record(FightEvent.DeadNoticed(dead.id, who))
+}
+
+private fun Draft.bite(dead: Dead, who: SurvivorId, content: GameContent) {
+    val rules = content.rules.fight.of(dead)
+    val stand = crowd.people.getValue(who)
+    changeDead(dead.id) { it.copy(facing = it.at.facingTo(stand.at, it.facing)) }
+    if (stand.guards) {
+        changeStand(who) { it.copy(guards = false, facing = it.at.facingTo(dead.at, it.facing)) }
+        record(FightEvent.BiteStopped(who, dead.id))
+        if (!rules.isHeavy) fall(dead.id)
+        return
+    }
+    val person = state.people.getValue(who)
+    val left = (rules.bite - (content.armorOf(person)?.blocks ?: 0)).coerceAtLeast(1)
+    val damage = left.coerceAtMost(person.health)
+    changePerson(who) { it.copy(health = it.health - damage) }
+    record(FightEvent.PersonBitten(who, dead.id, damage, blocked = rules.bite - left))
+    if (person.health > damage) return
+    changeCrowd { it.copy(people = it.people - who) }
+    record(FightEvent.PersonFell(who))
+}
+
+/** As near as it gets to whoever it is after. When others stand in the way, it goes along behind them. */
+private fun Draft.comeCloser(dead: Dead, content: GameContent, ground: Ground) {
+    val target = dead.after?.let(crowd.people::get) ?: return
+    val length = steps(content.rules.fight.of(dead).steps)
+    val around = ground.waysFrom(dead.at, crowd.others(dead))
+    val to = around.nearest { ground.canTouch(it, target.at) }
+        ?: ground.waysFrom(dead.at).run { nearest { ground.canTouch(it, target.at) }?.let { goal -> pathTo(goal).lastOrNull { it in around } } }
+        ?: return
+    val end = around.along(to, length)
+    if (end == dead.at) return
+    val path = around.pathTo(end)
+    changeDead(dead.id) { it.copy(at = end, facing = end.facingTo(target.at, it.facing)) }
+    record(FightEvent.DeadWalked(dead.id, path))
+}
+
+/** Everybody hunts the nearest, and stays with the same one when two are as near. */
+private fun Draft.chooseWhomToFollow(ground: Ground) {
+    if (crowd.people.size == 1) {
+        val only = crowd.people.keys.single()
+        return changeCrowd { crowd -> crowd.copy(dead = crowd.dead.map { if (it.mood == Mood.HUNTING) it.copy(after = only) else it }) }
+    }
+    for (dead in crowd.dead.filter { it.mood == Mood.HUNTING }) {
+        val who = nearest(dead, crowd.people, ground.waysFrom(dead.at)) ?: dead.after?.takeIf { it in crowd.people } ?: crowd.people.keys.first()
+        changeDead(dead.id) { it.copy(after = who, facing = it.at.facingTo(crowd.people.getValue(who).at, it.facing)) }
+    }
+}
+
+private fun nearest(dead: Dead, people: Map<SurvivorId, Stand>, ways: Ways): SurvivorId? =
+    people.keys.filter { people.getValue(it).at in ways }.minWithOrNull(compareBy({ ways.lengthTo(people.getValue(it).at) }, { it != dead.after }, { it.value }))
+
+/** Where everybody else is. */
+internal fun Crowd.others(dead: Dead): List<Place> = this.dead.filter { it.id != dead.id }.map { it.at } + people.values.map { it.at }
+
+internal fun Crowd.others(who: SurvivorId): List<Place> = dead.map { it.at } + people.filterKeys { it != who }.values.map { it.at }
+
+internal val Draft.crowd: Crowd get() = checkNotNull(raid.crowd)
+
+internal fun Draft.changeCrowd(change: (Crowd) -> Crowd) = changeRaid { it.copy(crowd = change(checkNotNull(it.crowd))) }
+
+internal fun Draft.changeStand(who: SurvivorId, change: (Stand) -> Stand) = changeCrowd { it.copy(people = it.people + (who to change(it.people.getValue(who)))) }
+
+internal fun Draft.changeDead(id: EnemyId, change: (Dead) -> Dead) = changeCrowd { crowd -> crowd.copy(dead = crowd.dead.map { if (it.id == id) change(it) else it }) }
+
+/** Whoever slept is awake after that. */
+internal fun Draft.fall(id: EnemyId) {
+    changeDead(id) { it.copy(isDown = true, mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood) }
+    record(FightEvent.DeadFell(id))
+}

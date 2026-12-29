@@ -47,6 +47,9 @@ internal abstract class Part<A : GameAction>(private val type: KClass<A>) {
     /** Everything of this part that can be done now. The bots choose by the order, so a new action changes what they do. */
     abstract fun offers(moment: Moment, state: GameState, content: GameContent): List<A>
 
+    /** Whether [action] can be done now. Only a part with too many actions to list them all in [offers] has its own answer. */
+    open fun allows(action: A, moment: Moment, state: GameState, content: GameContent): Boolean = action in offers(moment, state, content)
+
     /** The turns it takes in a building, and the noise it makes there. */
     open fun cost(action: A, state: GameState, content: GameContent): ActionCost = ActionCost(turns = 0, noise = 0)
 

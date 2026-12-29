@@ -1,6 +1,7 @@
 package dev.whatsleft.content
 
 import dev.whatsleft.model.BookId
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.Stats
@@ -26,6 +27,7 @@ data class Rules(
     val combat: CombatRules,
     val enemies: EnemyRules,
     val horde: HordeRules,
+    val fight: FightRules,
 )
 
 /**
@@ -239,9 +241,30 @@ data class AttackRules(
     val noise: Int,
     val chance: Int,
     val damage: Span,
+    /** The health it takes, always the same, where there are places. */
+    val hits: Int,
     /** What each strike takes, hit or miss. One who is too tired strikes with bare hands. */
     val energy: Int = 0,
 )
+
+/**
+ * A fight with places. Everybody has so many [actions] a turn, and one of them takes a person [walkSteps] or [sneakSteps] far.
+ * One of the dead that can't see it coming takes at least [hitsOpen]. To be on guard takes [guardEnergy].
+ */
+@Serializable
+data class FightRules(
+    val actions: Int,
+    val walkSteps: Int,
+    val sneakSteps: Int,
+    val hitsOpen: Int,
+    val shoveChance: Int,
+    val guardEnergy: Int,
+    val kinds: Map<EnemyKind, DeadRules>,
+)
+
+/** In its turn it walks so many [steps], or its [bite] lands for that much. Nobody shoves a [isHeavy] one. [blocks] comes off every hit it gets. */
+@Serializable
+data class DeadRules(val health: Int, val steps: Int, val bite: Int, val blocks: Int = 0, val isHeavy: Boolean = false)
 
 /** The enemy recovers after [staggersTurns], which include the turns the shove itself takes. A door shut behind it holds [doorHoldsBlows]. */
 @Serializable

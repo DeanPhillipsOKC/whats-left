@@ -13,6 +13,13 @@ import dev.whatsleft.engine.combat.enemiesInTheWay
 import dev.whatsleft.engine.combat.nextMove
 import dev.whatsleft.engine.combat.of
 import dev.whatsleft.engine.combat.surpriseChance
+import dev.whatsleft.engine.fight.Blow
+import dev.whatsleft.engine.fight.DeadMove
+import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.fight.Scene
+import dev.whatsleft.engine.fight.blow
+import dev.whatsleft.engine.fight.deadMoves
+import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.gear.armorOf
 import dev.whatsleft.engine.gear.attackWith
 import dev.whatsleft.engine.gear.slotsUsed
@@ -52,10 +59,13 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Neighborhood
+import dev.whatsleft.model.Pace
 import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.Stats
+import dev.whatsleft.model.SurvivorId
 
 /** What one action led to. [events] are in the order they happened. */
 data class Step(val state: GameState, val events: List<GameEvent>)
@@ -81,9 +91,21 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** Everything that can be done now. After a death only a stranger can move in, or nothing when there is nothing left to live in. */
     fun legalActions(state: GameState): List<GameAction> = momentOf(state).let { moment -> parts.flatMap { it.offers(moment, state, content) } }
 
+    /** Whether [action] can be done now. It also knows the walks, which [legalActions] leaves out because there are so many. */
+    fun isLegal(state: GameState, action: GameAction): Boolean = parts.any { it.has(action) } && partOf(action).allows(action, momentOf(state), state, content)
+
+    /** Every place that [who] gets to in this turn, and the actions it takes. */
+    fun reach(state: GameState, who: SurvivorId, pace: Pace): Map<Place, Int> = Scene(state, content, content.groundOf(state.raid), who).run { ways(pace).places.mapNotNull { place -> actionsTo(place, pace)?.let { place to it } }.toMap() }
+
+    /** What a strike or a shove does if it works. Null when it isn't possible. */
+    fun blow(state: GameState, action: FightAction): Blow? = blow(action, state, content)
+
+    /** What each of the dead does if the turn ends now, which is exactly what happens. A screen has to leave out those that nobody sees. */
+    fun deadMoves(state: GameState): Map<EnemyId, DeadMove> = deadMoves(state, content, content.groundOf(state.raid))
+
     /** The chance of a legal [action] working, as a percentage. Null means it always works. */
     fun chance(state: GameState, action: GameAction): Int? {
-        require(action in legalActions(state)) { "$action is not possible now" }
+        require(isLegal(state, action)) { "$action is not possible now" }
         return partOf(action).chance(action, state, content)
     }
 
@@ -211,7 +233,7 @@ class Engine internal constructor(private val content: GameContent, private val 
      * An action outside [legalActions] throws, and leaves [random] where it was.
      */
     fun reduce(state: GameState, action: GameAction, random: RandomStreams): Step {
-        require(action in legalActions(state)) { "$action is not possible now" }
+        require(isLegal(state, action)) { "$action is not possible now" }
         val part = partOf(action)
         val turn = Turn(content, neighborhood, random, before = state)
         val draft = Draft(state)

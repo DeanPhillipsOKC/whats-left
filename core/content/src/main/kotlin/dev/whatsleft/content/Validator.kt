@@ -1,5 +1,6 @@
 package dev.whatsleft.content
 
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.Stats
@@ -40,6 +41,7 @@ private class Checker(private val file: String) {
         range("noise", attack.noise, 0..100)
         range("chance", attack.chance, 1..100)
         span("damage", attack.damage, 1..100)
+        range("hits", attack.hits, 1..100)
         range("energy", attack.energy, 0..100)
     }
 
@@ -588,6 +590,24 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
     val biteSteps = rules.bite.steps.coerceIn(1, 100)
     val hordeMax = rules.horde.maxLevel.coerceIn(1, 100)
 
+    at("fight") {
+        val fight = rules.fight
+        range("actions", fight.actions, 1..4)
+        range("walkSteps", fight.walkSteps, 1..10)
+        range("sneakSteps", fight.sneakSteps, 1..fight.walkSteps.coerceIn(1, 10))
+        range("hitsOpen", fight.hitsOpen, health)
+        range("shoveChance", fight.shoveChance, percent)
+        range("guardEnergy", fight.guardEnergy, 0..energyMax)
+        at("kinds") {
+            for (kind in EnemyKind.entries - fight.kinds.keys) problem("", "$kind is missing")
+            for ((kind, dead) in fight.kinds) at(kind.name.lowercase()) {
+                range("health", dead.health, health)
+                range("steps", dead.steps, 1..20)
+                range("bite", dead.bite, health)
+                range("blocks", dead.blocks, 0..10)
+            }
+        }
+    }
     at("hour") {
         val hour = rules.hour
         range("turns", hour.turns, 2..turns.last)

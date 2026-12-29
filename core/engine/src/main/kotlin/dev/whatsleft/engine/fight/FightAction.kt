@@ -1,0 +1,38 @@
+package dev.whatsleft.engine.fight
+
+import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.Pace
+import dev.whatsleft.model.Place
+import dev.whatsleft.model.SurvivorId
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** What somebody can do with an action of their turn. */
+@Serializable
+sealed interface FightAction : GameAction {
+    /** By the shortest way. It takes as many actions as it needs. */
+    @Serializable
+    @SerialName("step_to")
+    data class Walk(val who: SurvivorId, val to: Place, val pace: Pace = Pace.WALK) : FightAction
+
+    /** Walks there first when it is out of reach, which takes one action more. */
+    @Serializable
+    @SerialName("hit")
+    data class Strike(val who: SurvivorId, val target: EnemyId) : FightAction
+
+    /** The same. It goes a step back, or falls over whatever is behind it. */
+    @Serializable
+    @SerialName("push")
+    data class Shove(val who: SurvivorId, val target: EnemyId) : FightAction
+
+    /** Throws off the next one that bites. */
+    @Serializable
+    @SerialName("guard")
+    data class Guard(val who: SurvivorId) : FightAction
+
+    /** Now the dead have their turn. */
+    @Serializable
+    @SerialName("end_turn")
+    data object EndTurn : FightAction
+}

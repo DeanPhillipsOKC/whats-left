@@ -71,6 +71,7 @@ internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): At
     return attack.copy(
         noise = quietened(attack.noise, survivor),
         chance = (attack.chance + (stats.aim - usual.aim) * rules.stats.chancePerAim).coerceIn(1, 100),
+        hits = (attack.hits + stronger * rules.stats.damagePerStrength + honed).coerceAtLeast(1),
         damage = (stronger * rules.stats.damagePerStrength + honed).let { Span((attack.damage.min + it).coerceAtLeast(1), (attack.damage.max + it).coerceAtLeast(1)) },
     )
 }
