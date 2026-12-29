@@ -1,6 +1,6 @@
 # A day with your people
 
-An example for the builder. **Not ready to build yet.** It waits for the end of the brainstorm in [vision.md](../vision.md).
+An example for the builder. **For P15 and P16.** How to work from it is in [version-1.md](../version-1.md#working-from-the-examples).
 
 - `index.html`: eight days of autumn and eighteen of winter, to play in a browser.
 - `logic.js`: the rules, apart from the screen.

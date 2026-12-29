@@ -4,49 +4,37 @@
 
 ## Waiting on Dean
 
-- **[W-58](items/W-58.md) One look from Dean** (10 minutes.)
-  1. Install the newest build over the old app. Do not uninstall first, so that nothing saved is lost.
-  2. Play two buildings. Search a room slowly at least once, get into one fight, and open the pack.
-  3. Say whether anything is hard to read, hard to reach or slow.
-  4. Watch the walking and the light while a room is searched. Is it smooth? Nobody could measure that without the phone.
-- **[W-70](items/W-70.md) The AI lab runs by itself** (5 minutes, most of it waiting. About 2 cents.)
-  1. Install the newest Phone Probe over the old one. The key is still there.
-  2. On Wi-Fi, tap "The second run". Keep the app open until it stops.
-  3. Tap "Copy all results" and paste them in the chat about the game.
-- **[W-73](items/W-73.md) Try anything, typed or tapped** (10 minutes, under 1 cent.)
-  1. In the newest Phone Probe, under "Play: Try anything", play "Written" two times.
-  2. Play "With AI: type what you want to do" two times. Try odd things.
-  3. Play "With AI, and maybe something is broken" three times. The end of each says what was broken.
-  4. Say which version was more fun, and whether you would miss the other. Then keep or drop. "A bit better" is a drop.
-  5. Say whether you ever got stuck, or noticed that something was broken.
+Nothing right now.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
-## Now: P11 A town worth crossing
+## Now: P12 Ready to grow
 
-**Goal:** Home wants something, you know where it might be, and getting there costs daylight. The survivor lasts long enough to learn, and nobody misses the herd. The plan is "Step 3" in `docs/survival/PLAN.md`.
+**Goal:** The game looks the same, and can carry version 1: no AI, no herd, many people instead of one, parts that bring their own rules, and a journal that says why. The reasons are in [scaling.md](../scaling.md).
 
-**Exit question:** Did you go further than you had to, because there was something you wanted?
+**Exit question:** Does it play as before, and did your journal reach Claude?
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-83](items/W-83.md) Everybody meets the herd | build | Todo | 2 | 5 |
-| 2 | [W-84](items/W-84.md) Left for dead | build | Todo, waits for W-83 | 4 | 5 |
-| 3 | [W-85](items/W-85.md) Skills that grow | build | Todo, waits for W-84 | 5 | 5 |
-| 4 | [W-86](items/W-86.md) A town with near and far | build | Todo, waits for W-84 | 5 | 5 |
-| 5 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85, W-86 | 4 | 4 |
-| 6 | [W-88](items/W-88.md) Who you are | build | Todo, waits for W-85 | 3 | 4 |
-| 7 | [W-89](items/W-89.md) A fight that warns, and an end that explains | build | Todo, waits for W-84 | 3 | 5 |
-| 8 | [W-90](items/W-90.md) Two weeks in town | playtest | Todo, waits for W-83, W-84, W-85, W-86, W-87, W-88, W-89 | 1 | 5 |
+| 1 | [W-91](items/W-91.md) The AI leaves the game | build | Todo | 2 | 4 |
+| 2 | [W-92](items/W-92.md) The herd stops coming | build | Todo, waits for W-91 | 3 | 4 |
+| 3 | [W-93](items/W-93.md) Many people, and you are one of them | build | Todo, waits for W-92 | 5 | 5 |
+| 4 | [W-94](items/W-94.md) Each part of the game brings its own rules | build | Todo, waits for W-93 | 4 | 5 |
+| 5 | [W-95](items/W-95.md) Work at home is content, and every day has an end | build | Todo, waits for W-94 | 4 | 5 |
+| 6 | [W-96](items/W-96.md) Each part saves itself | build | Todo, waits for W-95 | 3 | 5 |
+| 7 | [W-97](items/W-97.md) A journal that says why | build | Todo, waits for W-96 | 4 | 5 |
+| 8 | [W-98](items/W-98.md) The same game, and a journal | playtest | Todo, waits for W-97 | 1 | 4 |
 
 ## Later
 
-- **P6 Look like a game:** [W-58](items/W-58.md) One look from Dean
-- **P3 The AI lab:** [W-70](items/W-70.md) The AI lab runs by itself, [W-71](items/W-71.md) The AI lab you can play, [W-72](items/W-72.md) Is AI clearly better, [W-73](items/W-73.md) Try anything, typed or tapped
-- **P5 Outside:** [W-19](items/W-19.md) Streets between buildings, [W-64](items/W-64.md) The game can ask Claude, within a limit, [W-37](items/W-37.md) Talk to a survivor behind a door, [W-65](items/W-65.md) Is talking to a survivor fun, [W-35](items/W-35.md) Type an action that has no button, [W-36](items/W-36.md) Buildings that follow from what you did
+- **P13 Walk and fight:** nothing planned yet
+- **P14 A town and somebody to be:** [W-88](items/W-88.md) Who you are, [W-84](items/W-84.md) Left for dead, [W-86](items/W-86.md) A town with near and far, [W-85](items/W-85.md) Skills that grow, [W-87](items/W-87.md) The bicycle and the rain barrel
+- **P15 Somebody's out there:** nothing planned yet
+- **P16 The first winter:** nothing planned yet
 - **P10 One round of balance:** nothing planned yet
 - **P9 Finish and sell:** nothing planned yet
+- **P5 Outside:** [W-19](items/W-19.md) Streets between buildings
 
 ## Finished
 
-69 done, 2 dropped.
+69 done, 15 dropped.

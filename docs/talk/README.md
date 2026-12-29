@@ -1,6 +1,6 @@
 # Talks
 
-An example for the builder. **Nothing here is ready to build yet.** It waits for the end of the brainstorm in [vision.md](../vision.md).
+An example for the builder. **For P15.** How to work from it is in [version-1.md](../version-1.md#working-from-the-examples).
 
 - `index.html`: the talk with Mara, to tap through in a browser. It shows the look and the feel.
 - `mara.json`: the same talk as data. It is the source of the page.

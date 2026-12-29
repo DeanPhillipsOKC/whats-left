@@ -1,6 +1,6 @@
 # Faces
 
-An example for the builder. **Not ready to build yet.** It waits for the end of the brainstorm in [vision.md](../vision.md).
+An example for the builder. **For P14.** How to work from it is in [version-1.md](../version-1.md#working-from-the-examples).
 
 - `index.html`: a crowd, a character screen and a family, to tap through in a browser.
 - `faces.js`: the source of the drawing. In the game this is Compose Canvas, like the rooms.

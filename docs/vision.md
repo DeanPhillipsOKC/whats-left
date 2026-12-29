@@ -1,6 +1,6 @@
 # Where this game is going
 
-A running list from the brainstorm with Dean that started on 2026-12-29. **Nothing here is planned or ready to build.** It is sorted into First version, Later and Not this game at the end of the brainstorm. Until then, P11 waits.
+A running list from the brainstorm with Dean that started on 2026-12-29. The brainstorm is done. **What gets built first is in [version-1.md](version-1.md).** This page keeps the whole picture, for later.
 
 **In one line (Claude's words, for Dean to correct):** You start as one scared person who can't do it all, and you end up with a town that can.
 
@@ -20,6 +20,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - **The fence stays.** The dead who are drawn by noise, or a random one, damage it, give up and walk away without a fight. It may stop bandits later.
 - **A big skill tree** that nobody can finish alone: mechanics, intelligence, close and long range combat, engineering, farming and more.
 - **Books and doing.** A new skill may need a book, and practice makes it better, without a way to cheese it.
+- **You start alone and meet people by chance,** at home, on the map outside, or while raiding.
 - **People who join and a town that grows,** a little like Stardew Valley. They have to be fed and pull their weight.
 - **Romance** with anybody, if you play your cards right or fit together. Children later.
 - **Some people are bad.** They come to steal, or worse. Whom can you trust?
@@ -73,11 +74,3 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 
 - **Written before each update** and shipped inside the game, so players cost nothing. Dean prefers this to an AI version of the game only for him.
 - Idea from Claude: Dean shares his play log now and then, and what really happened to him becomes the seed for new talks and people.
-
-Where version 1 ends is proposed in [version-1.md](version-1.md).
-
-## Topics still to talk through
-
-Before the next phase: [a day with your people](people/README.md) (an example is there, Dean has to play it), combat moves (with an example), and where version 1 ends. Whether the code can carry it is in [scaling.md](scaling.md).
-
-All of them: People (now, with [an example of a talk](talk/README.md)), skills, food and running out, combat moves, building the town, expeditions.

@@ -2,24 +2,25 @@
 
 The only plan. One phase is current at a time, and it closes only when Dean answers its exit question. Its items are planned in detail when it starts, not before. If everything left in it waits for Dean, work goes on in the phase marked "Work ahead", with items that do not depend on his answer.
 
-**The game, in Dean's words (2026-12-28):** "Keep one home alive. Raid by day, hold the door at night, build it up." Later that day he made home safe, except when the herd comes.
+**The game, in Dean's words (2026-12-28):** "Keep one home alive. Raid by day, hold the door at night, build it up." Later that day he made home safe. The next day the herd went too, and winter took its place.
 
-From P7 on there are six steps: features first, balance once, and only then the finish. Each has one question that only playing can answer. They come from [the survival plan](../survival/PLAN.md), which also says why.
+**Version 1, agreed on 2026-12-29:** one home, six people, one winter. You start alone, find the others by chance, and win when you see the first morning of spring. [Version 1](../version-1.md) says what is in it, what waits, and how it plays. It wins over every older plan.
 
 | Step | Phase | What is new |
 | --- | --- | --- |
-| 1 | P7 Turns cost something | Energy, food, two moves |
-| 2 | P8 A safe place to come home to | Days, a home with things to do in it, noise at home, the herd, a home that outlives you |
-| 3 | P11 A town worth crossing | A map with near and far, skills that grow, a fall that isn't the end, a herd that everybody meets |
-| 4 | P5 Outside | Two ways to a place, fights in the street |
-| 5 | P10 One round of balance | Numbers only, for everything at once |
-| 6 | P9 Finish and sell | Levels of difficulty, painted art, a tutorial, a price |
+| 1 | P12 Ready to grow | Nothing to see: many people, parts that stand on their own, a journal |
+| 2 | P13 Walk and fight | The new fight, alone and with somebody you meet |
+| 3 | P14 A town and somebody to be | A face, a town with near and far, skills that give moves |
+| 4 | P15 Somebody's out there | Chance meetings, jobs, talks, trust |
+| 5 | P16 The first winter | Winter, illness, love, and an end |
+| 6 | P10 One round of balance | Numbers only, for everything at once |
+| 7 | P9 Finish and sell | Levels of difficulty, art, sound, a price |
 
-**This is not the whole game.** On 2026-12-29 Dean said that it may become large: a character to love, romance and children, a long climb in skills. More steps come before P10, and he decides them one at a time. They wait in [ideas.md](ideas.md).
+**Scope:** a new idea goes to [ideas.md](ideas.md). It gets into version 1 only if something of the same size leaves. Dean decides that.
 
-**Until P10 nothing is balanced.** Four rules keep that safe: every new number is easy on purpose, no feature adds a new meter, every number is in the content JSON, and each feature works alone. What Dean says about balance is written down for P10.
+**Until P10 nothing is balanced.** Four rules keep that safe: every new number is easy on purpose, no feature adds a new meter (food and wood for the winter are the exception), every number is in the content JSON, and each feature works alone. What Dean says about balance is written down for P10.
 
-**Not doing:** real time, thirst as a second need, food that spoils, weather and morale as bars, wounds that each need their own treatment. The dead never come back as enemies.
+**Not doing:** AI while people play, a herd on a timer, nameless workers, hints that say what to do, playing online, real time, thirst as a second need, food that spoils, morale as a bar, wounds that each need their own treatment. The dead never come back as enemies.
 
 ## P1 One raid
 
@@ -44,10 +45,10 @@ From P7 on there are six steps: features first, balance once, and only then the 
 
 ## P6 Look like a game
 
-- **Status:** Later
+- **Status:** Done
 - **Goal:** It stops looking like a prototype, and there is a reason to go past the second room. The plan is in `docs/new-look/PLAN.md`.
 - **Exit question:** Would you hand it to a friend without saying it's only a prototype?
-- **Only W-58 is open.** The playtest of P7 can answer it too.
+- **Answer:** Not asked, 2026-12-29. The look changes again with version 1, where people look like their portraits. P9 asks it.
 
 ## P7 Turns cost something
 
@@ -58,11 +59,10 @@ From P7 on there are six steps: features first, balance once, and only then the 
 
 ## P3 The AI lab
 
-- **Status:** Later
-- **Work ahead:** Yes
-- **Goal:** Find out in a test app, and not in the game, whether AI is clearly better than a written version. It never holds up a step. The plan is in `docs/ai-lab/PLAN.md`.
+- **Status:** Done
+- **Goal:** Find out in a test app whether AI is clearly better than a written version.
 - **Exit question:** Is AI clearly better than the written version, scene by scene?
-- **If it is a "drop" for all three scenes:** W-64, W-35, W-36, W-37 and W-65 are dropped, and the AI rules leave `CLAUDE.md` and the architecture.
+- **Answer:** Closed without one, 2026-12-29. Dean decided that there is no AI in the game: he wants to sell it, and can't work out how to charge for it or limit it.
 
 ## P8 A safe place to come home to
 
@@ -73,16 +73,40 @@ From P7 on there are six steps: features first, balance once, and only then the 
 
 ## P11 A town worth crossing
 
-- **Status:** Current
-- **Goal:** Home wants something, you know where it might be, and getting there costs daylight. The survivor lasts long enough to learn, and nobody misses the herd. The plan is "Step 3" in `docs/survival/PLAN.md`.
+- **Status:** Done
+- **Goal:** Home wants something, and getting it costs daylight.
 - **Exit question:** Did you go further than you had to, because there was something you wanted?
+- **Answer:** Replaced before anything was built, 2026-12-29. Dean dropped the herd and described a bigger game. What still fits moved to P14.
 
-## P5 Outside
+## P12 Ready to grow
+
+- **Status:** Current
+- **Goal:** The game looks the same, and can carry version 1: no AI, no herd, many people instead of one, parts that bring their own rules, and a journal that says why. The reasons are in [scaling.md](../scaling.md).
+- **Exit question:** Does it play as before, and did your journal reach Claude?
+
+## P13 Walk and fight
 
 - **Status:** Later
-- **Goal:** Two ways to every place and fights in the street, on the map that P11 builds. The sketch is "Step 4" in `docs/survival/PLAN.md`.
-- **Exit question:** Did you choose a way, and not only a place?
-- **AI:** whatever the lab keeps goes in here, after P11.
+- **Goal:** The fight from [the example](../fight-walk/README.md), in every building: walk anywhere, tap a zombie, go and hit it. People look like [their portraits](../figures/README.md). It has to be fun alone, because you start alone. At the end, somebody you find in a building can come along until you are out.
+- **Exit question:** Is a fight as much fun as in the example, also alone?
+
+## P14 A town and somebody to be
+
+- **Status:** Later
+- **Goal:** You choose who you are, get better at things, and have a reason to go further than the easiest place.
+- **Exit question:** Did you go further than you had to, because there was something you wanted?
+
+## P15 Somebody's out there
+
+- **Status:** Later
+- **Goal:** Three of the six people. You meet them by chance at home, on the way or in a building, and they become part of your days. The examples are [a talk](../talk/README.md) and [a day with your people](../people/README.md).
+- **Exit question:** Did you do something for one of them that made no sense by the numbers?
+
+## P16 The first winter
+
+- **Status:** Later
+- **Goal:** The other three, winter, illness, love, and the first morning of spring.
+- **Exit question:** Did you see spring, and do you want to start again?
 
 ## P10 One round of balance
 
@@ -106,3 +130,9 @@ From P7 on there are six steps: features first, balance once, and only then the 
 - **Status:** Later
 - **Goal:** Levels of difficulty and painted art. Levels come last, because earlier every new rule would have to be tuned for each of them.
 - **Exit question:** Would a stranger pay for this?
+
+## P5 Outside
+
+- **Status:** Later
+- **Goal:** After version 1. Two ways to every place and fights in the street, on the map that P14 builds. The sketch is "Step 4" in `docs/survival/PLAN.md`.
+- **Exit question:** Did you choose a way, and not only a place?

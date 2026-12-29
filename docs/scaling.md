@@ -1,6 +1,6 @@
 # Can this code carry the big game?
 
-Looked at on 2026-12-29, at `80788c2`. For the planning of the next phase. Nothing here is an item yet.
+Looked at on 2026-12-29, at `80788c2`. P12 does this: W-91 to W-98.
 
 **The foundation, yes. Its shape, not yet.** No rewrite. A few changes come before people move in, because they get more expensive with every feature.
 

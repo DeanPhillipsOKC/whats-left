@@ -2,6 +2,8 @@
 
 Answers `BRIEF.md`. Dean decided the points marked **Dean** on 2026-12-28. The rest comes from a game design review and the simulator, and can be changed without asking him.
 
+> **Closed on 2026-12-29.** Steps 1 and 2 are built, and their rules hold until something replaces them. From step 3 on, [version 1](../version-1.md) is the plan. P14 takes some rules from step 3, and its items say which.
+
 ## Start here
 
 Steps 1 and 2 are built and played. Dean's answers are in W-69 and W-82. **Step 3 is now**, as phase P11.

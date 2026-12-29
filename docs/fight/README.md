@@ -1,6 +1,6 @@
 # A fight with two
 
-An example for the builder. **Not ready to build yet.** It waits for Dean to play it, and for the end of the brainstorm in [vision.md](../vision.md).
+An example for the builder. **Out.** Dean liked it, but not the squares. [Walk and fight](../fight-walk/README.md) took its place.
 
 - `index.html`: three fights to play in a browser.
 - `logic.js`: the rules, apart from the screen.
