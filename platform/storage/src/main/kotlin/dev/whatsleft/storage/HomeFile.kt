@@ -16,8 +16,12 @@ class HomeFile(private val file: File) {
     fun read(): String? = if (file.exists()) file.readText() else null
 
     /** Moves it out of the way under a name of its own, because a later version might be able to read it. */
-    fun setAside() {
-        val place = generateSequence(1) { it + 1 }.map { File("${file.path}.unread-$it") }.first { !it.exists() }
-        Files.move(file.toPath(), place.toPath())
-    }
+    fun setAside() = file.setAside()
+}
+
+/** Gives the file another name, next to where it was. */
+internal fun File.setAside() {
+    if (!exists()) return
+    val place = generateSequence(1) { it + 1 }.map { File("$path.unread-$it") }.first { !it.exists() }
+    Files.move(toPath(), place.toPath())
 }

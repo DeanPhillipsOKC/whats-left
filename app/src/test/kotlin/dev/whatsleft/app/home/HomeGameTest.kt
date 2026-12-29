@@ -148,11 +148,21 @@ class HomeGameTest {
 
     @Test
     fun `a later home keeps who lived there, and how loud the day was`() {
-        for (version in 3..4) {
+        for (version in 3..5) {
             val home = assertNotNull(openHome(File("src/test/resources/homes/version-$version.json").readText(), content)).state
             assertEquals(listOf(Life("Jonas", 2)) to 3, home.home.former to home.survivor.movedIn)
-            assertEquals(version - 3, home.home.loudRaids)
+            assertEquals(if (version == 3) 0 else 1, home.home.loudRaids)
         }
+    }
+
+    @Test
+    fun `everybody in a home with others is still there, and it is written down as it was`() {
+        val text = File("src/test/resources/homes/version-5.json").readText()
+        val home = assertNotNull(openHome(text, content))
+        assertEquals(listOf("Mara" to null, "Lin" to Task(JobId("job.tend"))), home.state.people.values.map { it.name to it.task })
+        // When this fails, the format has changed: add a file for the new version, and leave this one as it is.
+        assertEquals(text.trim(), home.saved())
+        assertNull(openHome(text.replaceFirst("\"version\":5", "\"version\":6"), content))
     }
 
     private fun herdNight(name: String) = assertNotNull(openHome(File("src/test/resources/herd-nights/$name.json").readText(), content))

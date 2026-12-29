@@ -23,6 +23,9 @@ class RunFile(private val file: File) {
         file.delete()
     }
 
+    /** It can't be read, but a later version might be able to. */
+    fun setAside() = file.setAside()
+
     fun add(line: String) {
         check(line)
         file.appendText(line + "\n")

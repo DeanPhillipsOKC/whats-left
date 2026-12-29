@@ -6,6 +6,11 @@ import dev.whatsleft.model.Door as BuildingDoor
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.Snapshot
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** The moment at the door of a building. Everything after it can be played again from the actions. */
 @Serializable
@@ -33,7 +38,7 @@ internal fun RaidGame.lineAfter(action: GameAction?): String =
  */
 internal fun resume(lines: List<String>, content: GameContent): RaidGame? {
     val first = lines.firstOrNull() ?: return null
-    val door = unlessChanged { RaidGame.at(GameJson.decodeFromString<Door>(first).also { it.requireKnown(content) }, content) } ?: return null
+    val door = unlessChanged { RaidGame.at(GameJson.decodeFromJsonElement<Door>(withPeople(GameJson.parseToJsonElement(first).jsonObject)).also { it.requireKnown(content) }, content) } ?: return null
     val now = unlessChanged {
         lines.drop(1).map { GameJson.decodeFromString<Done>(it) }.fold(door) { game, done ->
             val next = if (done.action == null) game.goIn() else game.after(done.action)
@@ -43,6 +48,23 @@ internal fun resume(lines: List<String>, content: GameContent): RaidGame? {
     }
     return now?.still() ?: door.saying(BACK_AT_THE_DOOR)
 }
+
+/** Before there were people, the state had one survivor, and a home could have a herd. */
+private fun withPeople(door: JsonObject): JsonObject {
+    fun JsonObject.changing(name: String, change: (JsonObject) -> JsonObject) = JsonObject(this + (name to change(getValue(name).jsonObject)))
+    return door.changing("snapshot") { snapshot ->
+        snapshot.changing("state") { state ->
+            val survivor = state["survivor"]?.jsonObject ?: return@changing state
+            val id = survivor.getValue("id")
+            val home = state.getValue("home").jsonObject
+            val you = JsonObject(survivor + listOfNotNull(home["movedIn"]?.let { "movedIn" to it }))
+            JsonObject(state - "survivor" + mapOf("people" to JsonObject(mapOf(id.jsonPrimitive.content to you)), "you" to id, "home" to JsonObject(home - BEFORE_PEOPLE)))
+                .changing("raid") { JsonObject(it + ("team" to JsonArray(listOf(id)))) }
+        }
+    }
+}
+
+private val BEFORE_PEOPLE = setOf("movedIn", "herdDay", "herds", "herd", "inYard", "isLost")
 
 /** Something that is gone from the content would otherwise only be missed once the survivor gets to it. */
 private fun Door.requireKnown(content: GameContent) {

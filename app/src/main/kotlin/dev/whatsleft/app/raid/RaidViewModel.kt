@@ -131,9 +131,9 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun openHome(): HomeGame {
-        // A building that can't be opened any more is said once, and then forgotten.
+        // A building that can't be opened any more is said once, and then kept aside.
         val lost = raid == null && run.read().isNotEmpty()
-        if (lost) run.clear()
+        if (lost) run.setAside()
         val text = homeFile.read() ?: return freshHome()
         val opened = openHome(text, content)
         begun = opened != null
@@ -146,12 +146,14 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Back at a door means that the actions after it no longer hold. */
     private fun rewind(game: RaidGame) {
-        if (game.door != null) run.begin(game.lineAfter(null))
+        if (game.door == null) return
+        if (run.read().size > 1) run.setAside()
+        run.begin(game.lineAfter(null))
     }
 
     // Only the seed comes from outside. Everything after it is repeatable.
     private fun freshHome() = HomeGame.start(content, seed = Random.nextLong())
 }
 
-private const val BACK_HOME = "The game has changed since you last played, so you are back home, as you were before you went out."
+private const val BACK_HOME = "The game has changed since you last played, so you are back home, as you were before you went out. The raid is kept on the phone."
 private const val UNREAD = "Your home could not be opened after a change to the game. It is kept on the phone, and this is a new one."

@@ -15,6 +15,7 @@ import dev.whatsleft.model.GameState
 /** Living at home: work, sleep, what is learned there, and who moves in. */
 internal object HomePart : Part<HomeAction>(HomeAction::class) {
     override val written = jsonFor<HomeAction, HomeEvent>()
+    override val saved = listOf(HomePiece)
 
     override fun offers(moment: Moment, state: GameState, content: GameContent): List<HomeAction> = when (moment) {
         Moment.HOME -> lessons(state, content).map(HomeAction::Learn) + HomeAction.Sleep + workActions(state, content, state.lightLeft(content.rules.day, content.rules.hour))

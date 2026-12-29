@@ -39,6 +39,9 @@ internal abstract class Part<A : GameAction>(private val type: KClass<A>) {
     /** How its actions and events are written down. */
     abstract val written: SerializersModule
 
+    /** What it keeps when the app is closed at home. */
+    open val saved: List<Piece<*>> = emptyList()
+
     fun has(action: GameAction): Boolean = type.isInstance(action)
 
     /** Everything of this part that can be done now. The bots choose by the order, so a new action changes what they do. */

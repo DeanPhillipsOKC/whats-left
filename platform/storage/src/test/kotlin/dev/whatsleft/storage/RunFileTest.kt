@@ -23,6 +23,9 @@ class RunFileTest {
             assertEquals(emptyList(), RunFile(file).read())
             file.writeText("half")
             assertEquals(emptyList(), RunFile(file).read())
+            RunFile(file).setAside()
+            RunFile(file).setAside()
+            assertEquals(listOf("run.txt.unread-1"), folder.list()!!.toList())
         } finally {
             folder.deleteRecursively()
         }

@@ -1,167 +1,103 @@
 package dev.whatsleft.app.home
 
 import dev.whatsleft.app.raid.Tally
+import dev.whatsleft.app.raid.unlessChanged
 import dev.whatsleft.content.GameContent
-import dev.whatsleft.content.ItemTag
-import dev.whatsleft.content.ItemType
-import dev.whatsleft.engine.Engine
-import dev.whatsleft.model.BookId
-import dev.whatsleft.model.BuildingId
+import dev.whatsleft.engine.SaveJson
+import dev.whatsleft.engine.openGame
+import dev.whatsleft.engine.saveGame
 import dev.whatsleft.model.EnemyKind
-import dev.whatsleft.model.FenceSide
-import dev.whatsleft.model.GameState
-import dev.whatsleft.model.Home
-import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
-import dev.whatsleft.model.JobId
-import dev.whatsleft.model.Life
-import dev.whatsleft.model.SkillId
-import dev.whatsleft.model.Survivor
-import dev.whatsleft.model.SurvivorId
-import dev.whatsleft.model.Task
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * The home as it lies on the phone, apart from any building. It has to outlive every update, so it is not the game state itself:
- * plain names and numbers, and a value that is missing gets its default. A field is never taken out or given another
- * meaning. When that can't be helped, [version] goes up and [restore] turns the old one into the new one. Each version
- * that was ever installed has a file in the tests that must still open.
+ * The home as it lies on the phone, apart from any building. It has to outlive every update. Each part of the game writes and
+ * reads its own of the [pieces], with a version of its own. One that is missing gets its beginning, so an older home opens in
+ * a newer game. [version] is only about what is around the pieces. A home from each version that was ever installed is a
+ * file in the tests that must still open.
  */
 @Serializable
-internal data class SavedHome(
+private data class SavedGame(
     val version: Int = VERSION,
+    /** Everything around the home comes from this, so without it there is no home. */
     val seed: Long,
-    val day: Int = 1,
-    val hour: Int = 0,
-    val danger: Int = day,
-    val stash: Map<String, Int> = emptyMap(),
-    /** The day on which each place was searched. */
-    val searched: Map<Int, Int> = emptyMap(),
-    /** You. */
-    val survivor: SavedSurvivor = SavedSurvivor(),
-    /** Since version 4: everybody else who lives here. */
-    val others: List<SavedSurvivor> = emptyList(),
-    /** Since version 2. A garden or a fence that is missing is as it was on the first day. */
-    val noise: Int = 0,
-    val garden: Int? = null,
-    val things: List<String> = emptyList(),
-    val boards: Map<String, Int> = emptyMap(),
-    /** Since version 3. Up to then there was a herd, and what is still said about one in an older home is passed over: that night is an evening like any other. */
-    /** Yours, up to version 3. Since then each has their own. */
-    val movedIn: Int = 1,
-    val former: List<SavedLife> = emptyList(),
-    val loudRaids: Int = 0,
+    val pieces: JsonObject,
+    val record: SavedRecord = SavedRecord(),
 )
 
+/** What the app itself keeps: what happened to this survivor outside. */
 @Serializable
-internal data class SavedSurvivor(
-    val id: Int = 1,
-    val name: String = "Mara",
-    /** Since version 3 it can be 0, until somebody else moves in. */
-    val health: Int = 10,
-    val energy: Int = 10,
-    val pack: Map<String, Int> = emptyMap(),
-    val inHand: String? = null,
-    val worn: List<String> = emptyList(),
-    val skills: List<String> = emptyList(),
-    /** A weapon is in here once for each time it was worked on. */
-    val honed: List<String> = emptyList(),
-    val prizes: Int = 0,
-    val turns: Int = 0,
+private data class SavedRecord(
     val peakNoise: Int = 0,
     val damage: Int = 0,
     val found: Map<String, Int> = emptyMap(),
     val hungry: Boolean = false,
     val met: List<String> = emptyList(),
-    val read: Map<String, Int> = emptyMap(),
-    val movedIn: Int? = null,
-    /** What they do each day, and on what. */
-    val job: String? = null,
-    val on: String? = null,
 )
 
-@Serializable
-internal data class SavedLife(val name: String, val days: Int)
+/** Since 5 there are pieces. */
+private const val VERSION = 5
 
-private const val VERSION = 4
+internal fun HomeGame.saved(): String = SaveJson.encodeToString(SavedGame(seed = state.home.seed, pieces = saveGame(state), record = tally.saved()))
 
-private val json = Json {
-    ignoreUnknownKeys = true
-    coerceInputValues = true
-    encodeDefaults = true
+private fun Tally.saved() = SavedRecord(peakNoise, damage, found.mapKeys { (item, _) -> item.value }, hungry, met.map(EnemyKind::name))
+
+/** The home in this [text], or null when it can't be read. What the game no longer knows is left out, and nothing else is lost. */
+internal fun openHome(text: String, content: GameContent): HomeGame? = unlessChanged {
+    val json = SaveJson.parseToJsonElement(text).jsonObject
+    val version = json["version"]?.jsonPrimitive?.int ?: 1
+    require(version in 1..VERSION) { "This home is from a later game" }
+    restore(SaveJson.decodeFromJsonElement(SavedGame.serializer(), if (version < 5) inPieces(json) else json), content)
 }
 
-internal fun HomeGame.saved(): String = json.encodeToString(savedHome(state, tally))
-
-private fun savedHome(state: GameState, tally: Tally): SavedHome {
-    val home = state.home
-    return SavedHome(
-        seed = home.seed, day = home.day, hour = home.hour, danger = home.danger,
-        stash = home.stash.counts(),
-        searched = home.searched.mapKeys { it.key.value },
-        survivor = state.survivor.saved(tally, state.turn),
-        others = state.people.values.filter { it.id != state.you }.map { it.saved(Tally(), turns = 0) },
-        noise = home.noise, garden = home.garden, things = home.things.map(ItemTypeId::value),
-        boards = home.boards.mapKeys { it.key.name },
-        movedIn = state.survivor.movedIn, former = home.former.map { SavedLife(it.name, it.days) }, loudRaids = home.loudRaids,
-    )
-}
-
-private fun Survivor.saved(tally: Tally, turns: Int) = SavedSurvivor(
-    id.value, name, health, energy, pack.counts(), inHand?.value, worn.map(ItemTypeId::value),
-    skills.map(SkillId::value), honed.flatMap { (weapon, times) -> List(times) { weapon.value } }, prizes, turns,
-    tally.peakNoise, tally.damage, tally.found.mapKeys { (item, _) -> item.value }, tally.hungry, tally.met.map(EnemyKind::name),
-    read.mapKeys { (book, _) -> book.value }, movedIn, task?.job?.value, task?.on?.value,
-)
-
-private fun List<ItemStack>.counts() = groupBy { it.item.value }.mapValues { (_, same) -> same.sumOf { it.count } }
-
-/** The home in this [text], or null when it can't be read at all. What the game no longer knows is left out, and nothing else is lost. */
-internal fun openHome(text: String, content: GameContent): HomeGame? {
-    val saved = try {
-        json.decodeFromString<SavedHome>(text)
-    } catch (_: SerializationException) {
-        return null
-    }
-    return restore(saved, content)
-}
-
-private fun restore(saved: SavedHome, content: GameContent): HomeGame {
-    fun known(items: Map<String, Int>) = items.filter { (item, count) -> ItemTypeId(item) in content.items && count > 0 }.map { (item, count) -> ItemStack(ItemTypeId(item), count) }
-    val rules = content.rules.home
-    val home = Home(
-        saved.seed, saved.day.coerceAtLeast(1), saved.hour.coerceAtLeast(0), saved.danger.coerceAtLeast(1),
-        known(saved.stash), saved.searched.mapKeys { BuildingId(it.key) }, places = emptyList(),
-        saved.noise.coerceIn(0, rules.noise.max), (saved.garden ?: rules.garden.start).coerceIn(0, rules.garden.ready),
-        saved.things.map(::ItemTypeId).filter { id -> content.items[id]?.let { ItemTag.HOME in it.tags } == true }.distinct(),
-        FenceSide.entries.associateWith { (saved.boards[it.name] ?: rules.fence.boards).coerceIn(0, rules.fence.most) },
-        saved.former.map { Life(it.name, it.days) }, saved.loudRaids,
-    )
-    fun person(saved: SavedSurvivor, movedIn: Int) = saved.run {
-        fun has(item: String?, what: (ItemType) -> Boolean) = item?.let { content.items[ItemTypeId(it)] }?.takeIf { it.id.value in pack && what(it) }?.id
-        Survivor(
-            SurvivorId(id), name, health, energy, content.rules.survivor.stats, known(pack), has(inHand) { it.attack != null },
-            worn.mapNotNull { item -> has(item) { it.wear != null || it.armor != null } }.toSet(),
-            skills.map(::SkillId).filter { it in content.skills }, honed.map(::ItemTypeId).filter { it in content.items }.groupingBy { it }.eachCount(), prizes,
-            read.mapKeys { BookId(it.key) }.filterKeys { id -> rules.books.any { it.id == id } }, movedIn,
-            job?.let { Task(JobId(it), on?.let(::ItemTypeId)) }?.takeIf { it.job in content.jobs && (it.on == null || it.on in content.items) },
+private fun restore(saved: SavedGame, content: GameContent): HomeGame {
+    val generator = RaidGenerator(content)
+    val state = openGame(saved.pieces, generator.startHome(saved.seed), content)
+    val tally = saved.record.run {
+        Tally(
+            peakNoise, damage, found.mapKeys { ItemTypeId(it.key) }.filter { (item, count) -> item in content.items && count > 0 },
+            lastHitBy = null, hungry, EnemyKind.entries.filter { it.name in met }.toSet(),
         )
     }
-    val you = person(saved.survivor, saved.survivor.movedIn ?: saved.movedIn)
-    val people = (saved.others.map { person(it, it.movedIn ?: 1) } + you).associateBy { it.id }
-    val generator = RaidGenerator(content)
-    val engine = Engine(content, generator)
-    val open = generator.atHome(home, you, saved.survivor.turns).copy(people = people)
-    // The most that anybody can have depends on what they have learned.
-    val state = open.copy(people = people.mapValues { (id, person) ->
-        val limits = engine.limits(open.copy(you = id))
-        person.copy(health = person.health.coerceIn(0, limits.health), energy = person.energy.coerceIn(0, limits.energy))
-    })
-    val tally = saved.survivor.run {
-        Tally(peakNoise, damage, known(found).associate { it.item to it.count }, lastHitBy = null, hungry, EnemyKind.entries.filter { it.name in met }.toSet())
+    val home = generator.atHome(state.home, state.survivor, state.turn).copy(people = state.people, you = state.you)
+    return HomeGame(content, home, tally, listOf("Day ${home.home.day}. Home."))
+}
+
+/**
+ * Up to version 4 everything was in one piece, with you and your record under `survivor`, and since version 4 `others`. Version
+ * 2 brought noise, a garden and a fence. Version 3 had a herd, and what is still said about one is passed over.
+ */
+private fun inPieces(old: JsonObject): JsonObject {
+    val you = old["survivor"]?.jsonObject ?: JsonObject(emptyMap())
+    fun JsonObject.only(vararg names: String) = JsonObject(filterKeys { it in names })
+    fun person(saved: JsonObject, movedIn: JsonElement?) = buildJsonObject {
+        for ((name, value) in saved.only("id", "name", "health", "energy", "pack", "inHand", "worn", "skills", "prizes", "read")) put(name, value)
+        // A weapon was in here once for each time it was worked on.
+        saved["honed"]?.let { honed -> put("honed", JsonObject(honed.jsonArray.groupingBy { it.jsonPrimitive.content }.eachCount().mapValues { JsonPrimitive(it.value) })) }
+        (saved["movedIn"] ?: movedIn)?.let { put("movedIn", it) }
     }
-    return HomeGame(content, state, tally, listOf("Day ${home.day}. Home."))
+    val everybody = listOf(person(you, old["movedIn"])) + old["others"]?.jsonArray.orEmpty().map { person(it.jsonObject, movedIn = null) }
+    return buildJsonObject {
+        old["seed"]?.let { put("seed", it) }
+        put("pieces", buildJsonObject {
+            put("people", buildJsonObject {
+                you["turns"]?.let { put("turn", it) }
+                you["id"]?.let { put("you", it) }
+                put("everybody", JsonArray(everybody))
+            })
+            put("home", old.only("day", "hour", "stash", "noise", "garden", "things", "boards", "former", "loudRaids"))
+            put("town", old.only("danger", "searched"))
+        })
+        put("record", you.only("peakNoise", "damage", "found", "hungry", "met"))
+    }
 }

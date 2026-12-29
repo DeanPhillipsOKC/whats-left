@@ -251,6 +251,8 @@ The prototype uses no game engine, because a turn-based map does not need physic
 
 **Jobs and days.** What can be done at home is content, in `jobs.json`. When a day ends, everybody and everything at home has a turn: work, food, the garden, noise, health ([ADR 0060](adr/0060-jobs-and-the-end-of-a-day.md)).
 
+**Saving.** Each part writes and reads its own piece of the saved home, with its own version. A piece that is missing gets its beginning, and a test fails when a field of the state is not saved ([ADR 0061](adr/0061-each-part-saves-itself.md)).
+
 ### Rules every agent must follow
 
 1. Modules under `:core` never import Android.

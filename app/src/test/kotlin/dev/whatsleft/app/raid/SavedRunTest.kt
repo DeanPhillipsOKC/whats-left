@@ -1,7 +1,10 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.GameJson
+import dev.whatsleft.model.Life
 import dev.whatsleft.model.RandomStream
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -95,5 +98,17 @@ class SavedRunTest {
         reopen(longest.second)
         val each = (System.nanoTime() - started) / 1e6 / longest.second.size
         assertTrue(each < 20, "$each ms for each of ${longest.second.size}")
+    }
+
+    /** Recorded with the last version that had one survivor and a herd. */
+    @Test
+    fun `a raid that was left open before there were people goes on where it was`() {
+        val lines = File("src/test/resources/raids/before-people.txt").readLines()
+        val raid = reopen(lines)
+        assertEquals(GameJson.decodeFromString<Done>(lines.last()).mark, raid.mark)
+        assertNull(raid.door)
+        val state = raid.snapshot.state
+        assertEquals(listOf(state.you), state.raid.team)
+        assertEquals(listOf("Mara", 3, listOf(Life("Jonas", 2)), 42L), listOf(state.survivor.name, state.survivor.movedIn, state.home.former, state.home.seed))
     }
 }

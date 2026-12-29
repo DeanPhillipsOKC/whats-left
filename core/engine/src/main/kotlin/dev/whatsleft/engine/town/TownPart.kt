@@ -11,6 +11,7 @@ import dev.whatsleft.model.GameState
 /** The way between home and the buildings. */
 internal object TownPart : Part<TownAction>(TownAction::class) {
     override val written = jsonFor<TownAction, TownEvent>()
+    override val saved = listOf(TownPiece)
 
     override fun offers(moment: Moment, state: GameState, content: GameContent): List<TownAction> = if (moment == Moment.HOME) outActions(state, content) else emptyList()
 
