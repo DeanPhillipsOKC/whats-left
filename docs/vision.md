@@ -36,16 +36,12 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - **No nameless workers.** Everybody is a person with a face, a skill, two traits and a job, and gets deeper with trust. (2026-12-29)
 - **The builder only builds.** Claude does the vision, the review and the examples to work from.
 - **It is fine to say that the art is made with AI.**
+- **Winter is what a home gets ready for,** in place of the herd. The garden stops, and wood and food have to last. Dean: "Love the winter idea."
+- **Dean likes these too:** a radio, getting sick and hurt, hard choices for the town, a dog, and a book of the town. When each comes is open.
 
 ## Ideas from Claude, not agreed yet
 
 - Children look like their parents, because their parts come from both.
-- **Winter.** The garden stops, and wood and food have to last. It could be what a home gets ready for, now that the herd is gone.
-- **A radio.** Voices from other places: trade, warnings, somebody asking for help, and a mystery that pulls the player on for months.
-- **Getting sick and hurt,** so that a doctor in town matters.
-- **Hard choices for the town.** Somebody stole food. Forgive, punish or send away? People remember it.
-- **A dog.**
-- **A book of the town:** who came, who left, who is buried where, what you built.
 
 - When you die, you carry on as somebody from your town: a partner, or years later a child.
 - Books unlock, doing improves. Only useful work counts, and easy tasks stop teaching.
@@ -65,6 +61,6 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 
 ## Topics still to talk through
 
-Before the next phase: what pushes the player on, a day with your people (with an example), combat moves (with an example), and where version 1 ends. Whether the code can carry it is in [scaling.md](scaling.md).
+Before the next phase: [a day with your people](people/README.md) (an example is there, Dean has to play it), combat moves (with an example), and where version 1 ends. Whether the code can carry it is in [scaling.md](scaling.md).
 
 All of them: People (now, with [an example of a talk](talk/README.md)), skills, food and running out, combat moves, building the town, expeditions.

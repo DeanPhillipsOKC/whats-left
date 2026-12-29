@@ -1,0 +1,8 @@
+const F=require('../faces/faces.js'),{Logic,JOBS,AUTUMN,WINTER}=require('./logic.js');const L=Logic(F);
+function plan(s,how,r){const o=s.people.filter(p=>!p.kid);if(how==='never')return;if(how==='random')return o.forEach(p=>p.job=Object.keys(JOBS)[r()*6|0]);
+ const l=L.lasts(s);for(const p of o){if(p.hurt)continue;if(!p.you&&p.mood<=(how==='good'?2:0)){p.job='rest';continue}p.job=p.skill&&JOBS[p.skill]?p.skill:null}
+ if(how==='good'){for(const p of o){if(p.job==='fix'&&s.fixed>=6)p.job=null;if(p.job==='cook'&&s.day%2)p.job=null;if(!p.job)p.job=s.fixed<6&&s.day<6?'fix':l.food<l.wood?(s.frost?'scout':'garden'):'wood'}}else o.forEach(p=>p.job=p.job||'wood')}
+for(const how of['never','random','skill','good'])for(const ans of[0,1,2,'r']){let live=0,lost=0,n=600,full=0,youDead=0,mood=0,f=0,w=0,ev=0,join=0;for(let i=0;i<n;i++){let q=i+1;const r=()=>(q=Math.imul(q^q>>>15,2246822519)+1|0,((q^=q>>>13)>>>0)/4294967296);const s=L.start(i*37+5);const A=o=>o[ans==='r'?r()*o.length|0:Math.min(ans,o.length-1)];
+ for(;s.day<=AUTUMN;s.day++){plan(s,how,r);L.day(s);if(s.day<AUTUMN){const e=L.evening(s);if(e){ev++;A(e.opt).do()}}}
+ join+=s.people.length>5?1:0;const l=L.lasts(s);f+=l.food;w+=l.wood;mood+=L.others(s).reduce((a,p)=>a+p.mood,0)/L.others(s).length;const c=s.people.length;let e;while(!(e=L.winterDay(s)).end)if(e.ask)A(e.opt).do();if(e.you)youDead++;lost+=s.lost.length;if(!s.lost.length&&!e.you){full++}}
+ console.log(`${how.padEnd(7)} answers ${ans}: nobody lost ${(100*full/n).toFixed(0)}%, lost ${(lost/n).toFixed(1)}, you died ${(100*youDead/n).toFixed(0)}%, food for ${(f/n).toFixed(1)}, wood for ${(w/n).toFixed(1)} of ${WINTER}, mood ${(mood/n).toFixed(1)}, evenings ${(ev/n).toFixed(1)}, joined ${(100*join/n).toFixed(0)}%`)}
