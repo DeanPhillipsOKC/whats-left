@@ -116,7 +116,7 @@ Date: 2026-12-29. Reviewed at commit `160d718`, before reading Dean's playtest o
 
 **You go further on the same map. There are no other maps to load.** The price is daylight, which the game already has. A raid takes about 3 hours inside, and a day has 10.
 
-| Where | Road, each way | A whole trip | Left for home | With a bicycle |
+| Where | Road, each way | A whole trip | Left for home | A whole trip by bicycle |
 | --- | --- | --- | --- | --- |
 | Near | 1 h | 5 h | 5 h | the same |
 | Across town | 2 h | 7 h | 3 h | 5 h |
