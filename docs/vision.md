@@ -27,6 +27,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - **Turn-based combat that is strategy, not quick hands.** More moves, such as grappling and defense, from the skill tree.
 - **A background for your character,** such as former cop or housewife. It decides the gear and the skills you start with.
 - **Players love their character.** A death may cost something without always losing them. Options for how brutal it is.
+- **Portraits made from parts,** so that nobody has to draw each person. The same parts could become the character screen. [An example](faces/README.md).
 - **Vehicles:** a bicycle, and motor vehicles that need gas and parts.
 - **No AI while people play.** Money: about $2 for the game as it is, about $10 when it is complete. Ads or not is open.
 
@@ -38,12 +39,18 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 
 ## Ideas from Claude, not agreed yet
 
+- Children look like their parents, because their parts come from both.
+
 - When you die, you carry on as somebody from your town: a partner, or years later a child.
 - Books unlock, doing improves. Only useful work counts, and easy tasks stop teaching.
 - About 24 written people, of whom one game shows about 10. Start with 6.
 - Each person has two or three possible secrets, and each game picks one. The clues always match it.
 - Many short talks of two to four steps that meet again at the end. What changes is trust and what people remember. No giant trees.
 - People react to your background.
+
+## Not now
+
+- An open source character creator for other games. The drawing is kept apart from the game, so it stays possible.
 
 ## How stories get made
 
