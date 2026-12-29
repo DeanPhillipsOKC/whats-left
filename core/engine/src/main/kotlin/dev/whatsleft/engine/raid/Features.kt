@@ -93,7 +93,7 @@ internal fun Draft.useFeature(content: GameContent) {
     }
 }
 
-private fun Raid.roomOf(type: RoomTypeId) = building.rooms.first { it.type == type }.id
+internal fun Raid.roomOf(type: RoomTypeId) = building.rooms.first { it.type == type }.id
 
 /** The cell opens, but whoever is in it is still asleep. */
 private fun Draft.free(content: GameContent, room: RoomId) {

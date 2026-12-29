@@ -88,6 +88,36 @@ class Ground(private val building: Building, high: (FurnitureId) -> Boolean, ope
             ?: building.passages.firstOrNull { !building.isHatch(it) && !place.below && it.spot.gap(GAP, 0).run { place.x in x..right && place.y in y..bottom } }
                 ?.let { way -> building.rooms.first { it.id == way.from } }
 
+    /** Whether somebody here is in the way when this door is shut. */
+    fun isInDoorway(place: Place, passage: Passage): Boolean =
+        !building.isHatch(passage) && !place.below && passage.spot.gap(GAP - BODY, WALL + BODY - 1).run { place.x in x..right && place.y in y..bottom }
+
+    /** Right in front of it, on each side that is in the building. */
+    internal fun doorsteps(passage: Passage): List<Place> {
+        val spot = passage.spot
+        if (building.isHatch(passage)) return spot.square().run { Place(x + width / 2, y + height / 2) }.let { listOf(it, it.copy(below = true)) }
+        val step = spot.doorstep()
+        val across = 2 * (WALL + BODY)
+        val other = when (spot.side) {
+            Side.TOP -> step.copy(y = step.y - across)
+            Side.BOTTOM -> step.copy(y = step.y + across)
+            Side.LEFT -> step.copy(x = step.x - across)
+            Side.RIGHT -> step.copy(x = step.x + across)
+        }
+        return if (passage.to == null) listOf(step) else listOf(step, other)
+    }
+
+    /** Whether somebody here can do something to this door or window. */
+    fun reachesDoor(place: Place, passage: Passage): Boolean = !isInDoorway(place, passage) && doorsteps(passage).any { canTouch(place, it) }
+
+    /** Everywhere in this [room] that somebody can stand, but for the doorways. */
+    internal fun placesIn(room: Room): List<Place> = room.area.box().run {
+        (y + 1..<bottom).flatMap { y -> (x + 1..<right).map { x -> Place(x, y, below = room.under != null) } }
+    }.filter { place -> fits(place) && building.passages.none { isInDoorway(place, it) } }
+
+    /** The place in this [room] that is nearest to its middle. */
+    internal fun middleOf(room: Room): Place = room.area.box().run { Place(x + width / 2, y + height / 2, below = room.under != null) }.let { middle -> placesIn(room).minBy { it.squaredTo(middle) } }
+
     /** Close enough to touch each other, with nothing in between. */
     fun canTouch(one: Place, other: Place): Boolean = one.squaredTo(other) <= FARTHEST_TOUCH && isFree(clear, one, other)
 

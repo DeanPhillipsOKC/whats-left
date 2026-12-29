@@ -46,7 +46,10 @@ data class Dead(
     val after: SurvivorId? = null,
     /** It lies on the floor, and takes its next turn to get up. */
     val isDown: Boolean = false,
-)
+) {
+    /** Nobody knows that it is there until its room is searched, so nothing may tell the player about it. */
+    val isHidden: Boolean get() = kind == EnemyKind.CRAWLER && mood == Mood.ASLEEP
+}
 
 @Serializable
 enum class Mood {

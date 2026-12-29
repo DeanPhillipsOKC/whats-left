@@ -5,6 +5,8 @@ import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
+import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -20,6 +22,30 @@ sealed interface IndoorEvent : GameEvent {
     @Serializable
     @SerialName("dead_heard")
     data class DeadHeard(val target: EnemyId) : IndoorEvent
+
+    /** On every turn that it sees somebody. */
+    @Serializable
+    @SerialName("dead_screamed")
+    data class DeadScreamed(val target: EnemyId) : IndoorEvent
+
+    /** Its cell is open, but it is still asleep. */
+    @Serializable
+    @SerialName("dead_freed")
+    data class DeadFreed(val target: EnemyId, val kind: EnemyKind, val at: Place) : IndoorEvent
+
+    /** Something tall in this [room] lies on the floor now. */
+    @Serializable
+    @SerialName("pulled_over")
+    data class PulledOver(val who: SurvivorId, val room: RoomId, val index: Int) : IndoorEvent
+
+    /** [half] of the boards are up now, or all of them. */
+    @Serializable
+    @SerialName("boards_put_up")
+    data class BoardsPutUp(val door: PassageId, val half: Boolean) : IndoorEvent
+
+    @Serializable
+    @SerialName("person_left")
+    data class PersonLeft(val who: SurvivorId, val through: PassageId) : IndoorEvent
 
     /** One of the dead came in from the street. */
     @Serializable

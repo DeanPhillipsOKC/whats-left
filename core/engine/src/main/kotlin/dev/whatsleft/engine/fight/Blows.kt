@@ -2,6 +2,8 @@ package dev.whatsleft.engine.fight
 
 import dev.whatsleft.content.FightRules
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.AttackRules
+import dev.whatsleft.engine.gear.attackWith
 import dev.whatsleft.engine.gear.strikeOf
 import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.engine.walking.isFree
@@ -24,7 +26,8 @@ sealed interface Blow {
     /** The percentage of the time that it works. */
     val chance: Int
 
-    data class Hit(override val chance: Int, val damage: Int, val healthLeft: Int, val opening: Opening?) : Blow
+    /** When it dies of a strike and [bursts], everybody within its reach loses so much, less their armor. */
+    data class Hit(override val chance: Int, val damage: Int, val healthLeft: Int, val opening: Opening?, val bursts: Int = 0) : Blow
 
     /** It ends up at [to]. [falls] is everybody who is on the floor afterwards, which can be another one behind it. */
     data class Push(override val chance: Int, val to: Place, val falls: List<EnemyId>) : Blow
@@ -50,9 +53,14 @@ internal fun isBehind(place: Place, dead: Dead): Boolean {
 }
 
 /** A strike by [person], who stands at [from]. */
-internal fun GameContent.hit(person: Survivor, from: Place, dead: Dead): Blow.Hit {
+internal fun GameContent.hit(person: Survivor, from: Place, dead: Dead): Blow.Hit =
+    hitWith(strikeOf(person), person, from, dead).let { if (it.healthLeft == 0) it.copy(bursts = rules.fight.of(dead).bursts) else it }
+
+/** A shot by [person] with the gun in hand. */
+internal fun GameContent.shot(person: Survivor, from: Place, dead: Dead): Blow.Hit = hitWith(attackWith(person.inHand, person), person, from, dead)
+
+private fun GameContent.hitWith(strike: AttackRules, person: Survivor, from: Place, dead: Dead): Blow.Hit {
     val fight = rules.fight
-    val strike = strikeOf(person)
     val opening = openingOf(dead, person.id, from)
     val usual = strike.hits
     val damage = ((if (opening == null) usual else maxOf(usual, fight.hitsOpen)) - fight.of(dead).blocks).coerceIn(0, dead.health)
@@ -63,7 +71,7 @@ internal fun GameContent.hit(person: Survivor, from: Place, dead: Dead): Blow.Hi
 internal fun FightRules.push(who: SurvivorId, from: Place, dead: Dead, crowd: Crowd, ground: Ground): Blow.Push? {
     if (of(dead).isHeavy || dead.isDown) return null
     val chance = if (openingOf(dead, who, from) == null) shoveChance else SURE
-    val others = crowd.dead.filter { it.id != dead.id }
+    val others = crowd.dead.filter { it.id != dead.id && !it.isHidden }
     val (dx, dy) = dead.at.x - from.x to dead.at.y - from.y
     // A hundred times the distance, rounded down.
     val length = rootOf(10_000L * (dx * dx + dy * dy)).coerceAtLeast(1)

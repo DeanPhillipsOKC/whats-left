@@ -21,55 +21,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private val YOU = SurvivorId(1)
-private val MARA = SurvivorId(2)
-private val KNIFE = ItemTypeId("item.kitchen_knife")
-private val BANDAGE = ItemTypeId("item.bandage")
-private val BEANS = ItemTypeId("item.canned_beans")
-private val PEACHES = ItemTypeId("item.canned_peaches")
-
-/** Two rooms side by side, each of 4 by 4 squares, with a door in the middle of the wall between them. */
-class IndoorTest {
-    private val content: GameContent = loadContent()
-    private val rules = content.rules.fight
-    private val generator = RaidGenerator(content)
-    private val engine = Engine(content, generator, listOf(FightPart, IndoorPart))
-    private val built = generator.start(1, BuildingTypeId("building.house")).state
-    private val careful = IndoorAction.Search(YOU, SearchCare.CAREFUL)
-    private val way = Door(PassageId(0), RoomId(0), RoomId(1), DoorState.UNLOCKED, key = null, WallSpot(3, 1, Side.RIGHT))
-
-    private fun dead(id: Int, x: Int, y: Int, kind: EnemyKind = EnemyKind.SHAMBLER, mood: Mood = Mood.HUNTING, facing: Facing = Facing(-1, 0)) =
-        Dead(EnemyId(id), kind, Place(x, y), facing, rules.kinds.getValue(kind).health, mood, YOU.takeIf { mood == Mood.HUNTING })
-
-    /** You are in the room on the left. Everybody of the [dead] who can be seen has been seen. */
-    private fun rooms(you: Place, vararg dead: Dead, door: Door = way, loot: List<ItemStack> = listOf(ItemStack(BEANS, 2), ItemStack(PEACHES, 1)), search: SearchState = SearchState.UNTOUCHED, mara: Place? = null): GameState {
-        val first = built.raid.building.rooms.first().copy(id = RoomId(0), area = Area(0, 0, 4, 4), furniture = emptyList(), seen = true, loot = loot, search = search)
-        val second = first.copy(id = RoomId(1), area = Area(4, 0, 4, 4), seen = false, loot = emptyList())
-        val armed = built.survivor.copy(pack = listOf(ItemStack(KNIFE, 1), ItemStack(BANDAGE, 1)), inHand = KNIFE)
-        val people = listOfNotNull(armed, mara?.let { armed.copy(id = MARA) }).associateBy { it.id }
-        val stands = listOfNotNull(YOU to you, mara?.let { MARA to it }).associate { (id, at) -> id to Stand(at, Facing(1, 0), rules.actions) }
-        val building = built.raid.building.copy(rooms = listOf(first, second), passages = listOf(door), prize = built.raid.building.prize.copy(room = second.id))
-        val state = built.copy(people = people, raid = built.raid.copy(building = building, room = first.id, enemies = emptyList(), nextEnemy = EnemyId(9), crowd = Crowd(stands, dead.toList()), team = people.keys.toList()))
-        val seen = state.crowd().inView(content.groundOf(state.raid)).map { it.id }.toSet()
-        return state.with { it.copy(known = seen, met = seen) }
-    }
-
-    private fun GameState.crowd() = raid.crowd!!
-
-    private fun GameState.with(change: (Crowd) -> Crowd) = copy(raid = raid.copy(crowd = change(crowd())))
-
-    private fun GameState.dead(id: Int) = crowd().dead.first { it.id == EnemyId(id) }
-
-    private fun GameState.room(id: Int = 0) = raid.building.rooms.first { it.id == RoomId(id) }
-
-    private fun GameState.does(action: GameAction, seed: Long = 1): Step = engine.reduce(this, action, RandomStreams.fromSeed(seed))
-
-    private fun Step.stop() = events.filterIsInstance<IndoorEvent.Stopped>().singleOrNull()
-
-    private fun Step.turns() = events.count { it is RaidEvent.TurnPassed }
-
-    private fun Step.bites() = events.filterIsInstance<FightEvent.PersonBitten>()
-
+class IndoorTest : TwoRooms() {
     // One clock
 
     @Test
@@ -296,7 +248,7 @@ class IndoorTest {
         val building = state.raid.building.run { copy(passages = passages.map { if (it is Door && random.nextInt(4) > 0) it.copy(state = DoorState.BROKEN) else it }) }
         val ground = content.groundOf(state.raid.copy(building = building)) { true }
         val door = building.passages.first { it.id == building.frontDoor }.spot.doorstep()
-        val floor = random.shuffled(ground.waysFrom(door).places.filter { ground.fits(it) && ground.roomAt(it)?.id != state.raid.room })
+        val floor = random.shuffled(ground.waysFrom(door).places.filter { place -> building.passages.none { ground.isInDoorway(place, it) } }.filter { ground.fits(it) && ground.roomAt(it)?.id != state.raid.room })
         val places = floor.take(300).fold(listOf(door)) { all, place ->
             if (all.size < 7 && all.none { it.below == place.below && hypot((it.x - place.x).toDouble(), (it.y - place.y).toDouble()) < 3 }) all + place else all
         }
@@ -306,13 +258,14 @@ class IndoorTest {
             val mood = Mood.entries[random.nextInt(3)]
             Dead(EnemyId(index), kind, at, Facing(random.nextInt(7) - 3, 1), rules.kinds.getValue(kind).health, mood, YOU.takeIf { mood == Mood.HUNTING })
         }
-        val person = state.survivor.copy(pack = listOf(ItemStack(KNIFE, 1), ItemStack(BANDAGE, 2), ItemStack(BEANS, 2)), inHand = KNIFE)
+        val person = state.survivor.copy(pack = PACK, inHand = KNIFE)
         val crowd = Crowd(mapOf(YOU to Stand(door, Facing(0, 1), rules.actions)), dead)
         return state.copy(people = mapOf(YOU to person), raid = state.raid.copy(building = building, enemies = emptyList(), nextEnemy = EnemyId(dead.size), crowd = crowd))
     }
 
     @Test
     fun `in 1,000 raids with random moves, no bite lands that was not shown before the tap`() {
+        val used = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         val counts = (1L..1_000L).toList().parallelStream().map { seed ->
             var state = raid(seed)
             val random = RandomStream(seed)
@@ -320,7 +273,7 @@ class IndoorTest {
             var bites = 0
             var stops = 0
             for (move in 1..60) {
-                if (state.isOver) break
+                if (state.isOver || state.isAtHome) break
                 val can = engine.legalActions(state)
                 val action = if (random.nextInt(2) == 0) {
                     val pace = Pace.entries[random.nextInt(2)]
@@ -330,7 +283,10 @@ class IndoorTest {
                 val fights = engine.isFight(state)
                 val ground = content.groundOf(state.raid)
                 val seen = state.crowd().inView(ground).map { it.id }
+                // Nothing may tell that there is a crawler.
+                assertEquals(can, engine.legalActions(state.with { crowd -> crowd.copy(dead = crowd.dead.filter { !it.isHidden }) }), "Seed $seed, move $move")
                 val step = engine.reduce(state, action, streams)
+                used += action::class.simpleName!!
                 val name = "Seed $seed, move $move: $action"
                 for (bite in step.bites()) {
                     val before = shown[bite.by] as? DeadMove.Bite
@@ -348,8 +304,15 @@ class IndoorTest {
             }
             bites to stops
         }.toList()
+        // Everything has come up, but for what needs a key or clothes.
+        val everything = "Walk Strike Shove Shoot Guard EndTurn Search Use Make OpenPrize UseFeature Hold Drop PickUp PickLock Force SmashWindow Shut Open BoardUp TakeDownBoards Leave PullOver LieLow Wait"
+        assertEquals(emptySet(), everything.split(" ").toSet() - used)
         assertTrue(counts.sumOf { it.first } > 500 && counts.sumOf { it.second } > 1_000, "${counts.sumOf { it.first }} bites, ${counts.sumOf { it.second }} stops")
     }
+
+    /** Something for everything that can be done. */
+    private val PACK = listOf("kitchen_knife" to 1, "bandage" to 2, "canned_beans" to 2, "pistol" to 1, "pistol_rounds" to 4, "hammer" to 1, "boards" to 2, "nails" to 3, "duct_tape" to 1, "screwdriver" to 1, "rope" to 1)
+        .map { (id, count) -> ItemStack(ItemTypeId("item.$id"), count) }
 
     private fun List<GameAction>.random(random: RandomStream) = this[random.nextInt(size)]
 }

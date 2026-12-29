@@ -54,6 +54,16 @@ sealed interface FightEvent : GameEvent {
     @SerialName("bite_stopped")
     data class BiteStopped(val who: SurvivorId, val by: EnemyId) : FightEvent
 
+    /** A strike has killed it, and everybody within reach gets hurt. */
+    @Serializable
+    @SerialName("dead_burst")
+    data class DeadBurst(val target: EnemyId) : FightEvent
+
+    /** By something that isn't a bite. [blocked] is what armor took off it. */
+    @Serializable
+    @SerialName("person_hurt")
+    data class PersonHurt(val who: SurvivorId, val by: EnemyId, val damage: Int, val blocked: Int = 0) : FightEvent
+
     @Serializable
     @SerialName("person_fell")
     data class PersonFell(val who: SurvivorId) : FightEvent

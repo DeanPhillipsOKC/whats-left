@@ -56,6 +56,8 @@ data class FurnitureType(
     val blocks: Blocks,
     /** Stands in the middle of a big room, and not at a wall. */
     val center: Boolean = false,
+    /** Tall enough to be pulled over, onto whoever is in front of it. */
+    val topples: Boolean = false,
     /** What nobody can walk through, seen with the wall at the top. Without it, that is everything that it covers. */
     val solid: List<Box> = emptyList(),
 )

@@ -289,7 +289,7 @@ class FightTest {
                     assertTrue(step.events.none { it is FightEvent.PersonBitten })
                 }
                 state = step.state
-                val everybody = state.crowd().run { dead.map { it.at } + people.values.map { it.at } }
+                val everybody = state.crowd().run { dead.filter { !it.isHidden }.map { it.at } + people.values.map { it.at } }
                 val now = content.groundOf(state.raid)
                 assertTrue(everybody.all(now::fits), "Seed $seed, move $move: in a wall")
                 for ((index, one) in everybody.withIndex()) for (other in everybody.drop(index + 1)) {

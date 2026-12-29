@@ -26,6 +26,11 @@ sealed interface FightAction : GameAction {
     @SerialName("push")
     data class Shove(val who: SurvivorId, val target: EnemyId) : FightAction
 
+    /** With the gun in hand, from where they stand. Nothing may be in the way. */
+    @Serializable
+    @SerialName("fire")
+    data class Shoot(val who: SurvivorId, val target: EnemyId) : FightAction
+
     /** Throws off the next one that bites. */
     @Serializable
     @SerialName("guard")

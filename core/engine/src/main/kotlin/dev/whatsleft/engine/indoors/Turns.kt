@@ -14,6 +14,7 @@ import dev.whatsleft.engine.fight.facingTo
 import dev.whatsleft.engine.fight.goDown
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.nearest
+import dev.whatsleft.engine.fight.others
 import dev.whatsleft.engine.movement.breakOpen
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.passage
@@ -53,13 +54,17 @@ internal fun Draft.passTurn(content: GameContent, random: RandomStream, before: 
     setTurn(turn)
     record(RaidEvent.TurnPassed(turn))
     // Everything that was heard in this turn was done before the dead had theirs.
-    val heard = crowd.people.values.filter { it.noise > 0 }.map { it.at to it.noise }
+    val done = crowd.people.values.filter { it.noise > 0 }.map { it.at to it.noise }
+    val loud = raid.lures.filter { it.from == turn && it.noise > 0 }.onEach { record(RaidEvent.LureWentOff(it.room)) }.sumOf { it.noise }
+    // Whoever gets up in this turn has no breath left for more.
+    val upright = crowd.dead.filter { !it.isDown }.map { it.id }
     if (hide) restUp(content) else deadTurn(content, content.groundOf(raid))
     if (raid.status == RaidStatus.ACTIVE) feelTheHour(content.rules)
     if (raid.status != RaidStatus.ACTIVE) return null
+    val heard = done + (if (hide) emptyList() else screams(upright, content)) + listOfNotNull(ring(content))
     val rules = content.rules.noise
     val falls = (if (turn % rules.fallsEveryTurns == 0) rules.fallsBy else 0) + hush
-    changeNoise((raid.noise - falls).coerceAtLeast(0) + heard.sumOf { it.second }, content)
+    changeNoise((raid.noise - falls).coerceAtLeast(0) + heard.sumOf { it.second } + loud, content)
     listen(heard, content)
     for (arrival in raid.arrivals.filter { it.turn == turn }) if (hide) record(RaidEvent.ArrivalPassed(arrival)) else arrive(arrival, content, random)
     expectTheHour(content.rules)
@@ -129,10 +134,21 @@ internal fun Draft.hear(content: GameContent, who: (Dead) -> Boolean) {
     val open by lazy { content.groundOf(raid) { true } }
     for (dead in crowd.dead.filter(who)) {
         val person = nearest(dead, crowd.people, open.waysFrom(dead.at)) ?: continue
-        changeDead(dead.id) { it.copy(mood = Mood.HUNTING, after = person, facing = it.at.facingTo(crowd.people.getValue(person).at, it.facing)) }
+        // It crawls out from under something, right next to whoever stands there.
+        val at = if (dead.isHidden) open.waysFrom(dead.at).nearest { open.isFree(it, crowd.others(dead)) } ?: dead.at else dead.at
+        changeDead(dead.id) { it.copy(at = at, mood = Mood.HUNTING, after = person, facing = at.facingTo(crowd.people.getValue(person).at, it.facing)) }
         changeCrowd { it.copy(known = it.known - dead.id) }
         record(IndoorEvent.DeadHeard(dead.id))
     }
+}
+
+/** Those who see somebody call all the others. */
+private fun Draft.screams(upright: List<EnemyId>, content: GameContent): List<Pair<Place, Int>> {
+    val kinds = content.rules.fight.kinds
+    if (crowd.dead.none { kinds.getValue(it.kind).screams > 0 }) return emptyList()
+    val ground = content.groundOf(raid)
+    return crowd.dead.filter { dead -> kinds.getValue(dead.kind).screams > 0 && dead.mood == Mood.HUNTING && dead.id in upright && !dead.isDown && crowd.people.values.any { ground.canSee(dead.at, it.at) } }
+        .onEach { record(IndoorEvent.DeadScreamed(it.id)) }.map { it.at to kinds.getValue(it.kind).screams }
 }
 
 private fun Draft.arrive(arrival: Arrival, content: GameContent, random: RandomStream) {
@@ -159,4 +175,14 @@ private fun Draft.comeIn(exit: PassageId, content: GameContent, random: RandomSt
     changeRaid { it.copy(nextEnemy = EnemyId(id.value + 1)) }
     changeCrowd { it.copy(dead = it.dead + new.copy(after = after, facing = at.facingTo(it.people.getValue(after).at, new.facing))) }
     record(IndoorEvent.DeadCameIn(id, kind, at, exit))
+}
+
+/** One that was seen earlier in this turn, and can't be seen now, is as unexpected as any other. In a fight it stays in mind. */
+internal fun Draft.loseSight(now: Look) {
+    if (now.coming.isEmpty()) changeCrowd { it.copy(known = it.known intersect now.dead.keys) }
+}
+
+/** Once there is nobody to fight, a turn needs nobody to end it. */
+internal fun Draft.endIfDone(content: GameContent, random: RandomStream, before: Look) {
+    if (raid.status == RaidStatus.ACTIVE && crowd.people.values.all { it.actions == 0 } && !isFight(state, content)) passTurn(content, random, before)?.let(::record)
 }

@@ -54,7 +54,7 @@ internal fun movementActions(state: GameState, content: GameContent): List<RaidA
 
 internal fun GameState.hasKeyTo(door: Door) = survivor.pack.any { it.item == door.key }
 
-private fun GameContent.carriesHelp(survivor: Survivor, help: ItemHelp) = survivor.pack.any { items.getValue(it.item).help == help }
+internal fun GameContent.carriesHelp(survivor: Survivor, help: ItemHelp) = survivor.pack.any { items.getValue(it.item).help == help }
 
 /** With a light, every room behind an open door or window of this one is seen before anyone goes in. */
 internal fun Draft.lightUp(content: GameContent) {
@@ -102,7 +102,7 @@ internal fun Draft.takeDownBoards(action: RaidAction.TakeDownBoards) {
 /** The last blow takes the door with it. */
 internal fun Draft.strikeBoards(id: PassageId, by: EnemyId) {
     val left = (raid.passage(id) as Door).boards - 1
-    changePassage(id) { (it as Door).copy(boards = left, state = if (left == 0) DoorState.BROKEN else it.state, shut = it.shut && left > 0) }
+    changePassage(id) { (it as Door).copy(boards = left, state = if (left == 0) DoorState.BROKEN else it.state, shut = it.shut && left > 0, halfBoarded = it.halfBoarded && left > 0) }
     record(RaidEvent.BoardsStruck(id, by, left))
 }
 
@@ -141,7 +141,7 @@ internal fun Draft.breakOpen(id: PassageId) = when (raid.passage(id)) {
     }
 }
 
-private fun Draft.changeDoor(id: PassageId, to: DoorState) {
+internal fun Draft.changeDoor(id: PassageId, to: DoorState) {
     changePassage(id) { (it as Door).copy(state = to) }
     record(RaidEvent.DoorChanged(id, to))
 }

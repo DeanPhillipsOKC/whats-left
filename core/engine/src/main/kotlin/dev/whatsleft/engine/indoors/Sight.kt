@@ -35,7 +35,7 @@ internal class Look(state: GameState, ground: Ground) {
     }
 }
 
-internal fun Crowd.inView(ground: Ground): List<Dead> = dead.filter { one -> people.values.any { ground.canSee(it.at, one.at) } }
+internal fun Crowd.inView(ground: Ground): List<Dead> = dead.filter { one -> !one.isHidden && people.values.any { ground.canSee(it.at, one.at) } }
 
 private fun Crowd.comingFrom(seen: Collection<Dead>, ground: Ground): Set<EnemyId> {
     val hunting = seen.filter { it.mood == Mood.HUNTING }

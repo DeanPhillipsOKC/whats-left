@@ -168,7 +168,14 @@ const val MOST_IN_A_TEAM = 3
 
 /** Loud from turn [from] until just before turn [until]. It adds [noise] to the building once, when it goes off. */
 @Serializable
-data class Lure(val room: RoomId, val noise: Int, val from: Int, val until: Int) {
+data class Lure(
+    val room: RoomId,
+    val noise: Int,
+    val from: Int,
+    val until: Int,
+    /** Where it lies, or null for the middle of the room. */
+    val at: Place? = null,
+) {
     fun isLoudAt(turn: Int): Boolean = turn in from..<until
 }
 
@@ -217,11 +224,22 @@ data class Meal(val room: RoomId, val item: ItemTypeId)
 
 /** The one thing only this kind of building has, which is in this [room]. The content says what it does. Most work once, and then they are [used]. */
 @Serializable
-data class Feature(val room: RoomId, val used: Boolean = false)
+data class Feature(
+    val room: RoomId,
+    val used: Boolean = false,
+    /** The turns of work on it that are done already. */
+    val worked: Int = 0,
+)
 
 /** The one thing a building is known for, far from the way in. [holds] is everything in it until it is [opened]. */
 @Serializable
-data class Prize(val room: RoomId, val holds: List<ItemStack>, val opened: Boolean = false)
+data class Prize(
+    val room: RoomId,
+    val holds: List<ItemStack>,
+    val opened: Boolean = false,
+    /** The turns of forcing it that are done already. */
+    val forced: Int = 0,
+)
 
 /** A rectangle of map squares. [x] grows to the right and [y] grows downwards. */
 @Serializable
@@ -229,7 +247,14 @@ data class Area(val x: Int, val y: Int, val width: Int, val height: Int)
 
 /** Something that stands in a room, with its [back] to this side. [box] is all that it covers, and [solid] is what nobody can walk through. */
 @Serializable
-data class Furniture(val type: FurnitureId, val box: Box, val back: Side, val solid: List<Box> = listOf(box))
+data class Furniture(
+    val type: FurnitureId,
+    val box: Box,
+    val back: Side,
+    val solid: List<Box> = listOf(box),
+    /** Somebody pulled it over. It lies in front of its place now, in pieces, and is in nobody's way. */
+    val fallen: Boolean = false,
+)
 
 /** One square's worth of wall: the [side] of the square at [x], [y]. */
 @Serializable
@@ -301,6 +326,10 @@ data class Door(
     val boards: Int = 0,
     /** Slammed shut on one of the dead, without any boards. */
     val shut: Boolean = false,
+    /** One half of the boards is up, and the other half isn't. */
+    val halfBoarded: Boolean = false,
+    /** The turns of picking its lock that are done already. */
+    val picked: Int = 0,
 ) : Passage
 
 @Serializable

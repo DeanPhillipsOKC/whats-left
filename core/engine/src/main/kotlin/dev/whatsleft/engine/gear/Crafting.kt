@@ -25,7 +25,7 @@ internal fun craftActions(state: GameState, content: GameContent): List<GearActi
     }
 }
 
-private fun Survivor.canMake(recipe: Recipe): Boolean =
+internal fun Survivor.canMake(recipe: Recipe): Boolean =
     recipe.uses.all { part -> pack.any { it.item == part.item && it.count >= part.count } } &&
         (recipe.tools.isEmpty() || pack.any { it.item in recipe.tools })
 

@@ -230,9 +230,11 @@ internal fun validateRecipes(recipes: List<Recipe>, items: List<ItemType>): List
                     if (tool.value in used) problem("[$index]", "\"${tool.value}\" is used up, so it cannot be the tool too")
                 }
             }
+            // They go up in halves.
+            if (recipe.makes is Product.Barricade && recipe.turns != 2) problem("turns", "is ${recipe.turns}, expected 2, one for each half")
             at("makes") {
                 when (val made = recipe.makes) {
-                    is Product.Barricade -> range("holdsBlows", made.holdsBlows, 1..100)
+                    is Product.Barricade -> range("holdsBlows", made.holdsBlows, 2..100)
                     is Product.Lure -> {
                         range("goesOffAfterTurns", made.goesOffAfterTurns, 1..20)
                         range("lastsTurns", made.lastsTurns, 1..100)
@@ -600,6 +602,11 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("guardEnergy", fight.guardEnergy, 0..energyMax)
         range("walkNoise", fight.walkNoise, 0..noiseMax)
         range("hearsSteps", fight.hearsSteps, 0..100)
+        at("topple") {
+            range("damage", fight.topple.damage, health)
+            range("noise", fight.topple.noise, 0..noiseMax)
+            range("reach", fight.topple.reach, 1..24)
+        }
         at("kinds") {
             for (kind in EnemyKind.entries - fight.kinds.keys) problem("", "$kind is missing")
             for ((kind, dead) in fight.kinds) at(kind.name.lowercase()) {
@@ -607,6 +614,8 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
                 range("steps", dead.steps, 1..20)
                 range("bite", dead.bite, health)
                 range("blocks", dead.blocks, 0..10)
+                range("screams", dead.screams, 0..noiseMax)
+                range("bursts", dead.bursts, 0..health.last)
             }
         }
     }
@@ -782,6 +791,8 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         cost("take", actions.take)
         cost("openDoor", actions.openDoor)
         cost("takeDownBoards", actions.takeDownBoards)
+        // They come down in halves.
+        if (actions.takeDownBoards.turns != 2) problem("takeDownBoards", "takes ${actions.takeDownBoards.turns} turns, expected 2, one for each half")
     }
     at("survivor") {
         range("health", rules.survivor.health, health)

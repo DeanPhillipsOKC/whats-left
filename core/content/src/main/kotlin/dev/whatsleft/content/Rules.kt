@@ -262,12 +262,27 @@ data class FightRules(
     val guardEnergy: Int,
     val walkNoise: Int,
     val hearsSteps: Int,
+    val topple: ToppleRules,
     val kinds: Map<EnemyKind, DeadRules>,
 )
 
 /** In its turn it walks so many [steps], or its [bite] lands for that much. Nobody shoves a [isHeavy] one. [blocks] comes off every hit it gets. */
 @Serializable
-data class DeadRules(val health: Int, val steps: Int, val bite: Int, val blocks: Int = 0, val isHeavy: Boolean = false)
+data class DeadRules(
+    val health: Int,
+    val steps: Int,
+    val bite: Int,
+    val blocks: Int = 0,
+    val isHeavy: Boolean = false,
+    /** The noise it makes on every turn that it sees somebody. */
+    val screams: Int = 0,
+    /** The damage to everybody within reach when a strike kills it. */
+    val bursts: Int = 0,
+)
+
+/** Something tall that is pulled over lands up to [reach] points in front of its place. */
+@Serializable
+data class ToppleRules(val damage: Int, val noise: Int, val reach: Int)
 
 /** The enemy recovers after [staggersTurns], which include the turns the shove itself takes. A door shut behind it holds [doorHoldsBlows]. */
 @Serializable

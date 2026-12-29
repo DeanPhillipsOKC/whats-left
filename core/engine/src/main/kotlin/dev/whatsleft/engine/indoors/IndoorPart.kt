@@ -2,20 +2,39 @@ package dev.whatsleft.engine.indoors
 
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.ItemUse
+import dev.whatsleft.content.Product
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.Moment
 import dev.whatsleft.engine.Part
+import dev.whatsleft.engine.Price
+import dev.whatsleft.engine.Toll
 import dev.whatsleft.engine.Turn
+import dev.whatsleft.engine.fight.Scene
 import dev.whatsleft.engine.fight.changeStand
 import dev.whatsleft.engine.fight.crowd
+import dev.whatsleft.engine.fight.goAllTheWay
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.walk
+import dev.whatsleft.engine.gear.GearEvent
+import dev.whatsleft.engine.gear.canMake
+import dev.whatsleft.engine.gear.drop
 import dev.whatsleft.engine.gear.fillEmptyHands
+import dev.whatsleft.engine.gear.hold
 import dev.whatsleft.engine.gear.quietened
+import dev.whatsleft.engine.gear.roomFor
+import dev.whatsleft.engine.gear.take
+import dev.whatsleft.engine.gear.takeOff
 import dev.whatsleft.engine.gear.takeOneFromPack
+import dev.whatsleft.engine.gear.wear
 import dev.whatsleft.engine.jsonFor
 import dev.whatsleft.engine.limitsOf
 import dev.whatsleft.engine.minusStack
+import dev.whatsleft.engine.passage
+import dev.whatsleft.engine.pay
+import dev.whatsleft.engine.plusStack
+import dev.whatsleft.engine.priceOf
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.raid.find
 import dev.whatsleft.engine.raid.nextHour
@@ -23,10 +42,13 @@ import dev.whatsleft.engine.raid.of
 import dev.whatsleft.engine.restore
 import dev.whatsleft.engine.room
 import dev.whatsleft.engine.skill
+import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Room
@@ -47,13 +69,12 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
         val fights = moment == Moment.FIGHT
         val ground = content.groundOf(state.raid)
         return buildList {
-            // In a fight a turn of work takes the whole turn. Out of it, what is left of this one just passes.
-            for ((who, stand) in crowd.people) if (!fights || stand.actions == content.rules.fight.actions) {
-                ground.roomAt(stand.at)?.let { room -> room.careLeft().forEach { add(IndoorAction.Search(who, it)) } }
-                for (item in state.people.getValue(who).useful(content)) {
-                    // Whatever takes longer would only be broken off.
-                    if (!fights || content.use(item).turns <= 1) add(IndoorAction.Use(who, item))
-                }
+            for ((who, stand) in crowd.people) {
+                val person = state.people.getValue(who)
+                // In a fight a turn of work takes the whole turn. Out of it, what is left of this one just passes.
+                if (!fights || stand.actions == content.rules.fight.actions) addAll(longDeeds(person, fights, state, content, ground))
+                if (!fights || stand.actions > 0) addAll(quickDeeds(person, fights, state, content, ground))
+                addAll(doors(person, fights, state, content, ground))
             }
             if (fights) return@buildList
             add(IndoorAction.Wait)
@@ -62,41 +83,199 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
         }
     }
 
-    /** All the turns and all the noise, if nothing stops it. */
-    override fun cost(action: IndoorAction, state: GameState, content: GameContent): ActionCost = when (action) {
-        is IndoorAction.Search -> {
-            val room = checkNotNull(content.groundOf(state.raid).roomAt(checkNotNull(state.raid.crowd).people.getValue(action.who).at))
-            val whole = content.searchCost(action.care, state.people.getValue(action.who))
-            room.searching?.let { ActionCost(it.finds.size, it.noise - it.noise * (it.turns - it.finds.size) / it.turns) } ?: whole
-        }
-        is IndoorAction.Use -> content.use(action.item).let { content.quietened(ActionCost(it.turns, it.noise), state.people.getValue(action.who)) }
-        is IndoorAction.LieLow, is IndoorAction.Wait -> ActionCost(state.nextHour(content.rules.hour) - state.turn, noise = 0)
+    /** Everything that takes whole turns where they stand. */
+    private fun longDeeds(person: Survivor, fights: Boolean, state: GameState, content: GameContent, ground: Ground): List<IndoorAction> = buildList {
+        val who = person.id
+        val room = ground.roomAt(checkNotNull(state.raid.crowd).people.getValue(who).at)
+        room?.careLeft()?.forEach { add(IndoorAction.Search(who, it)) }
+        if (state.raid.building.prize.let { it.room == room?.id && !it.opened }) add(IndoorAction.OpenPrize(who))
+        if (content.canUseFeature(state, who, ground) && content.featureCost(state.raid).turns > 0) add(IndoorAction.UseFeature(who))
+        // Whatever takes longer than a turn in a fight would only be broken off, and nothing of it would be left.
+        for (item in person.useful(content)) if (!fights || content.use(item).turns <= 1) add(IndoorAction.Use(who, item))
+        for (recipe in content.recipes.values) if (recipe.makes !is Product.Barricade && person.canMake(recipe) && (!fights || recipe.turns <= 1)) add(IndoorAction.Make(who, recipe.id))
+        if (fights) return@buildList
+        for (item in person.pack.map { it.item }) if (ItemTag.CLOTHING in content.items.getValue(item).tags && item !in person.worn) add(IndoorAction.Wear(who, item))
+        for (item in person.worn) if (content.items.getValue(item).armor != null) add(IndoorAction.TakeOff(who, item))
     }
+
+    /** Everything that takes one action, or none. */
+    private fun quickDeeds(person: Survivor, fights: Boolean, state: GameState, content: GameContent, ground: Ground): List<IndoorAction> = buildList {
+        val who = person.id
+        val room = ground.roomAt(checkNotNull(state.raid.crowd).people.getValue(who).at)
+        if (content.canUseFeature(state, who, ground) && content.featureCost(state.raid).turns == 0) add(IndoorAction.UseFeature(who))
+        for (item in person.pack.map { it.item }) if (content.items.getValue(item).attack != null && item != person.inHand) add(IndoorAction.Hold(who, item))
+        if (room != null && room.furniture.any { content.furniture.getValue(it.type).topples }) {
+            val scene = Scene(state, content, ground, who, fights)
+            room.furniture.forEachIndexed { index, _ -> if (scene.standToPull(room, index, checkNotNull(state.raid.crowd), content, ground) != null) add(IndoorAction.PullOver(who, room.id, index)) }
+        }
+        if (fights) return@buildList
+        for (stack in person.pack) add(IndoorAction.Drop(who, stack.item))
+        for (stack in room?.floor.orEmpty()) if (content.roomFor(person, stack.item) > 0) add(IndoorAction.PickUp(who, stack.item))
+    }
+
+    /** At the doors and windows of the room they are in. */
+    private fun doors(person: Survivor, fights: Boolean, state: GameState, content: GameContent, ground: Ground): List<IndoorAction> {
+        val crowd = checkNotNull(state.raid.crowd)
+        val stand = crowd.people.getValue(person.id)
+        val room = ground.roomAt(stand.at)?.id ?: return emptyList()
+        val scene = Scene(state, content, ground, person.id, fights)
+        return state.raid.building.passages.filter { it.from == room || it.to == room }.flatMap { way ->
+            content.doorDeeds(way, person, crowd, ground).filter { deed ->
+                (deed.isQuick() || !fights || stand.actions == content.rules.fight.actions) && scene.standAt(way, deed.isQuick(), fights, ground) != null
+            }
+        }
+    }
+
+    /** All the turns that are left of it and their noise, if nothing stops it. What takes only an action has none. */
+    override fun cost(action: IndoorAction, state: GameState, content: GameContent): ActionCost {
+        if (action !is IndoorAction.Deed) return ActionCost(state.nextHour(content.rules.hour) - state.turn, noise = 0)
+        val person = state.people.getValue(action.who)
+        val costs = content.rules.actions
+        val nothing = ActionCost(turns = 0, noise = 0)
+        return when (action) {
+            is IndoorAction.Search -> {
+                val room = checkNotNull(content.groundOf(state.raid).roomAt(checkNotNull(state.raid.crowd).people.getValue(action.who).at))
+                room.searching?.let { ActionCost(it.turns, it.noise).less(it.turns - it.finds.size) } ?: content.searchCost(action.care, person)
+            }
+            is IndoorAction.Use -> content.use(action.item).let { content.quietened(ActionCost(it.turns, it.noise), person) }
+            is IndoorAction.Make -> content.recipes.getValue(action.recipe).let { content.quietened(ActionCost(it.turns, it.noise), person) }
+            is IndoorAction.OpenPrize -> content.quietened(content.prizeCost(state.raid), person)
+            is IndoorAction.UseFeature -> content.featureCost(state.raid)
+            is IndoorAction.Wear -> costs.wear
+            is IndoorAction.TakeOff -> costs.takeOff
+            is IndoorAction.Hold, is IndoorAction.Drop, is IndoorAction.PickUp -> nothing
+            is IndoorAction.PullOver -> ActionCost(turns = 0, content.rules.fight.topple.noise)
+            is IndoorAction.AtDoor -> content.doorCost(action, state.raid, person)
+        }
+    }
+
+    override fun price(action: IndoorAction, state: GameState, content: GameContent): Price =
+        if (action is IndoorAction.Force) priceOf(content.rules.energyCosts.forceDoor, state.people.getValue(action.who)) else Price(energy = 0, health = 0)
+
+    /** Whoever does it pays for it, and only once they are there. */
+    override fun toll(action: IndoorAction): Toll? = null
 
     override fun Draft.perform(action: IndoorAction, turn: Turn) {
         val content = turn.content
-        val cost = cost(action, state, content)
         val random = turn.random.combat
-        when (action) {
-            is IndoorAction.Search -> {
-                val here = checkNotNull(content.groundOf(raid).roomAt(crowd.people.getValue(action.who).at)).id
-                if (raid.room(here).searching == null) begin(here, action.care, cost, content, turn.random.loot)
-                work(cost.turns, action.who, content, random) { searchOn(here, action.who, content) }
-            }
-            is IndoorAction.Use -> work(cost.turns, action.who, content, random) { part ->
-                makeNoise(action.who, share(cost.noise, cost.turns, part))
-                // Until the last turn nothing is used up, and nothing works.
-                if (part == cost.turns - 1) asSomebody(action.who) {
-                    takeOneFromPack(action.item)
-                    content.use(action.item).let { restore(it.health, it.energy, content) }
-                }
-            }
-            is IndoorAction.Wait -> work(cost.turns, who = null, content, random) {}
-            is IndoorAction.LieLow -> {
-                val hush = content.rules.noise.fallsLyingLow
-                work(cost.turns, who = null, content, random, hides(state, content), hush) {}
-            }
+        val ground = content.groundOf(raid)
+        val before = Look(state, ground)
+        loseSight(before)
+        if (action !is IndoorAction.Deed) {
+            val turns = cost(action, state, content).turns
+            return if (action is IndoorAction.LieLow) work(turns, who = null, content, random, hides(state, content), content.rules.noise.fallsLyingLow) {} else work(turns, who = null, content, random) {}
         }
+        val who = action.who
+        if (!goThere(action, content, ground, random)) return
+        val cost = cost(action, state, content)
+        val isLong = cost.turns > 0
+        if (!isLong) {
+            if (action !is IndoorAction.Drop && crowd.people.getValue(who).actions == 0) {
+                // Somebody else still has something left of this turn, and this one hasn't.
+                passTurn(content, random, before)?.let { return record(it) }
+                if (raid.status != RaidStatus.ACTIVE) return
+            }
+            // Whoever leaves isn't here any more afterwards.
+            if (action !is IndoorAction.Drop) changeStand(who) { it.copy(actions = it.actions - 1, guards = false) }
+            if (action !is IndoorAction.UseFeature) makeNoise(who, cost.noise)
+            doQuickly(action, content)
+            return endIfDone(content, random, before)
+        }
+        asSomebody(who) { pay(price(action, state, content), Toll.DEED) }
+        if (action is IndoorAction.Search) {
+            val here = checkNotNull(content.groundOf(raid).roomAt(crowd.people.getValue(who).at)).id
+            if (raid.room(here).searching == null) begin(here, action.care, cost, content, turn.random.loot)
+            return work(cost.turns, who, content, random) { searchOn(here, who, content) }
+        }
+        work(cost.turns, who, content, random) { part ->
+            makeNoise(who, share(cost.noise, cost.turns, part))
+            workOn(action, isLast = part == cost.turns - 1, content, random)
+        }
+    }
+
+    /** Whether they stand where it can be done, once they have walked there if they had to. */
+    private fun Draft.goThere(action: IndoorAction.Deed, content: GameContent, ground: Ground, random: RandomStream): Boolean {
+        val fights = isFight(state, content)
+        val scene = Scene(state, content, ground, action.who, fights)
+        val to = when (action) {
+            is IndoorAction.AtDoor -> scene.standAt(raid.passage(action.door), action.isQuick(), fights, ground)
+            is IndoorAction.PullOver -> scene.standToPull(raid.room(action.room), action.index, crowd, content, ground)
+            else -> return true
+        }
+        if (to == null || to == scene.stand.at) return to != null
+        if (!fights) return goAllTheWay(action.who, to, Pace.WALK, content, random)
+        walk(action.who, scene.ways(Pace.WALK).pathTo(to), Pace.WALK, actions = 1, content)
+        return true
+    }
+
+    private fun Draft.doQuickly(action: IndoorAction.Deed, content: GameContent) {
+        when (action) {
+            is IndoorAction.Hold -> asSomebody(action.who) { hold(action.item) }
+            is IndoorAction.Drop -> inTheirRoom(action.who, content) { drop(action.item) }
+            is IndoorAction.PickUp -> inTheirRoom(action.who, content) { take(action.item, content) }
+            is IndoorAction.PullOver -> pullOver(action, content)
+            is IndoorAction.UseFeature -> shootIntoTheGas(action.who, content)
+            is IndoorAction.AtDoor -> workAtDoor(action, isLast = true, content)
+            else -> error("$action takes whole turns")
+        }
+    }
+
+    /** One turn of it. What is made in the hands comes to nothing before the last one. */
+    private fun Draft.workOn(action: IndoorAction.Deed, isLast: Boolean, content: GameContent, random: RandomStream) {
+        when (action) {
+            is IndoorAction.Use -> if (isLast) asSomebody(action.who) {
+                takeOneFromPack(action.item)
+                content.use(action.item).let { restore(it.health, it.energy, content) }
+            }
+            is IndoorAction.Make -> if (isLast) make(action, content)
+            is IndoorAction.Wear -> if (isLast) asSomebody(action.who) { wear(action.item, content) }
+            is IndoorAction.TakeOff -> if (isLast) asSomebody(action.who) { takeOff(action.item) }
+            is IndoorAction.OpenPrize -> openPrize(action.who, isLast, content)
+            is IndoorAction.UseFeature -> if (isLast) useFeature(action.who, content, random)
+                else changeRaid { it.copy(building = it.building.copy(feature = it.building.feature?.run { copy(worked = worked + 1) })) }
+            is IndoorAction.AtDoor -> workAtDoor(action, isLast, content)
+            else -> error("$action has its own way")
+        }
+    }
+
+    /** Everything in it is found for certain. Nobody in the room sleeps through it. */
+    private fun Draft.openPrize(who: SurvivorId, isLast: Boolean, content: GameContent) {
+        val prize = raid.building.prize
+        val ground = content.groundOf(raid)
+        hear(content) { it.mood == Mood.ASLEEP && ground.roomAt(it.at)?.id == prize.room }
+        if (!isLast) return changeRaid { it.copy(building = it.building.copy(prize = prize.copy(forced = prize.forced + 1))) }
+        changeRaid { it.copy(building = it.building.copy(prize = prize.copy(holds = emptyList(), opened = true))) }
+        record(RaidEvent.PrizeOpened(prize.room))
+        asSomebody(who) {
+            prize.holds.forEach { find(it, content, prize.room) }
+            fillEmptyHands(content)
+        }
+    }
+
+    private fun Draft.make(action: IndoorAction.Make, content: GameContent) {
+        val recipe = content.recipes.getValue(action.recipe)
+        val at = crowd.people.getValue(action.who).at
+        val room = checkNotNull(content.groundOf(raid).roomAt(at)).id
+        asSomebody(action.who) { for (part in recipe.uses) repeat(part.count) { takeOneFromPack(part.item) } }
+        record(GearEvent.Crafted(recipe.id, room, door = null))
+        when (val made = recipe.makes) {
+            is Product.Lure -> {
+                // Counted from the end of this turn.
+                val from = state.turn + 1 + made.goesOffAfterTurns
+                changeRaid { it.copy(lures = it.lures + Lure(room, made.noise, from, from + made.lastsTurns, at)) }
+            }
+            is Product.Item -> changePerson(action.who) { it.copy(pack = it.pack.plusStack(ItemStack(made.item, 1))) }
+            is Product.Barricade -> error("Boards go up at a door")
+        }
+    }
+
+    /** The rules for what lies on the floor ask where you are. Here it is where [who] is. */
+    private fun Draft.inTheirRoom(who: SurvivorId, content: GameContent, rules: Draft.() -> Unit) {
+        val yours = raid.room
+        val theirs = checkNotNull(content.groundOf(raid).roomAt(crowd.people.getValue(who).at)).id
+        changeRaid { it.copy(room = theirs) }
+        asSomebody(who, rules)
+        changeRaid { it.copy(room = yours) }
     }
 
     /**
@@ -177,12 +356,15 @@ private fun GameContent.searchCost(care: SearchCare, person: Survivor): ActionCo
 /** The noise of one [part] of something that makes so much [noise] in all its [turns]. */
 private fun share(noise: Int, turns: Int, part: Int): Int = noise * (part + 1) / turns - noise * part / turns
 
-/** Whether the noise is low enough by the time the hour strikes. */
+/** Whether the noise is low enough by the time the hour strikes. What will go off until then is counted in. */
 internal fun hides(state: GameState, content: GameContent): Boolean {
-    val rules = content.rules
-    val turns = state.turn + 1..state.nextHour(rules.hour)
-    val falls = turns.sumOf { turn -> rules.noise.fallsLyingLow + if (turn % rules.noise.fallsEveryTurns == 0) rules.noise.fallsBy else 0 }
-    return state.raid.noise - falls < rules.hour.hidesUnder
+    val rules = content.rules.noise
+    val alarm = content.ringing(state.raid)?.noise ?: 0
+    val level = (state.turn + 1..state.nextHour(content.rules.hour)).fold(state.raid.noise) { level, turn ->
+        val falls = rules.fallsLyingLow + if (turn % rules.fallsEveryTurns == 0) rules.fallsBy else 0
+        (level - falls).coerceAtLeast(0) + alarm + state.raid.lures.filter { it.from == turn }.sumOf { it.noise }
+    }
+    return level < content.rules.hour.hidesUnder
 }
 
 /** It is heard when the turn is over. */
