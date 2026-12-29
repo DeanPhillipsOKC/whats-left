@@ -81,7 +81,7 @@ data class Carried(val item: ItemTypeId, val name: String, val count: Int)
 internal fun summaryOf(state: GameState, tally: Tally, content: GameContent, isLost: Boolean): RunSummary {
     val raid = state.raid
     val home = state.home
-    val days = home.day - home.movedIn + 1
+    val days = home.day - state.survivor.movedIn + 1
     val inside = raid.status == RaidStatus.DIED
     val building = if (inside) content.buildings.getValue(raid.building.type).name else "Home"
     val room = if (inside) content.rooms.getValue(raid.building.rooms.first { it.id == raid.room }.type).name else "house"

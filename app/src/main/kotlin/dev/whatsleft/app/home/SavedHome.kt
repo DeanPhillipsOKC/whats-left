@@ -38,13 +38,17 @@ internal data class SavedHome(
     val stash: Map<String, Int> = emptyMap(),
     /** The day on which each place was searched. */
     val searched: Map<Int, Int> = emptyMap(),
+    /** You. */
     val survivor: SavedSurvivor = SavedSurvivor(),
+    /** Since version 4: everybody else who lives here. */
+    val others: List<SavedSurvivor> = emptyList(),
     /** Since version 2. A garden or a fence that is missing is as it was on the first day. */
     val noise: Int = 0,
     val garden: Int? = null,
     val things: List<String> = emptyList(),
     val boards: Map<String, Int> = emptyMap(),
     /** Since version 3. Up to then there was a herd, and what is still said about one in an older home is passed over: that night is an evening like any other. */
+    /** Yours, up to version 3. Since then each has their own. */
     val movedIn: Int = 1,
     val former: List<SavedLife> = emptyList(),
     val loudRaids: Int = 0,
@@ -71,6 +75,7 @@ internal data class SavedSurvivor(
     val hungry: Boolean = false,
     val met: List<String> = emptyList(),
     val read: Map<String, Int> = emptyMap(),
+    val movedIn: Int? = null,
 )
 
 @Serializable
@@ -92,19 +97,20 @@ private fun savedHome(state: GameState, tally: Tally): SavedHome {
         seed = home.seed, day = home.day, hour = home.hour, danger = home.danger,
         stash = home.stash.counts(),
         searched = home.searched.mapKeys { it.key.value },
-        survivor = state.survivor.let {
-            SavedSurvivor(
-                it.id.value, it.name, it.health, it.energy, it.pack.counts(), it.inHand?.value, it.worn.map(ItemTypeId::value),
-                it.skills.map(SkillId::value), it.honed.flatMap { (weapon, times) -> List(times) { weapon.value } }, it.prizes, state.turn,
-                tally.peakNoise, tally.damage, tally.found.mapKeys { (item, _) -> item.value }, tally.hungry, tally.met.map(EnemyKind::name),
-                it.read.mapKeys { (book, _) -> book.value },
-            )
-        },
+        survivor = state.survivor.saved(tally, state.turn),
+        others = state.people.values.filter { it.id != state.you }.map { it.saved(Tally(), turns = 0) },
         noise = home.noise, garden = home.garden, things = home.things.map(ItemTypeId::value),
         boards = home.boards.mapKeys { it.key.name },
-        movedIn = home.movedIn, former = home.former.map { SavedLife(it.name, it.days) }, loudRaids = home.loudRaids,
+        movedIn = state.survivor.movedIn, former = home.former.map { SavedLife(it.name, it.days) }, loudRaids = home.loudRaids,
     )
 }
+
+private fun Survivor.saved(tally: Tally, turns: Int) = SavedSurvivor(
+    id.value, name, health, energy, pack.counts(), inHand?.value, worn.map(ItemTypeId::value),
+    skills.map(SkillId::value), honed.flatMap { (weapon, times) -> List(times) { weapon.value } }, prizes, turns,
+    tally.peakNoise, tally.damage, tally.found.mapKeys { (item, _) -> item.value }, tally.hungry, tally.met.map(EnemyKind::name),
+    read.mapKeys { (book, _) -> book.value }, movedIn,
+)
 
 private fun List<ItemStack>.counts() = groupBy { it.item.value }.mapValues { (_, same) -> same.sumOf { it.count } }
 
@@ -120,7 +126,6 @@ internal fun openHome(text: String, content: GameContent): HomeGame? {
 
 private fun restore(saved: SavedHome, content: GameContent): HomeGame {
     fun known(items: Map<String, Int>) = items.filter { (item, count) -> ItemTypeId(item) in content.items && count > 0 }.map { (item, count) -> ItemStack(ItemTypeId(item), count) }
-    fun has(item: String?, what: (ItemType) -> Boolean) = item?.let { content.items[ItemTypeId(it)] }?.takeIf { it.id.value in saved.survivor.pack && what(it) }?.id
     val rules = content.rules.home
     val home = Home(
         saved.seed, saved.day.coerceAtLeast(1), saved.hour.coerceAtLeast(0), saved.danger.coerceAtLeast(1),
@@ -128,24 +133,29 @@ private fun restore(saved: SavedHome, content: GameContent): HomeGame {
         saved.noise.coerceIn(0, rules.noise.max), (saved.garden ?: rules.garden.start).coerceIn(0, rules.garden.ready),
         saved.things.map(::ItemTypeId).filter { id -> content.items[id]?.let { ItemTag.HOME in it.tags } == true }.distinct(),
         FenceSide.entries.associateWith { (saved.boards[it.name] ?: rules.fence.boards).coerceIn(0, rules.fence.most) },
-        saved.movedIn, saved.former.map { Life(it.name, it.days) }, saved.loudRaids,
+        saved.former.map { Life(it.name, it.days) }, saved.loudRaids,
     )
-    val survivor = saved.survivor.run {
+    fun person(saved: SavedSurvivor, movedIn: Int) = saved.run {
+        fun has(item: String?, what: (ItemType) -> Boolean) = item?.let { content.items[ItemTypeId(it)] }?.takeIf { it.id.value in pack && what(it) }?.id
         Survivor(
             SurvivorId(id), name, health, energy, content.rules.survivor.stats, known(pack), has(inHand) { it.attack != null },
             worn.mapNotNull { item -> has(item) { it.wear != null || it.armor != null } }.toSet(),
             skills.map(::SkillId).filter { it in content.skills }, honed.map(::ItemTypeId).filter { it in content.items }.groupingBy { it }.eachCount(), prizes,
-            read.mapKeys { BookId(it.key) }.filterKeys { id -> rules.books.any { it.id == id } },
+            read.mapKeys { BookId(it.key) }.filterKeys { id -> rules.books.any { it.id == id } }, movedIn,
         )
     }
+    val you = person(saved.survivor, saved.survivor.movedIn ?: saved.movedIn)
+    val people = (saved.others.map { person(it, it.movedIn ?: 1) } + you).associateBy { it.id }
     val generator = RaidGenerator(content)
-    val state = generator.atHome(home, survivor, saved.survivor.turns)
-    val limits = Engine(content, generator).limits(state)
+    val engine = Engine(content, generator)
+    val open = generator.atHome(home, you, saved.survivor.turns).copy(people = people)
+    // The most that anybody can have depends on what they have learned.
+    val state = open.copy(people = people.mapValues { (id, person) ->
+        val limits = engine.limits(open.copy(you = id))
+        person.copy(health = person.health.coerceIn(0, limits.health), energy = person.energy.coerceIn(0, limits.energy))
+    })
     val tally = saved.survivor.run {
         Tally(peakNoise, damage, known(found).associate { it.item to it.count }, lastHitBy = null, hungry, EnemyKind.entries.filter { it.name in met }.toSet())
     }
-    return HomeGame(
-        content, state.copy(survivor = survivor.copy(health = survivor.health.coerceIn(0, limits.health), energy = survivor.energy.coerceIn(0, limits.energy))),
-        tally, listOf("Day ${home.day}. Home."),
-    )
+    return HomeGame(content, state, tally, listOf("Day ${home.day}. Home."))
 }

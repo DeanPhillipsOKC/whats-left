@@ -11,14 +11,14 @@ class SkillsTest : RaidTest() {
     /** Just out of a building, with [prizes] taken so far and [skills] learned. */
     private fun out(prizes: Int, skills: List<String> = emptyList(), seed: Long = 1): GameState {
         val state = start()
-        return state.copy(home = state.home.copy(seed = seed), survivor = state.survivor.copy(skills = ids(skills), prizes = prizes)).after(leave).state
+        return state.copy(home = state.home.copy(seed = seed), people = state.people.withPerson(state.survivor.copy(skills = ids(skills), prizes = prizes))).after(leave).state
     }
 
     private fun ids(names: List<String>) = names.map { SkillId("skill.$it") }
 
     private fun GameState.offered() = engine.legalActions(this).filterIsInstance<GameAction.Learn>().map { it.skill }
 
-    private fun with(vararg skills: String, state: GameState = start()) = state.copy(survivor = state.survivor.copy(skills = ids(skills.toList())))
+    private fun with(vararg skills: String, state: GameState = start()) = state.copy(people = state.people.withPerson(state.survivor.copy(skills = ids(skills.toList()))))
 
     @Test
     fun `a prize is worth one lesson`() {
@@ -37,7 +37,7 @@ class SkillsTest : RaidTest() {
     @Test
     fun `the same seed offers the same, whatever was done in the building`() {
         val out = out(prizes = 1)
-        val worse = out.copy(turn = 99, survivor = out.survivor.copy(health = 1, energy = 0, pack = bat))
+        val worse = out.copy(turn = 99, people = out.people.withPerson(out.survivor.copy(health = 1, energy = 0, pack = bat)))
         assertEquals(out.offered(), worse.offered())
         assertTrue((1L..50L).map { out(prizes = 1, seed = it).offered().toSet() }.toSet().size > 20)
         // Everything comes up sooner or later.
@@ -59,9 +59,9 @@ class SkillsTest : RaidTest() {
         val plain = start()
         assertEquals(Stats(4, 5, 4), engine.stats(with("strong_arms", "steady_hands", "steady_hands", "light_feet")))
         assertEquals(Limits(13, 13, 15), engine.limits(with("tough", "good_lungs", "deep_pockets")))
-        val tired = with("light_eater", "light_eater", "tough").let { it.copy(survivor = it.survivor.copy(health = 1)) }
+        val tired = with("light_eater", "light_eater", "tough").let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 1))) }
         assertEquals(rules.home.sleep.health + 6, engine.sleepHealth(tired))
-        assertEquals(1, engine.sleepHealth(plain.copy(survivor = plain.survivor.copy(health = 9))))
+        assertEquals(1, engine.sleepHealth(plain.copy(people = plain.people.withPerson(plain.survivor.copy(health = 9)))))
 
         val careful = GameAction.Search(SearchCare.CAREFUL)
         assertEquals(2, engine.cost(with("keen_eye"), careful).turns)
@@ -74,7 +74,7 @@ class SkillsTest : RaidTest() {
 
     @Test
     fun `more health and energy help at once, and healing goes up to the new limit`() {
-        val hurt = out(prizes = 1, seed = (1L..50L).first { SkillId("skill.tough") in out(prizes = 1, seed = it).offered() }).let { it.copy(survivor = it.survivor.copy(health = 4)) }
+        val hurt = out(prizes = 1, seed = (1L..50L).first { SkillId("skill.tough") in out(prizes = 1, seed = it).offered() }).let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 4))) }
         val tough = hurt.after(GameAction.Learn(SkillId("skill.tough"))).state
         assertEquals(7, tough.survivor.health)
         val bandage = ItemStack(ItemTypeId("item.bandage"), 1)

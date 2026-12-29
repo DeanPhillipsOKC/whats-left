@@ -14,7 +14,10 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.SkillId
+import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.model.Way
+import dev.whatsleft.model.withPerson
 import dev.whatsleft.worldgen.RaidGenerator
 import java.io.File
 import kotlin.test.Test
@@ -100,6 +103,15 @@ class HomeGameTest {
         }
     }
 
+    @Test
+    fun `everybody who lives here is saved, and you are still you`() {
+        val alone = HomeGame.start(content, 1)
+        val jonas = alone.state.survivor.copy(id = SurvivorId(2), name = "Jonas", health = 4, skills = listOf(SkillId("skill.tough")), movedIn = 3)
+        val home = HomeGame(content, alone.state.copy(people = alone.state.people.withPerson(jonas), you = jonas.id), alone.tally, emptyList())
+        val again = assertNotNull(openHome(home.saved(), content)).state
+        assertEquals(home.state.people to home.state.you, again.people to again.you)
+    }
+
     /** Done when, W-75. A file is added for each version that is installed, and never changed after that. */
     @Test
     fun `a home saved by each earlier version still opens with everything in it`() {
@@ -132,9 +144,9 @@ class HomeGameTest {
     @Test
     fun `a later home keeps who lived there, and how loud the day was`() {
         for (version in 3..4) {
-            val home = assertNotNull(openHome(File("src/test/resources/homes/version-$version.json").readText(), content)).state.home
-            assertEquals(listOf(Life("Jonas", 2)) to 3, home.former to home.movedIn)
-            assertEquals(version - 3, home.loudRaids)
+            val home = assertNotNull(openHome(File("src/test/resources/homes/version-$version.json").readText(), content)).state
+            assertEquals(listOf(Life("Jonas", 2)) to 3, home.home.former to home.survivor.movedIn)
+            assertEquals(version - 3, home.home.loudRaids)
         }
     }
 
@@ -197,7 +209,7 @@ class HomeGameTest {
         assertEquals("Day 8. $name finds the house empty, and stays. The fence is down, and the propane grill is gone.", next.news.single())
         assertEquals(0 to 0, next.tally.damage to next.view.pack.items.size)
 
-        val last = HomeGame(content, next.state.copy(survivor = next.state.survivor.copy(health = 0), home = next.state.home.copy(day = 14)), next.tally, emptyList())
+        val last = HomeGame(content, next.state.copy(people = next.state.people.withPerson(next.state.survivor.copy(health = 0)), home = next.state.home.copy(day = 14)), next.tally, emptyList())
         val end = assertNotNull(last.summary)
         assertEquals(HomeEnd(14, 7, name), end.home)
         assertSame(last, last.after(GameAction.MoveIn))
@@ -205,7 +217,7 @@ class HomeGameTest {
     }
 
     private fun HomeGame.with(noise: Int = 0, things: List<String> = emptyList(), energy: Int = 3) = HomeGame(
-        content, state.copy(survivor = state.survivor.copy(energy = energy), home = state.home.copy(noise = noise, things = things.map { ItemTypeId("item.$it") })), tally, emptyList(),
+        content, state.copy(people = state.people.withPerson(state.survivor.copy(energy = energy)), home = state.home.copy(noise = noise, things = things.map { ItemTypeId("item.$it") })), tally, emptyList(),
     )
 
     private fun HomeGame.deeds(spot: Spot) = view.stations.first { it.spot == spot }.offer.let { listOfNotNull(it.left, it.right) }

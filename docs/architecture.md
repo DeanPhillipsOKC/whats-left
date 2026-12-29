@@ -116,6 +116,7 @@ Until there is a city, there is one home with raids around it ([ADR 0051](adr/00
 - **Things for the home** are the prize of some buildings: a propane grill, a hand drill, and a hot plate in risky ones.
 - **Scrap** is what everything at home is built from. It lies in three of four rooms behind the entry, 5 to a slot, and boards and nails break up into 2 each. What was carried home goes to the stash.
 - **The workbench** costs 3 scrap. It makes any blade or club hit 1 harder, twice at most, and board armor. **The fence** gets one more board on every side for 1 scrap, up to 6 ([ADR 0053](adr/0053-scrap-and-the-bench.md)).
+- **People:** the state has everybody by id, and says which one is you. A raid has the ids of its team, three at most. For now there is only you ([ADR 0058](adr/0058-people-by-id.md)).
 - **After a death** a stranger moves in the next morning. The home loses its boards and its newest thing, and keeps the stash. When it has neither, nobody moves in, and that ends the game ([ADR 0054](adr/0054-the-herd-and-the-stranger.md)).
 - **What carries over:** the pack, what is equipped, health, energy and skills. Noise starts again at 0, and the clock is counted from the door of each building.
 - **Harder:** every 2 days, one more of the dead is inside, up to 6 more.

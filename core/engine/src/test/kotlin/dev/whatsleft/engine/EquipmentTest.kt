@@ -79,13 +79,13 @@ class EquipmentTest : RaidTest() {
         assertEquals(listOf<Any?>(85, Span(1, 2), 3), wearing(listOf(shoes)).shown(strike))
         assertEquals(Stats(4, 4, 4), engine.stats(wearing(listOf(gloves, headlamp, shoes))))
         // Strength does not make a bullet hit harder.
-        val armed = wearing(listOf(gloves, headlamp, shoes)).let { it.copy(survivor = it.survivor.copy(inHand = gun)) }
+        val armed = wearing(listOf(gloves, headlamp, shoes)).let { it.copy(people = it.people.withPerson(it.survivor.copy(inHand = gun))) }
         assertEquals(listOf<Any?>(95, Span(2, 4), 34), armed.shown(shoot))
     }
 
     @Test
     fun `stats below the start make things worse, within limits`() {
-        val weak = start(enemies = fight).let { it.copy(survivor = it.survivor.copy(stats = Stats(0, 0, 0))) }
+        val weak = start(enemies = fight).let { it.copy(people = it.people.withPerson(it.survivor.copy(stats = Stats(0, 0, 0)))) }
         assertEquals(listOf<Any?>(35, Span(1, 1), 12), weak.shown(strike))
     }
 
@@ -145,7 +145,7 @@ class EquipmentTest : RaidTest() {
     @Test
     fun `armor makes moving louder, and nothing else`() {
         val bare = start(pack = packOf(listOf(vest)))
-        val worn = bare.copy(survivor = bare.survivor.copy(worn = setOf(vest)))
+        val worn = bare.copy(people = bare.people.withPerson(bare.survivor.copy(worn = setOf(vest))))
         val more = content.items.getValue(vest).armor!!.moreNoise
         for ((action, rattle) in listOf(
             GameAction.Move(hallDoor, Pace.SNEAK) to more, GameAction.Move(hallDoor, Pace.WALK) to more,

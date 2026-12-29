@@ -113,7 +113,7 @@ internal fun Draft.goThrough(passage: Passage, rules: Rules) {
     val from = raid.room
     val to = if (passage.from == from) passage.to else passage.from
     if (to == null) {
-        changeRaid { it.copy(status = RaidStatus.LEFT) }
+        endRaid()
         if (raid.building.prize.opened) changeSurvivor { it.copy(prizes = it.prizes + 1) }
         record(GameEvent.SurvivorLeft(passage.id))
         return

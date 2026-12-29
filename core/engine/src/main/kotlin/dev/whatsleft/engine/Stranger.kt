@@ -6,7 +6,6 @@ import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.Home
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.Neighborhood
-import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
@@ -26,24 +25,22 @@ private fun Draft.damageHome() {
 internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
     val rules = content.rules
     val dead = state.survivor
-    val diedAtHome = raid.status == RaidStatus.LEFT
-    val former = state.home.former + Life(dead.name, state.home.day - state.home.movedIn + 1)
+    val diedAtHome = state.isAtHome
+    val former = state.home.former + Life(dead.name, state.home.day - dead.movedIn + 1)
     if (diedAtHome) changeHome { home -> home.copy(stash = dead.pack.fold(home.stash) { stash, stack -> stash.plusStack(stack) }) }
     damageHome()
     val names = RandomStream(state.home.seed).shuffled(rules.home.names.drop(1))
     val name = names.getOrNull(former.size - 1) ?: "Stranger ${former.size + 1}"
-    changeSurvivor {
-        Survivor(
-            SurvivorId(dead.id.value + 1), name, rules.survivor.health, rules.survivor.energy, rules.survivor.stats, pack = emptyList(), inHand = null, worn = emptySet(),
-            // The work that went into a weapon is still in it.
-            honed = dead.honed.filterKeys { weapon -> state.home.stash.any { it.item == weapon } },
-        )
-    }
     changeHome { it.copy(former = former, danger = it.danger / 2) }
     growOverNight(content)
     newDay(content, neighborhood)
-    changeHome { it.copy(movedIn = it.day) }
+    val stranger = Survivor(
+        SurvivorId(maxOf(state.people.keys.maxOf { it.value }, former.size) + 1), name, rules.survivor.health, rules.survivor.energy, rules.survivor.stats, pack = emptyList(), inHand = null, worn = emptySet(),
+        // The work that went into a weapon is still in it.
+        honed = dead.honed.filterKeys { weapon -> state.home.stash.any { it.item == weapon } }, movedIn = state.home.day,
+    )
+    replaceYou(stranger)
     setTurn(0)
-    changeRaid { (state.home.places.firstOrNull() ?: it).copy(status = RaidStatus.LEFT) }
+    endRaid(state.home.places.firstOrNull() ?: raid)
     record(GameEvent.MovedIn(name))
 }

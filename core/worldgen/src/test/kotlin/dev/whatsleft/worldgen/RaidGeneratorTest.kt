@@ -246,7 +246,7 @@ class RaidGeneratorTest {
                 if (next.home.day != state.home.day) assertEquals(generator.placesFor(next.home), next.home.places)
                 if (state.isAtHome && !next.isAtHome) {
                     // A flashlight in the pack shows more of it at once.
-                    fun Raid.dark() = copy(startedAt = 0, building = building.copy(rooms = building.rooms.map { it.copy(seen = false) }))
+                    fun Raid.dark() = copy(startedAt = 0, team = emptyList(), building = building.copy(rooms = building.rooms.map { it.copy(seen = false) }))
                     assertTrue(next.raid.dark() in state.home.places.map { it.dark() })
                 }
                 state = next

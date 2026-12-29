@@ -88,7 +88,7 @@ class RaidGameTest {
         val bandages = ItemStack(ItemTypeId("item.bandage"), 3)
         val over = state.copy(
             turn = 41,
-            survivor = state.survivor.copy(pack = listOf(bandages)),
+            people = state.people.withPerson(state.survivor.copy(pack = listOf(bandages))),
             raid = state.home.places.first().copy(status = RaidStatus.DIED),
             home = state.home.copy(day = 3),
         )
@@ -252,7 +252,7 @@ class RaidGameTest {
         assertContains(view.subjects.single().detail, "3 on the floor")
 
         // 11 of 12 slots are taken, and an axe needs two.
-        val full = here.copy(survivor = here.survivor.copy(pack = listOf(ItemStack(ItemTypeId("item.bandage"), 11))))
+        val full = here.copy(people = here.people.withPerson(here.survivor.copy(pack = listOf(ItemStack(ItemTypeId("item.bandage"), 11)))))
         val blocked = raidView(full, engine, content).floorItems
         assertEquals(listOf("No room in the pack", null), blocked.map { it.blocked })
         assertEquals(listOf(0, 1), blocked.map { it.choices.size })
@@ -343,11 +343,11 @@ class RaidGameTest {
         val knife = ItemTypeId("item.kitchen_knife")
         val gloves = ItemTypeId("item.work_gloves")
         val equipped = state.copy(
-            survivor = state.survivor.copy(
+            people = state.people.withPerson(state.survivor.copy(
                 pack = listOf("bandage", "kitchen_knife", "work_gloves", "pistol").map { ItemStack(ItemTypeId("item.$it"), 1) },
                 inHand = knife,
                 worn = setOf(gloves),
-            ),
+            )),
         )
         val view = raidView(equipped, engine, content)
         assertEquals(listOf(StatView("Strength", 4, true), StatView("Aim", 3, false), StatView("Stealth", 3, false), StatView("Armor", 0, false)), view.stats)
@@ -401,7 +401,7 @@ class RaidGameTest {
     private fun raidWith(vararg dead: Enemy, pack: List<String> = emptyList()): GameState {
         val state = RaidGenerator(content).start(1, content.buildings.keys.first()).state
         return state.copy(
-            survivor = state.survivor.copy(pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) }, health = 5),
+            people = state.people.withPerson(state.survivor.copy(pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) }, health = 5)),
             raid = state.raid.copy(
                 enemies = dead.mapIndexed { index, enemy -> enemy.copy(id = EnemyId(index + 1), room = state.raid.room) },
             ),
@@ -542,7 +542,7 @@ class RaidGameTest {
         val gas = raid.raid.building.feature!!.room
         for (noise in listOf(0, 60)) {
             val state = raid.copy(
-                survivor = raid.survivor.copy(pack = listOf("pistol", "pistol_rounds").map { ItemStack(ItemTypeId("item.$it"), 1) }, inHand = ItemTypeId("item.pistol")),
+                people = raid.people.withPerson(raid.survivor.copy(pack = listOf("pistol", "pistol_rounds").map { ItemStack(ItemTypeId("item.$it"), 1) }, inHand = ItemTypeId("item.pistol"))),
                 raid = raid.raid.copy(
                     building = raid.raid.building.copy(rooms = raid.raid.building.rooms.map { it.copy(seen = true) }), room = gas, noise = noise, enemies = listOf(dead().copy(id = EnemyId(1), room = gas)),
                 ),

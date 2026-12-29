@@ -8,6 +8,7 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.Way
+import dev.whatsleft.model.withPerson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -24,13 +25,13 @@ class StrangerTest : RaidTest() {
 
     private fun legal(state: GameState) = engine.legalActions(state)
 
-    private fun GameState.die() = copy(raid = raid.copy(status = RaidStatus.DIED), survivor = survivor.copy(health = 0))
+    private fun GameState.die() = copy(raid = raid.copy(status = RaidStatus.DIED, team = listOf(you)), people = people.withPerson(survivor.copy(health = 0)))
 
     @Test
     fun `a stranger moves in with nothing but the home as it was left`() {
         val knife = ItemTypeId("item.kitchen_knife")
         val dead = day(day = 6, noise = 50, things = listOf(grill, bench), stash = listOf(ItemStack(beans, 3), ItemStack(knife, 1)))
-            .let { it.copy(survivor = it.survivor.copy(pack = listOf(ItemStack(jug, 1)), honed = mapOf(knife to 1, ItemTypeId("item.crowbar") to 2), read = mapOf(house.books.first().id to 2))) }.die()
+            .let { it.copy(people = it.people.withPerson(it.survivor.copy(pack = listOf(ItemStack(jug, 1)), honed = mapOf(knife to 1, ItemTypeId("item.crowbar") to 2), read = mapOf(house.books.first().id to 2)))) }.die()
         assertEquals(listOf<GameAction>(GameAction.MoveIn), legal(dead))
         val next = dead.after(GameAction.MoveIn).state
         assertTrue(next.isAtHome && !next.isOver)
@@ -40,14 +41,14 @@ class StrangerTest : RaidTest() {
         assertEquals(mapOf(knife to 1), next.survivor.honed)
         assertEquals(dead.home.stash, next.home.stash)
         assertEquals(listOf(grill), next.home.things)
-        assertEquals(listOf(7, 7, 4), next.home.run { listOf(day, movedIn, danger) })
+        assertEquals(listOf(7, 7, 4), listOf(next.home.day, next.survivor.movedIn, next.home.danger))
         assertEquals(listOf(Life(dead.survivor.name, 6)), next.home.former)
     }
 
     /** Only somebody from a home that was saved while there was still a herd. */
     @Test
     fun `whoever died at home leaves the pack there`() {
-        val dead = day(things = listOf(bench)).let { it.copy(survivor = it.survivor.copy(health = 0, pack = listOf(ItemStack(jug, 1)))) }
+        val dead = day(things = listOf(bench)).let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 0, pack = listOf(ItemStack(jug, 1))))) }
         assertTrue(dead.isOver)
         assertEquals(listOf(ItemStack(jug, 1)), dead.after(GameAction.MoveIn).state.home.stash)
     }

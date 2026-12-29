@@ -90,7 +90,7 @@ class FeaturesTest : RaidTest() {
         assertEquals(engine.attackWith(state, pistol.first().item), engine.attackWith(step.state, pistol.first().item))
         assertTrue(!step.state.can())
         assertTrue(!start(pack = pistol).withFeature("hardware_store", 0).can() && !start().withFeature("hardware_store", 0).can())
-        assertTrue(!state.copy(survivor = state.survivor.copy(honed = mapOf(item to rules.home.bench.mostTimes))).can())
+        assertTrue(!state.copy(people = state.people.withPerson(state.survivor.copy(honed = mapOf(item to rules.home.bench.mostTimes)))).can())
     }
 
     @Test

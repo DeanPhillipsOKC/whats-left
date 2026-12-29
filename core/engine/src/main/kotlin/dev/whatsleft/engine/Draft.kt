@@ -7,9 +7,12 @@ import dev.whatsleft.model.Home
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Raid
+import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.Room
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.Survivor
+import dev.whatsleft.model.SurvivorId
+import dev.whatsleft.model.withPerson
 
 /** The next state while one action is being worked out. It never leaves `reduce`. */
 internal class Draft(state: GameState) {
@@ -29,8 +32,19 @@ internal class Draft(state: GameState) {
         state = state.copy(turn = turn)
     }
 
-    fun changeSurvivor(change: (Survivor) -> Survivor) {
-        state = state.copy(survivor = change(state.survivor))
+    fun changePerson(id: SurvivorId, change: (Survivor) -> Survivor) {
+        state = state.copy(people = state.people.withPerson(change(state.people.getValue(id))))
+    }
+
+    /** You, whoever that is. */
+    fun changeSurvivor(change: (Survivor) -> Survivor) = changePerson(state.you, change)
+
+    /** Nobody is in the building any more. */
+    fun endRaid(next: Raid = raid) = changeRaid { next.copy(status = RaidStatus.LEFT, team = emptyList()) }
+
+    /** The dead one is gone, and you are somebody [new] in this home. */
+    fun replaceYou(new: Survivor) {
+        state = state.copy(people = (state.people - state.you).withPerson(new), you = new.id, raid = raid.copy(team = emptyList()))
     }
 
     fun changeRaid(change: (Raid) -> Raid) {

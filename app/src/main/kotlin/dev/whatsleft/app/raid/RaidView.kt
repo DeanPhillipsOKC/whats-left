@@ -44,6 +44,7 @@ import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Stats
 import dev.whatsleft.model.WallSpot
 import dev.whatsleft.model.Window
+import dev.whatsleft.model.withPerson
 
 /**
  * Everything the raid screen shows. The screen draws only this and never the game state,
@@ -736,7 +737,7 @@ internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameCon
 
 /** Every stat with what is worn, and what is stopped of a hit. */
 internal fun Engine.statsOf(state: GameState): List<StatView> {
-    val own = stats(state.copy(survivor = state.survivor.copy(worn = emptySet())))
+    val own = stats(state.copy(people = state.people.withPerson(state.survivor.copy(worn = emptySet()))))
     val now = stats(state)
     fun stat(name: String, value: (Stats) -> Int) = StatView(name, value(now), raised = value(now) > value(own))
     return listOf(stat("Strength", Stats::strength), stat("Aim", Stats::aim), stat("Stealth", Stats::stealth)) + StatView("Armor", armor(state), raised = false)

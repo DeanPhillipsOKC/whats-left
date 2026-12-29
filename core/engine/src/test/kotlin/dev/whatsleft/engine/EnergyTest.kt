@@ -51,7 +51,7 @@ class EnergyTest : RaidTest() {
     fun `one without energy can do all that others can, and pays with health`() {
         val fight = listOf(awake(1, room = 1))
         for (state in listOf(start(room = 1, enemies = fight), start(room = 2), start(room = 1))) {
-            val empty = state.copy(survivor = state.survivor.copy(energy = 0))
+            val empty = state.copy(people = state.people.withPerson(state.survivor.copy(energy = 0)))
             assertEquals(engine.legalActions(state), engine.legalActions(empty))
             for (action in engine.legalActions(state)) {
                 val price = engine.price(state, action)

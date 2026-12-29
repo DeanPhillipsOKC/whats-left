@@ -6,18 +6,40 @@ import kotlinx.serialization.Serializable
 /** Everything that is true right now. Only `reduce` in :core:engine changes it. */
 @Serializable
 data class GameState(
+    /** The number of turns that have passed. */
     val turn: Int,
-    val survivor: Survivor,
-    /** The building the survivor is in, or was in last. Before the first trip it is one that can be seen from home. */
+    /** Everybody who lives in this home, whether they are in it now or out. */
+    val people: Map<SurvivorId, Survivor>,
+    /** Who the player is. The dead one stays here until somebody else takes over. */
+    val you: SurvivorId,
+    /** The building somebody is in, or was in last. Before the first trip it is one that can be seen from home. */
     val raid: Raid,
     val home: Home,
 ) {
-    val isAtHome: Boolean
-        get() = raid.status == RaidStatus.LEFT
+    init {
+        require(you in people) { "Nobody here has your id, ${you.value}" }
+        require(people.all { (id, person) -> person.id == id }) { "Somebody is kept under another id: $people" }
+        require(people.keys.containsAll(raid.team)) { "Somebody in the raid doesn't live here: ${raid.team}" }
+    }
 
-    /** The survivor is dead. Somebody else can still move in, as long as there is a home. */
-    val isOver: Boolean get() = raid.status == RaidStatus.DIED || survivor.health <= 0
+    /** You. */
+    val survivor: Survivor get() = people.getValue(you)
+
+    val isAtHome: Boolean
+        get() = raid.status == RaidStatus.LEFT || you !in raid.team
+
+    /** You are dead. Somebody else can still move in, as long as there is a home. */
+    val isOver: Boolean get() = raid.status == RaidStatus.DIED && you in raid.team || survivor.health <= 0
+
+    companion object {
+        /** A home with only you in it. In a [raid] that has begun, you are the one inside. */
+        fun alone(turn: Int, survivor: Survivor, raid: Raid, home: Home) =
+            GameState(turn, mapOf(survivor.id to survivor), survivor.id, raid.copy(team = if (raid.status == RaidStatus.LEFT) emptyList() else listOf(survivor.id)), home)
+    }
 }
+
+/** The same people, with this [person] as they are now. */
+fun Map<SurvivorId, Survivor>.withPerson(person: Survivor): Map<SurvivorId, Survivor> = this + (person.id to person)
 
 /** Everything that stays where it is when the survivor goes out. */
 @Serializable
@@ -43,8 +65,6 @@ data class Home(
     val things: List<ItemTypeId> = emptyList(),
     /** The boards that are left on each side of the fence. */
     val boards: Map<FenceSide, Int> = emptyMap(),
-    /** The day the survivor moved in. */
-    val movedIn: Int = 1,
     /** Those who lived here before, in order. */
     val former: List<Life> = emptyList(),
     /** How many raids of today were loud. Only the first is heard at home. */
@@ -85,6 +105,8 @@ data class Survivor(
     val prizes: Int = 0,
     /** How many times they sat down with each book. */
     val read: Map<BookId, Int> = emptyMap(),
+    /** The day they came to live in this home. */
+    val movedIn: Int = 1,
 ) {
     init {
         val carried = pack.map { it.item }
@@ -127,9 +149,18 @@ data class Raid(
     val status: RaidStatus,
     /** The most noise there was so far. Too much of it follows the survivor home. */
     val loudest: Int = 0,
+    /** Who is in it. Nobody, before it begins and once they are home again. */
+    val team: List<SurvivorId> = emptyList(),
 ) {
+    init {
+        require(team.size <= MOST_IN_A_TEAM && team.distinct().size == team.size) { "Not a team: $team" }
+    }
+
     val roomsSearched: Int get() = building.rooms.count { it.search != SearchState.UNTOUCHED }
 }
+
+/** You and two others. */
+const val MOST_IN_A_TEAM = 3
 
 /** Loud from turn [from] until just before turn [until]. It adds [noise] to the building once, when it goes off. */
 @Serializable

@@ -14,16 +14,16 @@ import dev.whatsleft.model.Survivor
 internal fun GameState.lightLeft(day: DayRules, hour: HourRules): Int =
     (day.light - home.hour - if (raid.status == RaidStatus.ACTIVE) hoursInside(hour) else 0).coerceAtLeast(0)
 
-/** Nobody goes out in the dark. */
+/** Nobody goes out in the dark, or while somebody else is out. */
 internal fun outActions(state: GameState, content: GameContent): List<GameAction> =
-    if (state.lightLeft(content.rules.day, content.rules.hour) == 0) emptyList() else state.home.places.map { GameAction.GoOut(it.building.id) }
+    if (state.raid.team.isNotEmpty() || state.lightLeft(content.rules.day, content.rules.hour) == 0) emptyList() else state.home.places.map { GameAction.GoOut(it.building.id) }
 
 /** The survivor is carried over, and the clock and the noise of the building start fresh. */
 internal fun Draft.goOut(action: GameAction.GoOut, content: GameContent) {
     val place = state.home.places.first { it.building.id == action.to }
     // One that was left behind is no longer the one that turns up later.
     changeSurvivor { it.copy(honed = it.honed.filterKeys { weapon -> it.pack.any { stack -> stack.item == weapon } || state.home.stash.any { stack -> stack.item == weapon } }) }
-    changeRaid { place.copy(startedAt = state.turn) }
+    changeRaid { place.copy(startedAt = state.turn, team = listOf(state.you)) }
     changeHome { it.copy(places = it.places - place, searched = it.searched + (action.to to it.day)) }
     passHours(content.rules.day.road)
     record(GameEvent.BuildingEntered(action.to))

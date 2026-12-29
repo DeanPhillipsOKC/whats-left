@@ -57,7 +57,7 @@ abstract class RaidTest {
         places: List<Raid> = emptyList(),
         stash: List<ItemStack> = emptyList(),
         hour: Int = rules.day.road,
-    ) = GameState(
+    ) = GameState.alone(
         turn = turn,
         survivor = Survivor(SurvivorId(1), "Mara", health, energy, rules.survivor.stats, pack, inHand, worn),
         raid = Raid(
@@ -95,7 +95,7 @@ abstract class RaidTest {
     /** On the first morning at home, with two places to go to. */
     protected fun home(health: Int = 10, energy: Int = 10, pack: List<ItemStack> = emptyList(), stash: List<ItemStack> = emptyList(), hour: Int = 0): GameState =
         start(health = health, energy = energy, pack = pack, stash = stash, hour = hour, places = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true)))
-            .let { it.copy(raid = it.raid.copy(status = RaidStatus.LEFT)) }
+            .let { it.copy(raid = it.raid.copy(status = RaidStatus.LEFT, team = emptyList())) }
 
     protected fun GameState.after(action: GameAction, seed: Long = 1) =
         engine.reduce(this, action, RandomStreams.fromSeed(seed))

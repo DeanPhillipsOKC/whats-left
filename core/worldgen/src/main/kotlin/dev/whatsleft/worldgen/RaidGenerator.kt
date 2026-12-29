@@ -42,7 +42,7 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         val places = placesFor(home)
         // Any building will do, because it is behind the survivor.
         val behind = places.firstOrNull() ?: raid(BuildingId(0), content.buildings.keys.first(), home.seed, day = 1, risky = false, RandomStreams.fromSeed(home.seed))
-        return GameState(turn, survivor, behind.copy(status = RaidStatus.LEFT), home.copy(places = places))
+        return GameState.alone(turn, survivor, behind.copy(status = RaidStatus.LEFT), home.copy(places = places))
     }
 
     /** The chances of one trip. They depend on the place and the day, and on nothing that happened before. */
@@ -56,7 +56,7 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
     fun start(seed: Long, type: BuildingTypeId): Snapshot {
         val random = RandomStreams.fromSeed(seed)
         val home = Home(seed, day = 1, hour = content.rules.day.road, danger = 1, stash = emptyList(), searched = emptyMap(), places = emptyList())
-        val state = GameState(turn = 0, survivor(), raid(BuildingId(1), type, seed, day = 1, risky = false, random), home)
+        val state = GameState.alone(turn = 0, survivor(), raid(BuildingId(1), type, seed, day = 1, risky = false, random), home)
         return Snapshot(state, random.positions())
     }
 

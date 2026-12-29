@@ -15,6 +15,7 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.Home
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.withPerson
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -25,7 +26,7 @@ class HomeScreensTest : Drawn() {
         content,
         state.copy(
             home = change(state.home.copy(hour = hour)),
-            survivor = state.survivor.copy(health = health, energy = energy, pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) }),
+            people = state.people.withPerson(state.survivor.copy(health = health, energy = energy, pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) })),
         ),
         tally, news,
     )

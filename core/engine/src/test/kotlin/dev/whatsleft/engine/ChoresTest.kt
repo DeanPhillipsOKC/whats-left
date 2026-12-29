@@ -8,6 +8,7 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Way
+import dev.whatsleft.model.withPerson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -186,7 +187,7 @@ class ChoresTest : RaidTest() {
 
     private fun shed(scraps: Int, things: List<ItemTypeId> = emptyList(), boards: Int = 3, pack: List<ItemStack> = emptyList(), read: Map<BookId, Int> = emptyMap(), hour: Int = 0): GameState =
         yard(things = things, boards = boards, hour = hour).let {
-            it.copy(home = it.home.copy(stash = it.home.stash + if (scraps == 0) emptyList() else listOf(ItemStack(scrap, scraps))), survivor = it.survivor.copy(pack = pack, read = read))
+            it.copy(home = it.home.copy(stash = it.home.stash + if (scraps == 0) emptyList() else listOf(ItemStack(scrap, scraps))), people = it.people.withPerson(it.survivor.copy(pack = pack, read = read)))
         }
 
     private fun GameState.scraps() = (home.stash + survivor.pack).filter { it.item == scrap }.sumOf { it.count }

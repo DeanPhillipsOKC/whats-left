@@ -13,6 +13,7 @@ import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.Snapshot
+import dev.whatsleft.model.withPerson
 import dev.whatsleft.worldgen.RaidGenerator
 import java.util.stream.LongStream
 
@@ -58,7 +59,7 @@ class Duels(content: GameContent, private val duels: Int) {
             val pace = if (engine.walkingOutruns(kind)) 2 else 1
             val enemy = Enemy(EnemyId(0), kind, state.raid.room, engine.healthOf(kind), awake = true, waits = pace, staggered = false)
             state.copy(
-                survivor = state.survivor.copy(pack = pack, inHand = way.weapon?.let(::ItemTypeId)),
+                people = state.people.withPerson(state.survivor.copy(pack = pack, inHand = way.weapon?.let(::ItemTypeId))),
                 raid = state.raid.copy(enemies = listOf(enemy), nextEnemy = EnemyId(1)),
             )
         }

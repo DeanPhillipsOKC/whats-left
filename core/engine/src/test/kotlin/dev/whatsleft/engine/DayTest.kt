@@ -89,7 +89,7 @@ class DayTest : RaidTest() {
     fun `everything can be put away and taken along again`() {
         val gloves = ItemStack(ItemTypeId("item.work_gloves"), 1)
         val pack = listOf(knife, gloves, ItemStack(beans, 3), ItemStack(jug, 1))
-        val packed = home(pack = pack, stash = listOf(ItemStack(beans, 1))).let { it.copy(survivor = it.survivor.copy(worn = setOf(gloves.item))) }
+        val packed = home(pack = pack, stash = listOf(ItemStack(beans, 1))).let { it.copy(people = it.people.withPerson(it.survivor.copy(worn = setOf(gloves.item)))) }
         var state = packed
         for (stack in pack) {
             val step = state.after(GameAction.PutAway(stack.item))

@@ -54,16 +54,18 @@ class SavedGameTest {
         arrivals = ArrivalKind.entries.map { Arrival(it, PassageId(0), turn = 17) },
         lures = listOf(Lure(RoomId(1), noise = 15, from = 14, until = 22)),
         status = RaidStatus.ACTIVE,
+        team = listOf(SurvivorId(1)),
     )
 
     private val state = GameState(
         turn = 12,
-        survivor = Survivor(
+        people = listOf(Survivor(
             SurvivorId(1), "Mara", health = 8, energy = 6, Stats(strength = 3, aim = 2, stealth = 4),
             pack = listOf(ItemStack(bandage, 2), ItemStack(knife, 1), ItemStack(gloves, 1)), inHand = knife, worn = setOf(gloves),
-        ),
+        ), Survivor(SurvivorId(2), "Jonas", health = 3, energy = 9, Stats(3, 3, 3), pack = emptyList(), inHand = null, worn = emptySet(), movedIn = 2)).associateBy { it.id },
+        you = SurvivorId(1),
         raid = raid,
-        home = Home(seed = 7, day = 3, hour = 2, danger = 3, stash = listOf(ItemStack(knife, 1)), searched = mapOf(BuildingId(4) to 3), places = listOf(raid.copy(noise = 0)),
+        home = Home(seed = 7, day = 3, hour = 2, danger = 3, stash = listOf(ItemStack(knife, 1)), searched = mapOf(BuildingId(4) to 3), places = listOf(raid.copy(noise = 0, team = emptyList())),
             noise = 45, garden = 2, things = listOf(knife), boards = mapOf(FenceSide.LEFT to 2, FenceSide.FRONT to 0)),
     )
 
@@ -212,6 +214,10 @@ class SavedGameTest {
         }
         assertFailsWith<IllegalArgumentException> { ItemStack(bandage, 0) }
         assertFailsWith<IllegalArgumentException> { state.survivor.copy(pack = emptyList()) }
+        assertFailsWith<IllegalArgumentException> { state.copy(you = SurvivorId(3)) }
+        assertFailsWith<IllegalArgumentException> { state.copy(raid = raid.copy(team = listOf(SurvivorId(3)))) }
+        // You and two others is the most.
+        assertFailsWith<IllegalArgumentException> { raid.copy(team = List(4) { SurvivorId(it) }) }
     }
 
     @Test

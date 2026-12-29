@@ -172,7 +172,7 @@ class CombatTest : RaidTest() {
         val sneak = GameAction.Move(hallDoor, Pace.SNEAK)
         fun odds(stealth: Int, action: GameAction = sneak): Pair<GameState, Int?> {
             val state = start(enemies = listOf(awake(1, room = 1), sleeper(2, room = 1), awake(3, room = 3)))
-                .let { it.copy(survivor = it.survivor.copy(stats = Stats(3, 3, stealth))) }
+                .let { it.copy(people = it.people.withPerson(it.survivor.copy(stats = Stats(3, 3, stealth)))) }
             return state to engine.ambushChance(state, action)
         }
         for ((stealth, chance) in listOf(3 to 60, 4 to 70, 1 to 40)) {
