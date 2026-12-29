@@ -83,6 +83,7 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 - **Status:** Current
 - **Goal:** The game looks the same, and can carry version 1: no AI, no herd, many people instead of one, parts that bring their own rules, and a journal that says why. The reasons are in [scaling.md](../scaling.md).
 - **Exit question:** Does it play as before, and did your journal reach Claude?
+- **Answer:** Yes to both, 2026-12-29: "The game felt just like it did before." It also seemed harder to him, and no bug was behind that (W-98). P13 starts when he says so.
 
 ## P13 Walk and fight
 
@@ -124,6 +125,7 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
   - All four foods give 3 energy.
   - A raid brings the bots 1 to 1.5 scrap, and less from day 4 on. Board armor costs 3.
   - Each of the dead does up to 3 damage, times everybody in the room.
+  - "Seems way harder than before and laying low isn't always an option" (Dean, 2026-12-29, W-98). The rules had not changed. Danger only halves after a death, so whoever moves in on day 12 starts with 2 more of the dead in each building than on day 1. Lying low was offered on 6 of his 38 turns.
 
 ## P9 Finish and sell
 
