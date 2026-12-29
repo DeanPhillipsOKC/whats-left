@@ -1,7 +1,9 @@
 # What's Left
 
-A turn-based zombie survival prototype for one phone, a Pixel 10 Pro XL. Native Kotlin, local data only, no backend. The point of the prototype is to find out whether the idea is feasible and fun.
+A turn-based zombie survival game for Android, tested on one phone, a Pixel 10 Pro XL. Native Kotlin, local data only, no backend, and no AI while people play. Dean wants to sell it, so build it to last.
 
+- **What is being built, and what is not: `docs/version-1.md`.** It wins over every older plan.
+- Examples that Dean has tried and liked: `docs/fight-walk`, `docs/figures`, `docs/faces`, `docs/people`, `docs/talk`. `docs/version-1.md` says how to work from them.
 - Design and architecture: `docs/architecture.md`. Read the sections your item touches before you plan it.
 - Work items and phases: `docs/backlog/`, through the `backlog` skill
 - Decisions: `docs/adr/`
@@ -28,6 +30,10 @@ Game numbers (noise, health, loot, odds) live in content JSON, never in code.
 ## Working an item
 
 Use the `backlog` skill (`.claude/skills/backlog/SKILL.md`) to pick, work, add or finish an item, and to close a phase. It says what to read. Do not read all the item files.
+
+## Scope
+
+New ideas go to `docs/backlog/ideas.md`, also good ones, and also Dean's. Nothing gets into version 1 unless something of the same size leaves, and he decides that. The vision, the examples and the reviews come from another Claude chat of Dean's. Here, things get built.
 
 ## Decide yourself
 

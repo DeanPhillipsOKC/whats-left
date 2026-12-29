@@ -1,0 +1,14 @@
+// node readlog.js journal.txt: plays a journal again, move for move, and asks a good player what it would have done from every turn.
+// It tells three things apart: a fight that is too hard, bad luck, and choices that cost something.
+const G=require('./logic.js'),{pick}=require('./bot.js'),fs=require('fs');
+function good(s,k){const c=G.copy(s);c.r=(k*7919+17)|0;let t=0;while(!c.over&&t++<25){for(let i=0;i<8&&!c.over;i++){const e=pick(c);if(!e||!G.act(c,...e).length)break}if(!c.over)G.pass(c)}return c}
+/** How a good player would do from here: how often everybody gets out standing, and how many hearts are left. */
+function chance(s,n=100){if(s.over)return{ok:s.over==='won'&&s.people.every(p=>p.hp>0)?100:0,hp:s.people.reduce((a,p)=>a+Math.max(0,p.hp),0)};let ok=0,hp=0;for(let k=1;k<=n;k++){const c=good(s,k);ok+=c.over==='won'&&c.people.every(p=>p.hp>0)?1:0;hp+=c.people.reduce((a,p)=>a+Math.max(0,p.hp),0)}return{ok:Math.round(100*ok/n),hp:hp/n}}
+function read({n,seed,m}){let s=G.start(n,seed),back=[],turn=[],rows=[],swings=0,want=0,miss=0,sure=0,use={},v=chance(s),first=v,t0=1;const flush=()=>{const w=chance(s);rows.push({turn:t0,from:v,to:w,did:turn.slice(),miss:turnMiss});v=w;t0=s.turn;turn=[];turnMiss=0};let turnMiss=0;
+for(const e of m){if(e==='undo'){s=back.pop();turn.pop();continue}if(e===0){G.pass(s);back=[];flush();continue}
+back.push(G.copy(s));const p=s.people.find(p=>p.id===e[0]),l=e[1]==='walk'?{}:G.look(s,p,e[1],s.dead.find(z=>z.id===e[2].z));if(e[1]!=='strike'||l.p<100)for(const z of s.dead)if(G.look(s,p,'strike',z).p===100){sure++;break}
+const o=G.act(s,...e),x=o.some(q=>q.t==='miss');if(l.p&&l.p<100){swings++;want+=1-l.p/100;if(x){miss++;turnMiss++}}use[e[1]]=(use[e[1]]||0)+1;turn.push(`${p.name} ${e[1]}${l.walk?' (walked up)':''}${x?' (missed)':''}`)}
+if(turn.length)flush();return{s,rows,first,swings,want,miss,sure,use}}
+function report(g){const r=read(g),o=[`${G.LEVELS[g.n].name}: ${r.s.over||'not finished'}, turn ${r.s.turn}, ${r.s.people.map(p=>p.name+' '+Math.max(0,p.hp)+'/'+p.max).join(', ')}`,`A good player gets everybody out of this fight ${r.first.ok}% of the time, with ${r.first.hp.toFixed(1)} hearts left.`,`Luck: ${r.miss} misses in ${r.swings} tries, ${r.want.toFixed(1)} is normal.`,`Passed over a blow that can't miss: ${r.sure} times.`,`Moves: ${Object.entries(r.use).map(([k,v])=>k+' '+v).join(', ')}.`,'','Turn  chance before -> after  what was done'];for(const w of r.rows)o.push(`${String(w.turn).padStart(4)}  ${String(w.from.ok).padStart(3)}% -> ${String(w.to.ok).padStart(3)}%  ${w.did.join(', ')||'nothing'}`);return o.join('\n')}
+if(require.main===module){const t=fs.readFileSync(process.argv[2],'utf8'),g=[...t.matchAll(/^REPLAY (.*)$/gm)].map(m=>JSON.parse(m[1]));console.log(g.length?g.map(report).join('\n\n'):'No REPLAY line in this file.')}
+module.exports={read,report};
