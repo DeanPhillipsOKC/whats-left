@@ -81,6 +81,8 @@ So it can be won alone, but **guard and strike is always the answer, and that ge
 
 Nobody has more than six buttons at a time.
 
+**Nobody is hurt in a turn that they didn't choose.** Anything that takes several turns stops when one of the dead comes into view, and the player chooses again. The rules are in [W-102](backlog/items/W-102.md).
+
 **No hints.** The buttons show odds and results. What is clever is for the player to find out.
 
 ## Working from the examples
