@@ -30,6 +30,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - **Portraits made from parts,** so that nobody has to draw each person. The same parts could become the character screen. [An example](faces/README.md).
 - **You can tell women from men** at a glance, and the game says it in words, above all where romance is possible.
 - **Characters on the map look like their portrait.** Small bodies with the portrait's head, facing eight ways: [figures](figures/README.md).
+- **You control the people who go out,** on the map and in the raid, not only your own character. Everybody else has a job at home. (The game has one character in a raid today. This needs the "many people by id" step in [scaling.md](scaling.md).)
 - **More to do than gathering.** People learn, train, build and work on vehicles.
 - **You always see how long food and wood will last** against how long they have to.
 - **Vehicles:** a bicycle, and motor vehicles that need gas and parts.
@@ -60,7 +61,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - People react to your background.
 
 - Work that keeps you alive pays for work that moves you forward (learning, building, the truck).
-- You go out yourself and play it. Others who go out alone come back with a short report.
+- One outing a day is played on the map, with a group of up to three. Anybody else who goes out comes back with a short report, so that a day doesn't take an hour. The outing can also go without you.
 
 ## Not now
 
