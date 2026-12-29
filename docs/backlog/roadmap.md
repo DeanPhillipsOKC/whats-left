@@ -90,6 +90,9 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 - **Status:** Later
 - **Goal:** The fight from [the example](../fight-walk/README.md), in every building: walk anywhere, tap a zombie, go and hit it. People look like [their portraits](../figures/README.md). It has to be fun alone, because you start alone. At the end, somebody you find in a building can come along until you are out.
 - **Exit question:** Is a fight as much fun as in the example, also alone?
+- **Written down for it:**
+  - Whatever takes several turns stops when one of the dead comes in, and the player chooses what to do. Dean, 2026-12-29: "If you're searching and a zombie comes in, you're not going to tell the zombie to wait while you finish searching. You're going to stop what you're doing and attack, or at least defend yourself." Today a search or a sneak runs to its end while they hit. Only lying low stops, when it doesn't hide you. To settle: what a search that was broken off has found, and whether it can go on later.
+  - A way to wait for one that is coming and be ready for it. Today, in a searched room with one of the dead in sight, there is no button for that, and lying low is blocked.
 
 ## P14 A town and somebody to be
 
