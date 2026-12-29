@@ -17,7 +17,7 @@ What a yes would make possible in the game.
 
 ## Done when
 - **Pass mark:** Numbers, or something Dean can say yes or no to. Written before any code.
-- It is part of "Run everything" in the probe app, and its results are part of "Copy all results".
+- One button runs it, and one button copies its results.
 - `Needs Dean`: what he does on his phone. For a measured pass mark the numbers decide. Otherwise he decides: go, change or drop.
 
 ## Notes

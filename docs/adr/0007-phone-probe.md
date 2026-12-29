@@ -1,7 +1,7 @@
 # 0007: Phone probe
 
 Date: 2026-12-26
-Status: Accepted
+Status: Replaced by [0056](0056-no-ai.md)
 
 **Context.** W-02 measures Gemini Nano on the phone. The backlog does not say whether the 20 requests are per prompt size, what happens if no limit ever appears, or whether structured output is tried or only reported.
 

@@ -16,12 +16,9 @@ A turn-based zombie survival game for Android, tested on one phone, a Pixel 10 P
 1. Modules under `:core` never import Android.
 2. Only `:core:engine` changes game state, through one function: `reduce(state, action, random)`.
 3. All randomness comes from a seeded generator passed in. City, loot, combat and stories each get their own stream.
-4. The AI returns text and slot letters only. A number, item or id from the model never reaches game state.
-5. A story is saved once accepted and is never written again.
-6. Every AI request has a template that can answer it. The full game must be playable with AI switched off.
-7. The full game must be playable offline. The internet permission is allowed while this is a personal prototype. Record any shortcut like that in `docs/before-release.md`.
-8. The core never reads the system clock.
-9. A change to `:core:model` needs a short decision record in `docs/adr/`.
+4. The app has no internet permission, and `ManifestTest` checks what the libraries add. Record any other shortcut in `docs/before-release.md`.
+5. The core never reads the system clock.
+6. A change to `:core:model` needs a short decision record in `docs/adr/`.
 
 Keep movement and combat in their own packages inside `:core:engine`. A later real-time version would replace only those rules.
 
@@ -46,7 +43,7 @@ Record these in an ADR or the item's outcome, and carry on:
 ## Stop only for
 
 - Spending money, publishing the app, or sending anything off Dean's phone.
-- Any call to a paid AI. The build, the tests and GitHub never make one; they use a fake model. AI ideas are tested in the lab of the probe app, which only Dean starts, with his own key. Run a one-off check only when Dean asks for that one, and first tell him how many calls it makes and what it costs. See `docs/adr/0029-ai-checks-by-hand.md` and `docs/adr/0049-the-ai-lab.md`.
+- Any call to a paid AI. Never make one. There is no AI in the game, its tools or its tests (`docs/adr/0056-no-ai.md`).
 - Deleting his data, such as the raid log, or anything git can't undo.
 - Switching to a game engine.
 

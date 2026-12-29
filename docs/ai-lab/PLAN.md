@@ -1,5 +1,7 @@
 # The AI lab
 
+> **Closed on 2026-12-29.** There is no AI in the game ([ADR 0056](../adr/0056-no-ai.md)), and the probe app is gone. This page stays as history.
+
 **Dean, 2026-12-28:** he is unsure whether AI has a place in the game. The checks in the Claude app were not a fair test, because thinking can't be turned off there. He wants "a very rough prototype of a game to just test out the various scenarios and see if we get good output", with a version without AI for when calls fail or somebody is throttled.
 
 **The question:** is AI clearly better than a written version? If not, it stays out of the game for good, and that is a good result.

@@ -1,7 +1,7 @@
 # 0002: Allow the internet permission in the prototype
 
 Date: 2026-12-26
-Status: Accepted
+Status: Replaced by [0056](0056-no-ai.md)
 
 **Context.** Rule 7 banned the internet permission. ML Kit's `genai-prompt` 1.0.0 brings it in through a Google telemetry library, `transport-backend-cct`. Dean is the only user and does not mind the app connecting.
 

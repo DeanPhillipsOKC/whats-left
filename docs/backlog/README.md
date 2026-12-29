@@ -16,8 +16,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-91](items/W-91.md) The AI leaves the game | build | Todo | 2 | 4 |
-| 2 | [W-92](items/W-92.md) The herd stops coming | build | Todo, waits for W-91 | 3 | 4 |
+| 1 | [W-91](items/W-91.md) The AI leaves the game | build | Done | 2 | 4 |
+| 2 | [W-92](items/W-92.md) The herd stops coming | build | Todo | 3 | 4 |
 | 3 | [W-93](items/W-93.md) Many people, and you are one of them | build | Todo, waits for W-92 | 5 | 5 |
 | 4 | [W-94](items/W-94.md) Each part of the game brings its own rules | build | Todo, waits for W-93 | 4 | 5 |
 | 5 | [W-95](items/W-95.md) Work at home is content, and every day has an end | build | Todo, waits for W-94 | 4 | 5 |
@@ -37,4 +37,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-69 done, 15 dropped.
+70 done, 15 dropped.

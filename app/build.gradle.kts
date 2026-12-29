@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+
 plugins {
     id("whatsleft.android-app")
     id("org.jetbrains.kotlin.plugin.serialization")
@@ -14,6 +16,15 @@ val fetchRobolectricAndroid = tasks.register<Sync>("fetchRobolectricAndroid") {
     into(layout.buildDirectory.dir("robolectric-android"))
 }
 
+/** Tells the tests where the manifests are that go into the app, with what every library adds to them. */
+class MergedManifests(
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val files: FileCollection,
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-Dmanifests=${files.asPath}")
+}
+val mergedManifests = objects.fileCollection()
+androidComponents.onVariants { mergedManifests.from(it.artifacts.get(SingleArtifact.MERGED_MANIFEST)) }
+
 android {
     namespace = "dev.whatsleft.app"
     defaultConfig.applicationId = "dev.whatsleft.app"
@@ -25,6 +36,7 @@ android {
             // Drawing the screens takes the longest, so other tests run next to it.
             test.maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 3)
             test.dependsOn(fetchRobolectricAndroid)
+            test.jvmArgumentProviders.add(MergedManifests(mergedManifests))
             test.systemProperty("robolectric.offline", "true")
             test.systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-android").get().asFile.path)
 
@@ -48,7 +60,6 @@ dependencies {
     implementation(projects.core.director)
     implementation(projects.core.engine)
     implementation(projects.core.worldgen)
-    implementation(projects.platform.nano)
     implementation(projects.platform.storage)
 
     implementation(platform(libs.compose.bom))

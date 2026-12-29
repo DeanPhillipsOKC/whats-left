@@ -1,5 +1,7 @@
 # Milestone 0 results
 
+> **Closed on 2026-12-29.** There is no AI in the game ([ADR 0056](adr/0056-no-ai.md)), and the probe app is gone. This page stays as history.
+
 Measured on Dean's phone with the probe app, `:tools:probe`. **Complete for plain text.** Structured output is supported but has not been tried.
 
 ## How to run it

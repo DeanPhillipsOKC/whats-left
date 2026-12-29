@@ -1,7 +1,7 @@
 # 0028: Anthropic's own library in the probe
 
 Date: 2026-12-27
-Status: Accepted
+Status: Replaced by [0056](0056-no-ai.md)
 
 **Context.** W-13 builds what all the AI proofs share, as ADR 0025 describes. The probe has to call Claude Haiku from the phone, stream the reply and ask for a fixed format.
 

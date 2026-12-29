@@ -1,7 +1,7 @@
 # 0008: Build tools for structured output
 
 Date: 2026-12-26
-Status: Accepted
+Status: Replaced by [0056](0056-no-ai.md)
 
 **Context.** Structured output needs `genai-schema-compiler`, which runs through KSP. Neither was in the stack table, so W-02 left the choice to Dean.
 

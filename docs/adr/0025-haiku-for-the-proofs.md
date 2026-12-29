@@ -1,7 +1,7 @@
 # 0025: Claude Haiku for the proofs of concept
 
 Date: 2026-12-27
-Status: Accepted. The way the proofs are run is replaced by 0029. Replaces Gemini Nano in the proofs of concept of 0021 and 0022.
+Status: Replaced by [0056](0056-no-ai.md)
 
 **Context.** The proofs of concept in P2 were planned for Gemini Nano, which stops after about a dozen long replies in a row. Several were shaped around that limit and not around the question they ask.
 

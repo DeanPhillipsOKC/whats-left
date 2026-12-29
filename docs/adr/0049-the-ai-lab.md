@@ -1,7 +1,7 @@
 # 0049: The AI lab runs its own tests on the phone
 
 Date: 2026-12-28
-Status: Accepted. Replaces the checks by hand of 0029 for typed actions, the voice behind the door and buildings. The rest of 0029 stays.
+Status: Replaced by [0056](0056-no-ai.md)
 
 **Context.** The Claude app was no fair test of Haiku, because thinking can't be turned off there. Dean asked for a lab that calls it the way a game would, and approved [its plan](../ai-lab/PLAN.md).
 

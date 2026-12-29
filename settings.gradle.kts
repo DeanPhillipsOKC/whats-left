@@ -26,8 +26,6 @@ include(
     ":core:engine",
     ":core:model",
     ":core:worldgen",
-    ":platform:nano",
     ":platform:storage",
-    ":tools:probe",
     ":tools:simulator",
 )

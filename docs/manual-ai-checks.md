@@ -1,5 +1,7 @@
 # Checking the AI ideas by hand
 
+> **Closed on 2026-12-29.** There is no AI in the game ([ADR 0056](adr/0056-no-ai.md)), and the probe app is gone. This page stays as history.
+
 **The first three are replaced by the AI lab in the probe app** ([ADR 0049](adr/0049-the-ai-lab.md)), because the Claude app can't turn thinking off. The journal page is still checked by hand.
 
 Four checks, one for each AI idea. None is part of a build, and none spends API money. Do them in any order, or skip any.

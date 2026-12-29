@@ -1,4 +1,4 @@
-// Shared by every installable app: the game, and the phone probe in W-02.
+// For an app that can be installed. The game is the only one.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")

@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class CoreHasNoAndroidTest {
     private val androidReference =
         Regex("""(?<![\w.$])(android|androidx|dalvik|com\.android|com\.google\.android|com\.google\.mlkit)\.\w""")
-    private val androidBuild = Regex("""android|libs\.(compose|activity|genai)|projects\.(app|platform)""")
+    private val androidBuild = Regex("""android|libs\.(compose|activity)|projects\.(app|platform)""")
 
     private fun offence(fileName: String, line: String): Boolean =
         (if (fileName.endsWith(".kts")) androidBuild else androidReference).containsMatchIn(line)
@@ -39,7 +39,7 @@ class CoreHasNoAndroidTest {
         assertTrue(offence("A.kt", "import ${android}x.room.Entity"))
         assertTrue(offence("A.kt", "    $android.util.Log.d(tag, text)"))
         assertTrue(offence("build.gradle.kts", """    id("whatsleft.$android-library")"""))
-        assertTrue(offence("build.gradle.kts", "    implementation(projects.platform.nano)"))
+        assertTrue(offence("build.gradle.kts", "    implementation(projects.platform.storage)"))
         assertEquals(false, offence("A.kt", "import dev.whatsleft.model.Room"))
     }
 }
