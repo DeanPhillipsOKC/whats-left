@@ -1,6 +1,22 @@
 # Review of the first complete version, and a draft of the next phase
 
-Date: 2026-12-29. Reviewed at commit `160d718`, before reading Dean's playtest of it. This is a draft for Dean. Nothing in the game or the backlog was changed.
+Date: 2026-12-29. Reviewed at commit `160d718`, before reading Dean's playtest of it. Written before its author had read Dean's answers, and kept as it was.
+
+**The draft at the end is out of date.** The plan that came of it is "Step 3" in [PLAN.md](PLAN.md), phase P11.
+
+## After Dean's playtest
+
+| Topic | Dean (W-82) | This review | Together |
+| --- | --- | --- | --- |
+| Choosing a place | "I keep picking the easiest place" | Home gives a weak reason, for about a week | Agree |
+| More at home | Wants study that takes days | Books done by day 4, then 3 to 5 idle hours a day | Agree |
+| The herd | Never met one in the game | 82% of careless homes never see one | Agree, and it is worse: he isn't careless |
+| Being overwhelmed | Three misses, then noise, then too many | Deaths come from 2 or more in the room | Agree on the end. **Missed the start** |
+| Misses | Why he stopped | Not mentioned | **Missed** |
+| Noise before a death | The cause, for him | 82 to 85% of the deaths of the two loudest bots were at 45 noise or more | **Measured and left out** |
+| Sure strike | May not have noticed it | "Every price is on its button" | **Contradicts.** The switch is a picture without a name |
+| Loud work at home | Quiet, unless it is nearly dark and he can afford it | "Nothing makes it a hard choice" | **Partly contradicts.** He does weigh light against noise |
+| Losing gear, bare second lives, no reason for a death | Not mentioned | Findings 2 and 3 | Still stands |
 
 ## The short version
 

@@ -22,23 +22,22 @@
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
-## Now: P8 A safe place to come home to
+## Now: P11 A town worth crossing
 
-**Goal:** The first complete version: wake up, choose a place, raid it, get home, do things there, sleep safely, and get ready for the herd. A stranger takes over when somebody dies. The plan is "Step 2" in `docs/survival/PLAN.md`.
+**Goal:** Home wants something, you know where it might be, and getting there costs daylight. The survivor lasts long enough to learn, and nobody misses the herd. The plan is "Step 3" in `docs/survival/PLAN.md`.
 
-**Exit question:** Did you pick a place because home needed something?
+**Exit question:** Did you go further than you had to, because there was something you wanted?
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-74](items/W-74.md) One clock | build | Done | 3 | 5 |
-| 2 | [W-75](items/W-75.md) A save that lasts | build | Done | 3 | 5 |
-| 3 | [W-76](items/W-76.md) Home and the day | build | Done | 5 | 5 |
-| 4 | [W-77](items/W-77.md) Quiet and loud | build | Done | 4 | 5 |
-| 5 | [W-78](items/W-78.md) Scrap and building | build | Done | 4 | 5 |
-| 6 | [W-79](items/W-79.md) The herd | build | Done | 5 | 5 |
-| 7 | [W-80](items/W-80.md) The next stranger | build | Done | 3 | 5 |
-| 8 | [W-81](items/W-81.md) Bots that live through days | build | Done | 2 | 4 |
-| 9 | [W-82](items/W-82.md) Seven days | playtest | Todo | 1 | 5 |
+| 1 | [W-83](items/W-83.md) Everybody meets the herd | build | Todo | 2 | 5 |
+| 2 | [W-84](items/W-84.md) Left for dead | build | Todo, waits for W-83 | 4 | 5 |
+| 3 | [W-85](items/W-85.md) Skills that grow | build | Todo, waits for W-84 | 5 | 5 |
+| 4 | [W-86](items/W-86.md) A town with near and far | build | Todo, waits for W-84 | 5 | 5 |
+| 5 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85, W-86 | 4 | 4 |
+| 6 | [W-88](items/W-88.md) Who you are | build | Todo, waits for W-85 | 3 | 4 |
+| 7 | [W-89](items/W-89.md) A fight that warns, and an end that explains | build | Todo, waits for W-84 | 3 | 5 |
+| 8 | [W-90](items/W-90.md) Two weeks in town | playtest | Todo, waits for W-83, W-84, W-85, W-86, W-87, W-88, W-89 | 1 | 5 |
 
 ## Later
 
@@ -50,4 +49,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-69 done, 1 dropped.
+69 done, 2 dropped.
