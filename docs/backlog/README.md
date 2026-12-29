@@ -8,26 +8,28 @@ Nothing right now.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
-## Now: P12 Ready to grow
+## Now: P13 Walk and fight
 
-**Goal:** The game looks the same, and can carry version 1: no AI, no herd, many people instead of one, parts that bring their own rules, and a journal that says why. The reasons are in [scaling.md](../scaling.md).
+**Goal:** The fight from [the example](../fight-walk/README.md), in every building: walk anywhere, tap a zombie, go and hit it. People look like [their portraits](../figures/README.md). It has to be fun alone, because you start alone. At the end, somebody you find in a building can come along until you are out.
 
-**Exit question:** Does it play as before, and did your journal reach Claude?
+**Exit question:** Is a fight as much fun as in the example, also alone?
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-91](items/W-91.md) The AI leaves the game | build | Done | 2 | 4 |
-| 2 | [W-92](items/W-92.md) The herd stops coming | build | Done | 3 | 4 |
-| 3 | [W-93](items/W-93.md) Many people, and you are one of them | build | Done | 5 | 5 |
-| 4 | [W-94](items/W-94.md) Each part of the game brings its own rules | build | Done | 4 | 5 |
-| 5 | [W-95](items/W-95.md) Work at home is content, and every day has an end | build | Done | 4 | 5 |
-| 6 | [W-96](items/W-96.md) Each part saves itself | build | Done | 3 | 5 |
-| 7 | [W-97](items/W-97.md) A journal that says why | build | Done | 4 | 5 |
-| 8 | [W-98](items/W-98.md) The same game, and a journal | playtest | Done | 1 | 4 |
+| 1 | [W-99](items/W-99.md) Furniture that is really there | build | Todo | 3 | 4 |
+| 2 | [W-100](items/W-100.md) Walking anywhere | build | Todo, waits for W-99 | 4 | 5 |
+| 3 | [W-101](items/W-101.md) Two actions, then the dead | build | Todo, waits for W-100 | 5 | 5 |
+| 4 | [W-102](items/W-102.md) Time in a building, and being interrupted | build | Todo, waits for W-101 | 4 | 5 |
+| 5 | [W-103](items/W-103.md) Everything that was there before | build | Todo, waits for W-102 | 5 | 4 |
+| 6 | [W-104](items/W-104.md) The new fight on the screen | build | Todo, waits for W-103 | 5 | 5 |
+| 7 | [W-105](items/W-105.md) People who look like people | build | Todo, waits for W-104 | 3 | 4 |
+| 8 | [W-106](items/W-106.md) Fun alone | build | Todo, waits for W-104 | 5 | 5 |
+| 9 | [W-107](items/W-107.md) Somebody in the building | build | Todo, waits for W-105, W-106 | 4 | 4 |
+| 10 | [W-108](items/W-108.md) Bots that walk and fight | build | Todo, waits for W-107 | 3 | 3 |
+| 11 | [W-109](items/W-109.md) Is it fun, alone? | playtest | Todo, waits for W-108 | 1 | 5 |
 
 ## Later
 
-- **P13 Walk and fight:** nothing planned yet
 - **P14 A town and somebody to be:** [W-88](items/W-88.md) Who you are, [W-84](items/W-84.md) Left for dead, [W-86](items/W-86.md) A town with near and far, [W-85](items/W-85.md) Skills that grow, [W-87](items/W-87.md) The bicycle and the rain barrel
 - **P15 Somebody's out there:** nothing planned yet
 - **P16 The first winter:** nothing planned yet

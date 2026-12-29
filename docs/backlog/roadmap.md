@@ -80,20 +80,21 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 
 ## P12 Ready to grow
 
-- **Status:** Current
+- **Status:** Done
 - **Goal:** The game looks the same, and can carry version 1: no AI, no herd, many people instead of one, parts that bring their own rules, and a journal that says why. The reasons are in [scaling.md](../scaling.md).
 - **Exit question:** Does it play as before, and did your journal reach Claude?
-- **Answer:** Yes to both, 2026-12-29: "The game felt just like it did before." It also seemed harder to him, and no bug was behind that (W-98). P13 starts when he says so.
+- **Answer:** Yes to both, 2026-12-29: "The game felt just like it did before." It also seemed harder to him, and no bug was behind that (W-98). He said to start P13 the same day.
 
 ## P13 Walk and fight
 
-- **Status:** Later
+- **Status:** Current
 - **Goal:** The fight from [the example](../fight-walk/README.md), in every building: walk anywhere, tap a zombie, go and hit it. People look like [their portraits](../figures/README.md). It has to be fun alone, because you start alone. At the end, somebody you find in a building can come along until you are out.
 - **Exit question:** Is a fight as much fun as in the example, also alone?
 - **Written down for it:**
   - Whatever takes several turns stops when one of the dead comes in, and the player chooses what to do. Dean, 2026-12-29: "If you're searching and a zombie comes in, you're not going to tell the zombie to wait while you finish searching. You're going to stop what you're doing and attack, or at least defend yourself." Today a search or a sneak runs to its end while they hit. Only lying low stops, when it doesn't hide you.
   - A search that was broken off (Dean, 2026-12-29): "you should keep what you found so far, and then the option after the fight becomes finish searching, and it'll be the number of turns that you had left." So the finds have to be spread over the turns of a search. Today they all come at once.
   - A way to wait for one that is coming and be ready for it. Today, in a searched room with one of the dead in sight, there is no button for that, and lying low is blocked.
+- **How it is built:** the new rules grow beside the old ones, and W-104 swaps them. Until then every build plays as today, and from then on every build plays the new way.
 
 ## P14 A town and somebody to be
 
