@@ -31,6 +31,7 @@ import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.Furniture
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
@@ -196,7 +197,7 @@ enum class Dread { CALM, GROUP, SWARM }
 /** More of the dead come in here in [turns], or are outside already when that is null. */
 data class PlanAlarm(val at: WallSpot, val turns: Int?)
 
-data class PlanRoom(val type: RoomTypeId, val name: String, val area: Area, val search: SearchState, val here: Boolean, val id: RoomId)
+data class PlanRoom(val type: RoomTypeId, val name: String, val area: Area, val search: SearchState, val here: Boolean, val id: RoomId, val furniture: List<Furniture> = emptyList())
 
 /** [label] matches a [Subject], and is null when the way is not in the survivor's room. */
 data class PlanWay(
@@ -453,7 +454,7 @@ private class RaidViewBuilder(
             width = areas.maxOf { it.x + it.width },
             height = areas.maxOf { it.y + it.height },
             rooms = rooms.values.filter { it.id in inSight }
-                .map { PlanRoom(it.type, nameOf(it.id), it.area, it.search, here = it.id == raid.room, it.id) },
+                .map { PlanRoom(it.type, nameOf(it.id), it.area, it.search, here = it.id == raid.room, it.id, it.furniture) },
             ways = raid.building.passages.filter { it.from in seen || it.to in seen }.filter { !below || it.isHatch() || (it.from != offMap && it.to != offMap) }
                 .map { PlanWay(it.id, it.spot, it.look(), wayLabels[it.id], labelInside = it.from == raid.room || it.isHatch(), hatch = it.isHatch()) },
             enemies = enemies.map { enemy ->

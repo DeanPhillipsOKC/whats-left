@@ -39,7 +39,7 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
                 wear(area, hand)
                 mess(room, area)
             }
-            for (thing in furnish(room, plan.ways.map(PlanWay::spot))) thing.shapes.forEach(::piece)
+            for (thing in furnish(room)) thing.shapes.forEach(::piece)
         }
         for (wall in walls(plan)) wall(wall)
         for (way in plan.ways) if (way.hatch) hatch(way) else way(way)

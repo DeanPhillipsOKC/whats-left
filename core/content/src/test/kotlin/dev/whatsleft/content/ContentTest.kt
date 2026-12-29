@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 class ContentTest {
-    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json", "jobs.json").associateWith { file ->
+    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json", "jobs.json", "furniture.json").associateWith { file ->
         checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() }
     }
 
@@ -210,6 +210,12 @@ class ContentTest {
             val attack = checkNotNull(item.attack)
             assertTrue(attack.chance >= fists.chance && attack.damage.min + attack.damage.max >= fists.damage.min + fists.damage.max, item.name)
         }
+    }
+
+    @Test
+    fun `a room has only furniture that exists, and each piece is solid only where it stands`() {
+        assertOnly(problemsAfter("rooms.json", "[\"furniture.drawers\"], [\"furniture.bench\"]", "[\"furniture.drawer\"], [\"furniture.bench\"]"), "rooms.json", "[0].furniture[0][0]", "no furniture has the id")
+        assertOnly(problemsAfter("furniture.json", "\"x\": 13, \"y\": 0, \"width\": 9", "\"x\": 14, \"y\": 0, \"width\": 9"), "furniture.json", "[54].solid[1].width", "out of range")
     }
 
     @Test

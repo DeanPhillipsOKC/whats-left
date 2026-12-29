@@ -36,6 +36,10 @@ value class RoomTypeId(val value: String)
 
 @Serializable
 @JvmInline
+value class FurnitureId(val value: String)
+
+@Serializable
+@JvmInline
 value class ItemTypeId(val value: String)
 
 @Serializable

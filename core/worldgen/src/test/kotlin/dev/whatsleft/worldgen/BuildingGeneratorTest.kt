@@ -32,6 +32,55 @@ private val buildings: List<Pair<Building, String>> by lazy {
 }
 
 class BuildingGeneratorTest {
+    /** Asks for each point of a room whether somebody fits there and can walk there [from] its first door. */
+    private fun Room.floor(from: Pair<Int, Int>): (Pair<Int, Int>) -> Boolean {
+        val solid = furniture.flatMap { it.solid }
+        val (left, top) = area.x * POINTS_PER_SQUARE to area.y * POINTS_PER_SQUARE
+        val (columns, rows) = area.width * POINTS_PER_SQUARE to area.height * POINTS_PER_SQUARE
+        val fits = BooleanArray(columns * rows) { index ->
+            val (x, y) = index % columns + left to index / columns + top
+            val inside = index % columns in WALL + BODY..columns - WALL - BODY && index / columns in WALL + BODY..rows - WALL - BODY
+            inside && solid.none { x + BODY > it.x && x - BODY < it.right && y + BODY > it.y && y - BODY < it.bottom }
+        }
+        val been = BooleanArray(fits.size)
+        val next = ArrayDeque(listOf((from.second - top) * columns + from.first - left))
+        while (next.isNotEmpty()) {
+            val at = next.removeLast()
+            if (!fits[at] || been[at]) continue
+            been[at] = true
+            // Nobody fits at the edge, so none of these is outside.
+            for (step in listOf(1, -1, columns, -columns)) if (fits[at + step] && !been[at + step]) next += at + step
+        }
+        return { (x, y) -> x - left in 0..<columns && y - top in 0..<rows && been[(y - top) * columns + x - left] }
+    }
+
+    @Test
+    fun `furniture leaves a way from every door to every other one and to the front of each piece`() = forEveryBuilding { building, name ->
+        for (room in building.rooms) {
+            // Seen from this side of the wall.
+            val doors = building.passages.filter { it.from == room.id || it.to == room.id }.map { way ->
+                val (x, y) = way.spot
+                if (way.from == room.id || room.under != null) way.spot else when (way.spot.side) {
+                    Side.TOP -> WallSpot(x, y - 1, Side.BOTTOM)
+                    Side.BOTTOM -> WallSpot(x, y + 1, Side.TOP)
+                    Side.LEFT -> WallSpot(x - 1, y, Side.RIGHT)
+                    Side.RIGHT -> WallSpot(x + 1, y, Side.LEFT)
+                }.also { spot -> assertTrue(spot.x in room.area.x..<room.area.x + room.area.width && spot.y in room.area.y..<room.area.y + room.area.height, name) }
+            }.map { it.doorstep() }
+            val floor = room.floor(doors.first())
+            assertTrue(doors.all(floor), "$name: a door of the ${room.type.value} is cut off")
+            for (thing in room.furniture) assertTrue(floor(thing.front()), "$name: nobody gets to the ${thing.type.value} in the ${room.type.value}")
+            for ((index, thing) in room.furniture.withIndex()) assertTrue(room.furniture.drop(index + 1).none { it.box.x < thing.box.right && thing.box.x < it.box.right && it.box.y < thing.box.bottom && thing.box.y < it.box.bottom }, "$name: two things in one place")
+        }
+    }
+
+    @Test
+    fun `most rooms have furniture, and every kind of it stands somewhere`() {
+        val rooms = buildings.flatMap { it.first.rooms }
+        assertTrue(rooms.count { it.furniture.isEmpty() } < rooms.size / 20, "${rooms.count { it.furniture.isEmpty() }} of ${rooms.size} are bare")
+        assertEquals(emptySet(), content.furniture.keys - rooms.flatMap { room -> room.furniture.map { it.type } }.toSet())
+    }
+
     private fun forEveryBuilding(check: (building: Building, name: String) -> Unit) =
         buildings.parallelStream().forEach { (building, name) -> check(building, name) }
 

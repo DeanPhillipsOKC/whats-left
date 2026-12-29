@@ -248,6 +248,8 @@ flowchart TD
 
 The prototype uses no game engine, because a turn-based map does not need physics, particles or animation. Keep movement and combat in their own packages inside `:core:engine`. They are the only rules a real-time version would replace.
 
+**Places.** Inside a building they are whole points, 8 to a square of the plan and 4 to a step. The furniture is part of the building, and the app only draws it ([ADR 0063](adr/0063-furniture-is-part-of-the-building.md)).
+
 **Parts.** The engine is a list of parts: raid, combat, home, town and gear. Each has its own package with its actions, prices, rules and events, and the engine itself names none of them. To add an action, put it in the actions of its part and answer what the compiler asks for ([ADR 0059](adr/0059-parts-of-the-game.md)).
 
 **Jobs and days.** What can be done at home is content, in `jobs.json`. When a day ends, everybody and everything at home has a turn: work, food, the garden, noise, health ([ADR 0060](adr/0060-jobs-and-the-end-of-a-day.md)).

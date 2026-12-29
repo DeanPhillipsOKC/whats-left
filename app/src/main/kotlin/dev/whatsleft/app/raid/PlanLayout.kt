@@ -51,7 +51,7 @@ internal class PlanLayout(private val plan: PlanView, private val canvas: Rect, 
 
     /** How big people are, from an empty room to a crowded one. */
     private val radii = listOf(1f, 0.9f, 0.8f, 0.7f, 0.62f, 0.55f, 0.48f, 0.4f, 0.32f).map { it * minOf(square * 0.33f, 18 * dp) }
-    private val furniture = plan.rooms.associate { room -> room.area to furnish(room, plan.ways.map(PlanWay::spot)).map { Rect(corner + it.area.topLeft * square, corner + it.area.bottomRight * square) } }
+    private val furniture = plan.rooms.associate { room -> room.area to furnish(room).map { Rect(corner + it.area.topLeft * square, corner + it.area.bottomRight * square) } }
 
     val rooms: List<PlanRoom> get() = plan.rooms
     val weak get() = plan.weak

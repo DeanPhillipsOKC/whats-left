@@ -5,9 +5,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.Area
+import dev.whatsleft.model.Box
+import dev.whatsleft.model.Furniture
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchState
+import dev.whatsleft.model.Side
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -81,7 +84,7 @@ class PlanLayoutTest {
             for (room in plan.rooms.filter { !it.here }) {
                 val name = layout.names.firstOrNull { it.room == room }
                 if (name == null) assertTrue(plan.enemies.any { it.room == room.area }, "${room.name} has no name") else named++
-                if (name != null && furnish(room, plan.ways.map { it.spot }).any { layout.screen(it.area).overlaps(name.area) }) covering++
+                if (name != null && furnish(room).any { layout.screen(it.area).overlaps(name.area) }) covering++
             }
         }
         assertTrue(covering < named / 5, "$covering of $named names lie on furniture")
@@ -116,7 +119,7 @@ class PlanLayoutTest {
             val layout = PlanLayout(plan, CANVAS, 1f, measure)
             for (room in plan.rooms) {
                 val area = layout.screen(room.area)
-                for (thing in furnish(room, plan.ways.map { it.spot })) {
+                for (thing in furnish(room)) {
                     val taken = layout.screen(thing.area)
                     assertTrue(area.contains(taken.topLeft) && area.contains(taken.bottomRight), "Furniture outside the ${room.name}")
                     assertTrue(plan.ways.none { distance(layout.middle(it.spot), taken) < layout.square * 0.1f }, "Furniture blocks a way")
@@ -126,18 +129,11 @@ class PlanLayoutTest {
     }
 
     @Test
-    fun `furniture says nothing about searching or who is there`() {
-        for (room in plans.flatMap { it.rooms }.distinctBy { it.type to it.area }) {
-            val before = furnish(room.copy(search = SearchState.UNTOUCHED, here = false), emptyList())
-            assertEquals(before, furnish(room.copy(search = SearchState.SEARCHED_CAREFULLY, here = true), emptyList()))
-        }
-    }
-
-    @Test
-    fun `every type of room has furniture`() {
-        for (type in content.rooms.values) {
-            val room = PlanRoom(type.id, type.name, Area(0, 0, 4, 4), SearchState.UNTOUCHED, here = false, RoomId(0))
-            assertTrue(furnish(room, emptyList()).isNotEmpty(), type.name)
+    fun `everything that can stand in a room can be drawn`() {
+        for (type in content.furniture.values) {
+            val thing = Furniture(type.id, Box(8, 8, type.width, type.depth), Side.TOP)
+            val room = PlanRoom(content.rooms.keys.first(), "Room", Area(0, 0, 8, 8), SearchState.UNTOUCHED, here = false, RoomId(0), listOf(thing))
+            assertTrue(furnish(room).single().shapes.isNotEmpty(), type.id.value)
         }
     }
 

@@ -151,6 +151,34 @@ internal fun validateRooms(rooms: List<RoomType>, items: List<ItemType>): List<C
         }
     }.problems
 
+/** Every thing in a room has to be one of these, and each of these stands somewhere. */
+internal fun validateFurniture(furniture: List<FurnitureType>, rooms: List<RoomType>): List<ContentProblem> =
+    Checker(FURNITURE_FILE).apply {
+        val seen = mutableSetOf<String>()
+        val used = rooms.flatMap { it.furniture.flatten() }.toSet()
+        each(furniture) { type ->
+            id(type.id.value, "furniture", seen)
+            name(type.name)
+            range("width", type.width, 2..40)
+            range("depth", type.depth, 2..40)
+            if (rooms.isNotEmpty() && type.id !in used) problem("id", "stands in no room")
+            at("solid") {
+                each(type.solid) { box ->
+                    range("x", box.x, 0..<type.width.coerceAtLeast(1))
+                    range("y", box.y, 0..<type.depth.coerceAtLeast(1))
+                    range("width", box.width, 1..(type.width - box.x).coerceAtLeast(1))
+                    range("height", box.height, 1..(type.depth - box.y).coerceAtLeast(1))
+                }
+            }
+        }
+    }.problems + Checker(ROOMS_FILE).apply {
+        val known = furniture.map { it.id }.toSet()
+        each(rooms) { room ->
+            if (room.furniture.isEmpty()) problem("furniture", "is empty")
+            at("furniture") { each(room.furniture) { choice -> choice.forEachIndexed { index, it -> if (it !in known) problem("[$index]", "no furniture has the id \"${it.value}\"") } } }
+        }
+    }.problems
+
 /** What the dock has room for on the way in. */
 private const val LONGEST_RULE = 80
 

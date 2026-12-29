@@ -3,13 +3,13 @@ package dev.whatsleft.app.raid
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import dev.whatsleft.model.POINTS_PER_SQUARE
 import dev.whatsleft.model.Side
-import dev.whatsleft.model.WallSpot
 import kotlin.random.Random
 
 /**
- * Decoration for the floor plan, measured in squares. It depends only on the type and shape of the room and on where its
- * doors are, all of which the player can see. So it can never hint at loot, and stays the same all raid. Colors are RGB.
+ * How furniture is drawn, measured in squares. Where it stands comes from the building, and never from what is hidden in it, so it
+ * can't hint at loot. Colors are RGB.
  */
 internal sealed interface Shape {
     /** Something [raised] stands on the floor and throws a shadow. The rest lies on top of the last thing that does. */
@@ -24,7 +24,7 @@ internal sealed interface Shape {
 internal data class Furnished(val area: Rect, val shapes: List<Shape>)
 
 /** [width] runs along the wall and [depth] into the room. The shapes are drawn as if the wall were at the top. */
-private class Piece(val width: Float, val depth: Float, val center: Boolean = false, val draw: Parts.() -> Unit)
+private class Piece(val width: Float, val depth: Float, val draw: Parts.() -> Unit)
 
 private class Parts(val hand: Random) {
     val shapes = mutableListOf<Shape>()
@@ -124,11 +124,6 @@ private val till = Piece(1.6f, 0.56f) {
     flat(0.25f, 0.16f, 0.3f, 0.1f, 0x8FA6A0)
     papers(1f, 0.12f)
 }
-private val shortTill = Piece(1f, 0.5f) {
-    box(0f, 0f, 1f, 0.5f, WOOD)
-    flat(0.12f, 0.1f, 0.38f, 0.3f, 0x4B5058)
-    flat(0.17f, 0.14f, 0.28f, 0.1f, 0x8FA6A0)
-}
 
 private fun Parts.burners(x: Float, y: Float) {
     flat(x, y, 0.62f, 0.46f, DARK)
@@ -159,7 +154,7 @@ private val fridge = Piece(0.85f, 0.62f) {
     line(0.42f, 0f, 0.42f, 0.62f)
     line(0.36f, 0.54f, 0.14f, 0.54f, 0x555555, 2f)
 }
-private val island = Piece(1.35f, 0.68f, center = true) {
+private val island = Piece(1.35f, 0.68f) {
     box(0f, 0f, 1.35f, 0.68f, 0xB9C0C2)
     dot(0.35f, 0.33f, 0.17f, 0x8A9296)
     dot(0.9f, 0.35f, 0.11f, 0xC98F4E)
@@ -177,7 +172,7 @@ private val vending = Piece(0.85f, 0.6f) {
     flat(0.06f, 0.4f, 0.56f, 0.14f, 0x9FB4BC)
     flat(0.68f, 0.38f, 0.1f, 0.16f, DARK)
 }
-private val table = Piece(1.64f, 1.64f, center = true) {
+private val table = Piece(1.64f, 1.64f) {
     for ((x, y) in listOf(0.2f to 0.82f, 1.44f to 0.82f, 0.82f to 0.2f, 0.82f to 1.44f)) disc(x, y, 0.17f, DARK_WOOD)
     disc(0.82f, 0.82f, 0.43f, LIGHT_WOOD)
     dot(0.7f, 0.74f, 0.12f, PAPER)
@@ -370,7 +365,7 @@ private val bunk = Piece(1.6f, 0.68f) {
     flat(0.09f, 0.11f, 0.32f, 0.46f, WHITE, 0.08f)
 }
 
-private fun pews(rows: Int) = Piece(2.7f, rows * 0.72f - 0.3f, center = true) {
+private fun pews(rows: Int) = Piece(2.7f, rows * 0.72f - 0.3f) {
     for (row in 0 until rows) for (x in listOf(0f, 1.55f)) {
         box(x, row * 0.72f, 1.15f, 0.4f, 0x8A6238)
         line(x + 0.03f, row * 0.72f + 0.29f, x + 1.12f, row * 0.72f + 0.29f, 0x553A1E)
@@ -396,91 +391,94 @@ private val chest = Piece(0.8f, 0.5f) {
 }
 private val books = shelves(1.3f, BOOKS)
 
-/** The most telling thing first, because a small room only has space for that. Of the pieces in one list, the first that fits is used. */
-private val furniture: Map<String, List<List<Piece>>> = mapOf(
-    "room.entry_hall" to listOf(listOf(drawers), listOf(bench), listOf(plant)),
-    "room.living_room" to listOf(listOf(sofa, armchair), listOf(television), listOf(armchair), listOf(plant), listOf(books)),
-    "room.kitchen" to listOf(listOf(kitchenCounter, stove), listOf(fridge), listOf(island), listOf(shelves(1.1f)), listOf(sink)),
-    "room.bedroom" to listOf(listOf(bed(0x66788A)), listOf(wardrobe, drawers), listOf(nightstand), listOf(drawers)),
-    "room.bathroom" to listOf(listOf(tub, toilet), listOf(sink), listOf(toilet)),
-    "room.office" to listOf(listOf(desk, smallDesk), listOf(books, cabinet), listOf(cabinet), listOf(plant)),
-    "room.break_room" to listOf(listOf(coffee, sink), listOf(table), listOf(vending), listOf(seats(3))),
-    "room.storeroom" to listOf(listOf(shelves(2.2f), shelves(1.2f)), listOf(shelves(1.7f), crate), listOf(crate), listOf(boxes), listOf(shelves(1.2f))),
-    "room.cellar" to listOf(listOf(shelves(2.2f), shelves(1.2f)), listOf(barrel), listOf(crate), listOf(boxes), listOf(shelves(1.2f))),
-    "room.stairwell" to listOf(listOf(stairs), listOf(boxes)),
-    "room.shop_floor" to listOf(listOf(till, shortTill)) + List(5) { listOf(shelves(2f), shelves(1.2f)) } + listOf(listOf(crate)),
-    "room.pharmacy_counter" to listOf(listOf(till, shortTill)) + List(3) { listOf(shelves(1.7f, PILLS), shelves(1f, PILLS)) },
-    "room.workshop" to listOf(listOf(workbench, shortBench), listOf(toolChest), listOf(shelves(1.3f)), listOf(crate), listOf(barrel)),
-    "room.dining_room" to listOf(listOf(booth), listOf(booth), listOf(barCounter, coffee), listOf(table), listOf(booth), listOf(plant)),
-    "room.waiting_room" to listOf(listOf(seats(4), seats(3)), listOf(reception, smallDesk), listOf(seats(4), seats(3)), listOf(plant), listOf(plant)),
-    "room.hallway" to listOf(listOf(lockers(4)), listOf(bench), listOf(plant), listOf(lockers(3))),
-    "room.exam_room" to listOf(listOf(couch), listOf(sink), listOf(trolley), listOf(shelves(1.1f, PILLS))),
-    "room.ward" to List(4) { listOf(bed(0x8FB0A6, STEEL)) } + listOf(listOf(trolley), listOf(cabinet)),
-    "room.classroom" to listOf(listOf(pupils(3), pupils(2)), listOf(desk, smallDesk), listOf(pupils(3), pupils(2)), listOf(pupils(3)), listOf(books)),
-    "room.gym" to listOf(listOf(mats), listOf(balls), listOf(bench), listOf(mats), listOf(bench)),
-    "room.front_desk" to listOf(listOf(reception, smallDesk), listOf(seats(4), seats(3)), listOf(cabinet), listOf(plant), listOf(seats(3))),
-    "room.squad_room" to listOf(listOf(desk, smallDesk), listOf(desk), listOf(cabinet), listOf(lockers(4)), listOf(smallDesk)),
-    "room.cells" to listOf(listOf(cell, bunk), listOf(cell), listOf(toilet), listOf(bench)),
-    "room.evidence_room" to listOf(listOf(shelves(2.2f), shelves(1.2f)), listOf(boxes), listOf(shelves(1.7f)), listOf(crate), listOf(cabinet)),
-    "room.nave" to listOf(listOf(pews(4), pews(3), pews(2), bench), listOf(candles), listOf(candles), listOf(bench), listOf(plant)),
-    "room.chapel" to listOf(listOf(altar), listOf(bench), listOf(candles), listOf(bench)),
-    "room.vestry" to listOf(listOf(wardrobe), listOf(chest), listOf(candles), listOf(drawers)),
+/** How each thing in the content is drawn. */
+private val drawings: Map<String, Piece> = mapOf(
+    "furniture.shelves_huge" to shelves(2.2f),
+    "furniture.shelves_long" to shelves(2f),
+    "furniture.shelves" to shelves(1.7f),
+    "furniture.shelves_half" to shelves(1.2f),
+    "furniture.shelves_small" to shelves(1.1f),
+    "furniture.pill_shelves" to shelves(1.7f, PILLS),
+    "furniture.pill_shelves_small" to shelves(1.1f, PILLS),
+    "furniture.bookshelf" to books,
+    "furniture.crate" to crate,
+    "furniture.boxes" to boxes,
+    "furniture.barrel" to barrel,
+    "furniture.bar_counter" to barCounter,
+    "furniture.till" to till,
+    "furniture.kitchen_counter" to kitchenCounter,
+    "furniture.stove" to stove,
+    "furniture.fridge" to fridge,
+    "furniture.island" to island,
+    "furniture.coffee_corner" to coffee,
+    "furniture.vending_machine" to vending,
+    "furniture.table" to table,
+    "furniture.booth" to booth,
+    "furniture.bed" to bed(0x66788A),
+    "furniture.ward_bed" to bed(0x8FB0A6, STEEL),
+    "furniture.wardrobe" to wardrobe,
+    "furniture.nightstand" to nightstand,
+    "furniture.sofa" to sofa,
+    "furniture.armchair" to armchair,
+    "furniture.television" to television,
+    "furniture.plant" to plant,
+    "furniture.tub" to tub,
+    "furniture.sink" to sink,
+    "furniture.toilet" to toilet,
+    "furniture.desk" to desk,
+    "furniture.desk_small" to smallDesk,
+    "furniture.cabinet" to cabinet,
+    "furniture.drawers" to drawers,
+    "furniture.stairs" to stairs,
+    "furniture.workbench" to workbench,
+    "furniture.workbench_small" to shortBench,
+    "furniture.tool_chest" to toolChest,
+    "furniture.seats_4" to seats(4),
+    "furniture.seats_3" to seats(3),
+    "furniture.reception" to reception,
+    "furniture.couch" to couch,
+    "furniture.trolley" to trolley,
+    "furniture.pupils_3" to pupils(3),
+    "furniture.pupils_2" to pupils(2),
+    "furniture.lockers_4" to lockers(4),
+    "furniture.lockers_3" to lockers(3),
+    "furniture.bench" to bench,
+    "furniture.mats" to mats,
+    "furniture.balls" to balls,
+    "furniture.cell" to cell,
+    "furniture.bunk" to bunk,
+    "furniture.pews_4" to pews(4),
+    "furniture.pews_3" to pews(3),
+    "furniture.pews_2" to pews(2),
+    "furniture.altar" to altar,
+    "furniture.candles" to candles,
+    "furniture.chest" to chest,
 )
 
-/** Furniture against the walls, clear of every door and window. Measured in squares of the whole plan. */
-internal fun furnish(room: PlanRoom, ways: List<WallSpot>): List<Furnished> {
-    val area = room.area.run { Rect(Offset(x.toFloat(), y.toFloat()), Size(width.toFloat(), height.toFloat())) }
-    val hand = Random(room.area.hashCode())
-    // The square on this side of each way stays free. A way belongs to the room on one of its two sides.
-    val taken = ways.flatMap { listOf(it.square(), it.squareBeyond()) }.filter { area.contains(it.center) }.toMutableList()
-    var space = area.width * area.height * 0.42f
-    val things = mutableListOf<Furnished>()
-    for (choice in furniture[room.type.value].orEmpty()) {
-        val (piece, place) = choice.filter { it.width * it.depth <= space }.firstNotNullOfOrNull { piece ->
-            places(piece, area, hand).firstOrNull { place ->
-                val needs = place.area(piece).inflate(0.08f)
-                taken.none(needs::overlaps)
-            }?.let { piece to it }
-        } ?: continue
-        taken += place.area(piece)
-        space -= piece.width * piece.depth
-        things += Furnished(place.area(piece), Parts(Random(hand.nextInt())).apply(piece.draw).shapes.map(place::put))
-    }
-    return things
+/** The furniture of this [room]. Measured in squares of the whole plan. */
+internal fun furnish(room: PlanRoom): List<Furnished> = room.furniture.map { thing ->
+    val piece = drawings.getValue(thing.type.value)
+    val area = thing.box.run { Rect(Offset(x.toFloat(), y.toFloat()) / POINTS, Size(width.toFloat(), height.toFloat()) / POINTS) }
+    // The same thing in the same place always looks the same.
+    Furnished(area, Parts(Random(thing.box.hashCode())).apply(piece.draw).shapes.map(Place(area, thing.back, piece)::put))
 }
 
-private fun places(piece: Piece, area: Rect, hand: Random): List<Place> {
-    if (piece.center) {
-        val corner = area.center - Offset(piece.width / 2, piece.depth / 2)
-        return if (minOf(area.width, area.height) < 3f) emptyList() else listOf(Place(corner, Side.TOP))
-    }
-    val gap = 0.16f
-    return Side.entries.shuffled(hand).flatMap { wall ->
-        val across = wall == Side.LEFT || wall == Side.RIGHT
-        val length = if (across) area.height else area.width
-        val room = if (across) area.width else area.height
-        val last = length - gap - piece.width
-        if (last < gap || room < piece.depth + 2 * gap) return@flatMap emptyList()
-        // From one corner to the other, because furniture is seldom in the middle of a wall.
-        val steps = generateSequence(gap) { it + 0.25f }.takeWhile { it < last }.toList() + last
-        (if (hand.nextBoolean()) steps else steps.asReversed()).map { along ->
-            when (wall) {
-                Side.TOP -> Place(Offset(area.left + along, area.top + gap), wall)
-                Side.BOTTOM -> Place(Offset(area.left + along, area.bottom - gap), wall)
-                Side.LEFT -> Place(Offset(area.left + gap, area.top + along), wall)
-                Side.RIGHT -> Place(Offset(area.right - gap, area.top + along), wall)
-            }
+private const val POINTS = POINTS_PER_SQUARE.toFloat()
+
+/** Turns a drawing to the side of its wall, and fits it to the place that the thing takes. */
+private class Place(private val area: Rect, private val wall: Side, piece: Piece) {
+    private val across = wall == Side.LEFT || wall == Side.RIGHT
+    private val along = (if (across) area.height else area.width) / piece.width
+    private val deep = (if (across) area.width else area.height) / piece.depth
+
+    private fun point(local: Offset): Offset {
+        val (x, y) = local.x * along to local.y * deep
+        return when (wall) {
+            Side.TOP -> Offset(area.left + x, area.top + y)
+            Side.BOTTOM -> Offset(area.left + x, area.bottom - y)
+            Side.LEFT -> Offset(area.left + y, area.top + x)
+            Side.RIGHT -> Offset(area.right - y, area.top + x)
         }
-    }
-}
-
-/** Where the start of a piece touches its wall. */
-private class Place(private val at: Offset, private val wall: Side) {
-    private fun point(local: Offset) = at + when (wall) {
-        Side.TOP -> local
-        Side.BOTTOM -> Offset(local.x, -local.y)
-        Side.LEFT -> Offset(local.y, local.x)
-        Side.RIGHT -> Offset(-local.y, local.x)
     }
 
     private fun turned(local: Rect): Rect {
@@ -488,22 +486,9 @@ private class Place(private val at: Offset, private val wall: Side) {
         return Rect(minOf(one.x, other.x), minOf(one.y, other.y), maxOf(one.x, other.x), maxOf(one.y, other.y))
     }
 
-    fun area(piece: Piece) = turned(Rect(0f, 0f, piece.width, piece.depth))
-
     fun put(shape: Shape): Shape = when (shape) {
         is Shape.Block -> shape.copy(area = turned(shape.area))
-        is Shape.Round -> shape.copy(center = point(shape.center))
+        is Shape.Round -> shape.copy(center = point(shape.center), radius = shape.radius * minOf(along, deep))
         is Shape.Line -> shape.copy(from = point(shape.from), to = point(shape.to))
     }
 }
-
-private fun WallSpot.square() = Rect(Offset(x.toFloat(), y.toFloat()), Size(1f, 1f))
-
-private fun WallSpot.squareBeyond() = square().translate(
-    when (side) {
-        Side.TOP -> Offset(0f, -1f)
-        Side.BOTTOM -> Offset(0f, 1f)
-        Side.LEFT -> Offset(-1f, 0f)
-        Side.RIGHT -> Offset(1f, 0f)
-    },
-)

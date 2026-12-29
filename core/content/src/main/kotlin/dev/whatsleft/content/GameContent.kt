@@ -1,6 +1,8 @@
 package dev.whatsleft.content
 
 import dev.whatsleft.model.BuildingTypeId
+import dev.whatsleft.model.Box
+import dev.whatsleft.model.FurnitureId
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.JobId
 import dev.whatsleft.model.RecipeId
@@ -22,6 +24,7 @@ class GameContent internal constructor(
     val skills: Map<SkillId, Skill>,
     /** What can be done at home, in the order of the file, which the screen and the bots keep to. */
     val jobs: Map<JobId, Job>,
+    val furniture: Map<FurnitureId, FurnitureType>,
 ) {
     /** False for what waits on a later rule. Nothing like that is ever found. */
     fun worksInARaid(item: ItemTypeId): Boolean =
@@ -32,6 +35,8 @@ class GameContent internal constructor(
 data class RoomType(
     val id: RoomTypeId,
     val name: String,
+    /** The most telling thing first, because a small room only has space for that. Of those in one list, the first that fits stands there. */
+    val furniture: List<List<FurnitureId>>,
     /** How likely the dead are to start here. Nothing ever starts in a building's entry. */
     val threatWeights: ThreatWeights,
     /** How many items a room of this type starts with. */
@@ -40,6 +45,32 @@ data class RoomType(
     /** Opens this room when it is locked. A room without one is never locked. */
     val key: ItemTypeId? = null,
 )
+
+/** [width] runs along the wall behind it and [depth] into the room, both in points. */
+@Serializable
+data class FurnitureType(
+    val id: FurnitureId,
+    val name: String,
+    val width: Int,
+    val depth: Int,
+    val blocks: Blocks,
+    /** Stands in the middle of a big room, and not at a wall. */
+    val center: Boolean = false,
+    /** What nobody can walk through, seen with the wall at the top. Without it, that is everything that it covers. */
+    val solid: List<Box> = emptyList(),
+)
+
+@Serializable
+enum class Blocks {
+    /** Flat on the floor. */
+    @SerialName("nothing") NOTHING,
+
+    /** Nobody walks through it, but everybody sees over it. */
+    @SerialName("way") WAY,
+
+    /** As high as a person. */
+    @SerialName("view") VIEW,
+}
 
 /** Compared across every room of a building. A 0 means that kind never starts in this one. */
 @Serializable

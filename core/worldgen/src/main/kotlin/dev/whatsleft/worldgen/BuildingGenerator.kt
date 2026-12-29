@@ -37,6 +37,8 @@ import dev.whatsleft.model.Window
 
 /** Builds one-story buildings. The plan and its keys come from the city stream, and other items from the loot stream. */
 class BuildingGenerator(private val content: GameContent) {
+    private val placer = FurniturePlacer(content)
+
     /** What somebody could have left in a building. The rest is grown at home. */
     private val foods = content.items.keys.filter { ItemTag.FOOD in content.items.getValue(it).tags } - content.jobs.values.mapNotNull { (it.result as? Outcome.Harvest)?.item }.toSet()
 
@@ -44,6 +46,8 @@ class BuildingGenerator(private val content: GameContent) {
     fun generate(id: BuildingId, type: BuildingTypeId, random: RandomStreams, moreFinds: Int = 0): Building {
         val building = content.buildings.getValue(type)
         val city = random.city
+        // Its own chances, or everything else in the building would change with the furniture.
+        val things = RandomStream(RandomStream(city.position xor FURNITURE).nextLong())
 
         val outside = footprint(building, city)
         val types = roomTypes(building, city.pick(building.rooms), city)
@@ -72,15 +76,18 @@ class BuildingGenerator(private val content: GameContent) {
         }
         val prizeRoom = farthest(types.indices.filter { types[it].id in building.prize.rooms && it != ENTRY }, passages, random.loot)
 
+        // A door in the floor belongs to one room on each side, and so does any other. A window or a way out has only one.
+        fun Room.furnished() = copy(furniture = placer.furnish(this.type, area, passages.filter { it.from == this.id || it.to == this.id }.map { it.spot }, things))
+
         return Building(
             id = id,
             type = type,
-            rooms = areas.mapIndexed { index, area ->
+            rooms = (areas.mapIndexed { index, area ->
                 val early = if (index == weaponRoom) listOf(weapon) else emptyList()
                 val food = if (index == mealRoom) listOf(meal) else emptyList()
                 val loot = keys[index].orEmpty() + stacksOf(finds[index] + early + food + parts[index].orEmpty() + scrapIn(index))
                 Room(RoomId(index), types[index].id, seen = false, SearchState.UNTOUCHED, loot, floor = emptyList(), area)
-            } + listOfNotNull(below),
+            } + listOfNotNull(below)).map { it.furnished() },
             passages = passages,
             frontDoor = PassageId(0),
             meal = Meal(RoomId(mealRoom), meal),
@@ -189,6 +196,9 @@ class BuildingGenerator(private val content: GameContent) {
             door.to?.let { door.from.value to it.value }
         }
 }
+
+/** Keeps the chances of the furniture apart from all others. */
+private const val FURNITURE = 0x66726E69L
 
 /** The entry is always the first room. */
 private const val ENTRY = 0

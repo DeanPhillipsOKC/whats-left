@@ -15,6 +15,7 @@ import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Side
 import dev.whatsleft.model.WallSpot
+import dev.whatsleft.worldgen.FurniturePlacer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -24,6 +25,7 @@ private val CANVAS = Rect(0f, 149f, 448f, 603f)
 
 class MotionTest {
     private val content = loadContent()
+    private val placer = FurniturePlacer(content)
     private val measure = Measure { name, size ->
         val lines = name.split('\n')
         Size(lines.maxOf { it.length } * size * 0.56f, lines.size * size * 1.2f)
@@ -230,11 +232,12 @@ class MotionTest {
     fun `in every type of room there are three places to search, and the way there goes around the furniture`() {
         val doors = listOf(listOf(WallSpot(1, 0, Side.TOP)), listOf(WallSpot(0, 1, Side.LEFT), WallSpot(1, 1, Side.BOTTOM)))
         for (type in content.rooms.values) for ((width, height) in listOf(2 to 2, 3 to 2, 2 to 4, 4 to 4, 8 to 4)) for (spots in doors) {
-            val room = PlanRoom(type.id, type.name, Area(0, 0, width, height), SearchState.UNTOUCHED, here = true, RoomId(0))
             val ways = spots.mapIndexed { index, spot -> PlanWay(PassageId(index), if (spot.side == Side.BOTTOM) spot.copy(y = height - 1) else spot, WayLook.OPEN_DOOR, "A", labelInside = true) }
+            val area = Area(0, 0, width, height)
+            val room = PlanRoom(type.id, type.name, area, SearchState.UNTOUCHED, here = true, RoomId(0), placer.furnish(type.id, area, ways.map { it.spot }, RandomStream(width * 10L + height)))
             val layout = PlanLayout(PlanView(8, 8, listOf(room), ways, emptyList()), CANVAS, 1f, measure)
             val floor = layout.screen(room.area).deflate(RoomArt.THICK * layout.square)
-            val things = furnish(room, ways.map { it.spot }).map { Rect(layout.corner + it.area.topLeft * layout.square, layout.corner + it.area.bottomRight * layout.square) }
+            val things = furnish(room).map { Rect(layout.corner + it.area.topLeft * layout.square, layout.corner + it.area.bottomRight * layout.square) }
             val stops = layout.stops
             assertEquals(3, stops.size)
             assertTrue(stops.map { it.at }.zipWithNext().all { (one, other) -> (one - other).getDistance() > 10 }, "Two stops in one place in $room: $stops")
