@@ -8,10 +8,8 @@ import dev.whatsleft.app.raid.resume
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
-import dev.whatsleft.model.Defense
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.Hold
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.RaidStatus
@@ -127,62 +125,83 @@ class HomeGameTest {
         val second = open(2)
         assertEquals(listOf(55, 3), second.view.run { listOf(noise.value, garden.value) })
         assertEquals(listOf(3, 2, 0, 3), second.view.fence.map { it.value })
-        assertEquals(HomeLook.Fire.GRILL to listOf(FenceSide.FRONT), second.view.fire to second.view.inYard)
-        assertEquals("Learned", second.after(GameAction.Defend(Defense.STRIKE)).view.stations.first { it.spot == Spot.BOOKS }.offer.right!!.line)
+        assertEquals(HomeLook.Fire.GRILL, second.view.fire)
+        assertEquals("Learned", second.view.stations.first { it.spot == Spot.BOOKS }.offer.right!!.line)
     }
 
     @Test
-    fun `a home from before the herd has a week until the first one, and a later one keeps who lived there`() {
-        fun open(version: Int) = assertNotNull(openHome(File("src/test/resources/homes/version-$version.json").readText(), content))
-        for (version in 1..2) assertEquals("Herd in 6 nights", open(version).view.herdNews)
-        val third = open(3)
-        assertEquals("Herd in 4 nights", third.view.herdNews)
-        assertEquals(listOf(Life("Jonas", 2)) to listOf(1, 3), third.state.home.run { former to listOf(herds, movedIn) })
+    fun `a later home keeps who lived there, and how loud the day was`() {
+        for (version in 3..4) {
+            val home = assertNotNull(openHome(File("src/test/resources/homes/version-$version.json").readText(), content)).state.home
+            assertEquals(listOf(Life("Jonas", 2)) to 3, home.former to home.movedIn)
+            assertEquals(version - 3, home.loudRaids)
+        }
     }
 
-    private fun HomeGame.on(day: Int, boards: Int = 3, health: Int = 10, things: List<String> = emptyList(), noise: Int = 0) = HomeGame(
-        content,
-        state.copy(survivor = state.survivor.copy(health = health), home = state.home.copy(day = day, noise = noise, things = things.map { ItemTypeId("item.$it") }, boards = FenceSide.entries.associateWith { boards })),
-        tally, emptyList(),
+    private fun herdNight(name: String) = assertNotNull(openHome(File("src/test/resources/herd-nights/$name.json").readText(), content))
+
+    /** Done when, W-92. */
+    @Test
+    fun `a home saved in the middle of the night of the herd opens as an evening like any other`() {
+        val evening = herdNight("alive")
+        assertNull(evening.summary)
+        assertEquals(listOf(7, 7, 55), evening.view.run { listOf(day, health.value, noise.value) })
+        assertEquals(listOf(3, 2, 0, 3), evening.view.fence.map { it.value })
+        val morning = evening.after(GameAction.Sleep)
+        assertEquals(8 to 13, morning.view.day to morning.view.health.value)
+        // Somebody who fled from a home with nothing left in it still has a place to sleep.
+        val fled = herdNight("fled")
+        assertNull(fled.summary)
+        assertEquals(6, fled.after(GameAction.Sleep).view.day)
+    }
+
+    /** Done when, W-92. */
+    @Test
+    fun `nothing at home speaks of a herd`() {
+        for (seed in 1L..60L) live(seed, days = 10) { home ->
+            val said = home.view.toString() + home.news + home.summary
+            assertTrue(!said.contains("herd", ignoreCase = true), said)
+        }
+    }
+
+    private fun HomeGame.on(day: Int, noise: Int, boards: Map<FenceSide, Int>, garden: Int = 1) = HomeGame(
+        content, state.copy(home = state.home.copy(day = day, noise = noise, garden = garden, boards = boards)), tally, emptyList(),
     )
 
-    /** Done when, W-79. */
+    /** Done when, W-92. */
     @Test
-    fun `the screen always says how long until the herd, and on the day itself how many`() {
-        val home = HomeGame.start(content, 1)
-        assertEquals(listOf("Herd in 6 nights", "Herd in 1 night", "Herd tonight: 6"), listOf(1, 6, 7).map { home.on(it).view.herdNews })
-        val loud = home.on(7, noise = 45)
-        assertEquals("8 come tonight", loud.view.tonight)
-        val bed = loud.deeds(Spot.BED).first()
-        assertEquals("Wait for dark" to GameAction.FaceHerd, bed.name to bed.choice?.action)
-        val night = loud.after(GameAction.FaceHerd)
-        assertEquals("8 of them tonight. Hold all four sides until dawn.", night.news.single())
-        val herd = assertNotNull(night.view.herd)
-        assertEquals(10, herd.turnsLeft)
-        assertEquals(8, herd.sides.sumOf { it.here.size } + night.state.home.herd!!.coming.size)
-        assertTrue(herd.sides.sumOf { it.next } > 0)
-        assertNotNull(herd.flee.choice)
+    fun `the morning says in one line who came, to which side, and what it cost`() {
+        val start = HomeGame.start(content, 1)
+        fun morning(garden: Int, boards: Map<FenceSide, Int>) = start.on(3, 45, boards, garden).after(GameAction.Sleep).news.single()
+        val sides = start.on(3, 45, emptyMap()).view.visitors
+        assertEquals(listOf(FenceSide.FRONT, FenceSide.RIGHT), sides)
+        val whole = FenceSide.entries.associateWith { 3 }
+        val brought = "Day 4. The noise brought 2 to the right and front sides."
+        assertEquals("$brought They broke 2 boards and walked away.", morning(1, whole))
+        assertEquals("$brought They broke 1 board, and with none left on the front side, they trampled the garden.", morning(1, whole + (FenceSide.FRONT to 0)))
+        assertEquals("$brought With no boards there, they trampled the garden.", morning(1, emptyMap()))
+        // What grew in the night is trampled at one side, and at the other they get at the stash.
+        assertEquals("$brought With no boards there, they trampled the garden and got at the stash: canned beans.", morning(0, emptyMap()))
     }
 
-    /** Done when, W-80. */
+    /** Done when, W-80. Since there is no herd, only a home that was saved before can hold somebody who died in it. */
     @Test
     fun `after a death somebody else goes on, and the end says how long the home stood`() {
-        val evening = HomeGame.start(content, 1).on(7, boards = 0, health = 1, things = listOf("propane_grill")).after(GameAction.FaceHerd)
-        val dead = evening.after(GameAction.HoldFence(FenceSide.BACK, Hold.BREATHE))
+        val dead = herdNight("dead")
         val first = assertNotNull(dead.summary)
-        assertEquals(Triple("The herd got in, on day 7.", 7, null), Triple(first.title, first.days, first.home))
-        assertContains(first.record, "died in the yard to the herd, day 7")
-        val next = assertNotNull(openHome(dead.saved(), content)).after(GameAction.MoveIn)
+        assertEquals(Triple("You died at home, on day 7.", 5, null), Triple(first.title, first.days, first.home))
+        assertContains(first.record, "died in the house to the dead, day 5")
+        val next = dead.after(GameAction.MoveIn)
         assertNull(next.summary)
         val name = next.state.survivor.name
         assertEquals("Day 8. $name finds the house empty, and stays. The fence is down, and the propane grill is gone.", next.news.single())
         assertEquals(0 to 0, next.tally.damage to next.view.pack.items.size)
 
-        val gone = next.on(14, boards = 0).after(GameAction.FaceHerd).after(GameAction.Flee)
-        val end = assertNotNull(gone.summary)
-        assertEquals("You got away, on day 14." to HomeEnd(14, 7, "Mara"), end.title to end.home)
-        assertSame(gone, gone.after(GameAction.MoveIn))
-        assertNotNull(openHome(gone.saved(), content)?.summary)
+        val last = HomeGame(content, next.state.copy(survivor = next.state.survivor.copy(health = 0), home = next.state.home.copy(day = 14)), next.tally, emptyList())
+        val end = assertNotNull(last.summary)
+        assertEquals(HomeEnd(14, 7, name), end.home)
+        assertSame(last, last.after(GameAction.MoveIn))
+        assertNotNull(openHome(last.saved(), content)?.summary)
     }
 
     private fun HomeGame.with(noise: Int = 0, things: List<String> = emptyList(), energy: Int = 3) = HomeGame(
@@ -212,7 +231,7 @@ class HomeGameTest {
             assertEquals(come, evening.view.visitors.size)
             assertEquals(if (come == 0) "nobody hears you" else "$come come tonight", evening.view.tonight)
             val morning = evening.after(GameAction.Sleep)
-            assertContains(morning.news.single(), if (come == 0) "Nobody came" else "$come came")
+            assertContains(morning.news.single(), if (come == 0) "Nobody came" else "The noise brought $come to the ")
         }
         assertContains(home.with(noise = 30).after(GameAction.Tend(Way.LOUD)).news, "Something has turned this way.")
     }

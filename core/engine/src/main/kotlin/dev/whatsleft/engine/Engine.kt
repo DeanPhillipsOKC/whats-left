@@ -39,7 +39,6 @@ import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
-import dev.whatsleft.model.Hold
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Neighborhood
@@ -59,13 +58,10 @@ data class RoughSpot(val column: Int, val row: Int)
 
 /** The rules of the game, using the numbers in [content]. It holds no state of its own. The [neighborhood] has a few places for each day. */
 class Engine(private val content: GameContent, private val neighborhood: Neighborhood) {
-    /** Everything that can be done now. After a death only a stranger can move in, and once the home is lost there is nothing. */
+    /** Everything that can be done now. After a death only a stranger can move in, or nothing when there is nothing left to live in. */
     fun legalActions(state: GameState): List<GameAction> = when {
-        state.home.isLost -> emptyList()
         state.isOver -> if (state.home.isBare()) emptyList() else listOf(GameAction.MoveIn)
-        state.home.herd != null -> herdActions(state, content)
-        state.isAtHome && state.home.inYard.isNotEmpty() -> yardActions(state, content)
-        state.isAtHome -> lessons(state, content).map(GameAction::Learn) + (if (state.home.isHerdDay()) GameAction.FaceHerd else GameAction.Sleep) + choreActions(state, content) + outActions(state, content) + itemActions(state, content) +
+        state.isAtHome -> lessons(state, content).map(GameAction::Learn) + GameAction.Sleep + choreActions(state, content) + outActions(state, content) + itemActions(state, content) +
             holdActions(state, content) + wearActions(state, content) + stashActions(state, content)
         state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
         else -> movementActions(state, content) + searchActions(state) + lieLowActions(state) + prizeActions(state) + featureActions(state, content) + combatActions(state, content) +
@@ -115,22 +111,10 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
     fun slotsUsed(stack: ItemStack): Int = content.slotsUsed(stack)
 
     /** The sides of the fence where the dead will be tonight, if the survivor goes to bed now. */
-    fun visitors(state: GameState): List<FenceSide> = if (state.home.isHerdDay()) emptyList() else visitors(state.home, content)
+    fun visitors(state: GameState): List<FenceSide> = visitors(state.home, content)
 
-    /** How many the herd would bring if it came tonight. On its day, that many come. */
-    fun herdSize(state: GameState): Int = content.herdSize(state.home)
-
-    /** The nights until the herd comes. 0 is tonight. */
-    fun nightsToHerd(state: GameState): Int = (state.home.herdDay - state.home.day).coerceAtLeast(0)
-
-    /** The boards that a turn at the fence puts on one side, with scrap or with whole boards. */
-    fun boardsFrom(state: GameState, how: Hold): Int = content.rules.home.herd.run { content.boardsFrom(if (how == Hold.BOARDS) boards else nail, state.survivor) }
-
-    /** The survivor is dead or gone, and nobody can move in after them. */
+    /** The survivor is dead, and nobody can move in after them. */
     fun isLost(state: GameState): Boolean = state.isOver && legalActions(state).isEmpty()
-
-    /** What a strike does to the dead at home. It always hits. */
-    fun homeStrike(state: GameState): Int = content.homeStrike(state.survivor)
 
     /** The turn on which the hour strikes next. */
     fun nextHour(state: GameState): Int = state.nextHour(content.rules.hour)
@@ -198,9 +182,9 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
             is GameAction.Craft -> content.recipes.getValue(action.recipe).let { ActionCost(it.turns, it.noise) }
             is GameAction.TakeDownBoards -> if ((state.raid.passage(action.door) as Door).shut) costs.openDoor else costs.takeDownBoards
             is GameAction.GoOut, is GameAction.Sleep, is GameAction.Learn, is GameAction.PutAway, is GameAction.TakeAlong,
-            is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook, is GameAction.Defend,
+            is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook,
             is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
-            is GameAction.FaceHerd, is GameAction.HoldFence, is GameAction.Flee, is GameAction.MoveIn,
+            is GameAction.MoveIn,
             -> error("$action is only possible at home")
         }
         val moves = action is GameAction.Move || action is GameAction.SlipPast || action is GameAction.SprintPast || action is GameAction.Leave
@@ -317,10 +301,6 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
             is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook,
             is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
             -> doChore(action, content)
-            is GameAction.Defend -> defendYard(action, content)
-            is GameAction.FaceHerd -> faceHerd(content)
-            is GameAction.HoldFence -> holdFence(action, content, neighborhood)
-            is GameAction.Flee -> flee(content, neighborhood)
             is GameAction.MoveIn -> moveIn(content, neighborhood)
             is GameAction.GoOut -> goOut(action, content)
             is GameAction.PutAway -> putAway(action)

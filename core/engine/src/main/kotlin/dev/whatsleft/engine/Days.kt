@@ -54,13 +54,16 @@ internal fun GameContent.sleepHealth(survivor: Survivor): Int = rules.home.sleep
 /** Nobody is woken or hurt at night, whoever comes to the fence. One who has nothing left goes hungry, which never takes the last health. */
 internal fun Draft.sleep(content: GameContent, neighborhood: Neighborhood) {
     restore(content.sleepHealth(state.survivor), energy = 0, content)
+    growOverNight(content)
     nightVisit(content)
     newDay(content, neighborhood)
 }
 
+/** Before anybody comes, so that what they trample is missing in the morning. */
+internal fun Draft.growOverNight(content: GameContent) = grow(content.rules.home.garden.perNight, content)
+
 /** What every night does to a home, whoever was in it. */
 internal fun Draft.newDay(content: GameContent, neighborhood: Neighborhood) {
-    grow(content.rules.home.garden.perNight, content)
     changeHomeNoise(-content.rules.home.noise.fallsPerNight, content)
     changeHome { it.copy(day = it.day + 1, danger = it.danger + 1, hour = 0, loudRaids = 0) }
     changeHome { it.copy(places = neighborhood.placesFor(it)) }

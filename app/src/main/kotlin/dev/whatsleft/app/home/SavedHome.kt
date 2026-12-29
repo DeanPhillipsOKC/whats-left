@@ -7,13 +7,10 @@ import dev.whatsleft.content.ItemType
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.model.BookId
 import dev.whatsleft.model.BuildingId
-import dev.whatsleft.model.Comer
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameState
-import dev.whatsleft.model.Herd
 import dev.whatsleft.model.Home
-import dev.whatsleft.model.Intruder
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Life
@@ -47,14 +44,9 @@ internal data class SavedHome(
     val garden: Int? = null,
     val things: List<String> = emptyList(),
     val boards: Map<String, Int> = emptyMap(),
-    val inYard: List<SavedIntruder> = emptyList(),
-    /** Since version 3. A home from before has a whole week until its first herd. */
-    val herdDay: Int? = null,
-    val herds: Int = 0,
-    val herd: SavedHerd? = null,
+    /** Since version 3. Up to then there was a herd, and what is still said about one in an older home is passed over: that night is an evening like any other. */
     val movedIn: Int = 1,
     val former: List<SavedLife> = emptyList(),
-    val isLost: Boolean = false,
     val loudRaids: Int = 0,
 )
 
@@ -82,19 +74,9 @@ internal data class SavedSurvivor(
 )
 
 @Serializable
-internal data class SavedIntruder(val side: String, val health: Int)
-
-/** The dead who are still to come have a turn, and no health yet. */
-@Serializable
-internal data class SavedHerd(val turn: Int, val size: Int, val here: List<SavedIntruder> = emptyList(), val coming: List<SavedComer> = emptyList(), val lured: Map<String, Int> = emptyMap())
-
-@Serializable
-internal data class SavedComer(val side: String, val turn: Int)
-
-@Serializable
 internal data class SavedLife(val name: String, val days: Int)
 
-private const val VERSION = 3
+private const val VERSION = 4
 
 private val json = Json {
     ignoreUnknownKeys = true
@@ -119,13 +101,10 @@ private fun savedHome(state: GameState, tally: Tally): SavedHome {
             )
         },
         noise = home.noise, garden = home.garden, things = home.things.map(ItemTypeId::value),
-        boards = home.boards.mapKeys { it.key.name }, inYard = home.inYard.saved(),
-        herdDay = home.herdDay, herds = home.herds, movedIn = home.movedIn, former = home.former.map { SavedLife(it.name, it.days) }, isLost = home.isLost, loudRaids = home.loudRaids,
-        herd = home.herd?.run { SavedHerd(turn, size, here.saved(), coming.map { SavedComer(it.side.name, it.turn) }, lured.mapKeys { it.key.name }) },
+        boards = home.boards.mapKeys { it.key.name },
+        movedIn = home.movedIn, former = home.former.map { SavedLife(it.name, it.days) }, loudRaids = home.loudRaids,
     )
 }
-
-private fun List<Intruder>.saved() = map { SavedIntruder(it.side.name, it.health) }
 
 private fun List<ItemStack>.counts() = groupBy { it.item.value }.mapValues { (_, same) -> same.sumOf { it.count } }
 
@@ -143,17 +122,13 @@ private fun restore(saved: SavedHome, content: GameContent): HomeGame {
     fun known(items: Map<String, Int>) = items.filter { (item, count) -> ItemTypeId(item) in content.items && count > 0 }.map { (item, count) -> ItemStack(ItemTypeId(item), count) }
     fun has(item: String?, what: (ItemType) -> Boolean) = item?.let { content.items[ItemTypeId(it)] }?.takeIf { it.id.value in saved.survivor.pack && what(it) }?.id
     val rules = content.rules.home
-    fun side(name: String) = FenceSide.entries.firstOrNull { it.name == name }
-    fun dead(all: List<SavedIntruder>) = all.mapNotNull { dead -> side(dead.side)?.let { Intruder(it, dead.health.coerceAtLeast(1)) } }
     val home = Home(
         saved.seed, saved.day.coerceAtLeast(1), saved.hour.coerceAtLeast(0), saved.danger.coerceAtLeast(1),
         known(saved.stash), saved.searched.mapKeys { BuildingId(it.key) }, places = emptyList(),
         saved.noise.coerceIn(0, rules.noise.max), (saved.garden ?: rules.garden.start).coerceIn(0, rules.garden.ready),
         saved.things.map(::ItemTypeId).filter { id -> content.items[id]?.let { ItemTag.HOME in it.tags } == true }.distinct(),
         FenceSide.entries.associateWith { (saved.boards[it.name] ?: rules.fence.boards).coerceIn(0, rules.fence.most) },
-        dead(saved.inYard), saved.herdDay ?: (saved.day + rules.herd.every - 1), saved.herds.coerceAtLeast(0),
-        saved.herd?.run { Herd(turn, size, dead(here), coming.mapNotNull { dead -> side(dead.side)?.let { Comer(it, dead.turn) } }, lured.mapNotNull { (name, until) -> side(name)?.let { it to until } }.toMap()) },
-        saved.movedIn, saved.former.map { Life(it.name, it.days) }, saved.isLost, saved.loudRaids,
+        saved.movedIn, saved.former.map { Life(it.name, it.days) }, saved.loudRaids,
     )
     val survivor = saved.survivor.run {
         Survivor(

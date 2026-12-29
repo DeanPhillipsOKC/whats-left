@@ -1,7 +1,7 @@
 # 0054: The herd, the next stranger, and the end of a home
 
 Date: 2026-12-28
-Status: Accepted
+Status: Accepted. Replaced in part by 0057: the herd. The stranger stays.
 
 **Context.** Step 2 of [the plan](../survival/PLAN.md), rules 19 to 26, gives the week something to get ready for, and lets a home outlive whoever lives in it.
 

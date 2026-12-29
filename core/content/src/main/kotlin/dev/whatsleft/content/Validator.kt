@@ -638,40 +638,15 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
             // One loud or late trip a day never brings anybody by itself.
             if (noise.visits.any { it.from <= noise.afterLoudRaid + noise.afterDark }) problem("visits", "starts too low for somebody who is quiet at home")
         }
-        at("intruders") {
-            val dead = rules.home.intruders
-            range("health", dead.health, 1..100)
-            range("hurts", dead.hurts, 1..10)
-            range("strikeEnergy", dead.strikeEnergy, 0..energyMax)
-            range("breath", dead.breath, 1..100)
+        at("openSide") {
+            range("growth", rules.home.openSide.growth, 0..rules.home.garden.ready)
+            range("items", rules.home.openSide.items, 0..5)
         }
         at("finds") {
             each(rules.home.finds) { find ->
                 homeThing("item", find.item)
                 range("percent", find.percent, 1..100)
             }
-        }
-    }
-    at("home.herd") {
-        val herd = rules.home.herd
-        fun item(field: String, id: ItemTypeId) {
-            if (items != null && items.none { it.id == id }) problem(field, "no item has the id \"${id.value}\"")
-        }
-        range("every", herd.every, 2..100)
-        range("dead", herd.dead, 1..100)
-        range("perNoise", herd.perNoise, 1..rules.home.noise.max)
-        range("perHerd", herd.perHerd, 0..100)
-        range("turns", herd.turns, 2..100)
-        range("awayAfterDeath", herd.awayAfterDeath, 0..herd.every)
-        item("tank", herd.tank)
-        herd.leaves.forEach { item("leaves", it) }
-        range("leaves", herd.leaves.size, 1..100)
-        if (recipes != null && recipes.none { it.id == herd.lure.recipe && it.makes is Product.Lure }) problem("lure.recipe", "no lure has the id \"${herd.lure.recipe.value}\"")
-        range("lure.turns", herd.lure.turns, 1..herd.turns)
-        for ((field, mending) in listOf("nail" to herd.nail, "boards" to herd.boards)) at(field) {
-            item("item", mending.item)
-            range("boards", mending.boards, 1..20)
-            range("energy", mending.energy, 0..energyMax)
         }
     }
     if (rules.home.names.isEmpty() || rules.home.names.toSet().size != rules.home.names.size) problem("home.names", "needs names that are all different")

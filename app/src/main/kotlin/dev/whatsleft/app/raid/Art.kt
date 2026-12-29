@@ -17,9 +17,7 @@ import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.SleepingWard
-import dev.whatsleft.model.Defense
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.Hold
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.SearchCare
@@ -102,18 +100,7 @@ internal object Art {
         is GameAction.BuildBench -> if (action.way == Way.QUIET) R.drawable.icon_screwdriver else R.drawable.icon_hammer
         is GameAction.Improve, is GameAction.Make -> if ((action as? GameAction.Improve)?.way == Way.QUIET || (action as? GameAction.Make)?.way == Way.QUIET) R.drawable.icon_file else R.drawable.icon_forge
         is GameAction.Fortify -> if (action.way == Way.LOUD) R.drawable.icon_hammer else weapon?.let { of(it) } ?: R.drawable.icon_screwdriver
-        is GameAction.HoldFence -> when (action.how) {
-            Hold.STRIKE -> weapon?.let { of(it) } ?: R.drawable.icon_shove
-            Hold.NAIL -> R.drawable.icon_hammer
-            Hold.BREATHE -> R.drawable.icon_sleep
-            Hold.BOARDS -> R.drawable.icon_boards
-            Hold.TANK -> R.drawable.icon_propane_tank
-            Hold.LURE -> R.drawable.icon_duct_tape
-        }
-        is GameAction.FaceHerd -> R.drawable.icon_sleep
-        is GameAction.Flee -> R.drawable.icon_sprint
         is GameAction.MoveIn -> R.drawable.icon_walk
-        is GameAction.Defend -> if (action.how == Defense.STRIKE) weapon?.let { of(it) } ?: R.drawable.icon_shove else R.drawable.icon_sleep
         is GameAction.Strike, is GameAction.Shoot -> weapon?.let { of(it) } ?: R.drawable.icon_shove
         is GameAction.Shove -> R.drawable.icon_shove
         is GameAction.SlipPast -> R.drawable.icon_slip_past

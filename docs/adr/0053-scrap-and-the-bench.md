@@ -1,7 +1,7 @@
 # 0053: Scrap, and what is built from it
 
 Date: 2026-12-28
-Status: Accepted
+Status: Accepted. Replaced in part by 0057: what the night does to the fence, and what a propane tank is for.
 
 **Context.** Step 2 of [the plan](../survival/PLAN.md), rules 7, 12 and 13, needs something to look for in every room and a use for it at home.
 

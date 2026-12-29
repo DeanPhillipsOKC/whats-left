@@ -1,7 +1,7 @@
 # 0052: Noise at home, and what makes it
 
 Date: 2026-12-28
-Status: Accepted
+Status: Accepted. Replaced in part by 0057: the yard and those who get in.
 
 **Context.** Step 2 of [the plan](../survival/PLAN.md), rules 8 to 11, 14 and 16 to 18: everything at home can be done slowly and in silence, or fast and heard. The plan leaves open how those who get in are fought, and how a grill is found.
 

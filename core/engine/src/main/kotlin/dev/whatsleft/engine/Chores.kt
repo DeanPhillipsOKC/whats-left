@@ -4,17 +4,16 @@ import dev.whatsleft.content.Book
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Job
-import dev.whatsleft.model.Defense
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Home
-import dev.whatsleft.model.Intruder
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.SideVisit
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.Way
 
@@ -174,47 +173,26 @@ internal fun visitors(home: Home, content: GameContent): List<FenceSide> {
 /** Keeps the nights apart from everything else that a seed decides. */
 private const val VISITS = 3_000_000L
 
-/** Each of them takes one board and leaves. Only where there is none do they get in. */
+/** Each of them breaks one board and walks away. A side with none left costs something small, once a night, and never hurts anybody. */
 internal fun Draft.nightVisit(content: GameContent) {
-    val visitors = visitors(state.home, content)
-    if (visitors.isEmpty()) return
-    var boards = 0
-    for (side in visitors) {
-        val left = state.home.boards[side] ?: 0
-        if (left > 0) {
-            boards++
-            changeHome { it.copy(boards = it.boards + (side to left - 1)) }
-        } else {
-            changeHome { it.copy(inYard = it.inYard + Intruder(side, content.rules.home.intruders.health)) }
-        }
-    }
-    record(GameEvent.NightVisit(boards, visitors.size - boards))
+    val dead = visitors(state.home, content).groupingBy { it }.eachCount()
+    if (dead.isEmpty()) return
+    val sides = FenceSide.entries.mapNotNull { side -> dead[side]?.let { SideVisit(side, it, minOf(it, state.home.boards[side] ?: 0)) } }
+    changeHome { home -> home.copy(boards = home.boards + sides.map { it.side to (home.boards[it.side] ?: 0) - it.boards }) }
+    val stash = state.home.stash
+    val growth = state.home.garden
+    repeat(sides.count { it.open }) { pillage(content) }
+    val took = stash.mapNotNull { before -> (before.count - state.home.stash.filter { it.item == before.item }.sumOf { it.count }).takeIf { it > 0 }?.let { ItemStack(before.item, it) } }
+    record(GameEvent.NightVisit(sides, growth - state.home.garden, took))
 }
 
-/** There is always something to do against them. */
-internal fun yardActions(state: GameState, content: GameContent): List<GameAction> =
-    Defense.entries.map(GameAction::Defend).filter { it.how != Defense.STRIKE || canPay(content.energyFor(it, state.survivor), state.survivor) }
-
-/** A strike at home always hits, as hard as the weapon does at least. */
-internal fun GameContent.homeStrike(survivor: Survivor): Int = strikeOf(survivor).damage.min
-
-/** The first of them, and then the others get their turn. They never take the last health: the survivor can always run into the house. */
-internal fun Draft.defendYard(action: GameAction.Defend, content: GameContent) {
-    val rules = content.rules.home.intruders
-    when (action.how) {
-        Defense.STRIKE -> {
-            val target = state.home.inYard.first()
-            val damage = content.homeStrike(state.survivor)
-            val left = target.health - damage
-            changeHome { it.copy(inYard = listOfNotNull(target.copy(health = left).takeIf { left > 0 }) + it.inYard.drop(1)) }
-            record(GameEvent.IntruderStruck(damage, died = left <= 0))
-        }
-        Defense.BREATHE -> restore(health = 0, rules.breath, content)
-    }
-    val damage = (state.home.inYard.size * rules.hurts).coerceAtMost(state.survivor.health - 1)
-    if (damage > 0) {
-        changeSurvivor { it.copy(health = it.health - damage) }
-        record(GameEvent.HurtAtHome(damage))
+/** From the garden while anything grows there, or else from the biggest pile in the stash, where it is missed the least. */
+private fun Draft.pillage(content: GameContent) {
+    val costs = content.rules.home.openSide
+    if (state.home.garden > 0) return changeHome { it.copy(garden = (it.garden - costs.growth).coerceAtLeast(0)) }
+    repeat(costs.items) {
+        val pile = state.home.stash.maxByOrNull { it.count } ?: return
+        changeHome { it.copy(stash = it.stash.minusOne(pile.item)) }
     }
 }
 

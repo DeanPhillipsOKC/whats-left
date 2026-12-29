@@ -724,14 +724,13 @@ internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameCon
         item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
         hits != null -> "Strikes: $hits"
         id == content.rules.home.scrap.item -> "To build with at home. ${item.perSlot} fit in one place"
-        id == content.rules.home.herd.tank -> "Clears one side of the fence when the herd comes"
         id == content.rules.home.fence.drill.item -> "For home. Puts up boards in no time"
         item.cooks != null -> if (item.cooks == 0) "For home. Cooks without a sound" else "For home. Cooks with little smoke"
         ItemTag.AMMO in item.tags ->
             "For the ${content.items.values.filter { it.ammo == item.id }.joinToString { it.name.lowercase() }}"
         ItemTag.KEY in item.tags ->
             "Opens the ${content.rooms.values.filter { it.key == item.id }.joinToString { it.name.lowercase() }}"
-        else -> content.recipesWith(item)
+        else -> content.recipesWith(item).ifEmpty { item.scrap?.let { "At home it breaks up into $it scrap" } ?: "" }
     }
 }
 
@@ -779,9 +778,9 @@ private val GameAction.title: String
         is GameAction.TakeDownBoards -> "Take down"
         // The home has its own buttons.
         is GameAction.GoOut, is GameAction.PutAway, is GameAction.TakeAlong, is GameAction.Sleep, is GameAction.Learn,
-        is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook, is GameAction.Defend,
+        is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook,
         is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
-        is GameAction.FaceHerd, is GameAction.HoldFence, is GameAction.Flee, is GameAction.MoveIn,
+        is GameAction.MoveIn,
         -> ""
     }
 

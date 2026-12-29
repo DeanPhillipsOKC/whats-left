@@ -30,16 +30,14 @@ import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Step
 import dev.whatsleft.model.BuildingTypeId
-import dev.whatsleft.model.Defense
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
-import dev.whatsleft.model.Herd
-import dev.whatsleft.model.Hold
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Raid
+import dev.whatsleft.model.SideVisit
 import dev.whatsleft.model.Way
 
 /** Everything the screen shows of the home. */
@@ -74,18 +72,10 @@ data class HomeView(
     val fire: HomeLook.Fire,
     /** The boards on each side of the fence. */
     val fence: List<Meter>,
-    /** Which side the dead in the yard came in at, and what to do about them. Nothing else can be done until they are gone. */
-    val inYard: List<FenceSide>,
-    val against: Offer?,
-    /** How long until the herd comes, and how many on the day itself. */
-    val herdNews: String,
-    val isHerdDay: Boolean,
-    /** Set in the night it comes, and then nothing else counts. */
-    val herd: HerdView?,
     /** One line about each thing, on the very first day only. */
     val hints: Map<Spot, String>,
 ) {
-    val deeds: List<Deed> get() = herd?.deeds ?: against?.deeds ?: (stations.map { it.offer } + (pack.items + pack.others).mapNotNull { it.offer }).flatMap { it.deeds } + plans.flatMap { it.offer.deeds } + places.map { it.go } + lessons.map { it.learn }
+    val deeds: List<Deed> get() = (stations.map { it.offer } + (pack.items + pack.others).mapNotNull { it.offer }).flatMap { it.deeds } + plans.flatMap { it.offer.deeds } + places.map { it.go } + lessons.map { it.learn }
 }
 
 private val HINTS = mapOf(
@@ -94,25 +84,8 @@ private val HINTS = mapOf(
     Spot.GARDEN to "Vegetables are food you don’t have to go out for.",
     Spot.STOVE to "A hot meal gives twice as much, but smoke is heard. A grill would be quieter.",
     Spot.BENCH to "Everything here is built from scrap. Look for it in rooms behind the first.",
-    Spot.FENCE to "Every one of the dead takes a board. The herd brings many.",
+    Spot.FENCE to "Every one of the dead takes a board. Where none are left, they get at the garden or the stash.",
     Spot.GATE to "The road takes light too, there and back. Be home before the light is gone.",
-)
-
-/** The night of the herd: what is at each side of the fence, and what can be done there. */
-data class HerdView(val turnsLeft: Int, val sides: List<HerdSide>, val flee: Deed) {
-    val deeds: List<Deed> get() = sides.flatMap { side -> listOf(side.strike) + side.ways.map { it.second } } + flee
-}
-
-data class HerdSide(
-    val side: FenceSide, val name: String, val boards: Meter,
-    /** The health of each that is there. */
-    val here: List<Int>,
-    /** How many get there next turn. */
-    val next: Int,
-    val line: String,
-    val strike: Deed,
-    /** Everything else, each with a short name for its tile. */
-    val ways: List<Pair<Hold, Deed>>,
 )
 
 /** A thing at home, at a point of the picture, which is 8 wide and 9 high. Whoever uses it stands at [stand]. */
@@ -171,7 +144,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         outfit = survivor.worn.firstNotNullOfOrNull { OUTFITS[it.value] } ?: Outfit.COAT,
         noise = Meter(home.noise, own.noise.max),
         noiseMarks = own.noise.visits.map { NoiseMark(it.from, "${it.dead} come at night") },
-        tonight = if (nights == 0) "${engine.herdSize(state)} come tonight" else visitors.size.let { if (it == 0) "nobody hears you" else "$it ${if (it == 1) "comes" else "come"} tonight" },
+        tonight = visitors.size.let { if (it == 0) "nobody hears you" else "$it ${if (it == 1) "comes" else "come"} tonight" },
         visitors = visitors,
         garden = Meter(home.garden, own.garden.ready),
         hasBench = hasBench,
@@ -179,49 +152,8 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         plans = if (hasBench) weapons.map(::improve) + own.bench.makes.map { made(it.item) } else emptyList(),
         fire = fire,
         fence = FenceSide.entries.map { Meter(home.boards[it] ?: 0, own.fence.most) },
-        inYard = home.inYard.map { it.side },
-        against = if (home.inYard.isEmpty()) null else yard(),
-        herdNews = nights.let { if (it > 0) "Herd in ${count(it, "night")}" else "Herd tonight: ${engine.herdSize(state)}" },
-        isHerdDay = nights == 0,
-        herd = home.herd?.let(::herd),
         hints = if (home.day == 1 && home.former.isEmpty()) HINTS else emptyMap(),
     )
-
-    private val nights get() = engine.nightsToHerd(state)
-
-    private fun herd(herd: Herd): HerdView {
-        val damage = engine.homeStrike(state)
-        val rules = own.herd
-        return HerdView(
-            rules.turns - herd.turn,
-            FenceSide.entries.map { side ->
-                val boards = home.boards[side] ?: 0
-                val here = herd.here.filter { it.side == side }
-                val isLured = (herd.lured[side] ?: 0) > herd.turn
-                fun hold(how: Hold, name: String, line: String, refused: String, blocked: String? = null, weapon: ItemTypeId? = null) = deed(GameAction.HoldFence(side, how), name, line, refused, blocked, weapon = weapon)
-                val full = if (boards >= own.fence.most) "As strong as it gets" else null
-                fun adds(how: Hold) = if (boards == 0) "Shuts the gap" else "+${engine.boardsFrom(state, how).coerceAtMost(own.fence.most - boards)} on this side"
-                fun has(item: ItemTypeId) = (survivor.pack + home.stash).any { it.item == item }
-                val lure = GameAction.HoldFence(side, Hold.LURE)
-                HerdSide(
-                    side, "${side.title} side", Meter(boards, own.fence.most), here.map { it.health }, herd.coming.count { it.side == side && it.turn == herd.turn + 1 },
-                    if (isLured) "Busy with the lure" else if (boards == 0) "The fence is down. They reach you" else if (here.isEmpty()) "Quiet for now" else "${here.size} here, ${count(here.size, "board")} each turn",
-                    hold(
-                        Hold.STRIKE, "Strike", here.firstOrNull()?.let { if (damage >= it.health) "Kills one of them" else "Hits for $damage. It has ${it.health}" } ?: "",
-                        "No strength left", if (here.isEmpty()) "Nobody here yet" else null, engine.strikesWith(state),
-                    ),
-                    listOfNotNull(
-                        Hold.NAIL to hold(Hold.NAIL, "Nail boards", adds(Hold.NAIL), if (has(rules.nail.item)) "No strength left" else "No scrap left", full),
-                        Hold.BREATHE to hold(Hold.BREATHE, "Catch breath", "+${own.intruders.breath} energy", ""),
-                        if (has(rules.boards.item)) Hold.BOARDS to hold(Hold.BOARDS, "Use boards", adds(Hold.BOARDS), "No strength left", full) else null,
-                        if (has(rules.tank)) Hold.TANK to hold(Hold.TANK, "Blow the tank", "Clears this side", "Nobody here yet") else null,
-                        if (isLured || FenceSide.entries.any { GameAction.HoldFence(it, Hold.LURE) in legal }) Hold.LURE to deed(lure, "Rig a lure", "Busy for ${rules.lure.turns} turns", "Already busy") else null,
-                    ),
-                )
-            },
-            deed(GameAction.Flee, "Back door", "You live. The home pays"),
-        )
-    }
 
     private val own get() = rules.home
     private val visitors = engine.visitors(state)
@@ -246,17 +178,6 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         return BuildPlan(offer, checkNotNull(Art.of(item)), if (offer.deeds.all { it.choice == null }) offer.left!!.line else null)
     }
 
-    private fun yard(): Offer {
-        val first = home.inYard.first()
-        val damage = engine.homeStrike(state)
-        val hurts = home.inYard.size * own.intruders.hurts
-        return Offer(
-            if (home.inYard.size == 1) "One of them got in" else "${home.inYard.size} of them got in", "Each one hurts you for ${own.intruders.hurts}",
-            deed(GameAction.Defend(Defense.STRIKE), "Strike", if (damage >= first.health) "Puts one down" else "Hits for $damage. It has ${first.health}", refused = "No strength left", weapon = engine.strikesWith(state)),
-            deed(GameAction.Defend(Defense.BREATHE), "Catch breath", "+${own.intruders.breath} energy, and they hurt for $hurts"),
-        )
-    }
-
     private fun read(book: Book): Deed {
         val half = (survivor.read[book.id] ?: 0) in 1..<book.sittings
         val teaches = if (book.sleep > 0) "Sleep heals ${book.sleep} more" else "Boards hold better"
@@ -271,9 +192,9 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
 
     private fun offer(spot: Spot): Offer = when (spot) {
         Spot.BED -> Offer(
-            "Bed", if (nights == 0) "No sleep tonight. The herd is here" else "Safe. This is where you heal",
-            if (nights == 0) deed(GameAction.FaceHerd, "Wait for dark", "It begins") else deed(GameAction.Sleep, "Sleep", "+${engine.sleepHealth(state)} health, until morning"),
-             job(GameAction.Nap, "Nap", "+${own.nap.health} health", if (survivor.health == limits.health) "You are well" else null))
+            "Bed", "Safe. This is where you heal", deed(GameAction.Sleep, "Sleep", "+${engine.sleepHealth(state)} health, until morning"),
+            job(GameAction.Nap, "Nap", "+${own.nap.health} health", if (survivor.health == limits.health) "You are well" else null),
+        )
         Spot.BOOKS -> own.books.map(::read).let { Offer("Books", "Reading makes no sound", it.first(), it.last()) }
         Spot.GARDEN -> {
             val left = own.garden.ready - home.garden
@@ -374,7 +295,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         val price = engine.price(state, action)
         val shown = if (allowed) line else blocked ?: refused
         val noise = if (action is GameAction.GoOut) 0 else engine.cost(state, action).noise
-        val scrap = if (action is GameAction.HoldFence && action.how == Hold.NAIL) 1 else engine.scrap(state, action)
+        val scrap = engine.scrap(state, action)
         val quiet = hours > 0 && noise == 0 && action !is GameAction.GoOut
         return Deed(
             name, shown, Art.of(action, weapon), 0, noise, price, action.takeIf { allowed }?.let { homeChoice(it, price) }, noiseAfter = (home.noise + noise).coerceAtMost(own.noise.max),
@@ -396,16 +317,11 @@ internal fun count(number: Int, what: String) = "$number $what${if (number == 1)
 internal fun homeNews(before: GameState, action: GameAction, step: Step, content: GameContent): List<String> {
     val marks = content.rules.home.noise.visits.map { it.from }
     val home = step.state.home
-    val tonight = if (home.herd == null && home.day == home.herdDay && home.day != before.home.day) "The herd is here tonight." else null
-    if (action is GameAction.MoveIn || action is GameAction.Flee || action is GameAction.FaceHerd || action is GameAction.HoldFence) return listOfNotNull(herdNews(before, step, content), tonight)
+    if (action is GameAction.MoveIn) return listOf(strangerNews(step, content))
     return step.events.mapNotNull { event ->
         when (event) {
             is GameEvent.DayBegan -> if (step.events.any { it is GameEvent.NightVisit }) null else "Day ${event.day}. Nobody came. You slept right through."
-            is GameEvent.NightVisit -> "Day ${home.day}. " + listOfNotNull(
-                "${event.boards + event.gotIn} came because of the noise.",
-                if (event.boards > 0) "The fence held, but lost ${count(event.boards, "board")}." else null,
-                if (event.gotIn > 0) "${if (event.gotIn == 1) "One" else event.gotIn} got into the yard." else null,
-            ).joinToString(" ")
+            is GameEvent.NightVisit -> "Day ${home.day}. " + visitNews(event, content)
             is GameEvent.ItemUsed -> content.items.getValue(event.item).let { if (ItemTag.FOOD in it.tags) "Cold, and straight from the pack. It works." else "${it.name}. That helps." }
             is GameEvent.MealCooked -> when (step.state.home.noise - before.home.noise) {
                 0 -> "Hot food, and the street stays asleep."
@@ -427,34 +343,33 @@ internal fun homeNews(before: GameState, action: GameAction, step: Step, content
             is GameEvent.ItemMade -> "${content.items.getValue(event.item).name}, made by hand. It is in the stash."
             is GameEvent.FenceBuilt -> if ((action as? GameAction.Fortify)?.way == Way.QUIET) "Tight, and nobody heard a thing." else "Quick work. You can hear it three streets away."
             is GameEvent.ScrapChanged -> if (event.by > 0) "${event.by} pieces to build with." else null
-            is GameEvent.IntruderStruck -> if (!event.died) "It is still up." else if (home.inYard.isEmpty()) "Down. The yard is yours again." else "Down. ${home.inYard.size} to go."
-            is GameEvent.HurtAtHome -> "They hurt you for ${event.damage}."
             is GameEvent.HoursPassed -> if (action is GameAction.Nap) "Two quiet hours with your boots off." else null
             else -> null
         }
-    } + listOfNotNull(tonight)
+    }
 }
 
-/** What a turn of that night came to, or the morning after it, or after a death. */
-private fun herdNews(before: GameState, step: Step, content: GameContent): String {
-    val home = step.state.home
-    val events = step.events
-    fun name(item: ItemTypeId) = content.items.getValue(item).name.lowercase()
-    val lost = events.firstNotNullOfOrNull { it as? GameEvent.HomeDamaged }
-    val damage = if (lost == null) "" else if (lost.lost == null) "The fence is down." else "The fence is down, and the ${name(lost.lost!!)} is gone."
-    events.firstNotNullOfOrNull { it as? GameEvent.MovedIn }?.let { return "Day ${home.day}. ${it.name} finds the house empty, and stays. $damage" }
-    if (lost != null) return "Day ${home.day}. You are back, and they have moved on. $damage"
-    events.firstNotNullOfOrNull { it as? GameEvent.HerdLeft }?.let { return "Day ${home.day}. The herd has moved on. One of them had a ${name(it.left)}. It is in the stash." }
-    events.firstNotNullOfOrNull { it as? GameEvent.HerdCame }?.let { return "${it.dead} of them tonight. Hold all four sides until dawn." }
-    val down = events.filterIsInstance<GameEvent.SideDown>().map { it.side.title.lowercase() }
-    val hurt = events.firstNotNullOfOrNull { it as? GameEvent.HurtAtHome }
-    val broken = events.firstNotNullOfOrNull { it as? GameEvent.BoardsBroken }
-    return listOfNotNull(
-        events.firstNotNullOfOrNull { it as? GameEvent.SideCleared }?.let { "${if (it.dead == 1) "One" else it.dead} of them gone in one blow." },
-        if (down.isNotEmpty()) "The ${down.joinToString(" and ")} ${if (down.size == 1) "side is" else "sides are"} down!" else null,
-        if (hurt != null) "They reach through and hurt you for ${hurt.damage}." else null,
-        if (down.isEmpty() && hurt == null) broken?.let { "They tear ${count(it.boards, "board")} off the fence." } ?: "A moment of quiet." else null,
-    ).joinToString(" ")
+/** Who came at night, to which side, and what it cost. */
+private fun visitNews(visit: GameEvent.NightVisit, content: GameContent): String {
+    fun names(sides: List<SideVisit>) = sides.map { it.side.name.lowercase() }.let { all -> (all.dropLast(1).joinToString().ifEmpty { null }?.let { "$it and " } ?: "") + all.last() + if (all.size == 1) " side" else " sides" }
+    val dead = visit.sides.sumOf { it.dead }
+    val boards = visit.sides.sumOf { it.boards }
+    val open = visit.sides.filter { it.open }
+    val lost = listOfNotNull(
+        if (visit.growth > 0) "trampled the garden" else null,
+        if (visit.took.isNotEmpty()) "got at the stash: ${visit.took.joinToString { content.nameOf(it).lowercase() }}" else null,
+    ).joinToString(" and ")
+    val broke = "They broke ${count(boards, "board")}"
+    return "The noise brought $dead to the ${names(visit.sides)}. " + when {
+        lost.isEmpty() -> if (boards > 0) "$broke and walked away." else "They walked away."
+        boards > 0 -> "$broke, and with none left on the ${names(open)}, they $lost."
+        else -> "With no boards there, they $lost."
+    }
 }
 
-internal val FenceSide.title: String get() = name.lowercase().replaceFirstChar { it.uppercase() }
+/** The morning after a death. */
+private fun strangerNews(step: Step, content: GameContent): String {
+    val lost = step.events.firstNotNullOf { it as? GameEvent.HomeDamaged }.lost
+    val damage = if (lost == null) "The fence is down." else "The fence is down, and the ${content.items.getValue(lost).name.lowercase()} is gone."
+    return "Day ${step.state.home.day}. ${step.state.survivor.name} finds the house empty, and stays. $damage"
+}

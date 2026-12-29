@@ -1,12 +1,10 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.model.BookId
-import dev.whatsleft.model.Defense
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
-import dev.whatsleft.model.Intruder
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Way
@@ -23,7 +21,7 @@ class ChoresTest : RaidTest() {
 
     private fun yard(noise: Int = 0, garden: Int = 1, hour: Int = 0, health: Int = 6, energy: Int = 3, things: List<ItemTypeId> = emptyList(), boards: Int = 3, food: Int = 5): GameState =
         home(health, energy, stash = if (food == 0) emptyList() else listOf(ItemStack(beans, food)), hour = hour)
-            .let { it.copy(home = it.home.copy(herdDay = 1_000, noise = noise, garden = garden, things = things, boards = FenceSide.entries.associateWith { boards })) }
+            .let { it.copy(home = it.home.copy(noise = noise, garden = garden, things = things, boards = FenceSide.entries.associateWith { boards })) }
 
     private fun legal(state: GameState) = engine.legalActions(state)
 
@@ -122,37 +120,57 @@ class ChoresTest : RaidTest() {
             // More noise never moves those who are there already.
             assertEquals(sides, engine.visitors(yard(noise = house.noise.max)).take(sides.size))
             val step = evening.after(GameAction.Sleep)
-            assertEquals(sides.size, step.all<GameEvent.NightVisit>().sumOf { it.boards + it.gotIn })
+            assertEquals(sides.size, step.all<GameEvent.NightVisit>().sumOf { visit -> visit.sides.sumOf { it.dead } })
             assertEquals(FenceSide.entries.associateWith { side -> (3 - sides.count { it == side }).coerceAtLeast(0) }, step.state.home.boards)
             assertEquals((noise - house.noise.fallsPerNight).coerceAtLeast(0), step.state.home.noise)
             assertEquals(6 + 4, step.state.survivor.health)
         }
     }
 
+    /** Done when, W-92. */
     @Test
-    fun `where there are no boards they get in, and nothing else can be done until they are gone`() {
-        val morning = yard(noise = 100, boards = 0).after(GameAction.Sleep).state
-        assertEquals(4, morning.home.inYard.size)
-        assertEquals(setOf<GameAction>(GameAction.Defend(Defense.STRIKE), GameAction.Defend(Defense.BREATHE)), legal(morning).toSet())
-        var state = morning
-        var turns = 0
-        while (state.home.inYard.isNotEmpty()) {
-            state = state.after(legal(state).first()).state
-            assertTrue(++turns < 50)
+    fun `nobody is ever hurt at night, and nothing keeps the survivor from the day after it`() {
+        for (health in 1..10) for (boards in 0..2) for (food in listOf(0, 1, 5)) {
+            var state = yard(noise = 100, health = health, boards = boards, food = food)
+            repeat(10) {
+                val step = state.after(GameAction.Sleep)
+                assertTrue(step.state.survivor.health >= state.survivor.health - house.sleep.energy)
+                assertTrue(!step.state.isOver && GameAction.Sleep in legal(step.state) && legal(step.state).any { it is GameAction.GoOut })
+                state = step.state.copy(home = step.state.home.copy(noise = 100))
+            }
         }
-        assertTrue(GameAction.Sleep in legal(state))
+    }
+
+    /** Done when, W-92. */
+    @Test
+    fun `a side without boards costs one step of the garden, or one thing from the biggest pile, and only where somebody came`() {
+        val knife = ItemStack(ItemTypeId("item.kitchen_knife"), 1)
+        for (seed in 1L..100L) {
+            fun evening(garden: Int, boards: Int) = yard(noise = 100, garden = garden, boards = boards).let { it.copy(home = it.home.copy(seed = seed, stash = it.home.stash + knife)) }
+            val sides = engine.visitors(evening(3, 0)).toSet().size
+            val trampled = evening(3, 0).after(GameAction.Sleep)
+            assertEquals((4 - sides * house.openSide.growth).coerceAtLeast(0), trampled.state.home.garden)
+            assertEquals(GameEvent.NightVisit::class, trampled.all<GameEvent.NightVisit>().single()::class)
+            assertEquals(sides.coerceAtMost(4), trampled.all<GameEvent.NightVisit>().single().growth)
+            // What grew in this night is there to be trampled, and after it the stash pays.
+            val robbed = evening(0, 0).after(GameAction.Sleep)
+            val visit = robbed.all<GameEvent.NightVisit>().single()
+            assertEquals(1 to sides - 1, visit.growth to visit.took.sumOf { it.count })
+            assertTrue(knife in robbed.state.home.stash)
+            assertEquals(5 - (sides - 1), robbed.state.home.stash.first { it.item == beans }.count)
+            // A whole fence costs boards and nothing else.
+            val held = evening(3, 4).after(GameAction.Sleep)
+            assertEquals(listOf(4, 5), held.state.home.run { listOf(garden, stash.first { it.item == beans }.count) })
+            assertEquals(4, held.all<GameEvent.NightVisit>().single().sides.sumOf { it.boards })
+        }
     }
 
     @Test
-    fun `the yard never kills and never leaves the survivor without a choice`() {
-        for (health in 1..10) for (energy in 0..10) for (how in Defense.entries) {
-            var state = yard(health = health, energy = energy).let { it.copy(home = it.home.copy(inYard = List(4) { Intruder(FenceSide.LEFT, 2) })) }
-            repeat(40) {
-                val action = GameAction.Defend(how).takeIf { it in legal(state) } ?: legal(state).first()
-                state = state.after(action).state
-                assertTrue(state.survivor.health >= 1 && legal(state).isNotEmpty())
-            }
-        }
+    fun `a home with nothing in it loses nothing`() {
+        val bare = yard(noise = 100, garden = 0, boards = 0, food = 0)
+        val step = bare.copy(home = bare.home.copy(stash = emptyList())).after(GameAction.Sleep)
+        assertEquals(0 to emptyList<ItemStack>(), step.state.home.garden to step.state.home.stash)
+        assertTrue(!step.state.isOver)
     }
 
     @Test

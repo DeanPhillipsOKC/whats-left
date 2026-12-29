@@ -33,7 +33,7 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
     /** The first morning. */
     fun startHome(seed: Long): GameState {
         val rules = content.rules
-        val home = Home(seed, day = 1, hour = 0, danger = 1, stash = rules.home.stash.map { ItemStack(it.item, it.count) }, searched = emptyMap(), places = emptyList(), garden = rules.home.garden.start, boards = FenceSide.entries.associateWith { rules.home.fence.boards }, herdDay = rules.home.herd.every)
+        val home = Home(seed, day = 1, hour = 0, danger = 1, stash = rules.home.stash.map { ItemStack(it.item, it.count) }, searched = emptyMap(), places = emptyList(), garden = rules.home.garden.start, boards = FenceSide.entries.associateWith { rules.home.fence.boards })
         return atHome(home, survivor(), turn = 0)
     }
 

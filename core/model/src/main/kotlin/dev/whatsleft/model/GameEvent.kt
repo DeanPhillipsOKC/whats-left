@@ -227,10 +227,13 @@ sealed interface GameEvent {
     @SerialName("home_noise_changed")
     data class HomeNoiseChanged(val from: Int, val to: Int) : GameEvent
 
-    /** Those who came to the fence while the survivor slept. The first [boards] of them took a board each, and the others [gotIn]. */
+    /**
+     * Those who came to the fence while the survivor slept, side by side in the order of the fence. Where there was nothing left
+     * to break, they trampled so much [growth] of the garden and [took] something from the stash.
+     */
     @Serializable
     @SerialName("night_visit")
-    data class NightVisit(val boards: Int, val gotIn: Int) : GameEvent
+    data class NightVisit(val sides: List<SideVisit>, val growth: Int = 0, val took: List<ItemStack> = emptyList()) : GameEvent
 
     /** One more sitting. The book is [finished] or not. */
     @Serializable
@@ -272,55 +275,10 @@ sealed interface GameEvent {
     @SerialName("thing_added")
     data class ThingAdded(val item: ItemTypeId) : GameEvent
 
-    @Serializable
-    @SerialName("intruder_struck")
-    data class IntruderStruck(val damage: Int, val died: Boolean) : GameEvent
-
-    /** By the dead who are in the yard. */
-    @Serializable
-    @SerialName("hurt_at_home")
-    data class HurtAtHome(val damage: Int) : GameEvent
-
-    /** So many are on their way. */
-    @Serializable
-    @SerialName("herd_came")
-    data class HerdCame(val dead: Int) : GameEvent
-
-    /** The last board of a side is gone. */
-    @Serializable
-    @SerialName("side_down")
-    data class SideDown(val side: FenceSide) : GameEvent
-
-    /** They broke so many boards in one turn. */
-    @Serializable
-    @SerialName("boards_broken")
-    data class BoardsBroken(val boards: Int) : GameEvent
-
-    @Serializable
-    @SerialName("side_nailed")
-    data class SideNailed(val side: FenceSide, val boards: Int) : GameEvent
-
-    @Serializable
-    @SerialName("side_cleared")
-    data class SideCleared(val side: FenceSide, val dead: Int) : GameEvent
-
-    @Serializable
-    @SerialName("side_lured")
-    data class SideLured(val side: FenceSide) : GameEvent
-
-    /** At dawn, and one of them had this on. */
-    @Serializable
-    @SerialName("herd_left")
-    data class HerdLeft(val left: ItemTypeId) : GameEvent
-
     /** All boards are gone, and so is the newest thing. */
     @Serializable
     @SerialName("home_damaged")
     data class HomeDamaged(val lost: ItemTypeId?) : GameEvent
-
-    @Serializable
-    @SerialName("home_lost")
-    data object HomeLost : GameEvent
 
     @Serializable
     @SerialName("moved_in")
@@ -351,4 +309,10 @@ enum class Toll {
 
     /** A night without anything to eat. */
     @SerialName("night") NIGHT,
+}
+
+/** So many of the [dead] stood at this [side], and broke so many [boards]. It was [open] when there were fewer boards than dead. */
+@Serializable
+data class SideVisit(val side: FenceSide, val dead: Int, val boards: Int) {
+    val open: Boolean get() = boards < dead
 }

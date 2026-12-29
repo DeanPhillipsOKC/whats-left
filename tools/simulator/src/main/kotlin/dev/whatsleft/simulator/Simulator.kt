@@ -65,12 +65,8 @@ data class RunResult(
     /** What armor took off the hits. */
     val damageBlocked: Int,
     val woreArmor: Boolean,
-    /** Herds that were held off until dawn. Leaving by the back door is not one of them. */
-    val herdsHeld: Int = 0,
-    /** Of the dead that came to the fence on other nights. */
+    /** Of the dead that came to the fence at night. */
     val visitors: Int = 0,
-    /** Somebody lived here when a herd came. */
-    val herdsMet: Int = 0,
 )
 
 class Simulator(private val content: GameContent) {
@@ -103,8 +99,6 @@ class Simulator(private val content: GameContent) {
         var blocked = 0
         var woreArmor = false
         var actions = 0
-        var held = 0
-        var met = 0
         var visitors = 0
         var starved = false
         var bled = 0
@@ -131,9 +125,7 @@ class Simulator(private val content: GameContent) {
                     damage += hit.damage
                     blocked += hit.blocked
                 }
-                held += step.events.count { it is GameEvent.HerdLeft }
-                met += step.events.count { it is GameEvent.HerdCame }
-                visitors += step.events.sumOf { (it as? GameEvent.NightVisit)?.run { boards + gotIn } ?: 0 }
+                visitors += step.events.sumOf { (it as? GameEvent.NightVisit)?.sides?.sumOf { side -> side.dead } ?: 0 }
                 val wasInside = !state.isAtHome && !state.isOver
                 state = step.state
                 val isInside = !state.isAtHome
@@ -146,7 +138,7 @@ class Simulator(private val content: GameContent) {
                 if (wasInside && (!isInside || state.isOver)) finishRaid()
             }
         }
-        return RunResult(seed, ending, raids, minOf(state.home.day, days), starved, bled, couldMake, damage, blocked, woreArmor, held, visitors, met)
+        return RunResult(seed, ending, raids, minOf(state.home.day, days), starved, bled, couldMake, damage, blocked, woreArmor, visitors)
     }
 
     private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int, dry: Boolean) = RaidResult(

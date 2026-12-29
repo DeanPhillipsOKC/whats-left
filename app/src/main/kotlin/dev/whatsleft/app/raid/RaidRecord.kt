@@ -83,23 +83,22 @@ internal fun summaryOf(state: GameState, tally: Tally, content: GameContent, isL
     val home = state.home
     val days = home.day - home.movedIn + 1
     val inside = raid.status == RaidStatus.DIED
-    val fled = !inside && state.survivor.health > 0
     val building = if (inside) content.buildings.getValue(raid.building.type).name else "Home"
-    val room = if (inside) content.rooms.getValue(raid.building.rooms.first { it.id == raid.room }.type).name else "yard"
+    val room = if (inside) content.rooms.getValue(raid.building.rooms.first { it.id == raid.room }.type).name else "house"
     fun names(stacks: List<ItemStack>) = stacks.joinToString { content.nameOf(it) }.ifEmpty { "nothing" }
     val found = names(tally.found.map { (item, count) -> ItemStack(item, count) })
     val pack = names(state.survivor.pack)
     val end = (home.former + Life(state.survivor.name, days)).maxBy { it.days }.let { HomeEnd(home.day, it.days, it.name) }.takeIf { isLost }
     return RunSummary(
-        title = if (fled) "You got away, on day ${home.day}." else if (inside) "You died in the $room, on day ${home.day}." else "The herd got in, on day ${home.day}.",
+        title = if (inside) "You died in the $room, on day ${home.day}." else "You died at home, on day ${home.day}.",
         building = if (inside) raid.building.type else HOUSE,
         days = days,
         home = end,
-        killer = if (fled) "The house belongs to the herd now." else if (!inside) "You held out as long as you could." else if (tally.lastHitBy == FIRE) "The gas got you." else if (tally.lastHitBy == HUNGER) "You had nothing left to go on." else "A ${tally.lastHitBy} got you.",
+        killer = if (!inside) "You held out as long as you could." else if (tally.lastHitBy == FIRE) "The gas got you." else if (tally.lastHitBy == HUNGER) "You had nothing left to go on." else "A ${tally.lastHitBy} got you.",
         carried = state.survivor.pack.map { Carried(it.item, content.nameOf(it), it.count) },
         record = listOfNotNull(
             building,
-            if (fled) "gave up the house to the herd, day $days" else "died in the $room to ${if (!inside) "the herd" else if (tally.lastHitBy == HUNGER) HUNGER else "a ${tally.lastHitBy}"}, day $days",
+            "died in the $room to ${if (!inside) "the dead" else if (tally.lastHitBy == HUNGER) HUNGER else "a ${tally.lastHitBy}"}, day $days",
             "name ${state.survivor.name}",
             "prizes ${state.survivor.prizes}",
             turns(state.turn),

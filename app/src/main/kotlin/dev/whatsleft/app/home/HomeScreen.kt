@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -52,7 +51,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -116,11 +114,11 @@ private val TILE = 58.dp
 /** How long a tap is ignored after a new screen came up under the finger. */
 internal const val AFTER_SCREEN = 700L
 
-/** Whatever goes on at home now: a day, the night of the herd, or the end of a life. */
+/** Whatever goes on at home now: a day, or the end of a life. */
 @Composable
 fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction.GoOut) -> Unit, onGoOn: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
     val summary = game.summary
-    if (summary != null) Ended(summary, onGoOn, onOpenJournal, onOpenMore) else if (game.view.herd != null) HerdScreen(game, onAct) else Day(game, onAct, onGoOut, onOpenJournal, onOpenMore)
+    if (summary != null) Ended(summary, onGoOn, onOpenJournal, onOpenMore) else Day(game, onAct, onGoOut, onOpenJournal, onOpenMore)
 }
 
 /** One life in this home is over. */
@@ -173,9 +171,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
         if (action is GameAction.GoOut) return onGoOut(action)
         if (page != 0) return onAct(action)
         scope.launch {
-            val inYard = view.inYard.firstOrNull()?.let { intruderAt(it, 0) }
-            val doing = if (inYard != null) Doing(inYard, inYard + (Offset(4f, 4.6f) - inYard).let { it / it.getDistance() } * 0.8f)
-            else Doing(spot.at, spot.stand, sleeps = action is GameAction.Sleep, long = deed.hours > 0, loud = deed.noise > 0, cooks = action is GameAction.Cook)
+            val doing = Doing(spot.at, spot.stand, sleeps = action is GameAction.Sleep, long = deed.hours > 0, loud = deed.noise > 0, cooks = action is GameAction.Cook)
             walker.act(doing) {
                 val before = now.view
                 onAct(action)
@@ -190,7 +186,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
             HomePicture(view, walker, spot.takeIf { !walker.busy }, Modifier.fillMaxSize(), top, NEWS.grown()) { if (walker.busy) walker.finish() else choose(it) }
             when (page) {
                 1 -> Lessons(view.lessons, option) { option = it }
-                2 -> Places(view.places, view.herdNews, option) { option = it }
+                2 -> Places(view.places, option) { option = it }
                 3 -> PackSheet(view.pack, thing?.pick ?: Pick.Here, { pick = it }) {
                     if (view.pack.items.isNotEmpty()) PlainButton("Put everything away", Modifier.fillMaxWidth()) { for (item in view.pack.items) item.offer?.right?.choice?.let { onAct(it.action) } }
                 }
@@ -212,10 +208,10 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
                 2 -> Offer(place?.building ?: "", place?.prize ?: "", null, place?.go)
                 4 -> view.plans.getOrNull(option)?.offer ?: Offer("Nothing here", "", null, null)
                 3 -> thing?.offer ?: Offer("Nothing here", "", null, null)
-                else -> view.against ?: station.offer
+                else -> station.offer
             }
             Head(offer.head, offer.line)
-            if (page == 0 && view.against == null) Stations(view.stations, spot) { if (!walker.busy) choose(it) } else Spacer(Modifier.height(if (page == 0) TILE.grown() + 20.dp else 10.dp))
+            if (page == 0) Stations(view.stations, spot) { if (!walker.busy) choose(it) } else Spacer(Modifier.height(10.dp))
             val canAct = ready && !walker.busy
             @Composable
             fun button(deed: Deed?, place: Modifier) = if (deed == null) NoButton(place) else BigButton(deed, place, canAct, null, { touched = deed.takeIf { _ -> it } }) { act(deed) }
@@ -224,7 +220,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
                     if (page == 2) BigButton(plainDeed("Stay home", "", Art.of(GameAction.Sleep)), place, canAct, null, {}) { out = false } else button(offer.left, place)
                 },
                 { place ->
-                    if (page == 0 && spot == Spot.GATE && view.against == null) {
+                    if (page == 0 && spot == Spot.GATE) {
                         val go = plainDeed("Go outside", if (view.places.isEmpty()) "Wait for the morning" else "See where to", R.drawable.icon_walk)
                         BigButton(if (view.places.isEmpty()) go.copy(choice = null) else go, place, canAct, null, {}) {
                             option = 0
@@ -240,7 +236,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
                 allowed = {
                     when (it) {
                         Panel.PACK -> page == 0 || page >= 3
-                        Panel.BUILD -> view.plans.isNotEmpty() && view.against == null && (page == 0 || page >= 3)
+                        Panel.BUILD -> view.plans.isNotEmpty() && (page == 0 || page >= 3)
                         else -> true
                     }
                 }, onPackPlaced = {},
@@ -281,7 +277,6 @@ private fun DayHud(view: HomeView, noiseAfter: Int?) = Column(
         Words("Day ${view.day}", size = 24, bold = true, color = Look.paper, lines = 1)
         Picture(Icons.sun, 18.dp, if (view.light.value == 0) Look.soft else Look.lamp)
         Words(if (view.light.value == 0) "Dark" else "${view.light.value} h", Modifier.weight(1f).clearAndSetSemantics { contentDescription = if (view.light.value == 0) "Dark outside" else "${hours(view.light.value)} of light" }, size = 18, color = Look.paper, lines = 1, least = 12)
-        Pill(view.herdNews, isDanger = view.isHerdDay)
         Row(Modifier.clearAndSetSemantics { contentDescription = "${view.scrap} scrap" }, Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
             Picture(Icons.scrap, 18.dp, Look.paper)
             Words("${view.scrap}", size = 18, color = Look.paper, lines = 1)
@@ -292,11 +287,6 @@ private fun DayHud(view: HomeView, noiseAfter: Int?) = Column(
         Energy(view.energy, Modifier.weight(1f))
     }
     NoiseBar(view.noise, view.noiseMarks, view.tonight, isDanger = view.visitors.isNotEmpty(), noiseAfter)
-}
-
-@Composable
-internal fun Pill(words: String, isDanger: Boolean) = Box(Modifier.clip(RoundedCornerShape(15.dp)).background(if (isDanger) Look.danger else Look.paper.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 5.dp)) {
-    Words(words, size = 15, bold = isDanger, color = if (isDanger) Color.White else Look.paper, lines = 1)
 }
 
 /** One tile for each thing at home. They are all as wide. */
@@ -326,22 +316,19 @@ private const val NEAR = 40
 
 /** The house and yard, painted once and again only when something in it changes. The evening, the lamps and the survivor go over it. */
 @Composable
-internal fun HomePicture(view: HomeView, walker: Walker, chosen: Spot?, modifier: Modifier, top: Dp, bottom: Dp, side: FenceSide? = null, onPickSide: (FenceSide) -> Unit = {}, onPick: (Spot) -> Unit) {
+internal fun HomePicture(view: HomeView, walker: Walker, chosen: Spot?, modifier: Modifier, top: Dp, bottom: Dp, onPick: (Spot) -> Unit) {
     val art = rememberGraphicsLayer()
     val text = rememberTextMeasurer()
     val painted = remember { arrayOfNulls<Any>(1) }
     val picked by rememberUpdatedState(onPick)
     val ringed by rememberUpdatedState(chosen)
-    val pickedSide by rememberUpdatedState(onPickSide)
-    val ringedSide by rememberUpdatedState(side)
     val look = HomeLook(view.fence.map { it.value * 6 / it.max }, view.fire, view.garden.value / view.garden.max.toFloat(), view.hasBench)
     val words = "Your home from above. " + if (view.light.value == 0) "It is dark." else "${hours(view.light.value)} of light left."
     val spots = view.stations.map { it.spot }
     Spacer(
-        modifier.pointerInput(spots, view.herd == null) {
+        modifier.pointerInput(spots) {
             detectTapGestures { at ->
                 val frame = HomeFrame(Size(size.width.toFloat(), size.height.toFloat()), top.toPx(), bottom.toPx(), density)
-                if (view.herd != null) return@detectTapGestures pickedSide(FenceSide.entries.minBy { (frame.screen(it.stand) - at).getDistance() })
                 spots.minBy { (frame.screen(it.at) - at).getDistance() }.takeIf { (frame.screen(it.at) - at).getDistance() < NEAR * density }?.let(picked)
             }
         }.semantics { contentDescription = words }.drawWithCache {
@@ -356,14 +343,11 @@ internal fun HomePicture(view: HomeView, walker: Walker, chosen: Spot?, modifier
             onDrawBehind {
                 drawLayer(art)
                 view.visitors.forEachIndexed { index, side -> dead(frame, visitorAt(side, index), Offset(4f, 4.5f), index) }
-                view.inYard.forEachIndexed { index, side -> dead(frame, intruderAt(side, index), walker.at, index) }
-                view.herd?.sides?.forEach { side -> side.here.indices.forEach { dead(frame, herdAt(side.side, it), side.side.stand, side.side.ordinal * 20 + it) } }
                 walker.doing?.takeIf { it.cooks }?.let { smoke(frame, view.fire, walker.work) }
-                if (view.herd != null) herdNight(frame, walker.at) else evening(frame, maxOf(dark, walker.night * 0.94f), late)
+                evening(frame, maxOf(dark, walker.night * 0.94f), late)
                 survivor(frame, walker, view.outfit)
                 walker.doing?.takeIf { it.loud }?.let { rings(frame, it.at, walker.work) }
-                view.herd?.sides?.forEach { plate(frame, it, text, chosen = it.side == ringedSide) }
-                if (walker.night == 0f && view.against == null && view.herd == null) for (spot in spots) badge(spot, frame.screen(spot.at), spot == ringed)
+                if (walker.night == 0f) for (spot in spots) badge(spot, frame.screen(spot.at), spot == ringed)
                 walker.rising?.let { (lines, share) ->
                     val alpha = 1 - (share - 0.5f).coerceAtLeast(0f) * 2
                     var top = frame.screen(walker.at).y - (40 + 26 * lines.size + 24 * share) * density
@@ -394,70 +378,12 @@ private fun DrawScope.evening(frame: HomeFrame, dark: Float, late: Float) {
     if (dark > 0.2f) for (lamp in lamps) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFBE5A), Color(0x00FF963C)), lamp, reach), reach, lamp, alpha = dark * 0.7f, blendMode = BlendMode.Softlight)
 }
 
-/** A darker night than most, with a fire at every side of the fence to see them by. */
-private fun DrawScope.herdNight(frame: HomeFrame, survivor: Offset) {
-    val canvas = drawContext.canvas
-    canvas.saveLayer(Rect(Offset.Zero, size), Paint())
-    drawRect(Color(0xFF1A0C16), alpha = 0.84f)
-    fun light(at: Offset, far: Float, share: Float) = frame.screen(at).let { drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = share), 0.5f to Color.Black.copy(alpha = share * 0.7f), 1f to Color.Transparent, center = it, radius = far * frame.unit), far * frame.unit, it, blendMode = BlendMode.DstOut) }
-    for (lamp in listOf(Offset(2.5f, 4.9f), Offset(5.5f, 4.9f))) light(lamp, 2.7f, 0.6f)
-    for (side in FenceSide.entries) light(side.stand + (side.stand - Offset(4f, 4.5f)) * 0.12f, 2.9f, 0.88f)
-    light(survivor, 2f, 0.9f)
-    canvas.restore()
-}
-
-/** Outside the fence, from the middle of that side outwards. A second row stands behind the first. */
-private fun herdAt(side: FenceSide, index: Int): Offset {
-    val along = ((index % 5) + 1) / 2 * (if (index % 2 == 0) 0.95f else -0.95f)
-    val out = 0.45f + index / 5 * 0.75f
-    return when (side) {
-        FenceSide.BACK -> Offset(4f + along, -out)
-        FenceSide.RIGHT -> Offset(8f + out, 4.5f + along)
-        FenceSide.FRONT -> Offset(4f + along, 9f + out)
-        FenceSide.LEFT -> Offset(-out, 4.5f + along)
-    }
-}
-
-/** The boards of one side as little bars, and in red how many get there next. */
-private fun DrawScope.plate(frame: HomeFrame, side: HerdSide, text: TextMeasurer, chosen: Boolean) {
-    val at = frame.screen(
-        when (side.side) {
-            FenceSide.BACK -> Offset(6.3f, 0.65f)
-            FenceSide.RIGHT -> Offset(7.2f, 6.5f)
-            FenceSide.FRONT -> Offset(6.3f, 8.35f)
-            FenceSide.LEFT -> Offset(0.8f, 6.5f)
-        },
-    )
-    val whole = Size(58 * density, 26 * density)
-    val corner = at - Offset(whole.width / 2, whole.height / 2)
-    val round = CornerRadius(13 * density)
-    drawRoundRect(Color(0xE612151C), corner, whole, round)
-    drawRoundRect(if (chosen) Look.lamp else if (side.boards.value == 0) Look.alarm else Look.paper.copy(alpha = 0.5f), corner, whole, round, Stroke((if (chosen) 3f else 1.5f) * density))
-    for (board in 0 until side.boards.max) {
-        val color = if (board >= side.boards.value) Look.paper.copy(alpha = 0.2f) else if (side.boards.value < 3) Look.alarm else Look.lamp
-        drawRect(color, corner + Offset(9 + board * 7f, 7f) * density, Size(4.5f * density, 12 * density))
-    }
-    if (side.next == 0) return
-    val drawn = text.measure("+${side.next}", TextStyle(fontFamily = Newsreader, fontSize = 17.sp, fontWeight = FontWeight.Bold))
-    val middle = at + Offset(0f, (if (side.side == FenceSide.BACK) 1 else -1) * 27 * density)
-    drawRoundRect(Look.danger, middle - Offset(drawn.size.width / 2 + 7 * density, 11 * density), Size(drawn.size.width + 14 * density, 22 * density), CornerRadius(11 * density))
-    drawText(drawn, Color.White, middle - Offset(drawn.size.width / 2f, drawn.size.height / 2f))
-}
-
 /** Outside the fence, next to the others at that side. */
 private fun visitorAt(side: FenceSide, index: Int): Offset = when (side) {
     FenceSide.BACK -> Offset(2.4f + index * 1.1f, -0.42f)
     FenceSide.RIGHT -> Offset(8.42f, 2.2f + index * 1.2f)
     FenceSide.FRONT -> Offset(2.2f + index * 1.2f, 9.45f)
     FenceSide.LEFT -> Offset(-0.42f, 2.6f + index * 1.2f)
-}
-
-/** Just behind the side where they got in. */
-private fun intruderAt(side: FenceSide, index: Int): Offset = when (side) {
-    FenceSide.BACK -> Offset(3.6f + index * 0.7f, 0.7f)
-    FenceSide.RIGHT -> Offset(7.5f, 4.2f + index * 0.8f)
-    FenceSide.FRONT -> Offset(3f + index * 0.8f, 8f)
-    FenceSide.LEFT -> Offset(0.5f, 4.2f + index * 0.8f)
 }
 
 private fun DrawScope.dead(frame: HomeFrame, at: Offset, toward: Offset, number: Int) {

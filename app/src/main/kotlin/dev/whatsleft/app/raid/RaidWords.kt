@@ -216,9 +216,8 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
             is GameEvent.SurvivorDied, is GameEvent.SurvivorLeft,
             is GameEvent.BuildingEntered, is GameEvent.HoursPassed, is GameEvent.DayBegan, is GameEvent.ItemPutAway, is GameEvent.ItemTakenAlong,
             is GameEvent.HomeNoiseChanged, is GameEvent.NightVisit, is GameEvent.BookRead, is GameEvent.GardenGrew, is GameEvent.GardenHarvested, is GameEvent.MealCooked,
-            is GameEvent.ThingAdded, is GameEvent.IntruderStruck, is GameEvent.HurtAtHome, is GameEvent.ScrapChanged, is GameEvent.WeaponImproved, is GameEvent.ItemMade, is GameEvent.FenceBuilt,
-            is GameEvent.HerdCame, is GameEvent.SideDown, is GameEvent.BoardsBroken, is GameEvent.SideNailed, is GameEvent.SideCleared, is GameEvent.SideLured, is GameEvent.HerdLeft,
-            is GameEvent.HomeDamaged, is GameEvent.HomeLost, is GameEvent.MovedIn,
+            is GameEvent.ThingAdded, is GameEvent.ScrapChanged, is GameEvent.WeaponImproved, is GameEvent.ItemMade, is GameEvent.FenceBuilt,
+            is GameEvent.HomeDamaged, is GameEvent.MovedIn,
             -> null
         }
     }

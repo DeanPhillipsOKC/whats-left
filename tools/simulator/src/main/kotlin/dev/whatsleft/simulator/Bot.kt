@@ -17,7 +17,6 @@ import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.Hold
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
@@ -150,9 +149,6 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
     /** Learns and eats, leaves at home what is of no use outside, and goes out again while there is time and health for it. */
     private fun atHome(view: View): GameAction {
-        // The dead in the yard come before everything else.
-        view.legal.firstOrNull { it is GameAction.Defend }?.let { return it }
-        holdFence(view)?.let { return it }
         // All bots learn whatever comes first, which mixes everything over many runs.
         view.legal.firstOrNull { it is GameAction.Learn }?.let { return it }
         equip(view)?.let { return it }
@@ -160,7 +156,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
         view.survivor.pack.firstOrNull { stays(view, it.item) }?.let { return GameAction.PutAway(it.item) }
         if (!hasFood(view)) view.legal.firstOrNull { it is GameAction.TakeAlong && isFood(it.item) }?.let { return it }
         val fit = view.survivor.health * 100 > style.leavesAtHealthPercent * view.limits.health
-        if (view.places.isEmpty() || view.lightLeft < SHORTEST_TRIP || !fit || !goesOut) return chore(view) ?: if (GameAction.FaceHerd in view.legal) GameAction.FaceHerd else GameAction.Sleep
+        if (view.places.isEmpty() || view.lightLeft < SHORTEST_TRIP || !fit || !goesOut) return chore(view) ?: GameAction.Sleep
         val brave = view.survivor.health * 100 > style.takesRisksAbovePercent * view.limits.health
         return view.places.entries.firstOrNull { it.value == brave }?.key ?: view.places.keys.first()
     }
@@ -170,22 +166,6 @@ class Bot(private val style: Style, private val content: GameContent, private va
         listOf(GameAction.Harvest, GameAction.Fortify(Way.QUIET), GameAction.BuildBench(Way.QUIET)).firstOrNull { it in view.legal }
             ?: view.legal.firstOrNull { it is GameAction.Read }
             ?: listOf(GameAction.Tend(Way.QUIET), GameAction.Nap).firstOrNull { it in view.legal }
-
-    /** Goes to where most of them are, or where the fence is weakest, and leaves by the back door before it is too late. */
-    private fun holdFence(view: View): GameAction? {
-        val herd = view.herd ?: return null
-        fun can(side: FenceSide, how: Hold) = GameAction.HoldFence(side, how).takeIf { it in view.legal }
-        fun threat(side: FenceSide) = herd.here.count { it.side == side } + herd.coming.count { it.side == side && it.turn == herd.turn + 1 } - view.boards.getValue(side)
-        val worst = FenceSide.entries.maxBy(::threat)
-        val hurts = FenceSide.entries.sumOf { side -> threat(side).coerceAtLeast(0) }
-        if (view.survivor.health <= hurts) return GameAction.Flee
-        val here = herd.here.count { it.side == worst }
-        if (here > 1) can(worst, Hold.TANK)?.let { return it }
-        if (here > 0 && view.survivor.energy > 0) can(worst, Hold.STRIKE)?.let { return it }
-        if (here > 0) can(worst, Hold.LURE)?.let { return it }
-        if (view.survivor.energy > 0) (can(worst, Hold.BOARDS) ?: can(worst, Hold.NAIL))?.let { return it }
-        return can(worst, Hold.BREATHE)
-    }
 
     /** One of everything that helps in a building comes along, and the rest is safe at home. */
     private fun stays(view: View, item: ItemTypeId): Boolean {

@@ -50,13 +50,15 @@ class ContentTest {
     }
 
     @Test
-    fun `every item is random loot, a key, made, grown or for the home, and antibiotics wait for survivors who want them`() {
+    fun `every item is random loot, a key, made, grown or for the home, and four wait for their time`() {
         val content = loadContent()
+        // Antibiotics are for survivors who want them. The other three came with the herd, and homes from then still have them.
+        val waiting = listOf("antibiotics", "machete", "combat_vest", "trauma_kit").map { ItemTypeId("item.$it") }.toSet()
         val loot = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
         val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }.toSet()
         val made = content.recipes.values.mapNotNull { (it.makes as? Product.Item)?.item }.toSet()
-        val home = content.rules.home.run { finds.map { it.item } + garden.gives.item + scrap.item + bench.item + fence.drill.item + herd.leaves }.toSet()
-        assertEquals(content.items.keys - ItemTypeId("item.antibiotics"), loot + keys + made + home)
+        val home = content.rules.home.run { finds.map { it.item } + garden.gives.item + scrap.item + bench.item + fence.drill.item }.toSet()
+        assertEquals(content.items.keys - waiting, loot + keys + made + home)
     }
 
     @Test
@@ -351,7 +353,7 @@ class ContentTest {
     fun `everything there is to find does something`() {
         val content = loadContent()
         val found = (content.rooms.values.flatMap { room -> room.loot.map { it.item } } + content.buildings.values.flatMap { type -> type.prize.holds.map { it.item } }).toSet()
-        assertEquals(emptyList(), found.filter { !content.worksInARaid(it) && it != content.rules.home.herd.tank })
+        assertEquals(emptyList(), found.filter { !content.worksInARaid(it) && content.items.getValue(it).scrap == null })
     }
 
     @Test
