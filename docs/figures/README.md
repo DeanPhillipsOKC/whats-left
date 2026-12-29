@@ -17,7 +17,7 @@ A character is a small body with the head of the portrait. It is drawn from the 
 | Half away, right | Half away, left |
 | Away | |
 
-- **No image files.** Eyes, brows, nose and mouth sit on a round head, and one angle moves them. Only the hair from the side and from behind has shapes of its own.
+- **No image files.** Eyes, brows, nose and mouth sit on a round head, and one angle moves them. Only the hair from the side and from behind has shapes of its own. The body has three shapes: straight, half turned and from the side. Half turned, the near shoulder is in front, the far arm is behind, and the feet point where they go.
 - **A new hairstyle needs a look at three more views.** Most are fine with the shared side and back shapes. That is the whole price of the directions. A new coat or face part costs nothing extra.
 - **The rules of the game don't know about directions.** `:app` picks the drawing from the way somebody walks, or from whom they are fighting.
 - Mirroring moves a scar or an earring to the other side when somebody turns around. Accepted, because nobody sees it at this size.
