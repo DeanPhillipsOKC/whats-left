@@ -84,6 +84,7 @@ From P7 on there are five steps: features first, balance once, and only then the
   - Since the hour (W-74), energy runs out in 16% of the raids of the fighting bot. It was meant to be 20 to 40%. The check for that is gone.
   - A miss should make no noise, or less (Dean, 2026-12-29, W-82). Today it is as loud as a hit. Three misses in a row made him stop.
   - He always picks the easiest place (W-82).
+  - A death shortly before the herd puts it off to at least 4 days later, so he never saw one (W-82).
 
 ## P9 Finish and sell
 

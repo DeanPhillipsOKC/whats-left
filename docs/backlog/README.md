@@ -19,8 +19,6 @@
   3. Play "With AI, and maybe something is broken" three times. The end of each says what was broken.
   4. Say which version was more fun, and whether you would miss the other. Then keep or drop. "A bit better" is a drop.
   5. Say whether you ever got stuck, or noticed that something was broken.
-- **[W-82](items/W-82.md) Seven days** (one short answer.)
-  1. Did you get to the first herd, and how did that night go?
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -40,7 +38,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 6 | [W-79](items/W-79.md) The herd | build | Done | 5 | 5 |
 | 7 | [W-80](items/W-80.md) The next stranger | build | Done | 3 | 5 |
 | 8 | [W-81](items/W-81.md) Bots that live through days | build | Done | 2 | 4 |
-| 9 | [W-82](items/W-82.md) Seven days | playtest | Needs Dean | 1 | 5 |
+| 9 | [W-82](items/W-82.md) Seven days | playtest | Todo | 1 | 5 |
 
 ## Later
 
