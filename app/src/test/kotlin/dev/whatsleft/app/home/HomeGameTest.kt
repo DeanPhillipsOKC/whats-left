@@ -8,6 +8,10 @@ import dev.whatsleft.app.raid.resume
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
@@ -40,14 +44,14 @@ class HomeGameTest {
             check(home)
             home = assertNotNull(openHome(home.saved(), content))
             if (home.summary != null) {
-                val next = home.after(GameAction.MoveIn)
+                val next = home.after(HomeAction.MoveIn)
                 if (next === home) return home to null
                 home = next
                 continue
             }
             val deeds = home.view.deeds.filter { it.choice != null }
-            val action = deeds.filter { it.choice!!.action !is GameAction.PutAway || dice.nextInt(4) == 0 }.let { it[dice.nextInt(it.size)] }.choice!!.action
-            if (action !is GameAction.GoOut) {
+            val action = deeds.filter { it.choice!!.action !is GearAction.PutAway || dice.nextInt(4) == 0 }.let { it[dice.nextInt(it.size)] }.choice!!.action
+            if (action !is TownAction.GoOut) {
                 home = home.after(action)
                 continue
             }
@@ -56,7 +60,7 @@ class HomeGameTest {
             while (!raid.isOut && raid.summary == null) {
                 val choices = (raid.view.subjects + raid.view.ways + raid.view.packItems).flatMap { it.choices }
                 // Somebody who tries everything, but goes when they can and it hurts.
-                val leave = choices.firstOrNull { it.action is GameAction.Leave }?.takeIf { raid.view.health.value < 9 || raid.view.turn % 3 == 0 }
+                val leave = choices.firstOrNull { it.action is RaidAction.Leave }?.takeIf { raid.view.health.value < 9 || raid.view.turn % 3 == 0 }
                 val next = (leave ?: choices[dice.nextInt(choices.size)]).action
                 raid = raid.after(next)
                 lines += raid.lineAfter(next)
@@ -84,7 +88,7 @@ class HomeGameTest {
             if (home.summary != null) return@live
             val deeds = home.view.deeds
             // Dropping something at home would only lose it.
-            fun hasButton(actions: Collection<GameAction>) = actions.filter { it !is GameAction.Cook }.toSet() to actions.any { it is GameAction.Cook }
+            fun hasButton(actions: Collection<GameAction>) = actions.filter { it !is HomeAction.Cook }.toSet() to actions.any { it is HomeAction.Cook }
             // Every meal is as good, so the stove takes the first.
             assertEquals(hasButton(engine.legalActions(home.state)), hasButton(deeds.mapNotNull { it.choice?.action }))
             assertTrue(deeds.all { it.choice != null || it.line.isNotBlank() })
@@ -159,12 +163,12 @@ class HomeGameTest {
         assertNull(evening.summary)
         assertEquals(listOf(7, 7, 55), evening.view.run { listOf(day, health.value, noise.value) })
         assertEquals(listOf(3, 2, 0, 3), evening.view.fence.map { it.value })
-        val morning = evening.after(GameAction.Sleep)
+        val morning = evening.after(HomeAction.Sleep)
         assertEquals(8 to 13, morning.view.day to morning.view.health.value)
         // Somebody who fled from a home with nothing left in it still has a place to sleep.
         val fled = herdNight("fled")
         assertNull(fled.summary)
-        assertEquals(6, fled.after(GameAction.Sleep).view.day)
+        assertEquals(6, fled.after(HomeAction.Sleep).view.day)
     }
 
     /** Done when, W-92. */
@@ -184,7 +188,7 @@ class HomeGameTest {
     @Test
     fun `the morning says in one line who came, to which side, and what it cost`() {
         val start = HomeGame.start(content, 1)
-        fun morning(garden: Int, boards: Map<FenceSide, Int>) = start.on(3, 45, boards, garden).after(GameAction.Sleep).news.single()
+        fun morning(garden: Int, boards: Map<FenceSide, Int>) = start.on(3, 45, boards, garden).after(HomeAction.Sleep).news.single()
         val sides = start.on(3, 45, emptyMap()).view.visitors
         assertEquals(listOf(FenceSide.FRONT, FenceSide.RIGHT), sides)
         val whole = FenceSide.entries.associateWith { 3 }
@@ -203,7 +207,7 @@ class HomeGameTest {
         val first = assertNotNull(dead.summary)
         assertEquals(Triple("You died at home, on day 7.", 5, null), Triple(first.title, first.days, first.home))
         assertContains(first.record, "died in the house to the dead, day 5")
-        val next = dead.after(GameAction.MoveIn)
+        val next = dead.after(HomeAction.MoveIn)
         assertNull(next.summary)
         val name = next.state.survivor.name
         assertEquals("Day 8. $name finds the house empty, and stays. The fence is down, and the propane grill is gone.", next.news.single())
@@ -212,7 +216,7 @@ class HomeGameTest {
         val last = HomeGame(content, next.state.copy(people = next.state.people.withPerson(next.state.survivor.copy(health = 0)), home = next.state.home.copy(day = 14)), next.tally, emptyList())
         val end = assertNotNull(last.summary)
         assertEquals(HomeEnd(14, 7, name), end.home)
-        assertSame(last, last.after(GameAction.MoveIn))
+        assertSame(last, last.after(HomeAction.MoveIn))
         assertNotNull(openHome(last.saved(), content)?.summary)
     }
 
@@ -242,10 +246,10 @@ class HomeGameTest {
             val come = if (noise < 40) 0 else if (noise < 75) 2 else 4
             assertEquals(come, evening.view.visitors.size)
             assertEquals(if (come == 0) "nobody hears you" else "$come come tonight", evening.view.tonight)
-            val morning = evening.after(GameAction.Sleep)
+            val morning = evening.after(HomeAction.Sleep)
             assertContains(morning.news.single(), if (come == 0) "Nobody came" else "The noise brought $come to the ")
         }
-        assertContains(home.with(noise = 30).after(GameAction.Tend(Way.LOUD)).news, "Something has turned this way.")
+        assertContains(home.with(noise = 30).after(HomeAction.Tend(Way.LOUD)).news, "Something has turned this way.")
     }
 
     /** Done when, W-78. */
@@ -273,7 +277,7 @@ class HomeGameTest {
     @Test
     fun `work at the bench is still there after the app was closed`() {
         var home = HomeGame.start(content, 1).with(things = listOf("workbench"))
-        home = home.after(GameAction.Improve(ItemTypeId("item.kitchen_knife"), Way.LOUD)).after(GameAction.Improve(ItemTypeId("item.kitchen_knife"), Way.LOUD))
+        home = home.after(HomeAction.Improve(ItemTypeId("item.kitchen_knife"), Way.LOUD)).after(HomeAction.Improve(ItemTypeId("item.kitchen_knife"), Way.LOUD))
         val again = openHome(home.saved(), content)!!
         assertEquals(mapOf(ItemTypeId("item.kitchen_knife") to 2), again.state.survivor.honed)
         assertEquals(true to 0, again.view.hasBench to again.view.scrap)
@@ -296,10 +300,10 @@ class HomeGameTest {
         val beans = home.view.pack.others.first { ItemTag.FOOD in content.items.getValue(it.item!!).tags }.item!!
         // Nobody is hungry on the first morning.
         assertEquals("Not hungry", home.view.stations.first { it.spot == Spot.STOVE }.offer.left!!.line)
-        for (item in home.view.pack.others.map { it.item!! }) home = home.after(GameAction.TakeAlong(item))
+        for (item in home.view.pack.others.map { it.item!! }) home = home.after(GearAction.TakeAlong(item))
         assertTrue(home.view.pack.items.size >= 4)
         while (home.view.pack.items.isNotEmpty()) home = home.after(home.view.pack.items.first().offer!!.right!!.choice!!.action)
-        home = home.after(GameAction.Sleep).after(GameAction.Sleep)
+        home = home.after(HomeAction.Sleep).after(HomeAction.Sleep)
         assertEquals(3 to 6, home.view.day to home.view.energy.value)
         val fed = home.after(home.view.stations.first { it.spot == Spot.STOVE }.offer.left!!.choice!!.action)
         assertEquals(9, fed.view.energy.value)
@@ -309,8 +313,8 @@ class HomeGameTest {
     @Test
     fun `an old button does nothing, and nobody goes out in the dark`() {
         val home = HomeGame.start(content, 1)
-        val out = home.view.places.first().go.choice!!.action as GameAction.GoOut
-        assertSame(home, home.after(GameAction.PutAway(home.view.pack.others.first().item!!)))
+        val out = home.view.places.first().go.choice!!.action as TownAction.GoOut
+        assertSame(home, home.after(GearAction.PutAway(home.view.pack.others.first().item!!)))
         val late = HomeGame(content, home.state.copy(home = home.state.home.copy(hour = 10)), home.tally, emptyList())
         assertNull(late.goOut(out))
         assertEquals(emptyList(), late.view.places)

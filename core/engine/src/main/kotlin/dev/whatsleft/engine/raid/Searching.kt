@@ -1,12 +1,16 @@
-package dev.whatsleft.engine
+package dev.whatsleft.engine.raid
 
 import dev.whatsleft.content.ActionRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.SearchCost
+import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.combat.of
+import dev.whatsleft.engine.gear.fillEmptyHands
+import dev.whatsleft.engine.gear.roomFor
+import dev.whatsleft.engine.plusStack
+import dev.whatsleft.engine.room
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyKind
-import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Raid
@@ -16,16 +20,16 @@ import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
 
 /** A fast search can be followed by a careful one. Anything else would search the same spots again. */
-internal fun searchActions(state: GameState): List<GameAction> =
+internal fun searchActions(state: GameState): List<RaidAction> =
     when (state.raid.room(state.raid.room).search) {
         SearchState.UNTOUCHED -> listOf(SearchCare.CAREFUL, SearchCare.FAST)
         SearchState.SEARCHED_FAST -> listOf(SearchCare.CAREFUL)
         SearchState.SEARCHED_CAREFULLY -> emptyList()
-    }.map(GameAction::Search)
+    }.map(RaidAction::Search)
 
 /** Only where the survivor knows their way around, and never while one of the dead that they can see is awake. */
-internal fun lieLowActions(state: GameState): List<GameAction> =
-    if (state.raid.room(state.raid.room).search != SearchState.UNTOUCHED && !state.raid.seesTheDead()) listOf(GameAction.LieLow) else emptyList()
+internal fun lieLowActions(state: GameState): List<RaidAction> =
+    if (state.raid.room(state.raid.room).search != SearchState.UNTOUCHED && !state.raid.seesTheDead()) listOf(RaidAction.LieLow) else emptyList()
 
 private fun Raid.seesTheDead(): Boolean = inSight().let { rooms -> enemies.any { it.awake && it.room in rooms } }
 
@@ -38,14 +42,14 @@ fun Raid.inSight(): Set<RoomId> = building.rooms.filter { it.seen }.map { it.id 
 /** Those the survivor can see asleep in this room, who wake if it is searched. */
 internal fun Raid.sleepersHere(): List<Enemy> = enemies.filter { it.room == room && it.kind == EnemyKind.SLEEPER && !it.awake }
 
-internal fun Draft.search(action: GameAction.Search, content: GameContent, random: RandomStream) {
+internal fun Draft.search(action: RaidAction.Search, content: GameContent, random: RandomStream) {
     val here = raid.room
     val findsPercent = content.rules.actions.of(action.care).findsPercent
     val searched = when (action.care) {
         SearchCare.CAREFUL -> SearchState.SEARCHED_CAREFULLY
         SearchCare.FAST -> SearchState.SEARCHED_FAST
     }
-    record(GameEvent.RoomSearched(here, action.care))
+    record(RaidEvent.RoomSearched(here, action.care))
     wake { it.room == raid.room }
 
     val hidden = mutableListOf<ItemStack>()
@@ -65,23 +69,23 @@ private fun Draft.find(stack: ItemStack, content: GameContent) {
     if (taken > 0) {
         val takenStack = stack.copy(count = taken)
         changeSurvivor { it.copy(pack = it.pack.plusStack(takenStack)) }
-        record(GameEvent.ItemFound(here, takenStack))
+        record(RaidEvent.ItemFound(here, takenStack))
     }
     if (stack.count > taken) {
         val leftStack = stack.copy(count = stack.count - taken)
         changeRoom(here) { it.copy(floor = it.floor.plusStack(leftStack)) }
-        record(GameEvent.ItemLeftBehind(here, leftStack))
+        record(RaidEvent.ItemLeftBehind(here, leftStack))
     }
 }
 
-internal fun prizeActions(state: GameState): List<GameAction> =
-    if (state.raid.building.prize.let { it.room == state.raid.room && !it.opened }) listOf(GameAction.OpenPrize) else emptyList()
+internal fun prizeActions(state: GameState): List<RaidAction> =
+    if (state.raid.building.prize.let { it.room == state.raid.room && !it.opened }) listOf(RaidAction.OpenPrize) else emptyList()
 
 /** Everything in it is found for certain. It wakes whoever sleeps in the room, as a search does. */
 internal fun Draft.openPrize(content: GameContent) {
     val prize = raid.building.prize
     changeRaid { it.copy(building = it.building.copy(prize = prize.copy(holds = emptyList(), opened = true))) }
-    record(GameEvent.PrizeOpened(prize.room))
+    record(RaidEvent.PrizeOpened(prize.room))
     wake { it.room == raid.room }
     prize.holds.forEach { find(it, content) }
     fillEmptyHands(content)

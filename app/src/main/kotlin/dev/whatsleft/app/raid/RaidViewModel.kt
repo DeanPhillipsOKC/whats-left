@@ -9,6 +9,8 @@ import dev.whatsleft.app.home.HomeGame
 import dev.whatsleft.app.home.openHome
 import dev.whatsleft.app.home.saved
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.storage.BestScore
 import dev.whatsleft.storage.HomeFile
@@ -75,11 +77,11 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
 
     /** After a death: the next morning with somebody else in the house, or a new one when it is lost. */
     fun goOn() {
-        val next = home.after(GameAction.MoveIn)
+        val next = home.after(HomeAction.MoveIn)
         if (next === home) newHome() else keep(next)
     }
 
-    fun goOut(action: GameAction.GoOut) {
+    fun goOut(action: TownAction.GoOut) {
         if (raid == null) raid = home.goOut(action)?.also { run.begin(it.lineAfter(null)) }
     }
 

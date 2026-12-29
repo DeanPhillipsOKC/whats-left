@@ -4,26 +4,28 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Rules
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.Draft
-import dev.whatsleft.engine.armorOf
-import dev.whatsleft.engine.attackWith
+import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.canPay
 import dev.whatsleft.engine.distancesFrom
+import dev.whatsleft.engine.gear.armorOf
+import dev.whatsleft.engine.gear.attackWith
+import dev.whatsleft.engine.gear.shotAt
+import dev.whatsleft.engine.gear.statsOf
+import dev.whatsleft.engine.gear.strikeAt
+import dev.whatsleft.engine.gear.strikeOf
+import dev.whatsleft.engine.gear.takeOneFromPack
 import dev.whatsleft.engine.movement.goThrough
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.movement.shut
 import dev.whatsleft.engine.passage
-import dev.whatsleft.engine.shotAt
-import dev.whatsleft.engine.shotInHere
+import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.raid.of
+import dev.whatsleft.engine.raid.shotInHere
 import dev.whatsleft.engine.skill
-import dev.whatsleft.engine.statsOf
-import dev.whatsleft.engine.strikeAt
-import dev.whatsleft.engine.strikeOf
-import dev.whatsleft.engine.takeOneFromPack
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
@@ -33,7 +35,7 @@ import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Survivor
 
 /** Everything aimed at the dead in the survivor's room, and every way past them. */
-internal fun combatActions(state: GameState, content: GameContent): List<GameAction> {
+internal fun combatActions(state: GameState, content: GameContent): List<CombatAction> {
     val raid = state.raid
     val inTheWay = raid.enemiesInTheWay()
     val canShove = canPay(content.rules.energyCosts.shove, state.survivor)
@@ -43,52 +45,44 @@ internal fun combatActions(state: GameState, content: GameContent): List<GameAct
     val canShoot = content.loadedAmmo(state.survivor) != null
     return buildList {
         for (enemy in raid.enemies.filter { it.room == raid.room && !it.isHidden }) {
-            add(GameAction.Strike(enemy.id))
-            if (canStrikeSurely) add(GameAction.Strike(enemy.id, sure = true))
-            if (canShove && enemy in inTheWay) doors.forEach { add(GameAction.Shove(enemy.id, it)) }
-            if (canShoot) add(GameAction.Shoot(enemy.id))
+            add(CombatAction.Strike(enemy.id))
+            if (canStrikeSurely) add(CombatAction.Strike(enemy.id, sure = true))
+            if (canShove && enemy in inTheWay) doors.forEach { add(CombatAction.Shove(enemy.id, it)) }
+            if (canShoot) add(CombatAction.Shoot(enemy.id))
         }
         raid.building.passages
             .filter { (it.from == raid.room || it.to == raid.room) && it.isOpen() }
             .filter { inTheWay.isNotEmpty() || (it.to == null && state.isContested(it.id)) }
             .forEach {
-                add(GameAction.SlipPast(it.id))
-                if (canPay(content.rules.energyCosts.sprintPast, state.survivor)) add(GameAction.SprintPast(it.id))
+                add(CombatAction.SlipPast(it.id))
+                if (canPay(content.rules.energyCosts.sprintPast, state.survivor)) add(CombatAction.SprintPast(it.id))
             }
     }
 }
 
 /** The chance of [action] working, as a percentage, or null when it always works. */
-internal fun chanceOf(action: GameAction, state: GameState, content: GameContent): Int? {
+internal fun chanceOf(action: CombatAction, state: GameState, content: GameContent): Int? {
     val combat = content.rules.combat
     return when (action) {
-        is GameAction.Strike -> if (action.sure) null else content.strikeOf(state.survivor).chance
-        is GameAction.Shoot -> content.attackWith(state.survivor.inHand, state.survivor).chance
-        is GameAction.Shove -> combat.shove.chance
-        is GameAction.SlipPast -> {
+        is CombatAction.Strike -> if (action.sure) null else content.strikeOf(state.survivor).chance
+        is CombatAction.Shoot -> content.attackWith(state.survivor.inHand, state.survivor).chance
+        is CombatAction.Shove -> combat.shove.chance
+        is CombatAction.SlipPast -> {
             val outside = if (state.isContested(action.through)) content.rules.noise.swarm.holdEachExit else 0
             val extra = state.raid.enemiesInTheWay().size + outside - 1
             val alone = combat.slipPast.chance + content.skill(state.survivor) { slipPast }
             (alone - extra * combat.slipPast.lessPerExtraEnemy).coerceIn(combat.slipPast.lowestChance, alone.coerceAtMost(100))
         }
-        is GameAction.Move, is GameAction.Search, is GameAction.LieLow, is GameAction.OpenPrize, is GameAction.UseFeature, is GameAction.UnlockDoor, is GameAction.ForceDoor,
-        is GameAction.BreakWindow, is GameAction.Leave, is GameAction.UseItem,
-        is GameAction.HoldItem, is GameAction.WearItem, is GameAction.TakeOffItem, is GameAction.DropItem, is GameAction.TakeItem,
-        is GameAction.Craft, is GameAction.TakeDownBoards,
-        is GameAction.GoOut, is GameAction.PutAway, is GameAction.TakeAlong, is GameAction.Sleep, is GameAction.Learn, is GameAction.SprintPast,
-        is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook,
-        is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
-        is GameAction.MoveIn,
-        -> null
+        is CombatAction.SprintPast -> null
     }
 }
 
 /** As the survivor was [before] paying for it, because the price may leave them too weak to do the same again. */
-internal fun Draft.strike(action: GameAction.Strike, before: GameState, content: GameContent, random: RandomStream) =
+internal fun Draft.strike(action: CombatAction.Strike, before: GameState, content: GameContent, random: RandomStream) =
     attack(action, action.enemy, content.damageOf(action, before), chanceOf(action, before, content) ?: SURE, content, random)
 
 /** What a strike does if it hits. */
-internal fun GameContent.damageOf(action: GameAction.Strike, state: GameState): Span =
+internal fun GameContent.damageOf(action: CombatAction.Strike, state: GameState): Span =
     strikeAt(state.raid.enemy(action.enemy), state.survivor).damage.let { if (action.sure) Span(it.max, it.max) else it }
 
 private const val SURE = 100
@@ -110,7 +104,7 @@ internal fun GameState.doorsToShoveThrough(): List<PassageId> {
         }
 }
 
-internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random: RandomStream) {
+internal fun Draft.shoot(action: CombatAction.Shoot, content: GameContent, random: RandomStream) {
     val ammo = checkNotNull(content.loadedAmmo(state.survivor))
     attack(action, action.enemy, content.shotAt(state.raid.enemy(action.enemy), state.survivor).damage, checkNotNull(chanceOf(action, state, content)), content, random)
     takeOneFromPack(ammo)
@@ -118,7 +112,7 @@ internal fun Draft.shoot(action: GameAction.Shoot, content: GameContent, random:
 }
 
 private fun Draft.attack(
-    action: GameAction,
+    action: CombatAction,
     target: EnemyId,
     span: Span,
     chance: Int,
@@ -129,13 +123,13 @@ private fun Draft.attack(
     if (roll(action, chance, random)) {
         val damage = random.within(span).coerceAtMost(raid.enemy(target).health)
         changeEnemy(target) { it.copy(health = it.health - damage) }
-        record(GameEvent.EnemyHurt(target, damage))
+        record(CombatEvent.EnemyHurt(target, damage))
         if (raid.enemy(target).health == 0) {
             changeRaid { raid -> raid.copy(enemies = raid.enemies.filter { it.id != target }) }
-            record(GameEvent.EnemyDied(target))
+            record(CombatEvent.EnemyDied(target))
             val bursts = content.rules.enemies.of(kind).bursts
-            if (bursts > 0 && action is GameAction.Strike) {
-                record(GameEvent.EnemyBurst(target))
+            if (bursts > 0 && action is CombatAction.Strike) {
+                record(CombatEvent.EnemyBurst(target))
                 hurtSurvivor(target, bursts, content.armorOf(state.survivor)?.blocks ?: 0)
             }
         }
@@ -145,18 +139,18 @@ private fun Draft.attack(
     changeEnemy(target) { it.copy(offGuard = false) }
 }
 
-internal fun Draft.shove(action: GameAction.Shove, content: GameContent, random: RandomStream) {
+internal fun Draft.shove(action: CombatAction.Shove, content: GameContent, random: RandomStream) {
     val rules = content.rules
     if (roll(action, content, random)) {
         val through = action.through
         if (through == null) {
             changeEnemy(action.enemy) { it.copy(staggered = true, waits = rules.combat.shove.staggersTurns) }
-            record(GameEvent.EnemyStaggered(action.enemy))
+            record(CombatEvent.EnemyStaggered(action.enemy))
         } else {
             val way = raid.passage(through)
             val out = checkNotNull(if (way.from == raid.room) way.to else way.from)
             changeEnemy(action.enemy) { it.copy(room = out, waits = rules.enemies.of(it.kind).turnsPerMove) }
-            record(GameEvent.EnemyMoved(action.enemy, raid.room, out, way.id))
+            record(CombatEvent.EnemyMoved(action.enemy, raid.room, out, way.id))
             shut(way.id, rules.combat.shove.doorHoldsBlows)
         }
     }
@@ -164,7 +158,7 @@ internal fun Draft.shove(action: GameAction.Shove, content: GameContent, random:
 
 /** The chance that sneaking to the next room catches those awake there off guard. Null when there is nobody to catch. */
 internal fun surpriseChance(action: GameAction, state: GameState, content: GameContent): Int? {
-    if (action !is GameAction.Move || action.pace != Pace.SNEAK) return null
+    if (action !is RaidAction.Move || action.pace != Pace.SNEAK) return null
     val way = state.raid.passage(action.through)
     val to = if (way.from == state.raid.room) way.to else way.from
     if (state.raid.enemies.none { it.room == to && it.awake && !it.staggered }) return null
@@ -178,12 +172,12 @@ internal fun Draft.sneakUp(chance: Int, content: GameContent, random: RandomStre
     val caught = random.nextInt(100) < chance
     for (enemy in raid.enemiesInTheWay()) {
         if (caught) changeEnemy(enemy.id) { it.copy(staggered = true, offGuard = true, waits = content.rules.actions.sneak.turns + 1) }
-        record(GameEvent.SneakedUpOn(enemy.id, caught))
+        record(CombatEvent.SneakedUpOn(enemy.id, caught))
     }
 }
 
 /** Failing leaves the survivor where they are. At a contested exit, it also lets one of the swarm in. */
-internal fun Draft.slipPast(action: GameAction.SlipPast, content: GameContent, random: RandomStream) {
+internal fun Draft.slipPast(action: CombatAction.SlipPast, content: GameContent, random: RandomStream) {
     val rules = content.rules
     val exit = action.through
     if (roll(action, content, random)) {
@@ -196,14 +190,14 @@ internal fun Draft.slipPast(action: GameAction.SlipPast, content: GameContent, r
 internal fun RandomStream.within(span: Span): Int = span.min + nextInt(span.max - span.min + 1)
 
 /** The swarm at an exit has no time to grab at one who runs. */
-internal fun Draft.sprintPast(action: GameAction.SprintPast, rules: Rules) = goThrough(raid.passage(action.through), rules)
+internal fun Draft.sprintPast(action: CombatAction.SprintPast, rules: Rules) = goThrough(raid.passage(action.through), rules)
 
-private fun Draft.roll(action: GameAction, content: GameContent, random: RandomStream): Boolean =
+private fun Draft.roll(action: CombatAction, content: GameContent, random: RandomStream): Boolean =
     roll(action, checkNotNull(chanceOf(action, state, content)), random)
 
-private fun Draft.roll(action: GameAction, chance: Int, random: RandomStream): Boolean {
+private fun Draft.roll(action: CombatAction, chance: Int, random: RandomStream): Boolean {
     val success = random.nextInt(100) < chance
-    record(GameEvent.OddsRolled(action, chance, success))
+    record(SharedEvent.OddsRolled(action, chance, success))
     return success
 }
 

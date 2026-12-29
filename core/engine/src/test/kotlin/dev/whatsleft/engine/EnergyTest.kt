@@ -1,6 +1,9 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ItemTag
+import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,9 +12,9 @@ import kotlin.test.assertTrue
 class EnergyTest : RaidTest() {
     private val costs = rules.energyCosts
     private val hour = rules.hour
-    private val walk = GameAction.Move(hallDoor, Pace.WALK)
+    private val walk = RaidAction.Move(hallDoor, Pace.WALK)
 
-    private fun Step.tolls() = all<GameEvent.EnergySpent>().filter { it.toll == Toll.CLOCK }
+    private fun Step.tolls() = all<SharedEvent.EnergySpent>().filter { it.toll == Toll.CLOCK }
 
     @Test
     fun `every hour in a building takes a point, and each building counts from its own door`() {
@@ -30,21 +33,21 @@ class EnergyTest : RaidTest() {
         val quiet = start(turn = 8, noise = 40).let { state ->
             state.copy(raid = state.raid.copy(building = state.raid.building.copy(rooms = state.raid.building.rooms.map { it.copy(search = SearchState.SEARCHED_CAREFULLY) })))
         }
-        val step = quiet.after(GameAction.LieLow)
-        assertEquals(listOf(GameEvent.EnergySpent(1, 0, Toll.CLOCK)), step.tolls())
+        val step = quiet.after(RaidAction.LieLow)
+        assertEquals(listOf(SharedEvent.EnergySpent(1, 0, Toll.CLOCK)), step.tolls())
         assertEquals(9, step.state.survivor.energy)
     }
 
     @Test
     fun `without energy the clock takes health, also the last of it`() {
         val worn = start(turn = 9, energy = 0, health = 2).after(walk)
-        assertEquals(listOf(GameEvent.EnergySpent(0, 1, Toll.CLOCK)), worn.tolls())
+        assertEquals(listOf(SharedEvent.EnergySpent(0, 1, Toll.CLOCK)), worn.tolls())
         assertEquals(1 to RaidStatus.ACTIVE, worn.state.survivor.health to worn.state.raid.status)
         val dead = start(turn = 9, energy = 0, health = 1).after(walk)
         assertEquals(0 to RaidStatus.DIED, dead.state.survivor.health to dead.state.raid.status)
-        assertEquals(GameEvent.SurvivorDied(SurvivorId(1), RoomId(1)), dead.events.last())
+        assertEquals(RaidEvent.SurvivorDied(SurvivorId(1), RoomId(1)), dead.events.last())
         // Whoever gets out on that turn is out.
-        assertEquals(RaidStatus.LEFT, start(turn = 9, energy = 0, health = 1).after(GameAction.Leave(frontDoor)).state.raid.status)
+        assertEquals(RaidStatus.LEFT, start(turn = 9, energy = 0, health = 1).after(RaidAction.Leave(frontDoor)).state.raid.status)
     }
 
     @Test
@@ -56,7 +59,7 @@ class EnergyTest : RaidTest() {
             for (action in engine.legalActions(state)) {
                 val price = engine.price(state, action)
                 assertEquals(Price(0, price.energy), engine.price(empty, action))
-                assertEquals(price.energy, empty.after(action).all<GameEvent.EnergySpent>().sumOf { it.health }, "$action")
+                assertEquals(price.energy, empty.after(action).all<SharedEvent.EnergySpent>().sumOf { it.health }, "$action")
             }
         }
     }
@@ -74,7 +77,7 @@ class EnergyTest : RaidTest() {
         val food = content.items.values.filter { ItemTag.FOOD in it.tags || ItemTag.WATER in it.tags }
         assertTrue(food.size >= 7)
         for (item in food) {
-            val fed = start(health = 5, energy = 2, pack = listOf(ItemStack(item.id, 1))).after(GameAction.UseItem(item.id)).state.survivor
+            val fed = start(health = 5, energy = 2, pack = listOf(ItemStack(item.id, 1))).after(GearAction.UseItem(item.id)).state.survivor
             assertEquals(5 to 2 + item.use!!.energy, fed.health to fed.energy)
         }
     }

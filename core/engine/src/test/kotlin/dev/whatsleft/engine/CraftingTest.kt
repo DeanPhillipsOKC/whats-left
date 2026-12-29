@@ -1,7 +1,14 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.Product
+import dev.whatsleft.engine.combat.CombatEvent
 import dev.whatsleft.engine.combat.EnemyMove
+import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.gear.GearEvent
+import dev.whatsleft.engine.gear.drop
+import dev.whatsleft.engine.gear.take
+import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,13 +21,13 @@ class CraftingTest : RaidTest() {
     private val trap = items("duct_tape", "nails")
     private val kitchenDoor = PassageId(4)
     private val boardUp = RecipeId("recipe.board_up")
-    private val rig = GameAction.Craft(RecipeId("recipe.noise_lure"), door = null)
+    private val rig = GearAction.Craft(RecipeId("recipe.noise_lure"), door = null)
     private val blows = (content.recipes.getValue(boardUp).makes as Product.Barricade).holdsBlows
     private val lure = content.recipes.getValue(rig.recipe).makes as Product.Lure
     private val shambler = rules.enemies.shambler
-    private val wait = GameAction.Search(SearchCare.FAST)
+    private val wait = RaidAction.Search(SearchCare.FAST)
 
-    private fun crafts(state: GameState) = engine.legalActions(state).filterIsInstance<GameAction.Craft>()
+    private fun crafts(state: GameState) = engine.legalActions(state).filterIsInstance<GearAction.Craft>()
     private fun GameState.nextMove() = engine.nextMoves(this).getValue(EnemyId(1))
     private fun GameState.door(id: PassageId) = raid.passage(id) as Door
     private fun GameState.enemyRoom() = raid.enemies.single().room.value
@@ -53,33 +60,33 @@ class CraftingTest : RaidTest() {
 
     @Test
     fun `board armor goes in the pack and takes the room of its boards`() {
-        val step = start(1, pack = items("boards", "rope")).after(GameAction.Craft(RecipeId("recipe.board_armor"), door = null))
+        val step = start(1, pack = items("boards", "rope")).after(GearAction.Craft(RecipeId("recipe.board_armor"), door = null))
         assertEquals(items("board_armor"), step.state.survivor.pack)
-        assertTrue(GameAction.WearItem(ItemTypeId("item.board_armor")) in engine.legalActions(step.state))
+        assertTrue(GearAction.WearItem(ItemTypeId("item.board_armor")) in engine.legalActions(step.state))
     }
 
     @Test
     fun `boarding up uses the parts, keeps the tool and shuts the door`() {
-        val action = GameAction.Craft(boardUp, hallDoor)
+        val action = GearAction.Craft(boardUp, hallDoor)
         val step = start(1, pack = planks).after(action)
         assertEquals(planks.drop(2), step.state.survivor.pack)
-        assertEquals(planks.take(2).map { it.item }, step.all<GameEvent.ItemUsed>().map { it.item })
+        assertEquals(planks.take(2).map { it.item }, step.all<GearEvent.ItemUsed>().map { it.item })
         // There was no noise yet to fall while the turns passed.
         assertEquals(content.recipes.getValue(boardUp).let { it.turns to it.noise }, step.state.turn to step.state.raid.noise)
-        assertTrue(engine.legalActions(step.state).none { it is GameAction.Move && it.through == hallDoor })
+        assertTrue(engine.legalActions(step.state).none { it is RaidAction.Move && it.through == hallDoor })
         assertEquals(emptyList(), crafts(step.state))
     }
 
     @Test
     fun `the dead pound on the boards until they give way`() {
-        val boarded = start(1, pack = planks, enemies = listOf(awake(1, room = 3))).after(GameAction.Craft(boardUp, kitchenDoor)).state
+        val boarded = start(1, pack = planks, enemies = listOf(awake(1, room = 3))).after(GearAction.Craft(boardUp, kitchenDoor)).state
         // Its first blow falls while the last nails go in.
         assertEquals(blows - 1, boarded.door(kitchenDoor).boards)
         assertEquals(EnemyMove.StrikeBoards(kitchenDoor, inTurns = shambler.turnsPerMove), boarded.nextMove())
         val (almost, _) = boarded.pass((blows - 1) * shambler.turnsPerMove - 1)
         assertEquals(1 to 3, almost.door(kitchenDoor).boards to almost.enemyRoom())
         val (through, events) = almost.pass(1)
-        assertEquals(listOf(0), events.filterIsInstance<GameEvent.BoardsStruck>().map { it.left })
+        assertEquals(listOf(0), events.filterIsInstance<RaidEvent.BoardsStruck>().map { it.left })
         assertEquals(DoorState.BROKEN to 0, through.door(kitchenDoor).let { it.state to it.boards })
         assertEquals(EnemyMove.Walk(kitchenDoor, RoomId(1), inTurns = shambler.turnsPerMove), through.nextMove())
     }
@@ -96,11 +103,11 @@ class CraftingTest : RaidTest() {
 
     @Test
     fun `boards can always be taken down, even without energy`() {
-        val shut = start(3, energy = 0, pack = planks).after(GameAction.Craft(boardUp, kitchenDoor)).state
-        val step = shut.after(GameAction.TakeDownBoards(kitchenDoor))
-        assertEquals(listOf(GameEvent.BoardsTakenDown(kitchenDoor)), step.all<GameEvent.BoardsTakenDown>())
+        val shut = start(3, energy = 0, pack = planks).after(GearAction.Craft(boardUp, kitchenDoor)).state
+        val step = shut.after(RaidAction.TakeDownBoards(kitchenDoor))
+        assertEquals(listOf(RaidEvent.BoardsTakenDown(kitchenDoor)), step.all<RaidEvent.BoardsTakenDown>())
         assertEquals(DoorState.UNLOCKED to 0, step.state.door(kitchenDoor).let { it.state to it.boards })
-        assertTrue(GameAction.Move(kitchenDoor, Pace.WALK) in engine.legalActions(step.state))
+        assertTrue(RaidAction.Move(kitchenDoor, Pace.WALK) in engine.legalActions(step.state))
     }
 
     @Test
@@ -110,10 +117,10 @@ class CraftingTest : RaidTest() {
         val goesOff = rigged.turn + lure.goesOffAfterTurns
         assertEquals(listOf(Lure(RoomId(1), lure.noise, goesOff, goesOff + lure.lastsTurns)), rigged.raid.lures)
         val (before, quiet) = rigged.pass(lure.goesOffAfterTurns - 1)
-        assertEquals(emptyList(), quiet.filterIsInstance<GameEvent.LureWentOff>())
+        assertEquals(emptyList(), quiet.filterIsInstance<RaidEvent.LureWentOff>())
         val (_, loud) = before.pass(1)
-        assertEquals(listOf(GameEvent.LureWentOff(RoomId(1))), loud.filterIsInstance<GameEvent.LureWentOff>())
-        assertTrue(loud.filterIsInstance<GameEvent.NoiseChanged>().any { it.to - it.from == lure.noise })
+        assertEquals(listOf(RaidEvent.LureWentOff(RoomId(1))), loud.filterIsInstance<RaidEvent.LureWentOff>())
+        assertTrue(loud.filterIsInstance<RaidEvent.NoiseChanged>().any { it.to - it.from == lure.noise })
     }
 
     @Test
@@ -146,8 +153,8 @@ class CraftingTest : RaidTest() {
         fun woken(lureRoom: Int, sleeperRoom: Int) = start(
             4, noise = rules.noise.wakeSleepers.at - 1, enemies = listOf(sleeper(1, sleeperRoom)),
             lures = listOf(Lure(RoomId(lureRoom), noise = 5, from = 1, until = 2)),
-        ).after(GameAction.BreakWindow(window)).events.takeWhile { it !is GameEvent.NoiseChanged || it.from < 30 }
-            .filterIsInstance<GameEvent.EnemyWoke>().size
+        ).after(RaidAction.BreakWindow(window)).events.takeWhile { it !is RaidEvent.NoiseChanged || it.from < 30 }
+            .filterIsInstance<CombatEvent.EnemyWoke>().size
         assertEquals(1, woken(lureRoom = 0, sleeperRoom = 3))
         assertEquals(0, woken(lureRoom = 0, sleeperRoom = 4))
     }

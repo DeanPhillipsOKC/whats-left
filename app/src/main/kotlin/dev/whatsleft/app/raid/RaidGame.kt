@@ -5,8 +5,8 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.director.BuildingStory
 import dev.whatsleft.director.StoryTeller
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Raid
@@ -85,7 +85,7 @@ class RaidGame private constructor(
             content, engine, next, moment, story, opening = null,
             advice + news + listOfNotNull(line), met,
             traces.after(state, step, view.plan, next.plan), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
-            brought = step.events.filterIsInstance<GameEvent.ThingAdded>().map { it.item },
+            brought = step.events.filterIsInstance<HomeEvent.ThingAdded>().map { it.item },
         )
     }
 

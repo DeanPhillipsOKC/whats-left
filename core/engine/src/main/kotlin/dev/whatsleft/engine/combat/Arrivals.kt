@@ -5,19 +5,20 @@ import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.movement.breakOpen
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.passage
+import dev.whatsleft.engine.raid.RaidEvent
+import dev.whatsleft.engine.raid.of
 import dev.whatsleft.model.Arrival
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RandomStream
 
 /** Turns an arrival that has reached its exit into enemies inside. */
 internal fun Draft.arrive(arrival: Arrival, rules: Rules, random: RandomStream) {
-    record(GameEvent.ArrivalReached(arrival))
+    record(RaidEvent.ArrivalReached(arrival))
     val count = when (arrival.kind) {
         ArrivalKind.GROUP -> rules.noise.drawGroup.size
         ArrivalKind.WANDERER, ArrivalKind.RUNNER -> 1
@@ -37,7 +38,7 @@ internal fun Draft.comeIn(exit: PassageId, rules: Rules, random: RandomStream, c
     val stats = rules.enemies.of(kind)
     val enemy = Enemy(id, kind, room, stats.health, awake = true, waits = stats.turnsPerMove, staggered = false)
     changeRaid { it.copy(enemies = it.enemies + enemy, nextEnemy = EnemyId(id.value + 1)) }
-    record(GameEvent.EnemyAppeared(id, kind, room, exit))
+    record(CombatEvent.EnemyAppeared(id, kind, room, exit))
 }
 
 /** The swarm is outside this exit, so nobody leaves through it without slipping past. */

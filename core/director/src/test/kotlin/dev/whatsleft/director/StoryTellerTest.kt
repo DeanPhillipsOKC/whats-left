@@ -3,6 +3,7 @@ package dev.whatsleft.director
 import dev.whatsleft.content.DOOR_SLOT
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.model.*
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.test.Test
@@ -81,7 +82,7 @@ class StoryTellerTest {
                         else -> error("Unknown text: ${sense.text}")
                     }
                 }
-                val actions = engine.legalActions(state).let { all -> all.filter { it !is GameAction.Leave }.ifEmpty { all } }
+                val actions = engine.legalActions(state).let { all -> all.filter { it !is RaidAction.Leave }.ifEmpty { all } }
                 if (actions.isEmpty() || state.turn > 100) break
                 val step = engine.reduce(state, actions[dice.nextInt(actions.size)], random)
                 entered = step.state.raid.room != raid.room

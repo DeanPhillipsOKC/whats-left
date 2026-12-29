@@ -3,9 +3,12 @@ package dev.whatsleft.app.raid
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.SharedEvent
+import dev.whatsleft.engine.combat.CombatEvent
+import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RoomId
@@ -38,7 +41,7 @@ class MotionTest {
                     if (game.isOut) game = game.onward(content).goIn()
                     val view = game.view
                     val all = (view.subjects + view.ways + view.packItems).flatMap { it.choices }
-                    val choices = all.filter { it.action !is GameAction.Leave }.ifEmpty { all }
+                    val choices = all.filter { it.action !is RaidAction.Leave }.ifEmpty { all }
                     val action = choices[dice.nextInt(choices.size)].action
                     val next = game.after(action)
                     add(Played(game, action, next))
@@ -97,7 +100,7 @@ class MotionTest {
             assertEquals(Ms.LEAVE, one.after.motion!!.survivor.single().length)
         }
         for (one in died) {
-            val at = one.after.motion!!.beats.single { it.event is GameEvent.SurvivorDied }.at
+            val at = one.after.motion!!.beats.single { it.event is RaidEvent.SurvivorDied }.at
             assertEquals(listOf(0f, 1f), listOf(at, at + Ms.LAMP_OUT).map(stage(one)::night))
             assertEquals(0f, stage(one).light(AT_REST))
         }
@@ -107,7 +110,7 @@ class MotionTest {
     fun `the heart is heard once, when health gets low`() {
         for (one in played.filter { it.after.view.health.value > 0 && it.after.view.building == it.before.view.building }) {
             // Somebody who heals and is hurt on the same turn may get there twice.
-            if (one.after.motion?.beats.orEmpty().any { (it.event as? GameEvent.SurvivorRestored)?.let { restored -> restored.health > 0 } == true }) continue
+            if (one.after.motion?.beats.orEmpty().any { (it.event as? SharedEvent.SurvivorRestored)?.let { restored -> restored.health > 0 } == true }) continue
             val low = one.before.view.health.value > LOW && one.after.view.health.value in 1..LOW
             val beats = one.after.motion?.let { soundsOf(it, one.after.view.noiseMarks) }.orEmpty().count { it.moment == Moment.WEAK }
             assertEquals(if (low) 1 else 0, beats)
@@ -116,7 +119,7 @@ class MotionTest {
 
     @Test
     fun `the survivor goes through the door of the button`() {
-        val walks = played.filter { it.action is GameAction.Move }
+        val walks = played.filter { it.action is RaidAction.Move }
         assertTrue(walks.size > 100, "Only ${walks.size} walks")
         for (one in walks) {
             val way = one.before.view.ways.first { way -> way.choices.any { it.action == one.action } }
@@ -195,10 +198,10 @@ class MotionTest {
                     partway++
                 }
             }
-            val hits = motion.beats.filter { it.event is GameEvent.SurvivorHurt || it.event is GameEvent.EnemyMissed }.map { it.at }
+            val hits = motion.beats.filter { it.event is CombatEvent.SurvivorHurt || it.event is CombatEvent.EnemyMissed }.map { it.at }
             assertTrue(hits.zipWithNext().all { (first, second) -> second - first >= Ms.HIT })
             if (hits.size > 1) pairs++
-            assertEquals(one.before.view.health.value - motion.damageTaken(motion.busy) + motion.beats.sumOf { (it.event as? GameEvent.SurvivorRestored)?.health ?: 0 }, one.after.view.health.value)
+            assertEquals(one.before.view.health.value - motion.damageTaken(motion.busy) + motion.beats.sumOf { (it.event as? SharedEvent.SurvivorRestored)?.health ?: 0 }, one.after.view.health.value)
         }
         assertTrue(partway > 50 && pairs > 10, "$partway partway and $pairs pairs of hits")
     }
@@ -206,14 +209,14 @@ class MotionTest {
     @Test
     fun `a search goes to one place for each turn, and what is found rises from there`() {
         var onTheMove = 0
-        for (one in played.filter { it.action is GameAction.Search }) {
+        for (one in played.filter { it.action is RaidAction.Search }) {
             val motion = one.after.motion!!
             // Someone who wakes at once was hiding here.
             val here = one.before.view.plan.run { rooms.first { it.here }.area.let { room -> enemies.any { it.room == room } } } ||
-                motion.beats.any { it.at == 0 && it.event is GameEvent.EnemyWoke }
+                motion.beats.any { it.at == 0 && it.event is CombatEvent.EnemyWoke }
             if (here) assertTrue(motion.digs.isEmpty()) else assertEquals(0, motion.digs.first().stop)
             // It ends early when the dead come in.
-            val comes = motion.beats.firstOrNull { !it.far && (it.event is GameEvent.EnemyAppeared || it.event is GameEvent.EnemyMoved) }
+            val comes = motion.beats.firstOrNull { !it.far && (it.event is CombatEvent.EnemyAppeared || it.event is CombatEvent.EnemyMoved) }
             if (!here && comes == null) assertEquals(motion.strokes.indices.toList(), motion.digs.map { it.stop })
             for (dig in motion.digs) assertTrue(motion.strokes[dig.stop].let { dig.start > it.start && dig.start + Ms.DIG == it.end })
             assertTrue(motion.loot.zipWithNext().all { (first, second) -> second.at >= first.at + Ms.FIND + Ms.STOW }, "Two at once in $motion")

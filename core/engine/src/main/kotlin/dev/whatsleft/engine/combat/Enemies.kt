@@ -3,15 +3,15 @@ package dev.whatsleft.engine.combat
 import dev.whatsleft.content.EnemyRules
 import dev.whatsleft.content.WalkerRules
 import dev.whatsleft.engine.Draft
-import dev.whatsleft.engine.die
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.movement.isBoarded
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.movement.strikeBoards
+import dev.whatsleft.engine.raid.die
+import dev.whatsleft.engine.raid.of
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
@@ -104,15 +104,15 @@ internal fun Draft.enemiesAct(rules: EnemyRules, random: RandomStream, armor: In
             is EnemyMove.StrikeBoards -> strikeBoards(move.door, id)
             is EnemyMove.Recover -> {
                 changeEnemy(id) { it.copy(staggered = false, offGuard = false) }
-                record(GameEvent.EnemyRecovered(id))
+                record(CombatEvent.EnemyRecovered(id))
             }
             is EnemyMove.Walk -> {
                 changeEnemy(id) { it.copy(room = move.to) }
-                record(GameEvent.EnemyMoved(id, enemy.room, move.to, move.through))
+                record(CombatEvent.EnemyMoved(id, enemy.room, move.to, move.through))
             }
             is EnemyMove.Hit -> {
                 val (_, chance, hit) = rules.of(enemy.kind)
-                if (random.nextInt(100) < chance) hurtSurvivor(id, random.within(hit), armor) else record(GameEvent.EnemyMissed(id))
+                if (random.nextInt(100) < chance) hurtSurvivor(id, random.within(hit), armor) else record(CombatEvent.EnemyMissed(id))
             }
         }
     }
@@ -122,7 +122,7 @@ internal fun Draft.hurtSurvivor(by: EnemyId, hit: Int, armor: Int) {
     val left = (hit - armor).coerceAtLeast(1)
     val damage = left.coerceAtMost(state.survivor.health)
     changeSurvivor { it.copy(health = it.health - damage) }
-    record(GameEvent.SurvivorHurt(by, damage, blocked = hit - left))
+    record(CombatEvent.SurvivorHurt(by, damage, blocked = hit - left))
     if (state.survivor.health == 0) die()
 }
 

@@ -1,8 +1,10 @@
-package dev.whatsleft.engine
+package dev.whatsleft.engine.home
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.gear.drop
+import dev.whatsleft.engine.plusStack
 import dev.whatsleft.model.FenceSide
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.Home
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.Neighborhood
@@ -18,7 +20,7 @@ internal fun Home.isBare() = things.isEmpty() && boards.values.all { it == 0 }
 private fun Draft.damageHome() {
     val lost = state.home.things.lastOrNull()
     changeHome { home -> home.copy(things = home.things.dropLast(1), boards = FenceSide.entries.associateWith { 0 }) }
-    record(GameEvent.HomeDamaged(lost))
+    record(HomeEvent.HomeDamaged(lost))
 }
 
 /** The next morning, with somebody new in the house. What the dead one had on them stays where they died. */
@@ -42,5 +44,5 @@ internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
     replaceYou(stranger)
     setTurn(0)
     endRaid(state.home.places.firstOrNull() ?: raid)
-    record(GameEvent.MovedIn(name))
+    record(HomeEvent.MovedIn(name))
 }

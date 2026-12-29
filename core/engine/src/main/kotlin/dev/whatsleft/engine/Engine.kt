@@ -8,29 +8,38 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.combat.EnemyMove
-import dev.whatsleft.engine.combat.chanceOf
-import dev.whatsleft.engine.combat.combatActions
-import dev.whatsleft.engine.combat.damageOf
 import dev.whatsleft.engine.combat.enemiesInTheWay
-import dev.whatsleft.engine.combat.enemy
 import dev.whatsleft.engine.combat.nextMove
 import dev.whatsleft.engine.combat.of
-import dev.whatsleft.engine.combat.shoot
-import dev.whatsleft.engine.combat.shove
-import dev.whatsleft.engine.combat.slipPast
-import dev.whatsleft.engine.combat.sneakUp
-import dev.whatsleft.engine.combat.sprintPast
-import dev.whatsleft.engine.combat.strike
 import dev.whatsleft.engine.combat.surpriseChance
-import dev.whatsleft.engine.movement.breakWindow
-import dev.whatsleft.engine.movement.forceDoor
+import dev.whatsleft.engine.gear.armorOf
+import dev.whatsleft.engine.gear.attackWith
+import dev.whatsleft.engine.gear.slotsUsed
+import dev.whatsleft.engine.gear.statsOf
+import dev.whatsleft.engine.gear.weaponFor
+import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.home.boardsAdded
+import dev.whatsleft.engine.home.canImprove
+import dev.whatsleft.engine.home.changeHomeNoise
+import dev.whatsleft.engine.home.changeScrap
+import dev.whatsleft.engine.home.passHours
+import dev.whatsleft.engine.home.scrapAt
+import dev.whatsleft.engine.home.sleepHealth
+import dev.whatsleft.engine.home.visitors
 import dev.whatsleft.engine.movement.hasKeyTo
-import dev.whatsleft.engine.movement.leave
 import dev.whatsleft.engine.movement.lightUp
-import dev.whatsleft.engine.movement.move
-import dev.whatsleft.engine.movement.movementActions
-import dev.whatsleft.engine.movement.takeDownBoards
-import dev.whatsleft.engine.movement.unlockDoor
+import dev.whatsleft.engine.raid.NoiseAhead
+import dev.whatsleft.engine.raid.canShootIn
+import dev.whatsleft.engine.raid.deadWithTheHour
+import dev.whatsleft.engine.raid.featureOf
+import dev.whatsleft.engine.raid.hides
+import dev.whatsleft.engine.raid.nextHour
+import dev.whatsleft.engine.raid.noiseAhead
+import dev.whatsleft.engine.raid.of
+import dev.whatsleft.engine.raid.passTurns
+import dev.whatsleft.engine.raid.sleepersHere
+import dev.whatsleft.engine.town.comeHome
+import dev.whatsleft.engine.town.lightLeft
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.EnemyId
@@ -42,13 +51,10 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Neighborhood
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
-import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.Stats
-import dev.whatsleft.model.Toll
 
 /** What one action led to. [events] are in the order they happened. */
 data class Step(val state: GameState, val events: List<GameEvent>)
@@ -57,22 +63,27 @@ data class Step(val state: GameState, val events: List<GameEvent>)
 data class RoughSpot(val column: Int, val row: Int)
 
 /** The rules of the game, using the numbers in [content]. It holds no state of its own. The [neighborhood] has a few places for each day. */
-class Engine(private val content: GameContent, private val neighborhood: Neighborhood) {
-    /** Everything that can be done now. After a death only a stranger can move in, or nothing when there is nothing left to live in. */
-    fun legalActions(state: GameState): List<GameAction> = when {
-        state.isOver -> if (state.home.isBare()) emptyList() else listOf(GameAction.MoveIn)
-        state.isAtHome -> lessons(state, content).map(GameAction::Learn) + GameAction.Sleep + choreActions(state, content) + outActions(state, content) + itemActions(state, content) +
-            holdActions(state, content) + wearActions(state, content) + stashActions(state, content)
-        state.raid.enemiesInTheWay().isNotEmpty() -> combatActions(state, content) + holdActions(state, content)
-        else -> movementActions(state, content) + searchActions(state) + lieLowActions(state) + prizeActions(state) + featureActions(state, content) + combatActions(state, content) +
-            itemActions(state, content) + holdActions(state, content) + wearActions(state, content) +
-            carryActions(state, content) + craftActions(state, content)
+class Engine internal constructor(private val content: GameContent, private val neighborhood: Neighborhood, private val parts: List<Part<*>>) {
+    constructor(content: GameContent, neighborhood: Neighborhood) : this(content, neighborhood, PARTS)
+
+    /** The part that [action] belongs to. It is only ever asked about its own. */
+    @Suppress("UNCHECKED_CAST")
+    private fun partOf(action: GameAction): Part<GameAction> = parts.first { it.has(action) } as Part<GameAction>
+
+    private fun momentOf(state: GameState): Moment = when {
+        state.isOver -> Moment.OVER
+        state.isAtHome -> Moment.HOME
+        state.raid.enemiesInTheWay().isNotEmpty() -> Moment.FIGHT
+        else -> Moment.RAID
     }
+
+    /** Everything that can be done now. After a death only a stranger can move in, or nothing when there is nothing left to live in. */
+    fun legalActions(state: GameState): List<GameAction> = momentOf(state).let { moment -> parts.flatMap { it.offers(moment, state, content) } }
 
     /** The chance of a legal [action] working, as a percentage. Null means it always works. */
     fun chance(state: GameState, action: GameAction): Int? {
         require(action in legalActions(state)) { "$action is not possible now" }
-        return chanceOf(action, state, content)
+        return partOf(action).chance(action, state, content)
     }
 
     /**
@@ -82,21 +93,17 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
     fun ambushChance(state: GameState, action: GameAction): Int? = surpriseChance(action, state, content)
 
     /** The damage a legal strike or shot does if it hits. Null for anything else. */
-    fun damage(state: GameState, action: GameAction): Span? = when (action) {
-        is GameAction.Strike -> content.damageOf(action, state)
-        is GameAction.Shoot -> content.shotAt(state.raid.enemy(action.enemy), state.survivor).damage
-        else -> null
-    }
+    fun damage(state: GameState, action: GameAction): Span? = partOf(action).damage(action, state, content)
 
     /** The health that sleep gives back now, once it is paid for. */
     fun sleepHealth(state: GameState): Int = content.sleepHealth(state.survivor)
-        .coerceAtMost(limits(state).health - state.survivor.health + price(state, GameAction.Sleep).health)
+        .coerceAtMost(limits(state).health - state.survivor.health + price(state, HomeAction.Sleep).health)
 
     /** The hours a legal [action] at home takes. */
-    fun hours(state: GameState, action: GameAction): Int = content.jobOf(state, action).hours
+    fun hours(state: GameState, action: GameAction): Int = partOf(action).job(action, state, content).hours
 
     /** The scrap that [action] takes, whether or not there is enough. */
-    fun scrap(state: GameState, action: GameAction): Int = content.jobOf(state, action).scrap
+    fun scrap(state: GameState, action: GameAction): Int = partOf(action).job(action, state, content).scrap
 
     /** All the scrap in the house. */
     fun scrapLeft(state: GameState): Int = content.scrapAt(state)
@@ -126,7 +133,7 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
     fun lightLeft(state: GameState): Int = state.lightLeft(content.rules.day, content.rules.hour)
 
     /** Whoever lies low now is not found before the hour strikes. */
-    fun hides(state: GameState): Boolean = noiseAhead(state, GameAction.LieLow).to < content.rules.hour.hidesUnder
+    fun hides(state: GameState): Boolean = content.hides(state)
 
     /** The most health and energy the survivor can have, and their pack slots. */
     fun limits(state: GameState): Limits = content.limitsOf(state.survivor)
@@ -147,62 +154,18 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
     fun attackWith(state: GameState, weapon: ItemTypeId): AttackRules = content.attackWith(weapon, state.survivor)
 
     /** The turns a legal [action] takes and the noise it makes, whether or not it works. At home there are [hours] in place of turns. */
-    fun cost(state: GameState, action: GameAction): ActionCost {
-        if (state.isAtHome) return ActionCost(turns = 0, noise = content.jobOf(state, action).noise)
-        val costs = content.rules.actions
-        val survivor = state.survivor
-        val usual = when (action) {
-            is GameAction.Move -> when (action.pace) {
-                Pace.SNEAK -> costs.sneak
-                Pace.WALK -> costs.walk
-            }
-            is GameAction.Search -> {
-                val quicker = if (action.care == SearchCare.CAREFUL) content.skill(survivor) { quickerSearch } else 0
-                costs.of(action.care).let { ActionCost((it.turns - quicker).coerceAtLeast(1), it.noise) }
-            }
-            is GameAction.OpenPrize -> content.forcedPrize(state.raid) ?: costs.openPrize
-            is GameAction.LieLow -> return ActionCost(state.nextHour(content.rules.hour) - state.turn, noise = 0)
-            is GameAction.UseFeature -> return content.featureCost(state)
-            is GameAction.UnlockDoor -> if (hasKey(state, action.door)) costs.unlockDoor else costs.pickLock
-            is GameAction.ForceDoor -> costs.forceDoor
-            is GameAction.BreakWindow -> costs.breakWindow
-            is GameAction.Leave -> costs.leave
-            is GameAction.Strike -> return content.strikeOf(survivor).let { ActionCost(it.turns, it.noise) }
-            is GameAction.Shove -> costs.shove
-            is GameAction.Shoot ->
-                return content.attackWith(survivor.inHand, survivor).let { ActionCost(it.turns, it.noise) }
-            is GameAction.SlipPast -> costs.slipPast
-            is GameAction.SprintPast -> costs.sprintPast
-            is GameAction.UseItem -> checkNotNull(content.items.getValue(action.item).use).let { ActionCost(it.turns, it.noise) }
-            is GameAction.HoldItem -> costs.hold
-            is GameAction.WearItem -> costs.wear
-            is GameAction.TakeOffItem -> costs.takeOff
-            is GameAction.DropItem -> costs.drop
-            is GameAction.TakeItem -> costs.take
-            is GameAction.Craft -> content.recipes.getValue(action.recipe).let { ActionCost(it.turns, it.noise) }
-            is GameAction.TakeDownBoards -> if ((state.raid.passage(action.door) as Door).shut) costs.openDoor else costs.takeDownBoards
-            is GameAction.GoOut, is GameAction.Sleep, is GameAction.Learn, is GameAction.PutAway, is GameAction.TakeAlong,
-            is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook,
-            is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
-            is GameAction.MoveIn,
-            -> error("$action is only possible at home")
-        }
-        val moves = action is GameAction.Move || action is GameAction.SlipPast || action is GameAction.SprintPast || action is GameAction.Leave
-        val rattle = if (moves) content.armorOf(survivor)?.moreNoise ?: 0 else 0
-        return content.quietened(usual.copy(noise = usual.noise + rattle), survivor)
+    fun cost(state: GameState, action: GameAction): ActionCost = partOf(action).let {
+        if (state.isAtHome) ActionCost(turns = 0, noise = it.job(action, state, content).noise) else it.cost(action, state, content)
     }
 
     /** Without it, only something that picks locks opens this [door] quietly. */
     fun hasKey(state: GameState, door: PassageId): Boolean = state.hasKeyTo(state.raid.passage(door) as Door)
 
     /** What [action] does to the noise, which also falls while the turns pass. */
-    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = noiseAhead(state, action, cost(state, action), content.rules, content.alarmDuring(state.raid, action), hush(action))
-
-    /** How much more the noise falls on each turn of this [action]. */
-    private fun hush(action: GameAction): Int = if (action is GameAction.LieLow) content.rules.noise.fallsLyingLow else 0
+    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = content.noiseAhead(state, action, cost(state, action), partOf(action).through(action))
 
     /** The energy an action takes, whether or not it works, and the health that pays for what energy is missing. */
-    fun price(state: GameState, action: GameAction): Price = content.priceOf(action, state.survivor)
+    fun price(state: GameState, action: GameAction): Price = partOf(action).price(action, state, content)
 
     /**
      * What each enemy does next if the survivor stays in this room. It covers every enemy,
@@ -230,7 +193,7 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
     fun feature(state: GameState): FeatureType? = content.featureOf(state.raid)
 
     /** The room with the gas is in sight behind an open door, so a shot can go in. */
-    fun canShootIn(state: GameState): Boolean = feature(state) is Gas && dev.whatsleft.engine.canShootIn(state)
+    fun canShootIn(state: GameState): Boolean = feature(state) is Gas && state.canShootIn()
 
     /** An alarm rings until it is smashed. */
     fun alarmRings(state: GameState): Boolean = feature(state) is Alarm && state.raid.building.prize.opened
@@ -248,64 +211,25 @@ class Engine(private val content: GameContent, private val neighborhood: Neighbo
      */
     fun reduce(state: GameState, action: GameAction, random: RandomStreams): Step {
         require(action in legalActions(state)) { "$action is not possible now" }
+        val part = partOf(action)
+        val turn = Turn(content, neighborhood, random, before = state)
         val draft = Draft(state)
-        if (action is GameAction.MoveIn) {
-            draft.moveIn(content, neighborhood)
+        if (state.isOver) {
+            // Nobody is left to pay for anything, and no time passes for the dead.
+            with(part) { draft.perform(action, turn) }
             return Step(draft.state, draft.events)
         }
-        draft.pay(price(state, action), if (action is GameAction.Sleep) Toll.NIGHT else Toll.DEED)
-        val job = content.jobOf(state, action).takeIf { state.isAtHome }
+        draft.pay(part.price(action, state, content), part.toll(action))
+        val job = part.job(action, state, content).takeIf { state.isAtHome }
         if (job != null) draft.changeScrap(-job.scrap, content)
-        draft.perform(action, random, state)
+        with(part) { draft.perform(action, turn) }
         if (job != null) {
             draft.passHours(job.hours)
             draft.changeHomeNoise(job.noise, content)
         }
         draft.lightUp(content)
-        if (!state.isAtHome) draft.spend(cost(state, action), content.rules, random.combat, armor(draft.state), content.alarmDuring(state.raid, action), hush(action), hides = action is GameAction.LieLow && hides(state))
+        if (!state.isAtHome) draft.passTurns(action, cost(state, action), state, content, random.combat)
         if (!state.isAtHome && draft.state.isAtHome) draft.comeHome(content, neighborhood)
         return Step(draft.state, draft.events)
-    }
-
-    private fun Draft.perform(action: GameAction, random: RandomStreams, before: GameState) {
-        val rules = content.rules
-        when (action) {
-            is GameAction.Move -> {
-                val chance = surpriseChance(action, state, content)
-                move(action, rules)
-                if (chance != null) sneakUp(chance, content, random.combat)
-            }
-            is GameAction.Search -> search(action, content, random.loot)
-            // All it does is let the time pass.
-            is GameAction.LieLow -> Unit
-            is GameAction.OpenPrize -> openPrize(content)
-            is GameAction.UseFeature -> useFeature(content)
-            is GameAction.UnlockDoor -> unlockDoor(action)
-            is GameAction.ForceDoor -> forceDoor(action)
-            is GameAction.BreakWindow -> breakWindow(action)
-            is GameAction.Leave -> leave(action, rules)
-            is GameAction.Strike -> strike(action, before, content, random.combat)
-            is GameAction.Shove -> shove(action, content, random.combat)
-            is GameAction.Shoot -> shoot(action, content, random.combat)
-            is GameAction.SlipPast -> slipPast(action, content, random.combat)
-            is GameAction.SprintPast -> sprintPast(action, rules)
-            is GameAction.UseItem -> useItem(action, content)
-            is GameAction.HoldItem -> hold(action.item)
-            is GameAction.WearItem -> wear(action.item, content)
-            is GameAction.TakeOffItem -> takeOff(action.item)
-            is GameAction.DropItem -> drop(action.item)
-            is GameAction.TakeItem -> take(action.item, content)
-            is GameAction.Craft -> craft(action, content)
-            is GameAction.TakeDownBoards -> takeDownBoards(action)
-            is GameAction.Sleep -> sleep(content, neighborhood)
-            is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook,
-            is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
-            -> doChore(action, content)
-            is GameAction.MoveIn -> moveIn(content, neighborhood)
-            is GameAction.GoOut -> goOut(action, content)
-            is GameAction.PutAway -> putAway(action)
-            is GameAction.TakeAlong -> takeAlong(action, content)
-            is GameAction.Learn -> learn(action, content)
-        }
     }
 }

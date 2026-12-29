@@ -3,14 +3,17 @@ package dev.whatsleft.simulator
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.SharedEvent
+import dev.whatsleft.engine.Toll
+import dev.whatsleft.engine.combat.CombatEvent
+import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.home.HomeEvent
+import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.BuildingTypeId
-import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
-import dev.whatsleft.model.Toll
 import dev.whatsleft.worldgen.RaidGenerator
 
 enum class Ending {
@@ -105,7 +108,7 @@ class Simulator(private val content: GameContent) {
         var ending: Ending? = null
         while (ending == null) {
             val view = View(state, engine)
-            couldMake += view.legal.filterIsInstance<GameAction.Craft>().map { content.recipes.getValue(it.recipe).name }
+            couldMake += view.legal.filterIsInstance<GearAction.Craft>().map { content.recipes.getValue(it.recipe).name }
             ending = when {
                 state.isOver && (!strangers || view.legal.isEmpty()) -> Ending.DIED
                 state.home.day > days -> Ending.ALIVE
@@ -116,16 +119,16 @@ class Simulator(private val content: GameContent) {
             if (ending == null) {
                 val action = player.choose(view)
                 val step = engine.reduce(state, action, random)
-                val paid = step.events.filterIsInstance<GameEvent.EnergySpent>()
+                val paid = step.events.filterIsInstance<SharedEvent.EnergySpent>()
                 spent += paid.sumOf { it.energy }
                 bled += paid.sumOf { it.health }
-                starved = step.events.lastOrNull() is GameEvent.SurvivorDied && step.events.getOrNull(step.events.size - 2).let { it is GameEvent.EnergySpent && it.toll == Toll.CLOCK }
-                restored += step.events.sumOf { (it as? GameEvent.SurvivorRestored)?.energy ?: 0 }
-                for (hit in step.events.filterIsInstance<GameEvent.SurvivorHurt>()) {
+                starved = step.events.lastOrNull() is RaidEvent.SurvivorDied && step.events.getOrNull(step.events.size - 2).let { it is SharedEvent.EnergySpent && it.toll == Toll.CLOCK }
+                restored += step.events.sumOf { (it as? SharedEvent.SurvivorRestored)?.energy ?: 0 }
+                for (hit in step.events.filterIsInstance<CombatEvent.SurvivorHurt>()) {
                     damage += hit.damage
                     blocked += hit.blocked
                 }
-                visitors += step.events.sumOf { (it as? GameEvent.NightVisit)?.sides?.sumOf { side -> side.dead } ?: 0 }
+                visitors += step.events.sumOf { (it as? HomeEvent.NightVisit)?.sides?.sumOf { side -> side.dead } ?: 0 }
                 val wasInside = !state.isAtHome && !state.isOver
                 state = step.state
                 val isInside = !state.isAtHome
@@ -133,7 +136,7 @@ class Simulator(private val content: GameContent) {
                 woreArmor = woreArmor || engine.armor(state) > 0
                 actions++
                 if (isInside || wasInside) peakNoise = maxOf(peakNoise, state.raid.noise)
-                found += step.events.filterIsInstance<GameEvent.ItemFound>().map { it.found }
+                found += step.events.filterIsInstance<RaidEvent.ItemFound>().map { it.found }
                 // What was eaten at home before it counts for the next building.
                 if (wasInside && (!isInside || state.isOver)) finishRaid()
             }

@@ -247,6 +247,8 @@ flowchart TD
 
 The prototype uses no game engine, because a turn-based map does not need physics, particles or animation. Keep movement and combat in their own packages inside `:core:engine`. They are the only rules a real-time version would replace.
 
+**Parts.** The engine is a list of parts: raid, combat, home, town and gear. Each has its own package with its actions, prices, rules and events, and the engine itself names none of them. To add an action, put it in the actions of its part and answer what the compiler asks for ([ADR 0059](adr/0059-parts-of-the-game.md)).
+
 ### Rules every agent must follow
 
 1. Modules under `:core` never import Android.

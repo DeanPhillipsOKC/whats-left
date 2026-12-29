@@ -7,6 +7,7 @@ import dev.whatsleft.content.Span
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.distancesFrom
+import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.model.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,9 +40,9 @@ class RaidGeneratorTest {
     @Test
     fun `every raid starts with a legal action`() = forEveryRaid { state, name ->
         val actions = engine.legalActions(state)
-        assertTrue(GameAction.Search(SearchCare.CAREFUL) in actions, name)
+        assertTrue(RaidAction.Search(SearchCare.CAREFUL) in actions, name)
         // The way in is also a way straight back out.
-        assertTrue(GameAction.Leave(state.raid.building.frontDoor) in actions, name)
+        assertTrue(RaidAction.Leave(state.raid.building.frontDoor) in actions, name)
     }
 
     @Test

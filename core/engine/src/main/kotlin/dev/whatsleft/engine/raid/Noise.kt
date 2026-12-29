@@ -1,24 +1,46 @@
-package dev.whatsleft.engine
+package dev.whatsleft.engine.raid
 
 import dev.whatsleft.content.ActionCost
+import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.content.Rules
+import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.combat.CombatEvent
 import dev.whatsleft.engine.combat.arrive
 import dev.whatsleft.engine.combat.enemiesAct
 import dev.whatsleft.engine.combat.enemiesInTheWay
 import dev.whatsleft.engine.combat.of
+import dev.whatsleft.engine.distancesFrom
+import dev.whatsleft.engine.gear.armorOf
+import dev.whatsleft.engine.passage
+import dev.whatsleft.engine.town.lightLeft
 import dev.whatsleft.model.Arrival
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Passage
+import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RoomId
+
+/** The time that [action] takes in the building passes, for the dead as well. [before] is the state before it. */
+internal fun Draft.passTurns(action: GameAction, cost: ActionCost, before: GameState, content: GameContent, random: RandomStream) = spend(
+    cost, content.rules, random, armor = content.armorOf(state.survivor)?.blocks ?: 0, content.alarmDuring(before.raid, action), content.hush(action),
+    hides = action is RaidAction.LieLow && content.hides(before),
+)
+
+/** Until the hour strikes. */
+internal fun GameContent.lyingLow(state: GameState) = ActionCost(state.nextHour(rules.hour) - state.turn, noise = 0)
+
+/** Whoever lies low now is not found before the hour strikes. */
+internal fun GameContent.hides(state: GameState): Boolean = noiseAhead(state, RaidAction.LieLow, lyingLow(state), through = null).to < rules.hour.hidesUnder
+
+/** How much more the noise falls on each turn of this [action]. */
+private fun GameContent.hush(action: GameAction): Int = if (action is RaidAction.LieLow) rules.noise.fallsLyingLow else 0
 
 /**
  * Moves the clock and changes the noise. On each turn the enemies act, time takes its toll, and then whatever is due comes in.
@@ -27,28 +49,28 @@ import dev.whatsleft.model.RoomId
  * Nobody finds a survivor who [hides]: the dead stay where they are, and those outside go past. One who lies low without
  * being hidden stops as soon as one of the dead stands in the room.
  */
-internal fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream, armor: Int, alarm: Int, hush: Int, hides: Boolean) {
+private fun Draft.spend(cost: ActionCost, allRules: Rules, random: RandomStream, armor: Int, alarm: Int, hush: Int, hides: Boolean) {
     val rules = allRules.noise
     val before = state.turn
     var passed = 0
     for (turn in before + 1..before + cost.turns) {
         passed++
         setTurn(turn)
-        record(GameEvent.TurnPassed(turn))
+        record(RaidEvent.TurnPassed(turn))
         raid.lures.filter { it.from == turn }.forEach { goOff(it, rules) }
         if (!hides) enemiesAct(allRules.enemies, random, armor)
         feelTheHour(allRules.hour)
         if (raid.status == RaidStatus.DIED) return
         for (enemy in raid.watchers()) allRules.enemies.of(enemy.kind).screams.takeIf { it > 0 }?.let { screams ->
-            record(GameEvent.EnemyScreamed(enemy.id))
+            record(CombatEvent.EnemyScreamed(enemy.id))
             changeNoise((raid.noise + screams).coerceAtMost(rules.max), raid.room, rules)
         }
         if (alarm > 0 && raid.status == RaidStatus.ACTIVE) {
             val room = checkNotNull(raid.building.feature).room
-            record(GameEvent.AlarmRang(room))
+            record(RaidEvent.AlarmRang(room))
             changeNoise((raid.noise + alarm).coerceAtMost(rules.max), room, rules)
         }
-        raid.arrivals.filter { it.turn == turn }.forEach { if (hides) record(GameEvent.ArrivalPassed(it)) else arrive(it, allRules, random) }
+        raid.arrivals.filter { it.turn == turn }.forEach { if (hides) record(RaidEvent.ArrivalPassed(it)) else arrive(it, allRules, random) }
         if (raid.status == RaidStatus.ACTIVE) expectTheHour(allRules)
         if (hush > 0 && !hides && raid.enemiesInTheWay().isNotEmpty()) break
     }
@@ -69,13 +91,17 @@ private fun NoiseRules.after(noise: Int, before: Int, cost: ActionCost, hush: In
 /** What an action does to the noise. [passes] is the highest mark it sets off, or null for none. */
 data class NoiseAhead(val to: Int, val passes: Int?)
 
+/** What [action] does to the noise, when it leads [through] a door or window. */
+internal fun GameContent.noiseAhead(state: GameState, action: GameAction, cost: ActionCost, through: PassageId?): NoiseAhead =
+    noiseAhead(state, through, cost, rules, alarmDuring(state.raid, action), hush(action))
+
 /**
- * The same sums as [spend], without doing anything. Screamers in the room where the [action] ends make themselves heard,
+ * The same sums as [spend], without doing anything. Screamers in the room where the action ends make themselves heard,
  * even the one it is aimed at, because that might fail. One in a room not seen yet is left out, or this would give it away.
  */
-internal fun noiseAhead(state: GameState, action: GameAction, cost: ActionCost, all: Rules, alarm: Int, hush: Int): NoiseAhead {
+private fun noiseAhead(state: GameState, through: PassageId?, cost: ActionCost, all: Rules, alarm: Int, hush: Int): NoiseAhead {
     val rules = all.noise
-    val room = state.raid.roomAfter(action)
+    val room = if (through == null) state.raid.room else state.raid.beyond(through)
     val isSeen = state.raid.building.rooms.any { it.id == room && it.seen }
     val screams = if (isSeen) state.raid.enemies.filter { it.room == room && it.awake && !it.staggered }.sumOf { all.enemies.of(it.kind).screams } else 0
     val louder = (state.turn + 1..state.turn + cost.turns).flatMap { turn -> state.raid.lures.filter { it.from == turn }.map { it.noise } + screams + alarm }
@@ -86,22 +112,13 @@ internal fun noiseAhead(state: GameState, action: GameAction, cost: ActionCost, 
     return NoiseAhead(to, passed.maxOrNull())
 }
 
-/** The room the survivor is in after [action], or null for the street. */
-private fun Raid.roomAfter(action: GameAction): RoomId? {
-    val way = when (action) {
-        is GameAction.Move -> action.through
-        is GameAction.SlipPast -> action.through
-        is GameAction.SprintPast -> action.through
-        is GameAction.Leave -> action.through
-        else -> return room
-    }
-    return passage(way).let { if (it.from == room) it.to else it.from }
-}
+/** The room on the other side, or null for the street. */
+private fun Raid.beyond(way: PassageId): RoomId? = passage(way).let { if (it.from == room) it.to else it.from }
 
 private fun Draft.goOff(lure: Lure, rules: NoiseRules) {
     // A bell has been heard already, by whoever rang it.
     if (lure.noise == 0) return
-    record(GameEvent.LureWentOff(lure.room))
+    record(RaidEvent.LureWentOff(lure.room))
     changeNoise((raid.noise + lure.noise).coerceAtMost(rules.max), lure.room, rules)
 }
 
@@ -110,11 +127,11 @@ private fun Draft.changeNoise(to: Int, source: RoomId, rules: NoiseRules) {
     val from = raid.noise
     if (to == from) return
     changeRaid { it.copy(noise = to, loudest = maxOf(it.loudest, to)) }
-    record(GameEvent.NoiseChanged(from, to))
+    record(RaidEvent.NoiseChanged(from, to))
 
     // Compared across the whole action: noise that holds at a threshold has not crossed it again.
     fun crossed(threshold: Int) = (threshold in from + 1..to).also {
-        if (it) record(GameEvent.NoiseThresholdCrossed(threshold))
+        if (it) record(RaidEvent.NoiseThresholdCrossed(threshold))
     }
 
     // Noise carries through shut doors.
@@ -158,5 +175,5 @@ internal fun GameState.deadWithTheHour(rules: Rules): Int = when {
 
 private fun Draft.expect(arrival: Arrival) {
     changeRaid { it.copy(arrivals = it.arrivals + arrival) }
-    record(GameEvent.ArrivalExpected(arrival))
+    record(RaidEvent.ArrivalExpected(arrival))
 }

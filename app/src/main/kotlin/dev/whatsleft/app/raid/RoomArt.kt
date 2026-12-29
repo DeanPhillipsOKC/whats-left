@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import dev.whatsleft.model.SearchState
-import dev.whatsleft.model.Side
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.random.Random

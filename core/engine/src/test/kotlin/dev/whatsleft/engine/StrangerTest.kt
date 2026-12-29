@@ -1,5 +1,7 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.raid.die
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
@@ -32,8 +34,8 @@ class StrangerTest : RaidTest() {
         val knife = ItemTypeId("item.kitchen_knife")
         val dead = day(day = 6, noise = 50, things = listOf(grill, bench), stash = listOf(ItemStack(beans, 3), ItemStack(knife, 1)))
             .let { it.copy(people = it.people.withPerson(it.survivor.copy(pack = listOf(ItemStack(jug, 1)), honed = mapOf(knife to 1, ItemTypeId("item.crowbar") to 2), read = mapOf(house.books.first().id to 2)))) }.die()
-        assertEquals(listOf<GameAction>(GameAction.MoveIn), legal(dead))
-        val next = dead.after(GameAction.MoveIn).state
+        assertEquals(listOf<GameAction>(HomeAction.MoveIn), legal(dead))
+        val next = dead.after(HomeAction.MoveIn).state
         assertTrue(next.isAtHome && !next.isOver)
         assertNotEquals(dead.survivor.name, next.survivor.name)
         assertEquals(listOf(10, 10), next.survivor.run { listOf(health, energy) })
@@ -50,7 +52,7 @@ class StrangerTest : RaidTest() {
     fun `whoever died at home leaves the pack there`() {
         val dead = day(things = listOf(bench)).let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 0, pack = listOf(ItemStack(jug, 1))))) }
         assertTrue(dead.isOver)
-        assertEquals(listOf(ItemStack(jug, 1)), dead.after(GameAction.MoveIn).state.home.stash)
+        assertEquals(listOf(ItemStack(jug, 1)), dead.after(HomeAction.MoveIn).state.home.stash)
     }
 
     /** Done when, W-80. */
@@ -58,8 +60,8 @@ class StrangerTest : RaidTest() {
     fun `a home goes through survivors until there is nothing left to lose, and nobody comes back`() {
         var state = day(day = 3, things = listOf(grill, bench))
         val names = mutableListOf(state.survivor.name)
-        while (GameAction.MoveIn in legal(state.die())) {
-            state = state.die().after(GameAction.MoveIn).state
+        while (HomeAction.MoveIn in legal(state.die())) {
+            state = state.die().after(HomeAction.MoveIn).state
             names += state.survivor.name
             state = state.copy(home = state.home.copy(day = state.home.day + 4))
         }
@@ -74,9 +76,9 @@ class StrangerTest : RaidTest() {
         var state = day(things = listOf(bench))
         val names = mutableSetOf(state.survivor.name)
         repeat(60) {
-            state = state.die().after(GameAction.MoveIn).state
+            state = state.die().after(HomeAction.MoveIn).state
             assertTrue(names.add(state.survivor.name))
-            state = state.copy(home = state.home.copy(stash = listOf(ItemStack(scrap, 1)))).after(GameAction.Fortify(Way.LOUD)).state
+            state = state.copy(home = state.home.copy(stash = listOf(ItemStack(scrap, 1)))).after(HomeAction.Fortify(Way.LOUD)).state
         }
     }
 }

@@ -96,15 +96,17 @@ import dev.whatsleft.app.raid.grown
 import dev.whatsleft.app.raid.haloStroke
 import dev.whatsleft.app.raid.plainDeed
 import dev.whatsleft.app.raid.survivorFigure
+import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
-import kotlin.math.atan2
-import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.atan2
+import kotlin.math.sin
 
 /** Room for the day and the meters on top of the picture, and for the news under it. */
 internal val HUD = 106.dp
@@ -116,7 +118,7 @@ internal const val AFTER_SCREEN = 700L
 
 /** Whatever goes on at home now: a day, or the end of a life. */
 @Composable
-fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction.GoOut) -> Unit, onGoOn: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
+fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownAction.GoOut) -> Unit, onGoOn: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
     val summary = game.summary
     if (summary != null) Ended(summary, onGoOn, onOpenJournal, onOpenMore) else Day(game, onAct, onGoOut, onOpenJournal, onOpenMore)
 }
@@ -138,7 +140,7 @@ private fun Ended(summary: RunSummary, onGoOn: () -> Unit, onOpenJournal: () -> 
 
 /** The home from above, with a thing to tap in it for everything that can be done, and the two buttons for the one that is chosen. */
 @Composable
-private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameAction.GoOut) -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
+private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownAction.GoOut) -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
     val view = game.view
     var spot by remember { mutableStateOf(Spot.GATE) }
     // What the last tap was about, until something is done.
@@ -168,10 +170,10 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
 
     fun act(deed: Deed) {
         val action = deed.choice?.action ?: return
-        if (action is GameAction.GoOut) return onGoOut(action)
+        if (action is TownAction.GoOut) return onGoOut(action)
         if (page != 0) return onAct(action)
         scope.launch {
-            val doing = Doing(spot.at, spot.stand, sleeps = action is GameAction.Sleep, long = deed.hours > 0, loud = deed.noise > 0, cooks = action is GameAction.Cook)
+            val doing = Doing(spot.at, spot.stand, sleeps = action is HomeAction.Sleep, long = deed.hours > 0, loud = deed.noise > 0, cooks = action is HomeAction.Cook)
             walker.act(doing) {
                 val before = now.view
                 onAct(action)
@@ -217,7 +219,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (GameActio
             fun button(deed: Deed?, place: Modifier) = if (deed == null) NoButton(place) else BigButton(deed, place, canAct, null, { touched = deed.takeIf { _ -> it } }) { act(deed) }
             Two(
                 { place ->
-                    if (page == 2) BigButton(plainDeed("Stay home", "", Art.of(GameAction.Sleep)), place, canAct, null, {}) { out = false } else button(offer.left, place)
+                    if (page == 2) BigButton(plainDeed("Stay home", "", Art.of(HomeAction.Sleep)), place, canAct, null, {}) { out = false } else button(offer.left, place)
                 },
                 { place ->
                     if (page == 0 && spot == Spot.GATE) {

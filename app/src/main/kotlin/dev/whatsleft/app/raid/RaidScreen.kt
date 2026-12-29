@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.zIndex
 import dev.whatsleft.app.R
 import dev.whatsleft.engine.Price
+import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.SearchCare
@@ -96,7 +98,7 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
 private fun RaidView.thing(pick: Pick?): Pick = pick?.takeIf { offerFor(it) != null } ?: (packItems + floorItems).firstOrNull()?.pick ?: Pick.Here
 
 /** Only moves things between the pack and the floor. */
-private fun GameAction?.sortsPack(): Boolean = this is GameAction.DropItem || this is GameAction.TakeItem
+private fun GameAction?.sortsPack(): Boolean = this is GearAction.DropItem || this is GearAction.TakeItem
 
 /** The map takes everything above the dock, and every button is within reach of a thumb. */
 @Composable
@@ -215,7 +217,7 @@ internal fun plainDeed(name: String, line: String, picture: Int, warning: Boolea
 internal fun homeChoice(action: GameAction, price: Price) = Choice(action, "", null, null, 0, 0, price, null)
 
 private val FREE = Price(0, 0)
-private val ANY = Choice(GameAction.Search(SearchCare.FAST), "", null, null, 0, 0, FREE, null)
+private val ANY = Choice(RaidAction.Search(SearchCare.FAST), "", null, null, 0, 0, FREE, null)
 
 /** The edge of the screen turns red for a moment when a hit lands. */
 private fun Modifier.flashes(show: Show): Modifier = drawWithContent {

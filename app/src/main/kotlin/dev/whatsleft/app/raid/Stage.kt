@@ -1,11 +1,15 @@
 package dev.whatsleft.app.raid
 
 import androidx.compose.ui.geometry.Offset
+import dev.whatsleft.engine.SharedEvent
+import dev.whatsleft.engine.Toll
+import dev.whatsleft.engine.combat.CombatAction
+import dev.whatsleft.engine.combat.CombatEvent
+import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.EnemyId
-import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
-import dev.whatsleft.model.Toll
 import dev.whatsleft.model.WallSpot
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -58,8 +62,8 @@ internal class Stage(
         dead = if (motion == null) {
             new.values.map { DeadTrack(it.enemy, null, 0, after.pose(it).let { pose -> Track(pose, pose, emptyList(), shifts = false) }, null, null, FADE) }
         } else {
-            val died = motion.beats.mapNotNull { beat -> (beat.event as? GameEvent.EnemyDied)?.let { it.enemy to beat.at + Ms.DIE } }.toMap()
-            val woke = motion.beats.mapNotNull { beat -> (beat.event as? GameEvent.EnemyWoke)?.let { it.enemy to beat.at + Ms.CROSS } }.toMap()
+            val died = motion.beats.mapNotNull { beat -> (beat.event as? CombatEvent.EnemyDied)?.let { it.enemy to beat.at + Ms.DIE } }.toMap()
+            val woke = motion.beats.mapNotNull { beat -> (beat.event as? CombatEvent.EnemyWoke)?.let { it.enemy to beat.at + Ms.CROSS } }.toMap()
             (old.keys + new.keys + motion.dead.keys).mapNotNull { id ->
                 val legs = motion.dead[id].orEmpty()
                 val from = old[id]
@@ -98,11 +102,11 @@ internal class Stage(
                 if (!attack.shot) reach += 6 * out
             }
             // Out of the way, just in time.
-            (beat.event as? GameEvent.EnemyMissed)?.let { miss ->
+            (beat.event as? CombatEvent.EnemyMissed)?.let { miss ->
                 val from = deadAt(miss.by, now) ?: return@let
                 at += (pose.at - from.at).unit().sideways() * (KNOCK * dp * sin(share(now, beat.at - Ms.HIT / 3, Ms.HIT) * PI.toFloat()))
             }
-            if (beat.turn == null && (beat.event is GameEvent.DoorChanged || beat.event is GameEvent.WindowBroken) && motion.action !is GameAction.UnlockDoor) {
+            if (beat.turn == null && (beat.event is RaidEvent.DoorChanged || beat.event is RaidEvent.WindowBroken) && motion.action !is RaidAction.UnlockDoor) {
                 at += Offset(cos(pose.angle), sin(pose.angle)) * (swing(now - beat.at) * dp)
             }
         }
@@ -138,11 +142,11 @@ internal class Stage(
                     attack.shove -> Offset.Zero
                     else -> away.unit().sideways() * (KNOCK * dp * sin(passed * PI.toFloat()))
                 }
-                (event is GameEvent.SurvivorHurt && event.by == dead.enemy.id) || (event is GameEvent.EnemyMissed && event.by == dead.enemy.id) -> lunge(now, beat.at).let {
+                (event is CombatEvent.SurvivorHurt && event.by == dead.enemy.id) || (event is CombatEvent.EnemyMissed && event.by == dead.enemy.id) -> lunge(now, beat.at).let {
                     by += away * (-0.5f * it)
                     reach += 5 * it
                 }
-                event is GameEvent.EnemyWoke && event.enemy == dead.enemy.id && now in beat.at until beat.at + Ms.CROSS ->
+                event is CombatEvent.EnemyWoke && event.enemy == dead.enemy.id && now in beat.at until beat.at + Ms.CROSS ->
                     by += Offset(sin(share(now, beat.at, Ms.CROSS) * 30) * 2.5f * dp, 0f)
             }
         }
@@ -164,13 +168,13 @@ internal class Stage(
     }
 
     /** What floats up from the survivor: hits, what helps, and what time takes. A price they chose is on the button, so only the health in it shows. Two hits in a row float side by side. */
-    fun rising(now: Int): List<Rising> = motion?.beats.orEmpty().filter { it.event is GameEvent.SurvivorRestored || it.event.wounds() > 0 || it.event.isToll() }
+    fun rising(now: Int): List<Rising> = motion?.beats.orEmpty().filter { it.event is SharedEvent.SurvivorRestored || it.event.wounds() > 0 || it.event.isToll() }
         .mapIndexedNotNull { index, beat ->
             val passed = share(now, beat.at, Ms.FLOAT)
             if (now < beat.at || passed >= 1f) return@mapIndexedNotNull null
             val event = beat.event
             val hurt = event.wounds() > 0
-            val words = if (event is GameEvent.SurvivorRestored) "+${event.health + event.energy}" else if (hurt) "−${event.wounds()}" else "−${(event as GameEvent.EnergySpent).energy} energy"
+            val words = if (event is SharedEvent.SurvivorRestored) "+${event.health + event.energy}" else if (hurt) "−${event.wounds()}" else "−${(event as SharedEvent.EnergySpent).energy} energy"
             Rising(words, hurt, survivorTrack.at(beat.at).at + Offset(index * 16 * dp, 0f), passed)
         }
 
@@ -182,10 +186,10 @@ internal class Stage(
     }
 
     /** A room that goes up in flames, and how much of it has passed. */
-    fun fire(now: Int): Pair<Area, Float>? = motion?.beats?.firstOrNull { it.event is GameEvent.RoomBurned && now >= it.at && now < it.at + Ms.BURN }
-        ?.let { beat -> after.rooms.firstOrNull { it.id == (beat.event as GameEvent.RoomBurned).room }?.let { it.area to share(now, beat.at, Ms.BURN) } }
+    fun fire(now: Int): Pair<Area, Float>? = motion?.beats?.firstOrNull { it.event is RaidEvent.RoomBurned && now >= it.at && now < it.at + Ms.BURN }
+        ?.let { beat -> after.rooms.firstOrNull { it.id == (beat.event as RaidEvent.RoomBurned).room }?.let { it.area to share(now, beat.at, Ms.BURN) } }
 
-    private fun Beat.shakes() = event is GameEvent.SurvivorHurt || event is GameEvent.RoomBurned || (event is GameEvent.DoorChanged && motion?.action is GameAction.ForceDoor && turn == null)
+    private fun Beat.shakes() = event is CombatEvent.SurvivorHurt || event is RaidEvent.RoomBurned || (event is RaidEvent.DoorChanged && motion?.action is RaidAction.ForceDoor && turn == null)
 
     fun ripples(now: Int): List<Pair<Ripple, Offset>> = motion?.ripples.orEmpty().filter { now >= it.at && now < it.at + Ms.RING }
         .map { it to (it.room?.let { room -> after.screen(room).center } ?: survivorTrack.at(it.at).at) }
@@ -193,20 +197,20 @@ internal class Stage(
     /** How far each stain has soaked in. The oldest come first, as in [Traces]. */
     fun stained(count: Int, now: Int): List<Float> {
         val new = motion?.beats.orEmpty().filter { it.event.stains() }
-        return List(count) { index -> new.getOrNull(index - (count - new.size))?.let { if (it.event is GameEvent.EnemyDied) ease(share(now, it.at, Ms.DIE)) else if (now >= it.at) 1f else 0f } ?: 1f }
+        return List(count) { index -> new.getOrNull(index - (count - new.size))?.let { if (it.event is CombatEvent.EnemyDied) ease(share(now, it.at, Ms.DIE)) else if (now >= it.at) 1f else 0f } ?: 1f }
     }
 
     /** How wide the lamp shines. */
     fun lampSize(now: Int): Float {
         fun size(plan: PlanLayout) = if (plan.weak) WEAK else 1f
-        val hurt = motion?.beats?.lastOrNull { it.event.wounds() > 0 || it.event is GameEvent.SurvivorRestored } ?: return size(after)
+        val hurt = motion?.beats?.lastOrNull { it.event.wounds() > 0 || it.event is SharedEvent.SurvivorRestored } ?: return size(after)
         return mix(size(before), size(after), share(now, hurt.at, Ms.DIM))
     }
 
     /** How strongly the edge of the map shows what was before, and what is now. */
     fun dread(now: Int): List<Pair<Dread, Float>> {
         if (before.dread == after.dread) return listOf(after.dread to 1f)
-        val crossed = motion?.beats?.lastOrNull { it.event is GameEvent.NoiseThresholdCrossed }?.at ?: motion?.busy ?: 0
+        val crossed = motion?.beats?.lastOrNull { it.event is RaidEvent.NoiseThresholdCrossed }?.at ?: motion?.busy ?: 0
         val new = share(now, crossed, Ms.DREAD)
         return listOf(before.dread to 1 - new, after.dread to new)
     }
@@ -226,7 +230,7 @@ internal class Stage(
         Fate.DEAD -> 1 - ease(share(now, died, Ms.LAMP_OUT)).since(motion)
     }
 
-    private val died = motion?.beats?.firstOrNull { it.event is GameEvent.SurvivorDied }?.at ?: 0
+    private val died = motion?.beats?.firstOrNull { it.event is RaidEvent.SurvivorDied }?.at ?: 0
 
     /** How far the survivor has fallen into the dark. */
     fun night(now: Int): Float = if (after.fate == Fate.DEAD) 1 - light(now) else 0f
@@ -376,7 +380,7 @@ private fun Float.since(motion: Motion?) = if (motion == null) 1f else this
 internal data class Slash(val from: Offset, val to: Offset, val hits: Boolean, val shot: Boolean, val passed: Float)
 
 /** The time in the building took its point. */
-private fun GameEvent.isToll() = this is GameEvent.EnergySpent && toll == Toll.CLOCK
+private fun GameEvent.isToll() = this is SharedEvent.EnergySpent && toll == Toll.CLOCK
 
 /** A number that rises and fades. */
 internal data class Rising(val text: String, val danger: Boolean, val from: Offset, val passed: Float)
@@ -385,11 +389,11 @@ internal data class Rising(val text: String, val danger: Boolean, val from: Offs
 private class Attack(val target: EnemyId, val success: Boolean, val shove: Boolean, val shot: Boolean, val out: Boolean = false)
 
 private fun Beat.attack(): Attack? {
-    val rolled = event as? GameEvent.OddsRolled ?: return null
+    val rolled = event as? SharedEvent.OddsRolled ?: return null
     return when (val action = rolled.action) {
-        is GameAction.Strike -> Attack(action.enemy, rolled.success, shove = false, shot = false)
-        is GameAction.Shoot -> Attack(action.enemy, rolled.success, shove = false, shot = true)
-        is GameAction.Shove -> Attack(action.enemy, rolled.success, shove = true, shot = false, out = action.through != null)
+        is CombatAction.Strike -> Attack(action.enemy, rolled.success, shove = false, shot = false)
+        is CombatAction.Shoot -> Attack(action.enemy, rolled.success, shove = false, shot = true)
+        is CombatAction.Shove -> Attack(action.enemy, rolled.success, shove = true, shot = false, out = action.through != null)
         else -> null
     }
 }

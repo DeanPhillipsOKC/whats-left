@@ -2,6 +2,8 @@ package dev.whatsleft.simulator
 
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.model.*
 import dev.whatsleft.worldgen.RaidGenerator
 import java.util.concurrent.ConcurrentHashMap
@@ -80,8 +82,8 @@ class SimulatorTest {
             val dice = RandomStream(seed)
             val result = simulator.play(seed, { view ->
                 // Leaving at once would hide the later states, so it stays until nothing else is left.
-                val staying = view.legal.filter { it !is GameAction.Leave }.ifEmpty { view.legal }
-                staying[dice.nextInt(staying.size)].also { used += it::class.simpleName!!; (it as? GameAction.Craft)?.let { craft -> made += craft.recipe } }
+                val staying = view.legal.filter { it !is RaidAction.Leave }.ifEmpty { view.legal }
+                staying[dice.nextInt(staying.size)].also { used += it::class.simpleName!!; (it as? GearAction.Craft)?.let { craft -> made += craft.recipe } }
             }, days = 15, strangers = true)
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }

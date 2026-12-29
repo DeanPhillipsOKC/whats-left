@@ -1,9 +1,9 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.engine.GameJson
 import dev.whatsleft.model.Door as BuildingDoor
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameJson
 import dev.whatsleft.model.Snapshot
 import kotlinx.serialization.Serializable
 

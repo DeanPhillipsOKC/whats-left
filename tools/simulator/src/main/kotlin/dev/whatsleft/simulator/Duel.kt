@@ -2,11 +2,12 @@ package dev.whatsleft.simulator
 
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.combat.CombatAction
+import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
-import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
@@ -71,9 +72,9 @@ class Duels(content: GameContent, private val duels: Int) {
             val legal = engine.legalActions(state)
             val out = state.raid.building.frontDoor
             val action = when (way) {
-                Way.PISTOL -> GameAction.Shoot(enemy.id)
-                Way.GO -> listOf(GameAction.Leave(out), GameAction.Move(out, Pace.WALK), legal.firstOrNull { it is GameAction.Shove }).firstOrNull { it in legal } ?: GameAction.SlipPast(out)
-                else -> GameAction.Strike(enemy.id)
+                Way.PISTOL -> CombatAction.Shoot(enemy.id)
+                Way.GO -> listOf(RaidAction.Leave(out), RaidAction.Move(out, Pace.WALK), legal.firstOrNull { it is CombatAction.Shove }).firstOrNull { it in legal } ?: CombatAction.SlipPast(out)
+                else -> CombatAction.Strike(enemy.id)
             }
             state = engine.reduce(state, action, random).state
             loudest = maxOf(loudest, state.raid.noise)

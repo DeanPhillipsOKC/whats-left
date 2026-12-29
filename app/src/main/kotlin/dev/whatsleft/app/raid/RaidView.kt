@@ -17,9 +17,12 @@ import dev.whatsleft.content.Span
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.RoughSpot
+import dev.whatsleft.engine.combat.CombatAction
 import dev.whatsleft.engine.combat.EnemyMove
-import dev.whatsleft.engine.inSight
-import dev.whatsleft.engine.outOfSight
+import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.raid.inSight
+import dev.whatsleft.engine.raid.outOfSight
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.Building
@@ -371,7 +374,7 @@ private class RaidViewBuilder(
     )
 
     private fun floorItems() = floor.map { stack ->
-        val take = choices.filter { it.action == GameAction.TakeItem(stack.item) }
+        val take = choices.filter { it.action == GearAction.TakeItem(stack.item) }
         Subject(
             label = null,
             title = content.nameOf(stack),
@@ -491,7 +494,7 @@ private class RaidViewBuilder(
     private fun subjects(): List<Subject> {
         return buildList {
             enemies.sortedBy { it.room != raid.room }.forEach { add(enemy(it.id)) }
-            val inHere = choices.filter { it.action is GameAction.Search || it.action is GameAction.LieLow || (it.action is GameAction.Craft && it.action.door == null) }
+            val inHere = choices.filter { it.action is RaidAction.Search || it.action is RaidAction.LieLow || (it.action is GearAction.Craft && it.action.door == null) }
             // During a fight only what can be done is worth the space.
             if (!fighting) add(room(inHere))
             if (!fighting && !raid.building.prize.opened && raid.building.prize.room == raid.room) add(prize())
@@ -596,7 +599,7 @@ private class RaidViewBuilder(
             is SleepingWard, is Cellar -> false
         }
         if (!offer) return null
-        return Subject(null, type.name, if (here) "in here" else "in the ${nameOf(checkNotNull(featureRoom)).lowercase()}", urgent = type is Alarm, choices.filter { it.action == GameAction.UseFeature }, pick = Pick.Feature, offer = offers.feature(type))
+        return Subject(null, type.name, if (here) "in here" else "in the ${nameOf(checkNotNull(featureRoom)).lowercase()}", urgent = type is Alarm, choices.filter { it.action == RaidAction.UseFeature }, pick = Pick.Feature, offer = offers.feature(type))
     }
 
     /** Null until its room has been seen, and for what is no thing in a room. */
@@ -610,7 +613,7 @@ private class RaidViewBuilder(
     private val prizeType = content.buildings.getValue(raid.building.type).prize
 
     private fun prize() = Subject(
-        null, prizeType.name, prizeWhere(), urgent = false, choices.filter { it.action == GameAction.OpenPrize },
+        null, prizeType.name, prizeWhere(), urgent = false, choices.filter { it.action == RaidAction.OpenPrize },
         pick = Pick.Prize, offer = offers.prize(prizeType.name, prizeWhere().replaceFirstChar { it.uppercase() }),
     )
 
@@ -662,34 +665,34 @@ private class RaidViewBuilder(
     }
 
     private fun titleOf(action: GameAction): String =
-        if (action is GameAction.Craft) content.recipes.getValue(action.recipe).name else action.title
+        if (action is GearAction.Craft) content.recipes.getValue(action.recipe).name else action.title
 
     private fun effectOf(action: GameAction): String? = when (action) {
-        is GameAction.Shove -> if (action.through == null) "stops its next hit" else "out by door ${wayLabels.getValue(action.through!!)}"
-        is GameAction.Strike -> raid.enemies.first { it.id == action.enemy }.let {
+        is CombatAction.Shove -> if (action.through == null) "stops its next hit" else "out by door ${wayLabels.getValue(action.through!!)}"
+        is CombatAction.Strike -> raid.enemies.first { it.id == action.enemy }.let {
             when {
                 !it.awake -> "+${rules.combat.ambush.moreDamage} asleep"
                 it.offGuard -> "+${rules.combat.ambush.moreDamage} off guard"
                 else -> null
             }
         }
-        is GameAction.SprintPast -> "always works"
+        is CombatAction.SprintPast -> "always works"
         // Not for an unseen room, because it gives away that somebody is there.
-        is GameAction.Move -> {
+        is RaidAction.Move -> {
             val way = raid.building.passages.first { it.id == action.through }
             val to = if (way.from == raid.room) way.to else way.from
             if (to in inSight) engine.ambushChance(state, action)?.let { "$it% to surprise" } else null
         }
-        is GameAction.Search -> when (val woken = engine.wokenBySearch(state)) {
+        is RaidAction.Search -> when (val woken = engine.wokenBySearch(state)) {
             0 -> null
             1 -> "wakes the sleeper"
             else -> "wakes $woken sleepers"
         }
-        is GameAction.TakeDownBoards -> {
+        is RaidAction.TakeDownBoards -> {
             val boards = (raid.building.passages.first { it.id == action.door } as Door).boards
             "holds ${if (boards == 1) "1 more hit" else "$boards more hits"}"
         }
-        is GameAction.Craft -> {
+        is GearAction.Craft -> {
             val recipe = content.recipes.getValue(action.recipe)
             val uses = "uses ${content.partsOf(recipe)}"
             when (val made = recipe.makes) {
@@ -753,64 +756,76 @@ private fun Passage.look(): WayLook = when (this) {
     is Window -> if (broken) WayLook.BROKEN_WINDOW else WayLook.WINDOW
 }
 
+/** What its button says in a building. The home has its own buttons. */
 private val GameAction.title: String
     get() = when (this) {
-        is GameAction.Move -> if (pace == Pace.SNEAK) "Sneak" else "Walk"
-        is GameAction.Search -> if (care == SearchCare.CAREFUL) "Search carefully" else "Search fast"
-        is GameAction.LieLow -> "Lie low"
-        is GameAction.OpenPrize -> "Open it"
-        is GameAction.UseFeature -> "Use it"
-        is GameAction.UnlockDoor -> "Unlock"
-        is GameAction.ForceDoor -> "Force it"
-        is GameAction.BreakWindow -> "Break it"
-        is GameAction.Leave -> "Leave"
-        is GameAction.Strike -> if (sure) "Sure strike" else "Strike"
-        is GameAction.Shove -> "Shove"
-        is GameAction.Shoot -> "Shoot"
-        is GameAction.SlipPast -> "Slip past"
-        is GameAction.SprintPast -> "Sprint past"
-        is GameAction.UseItem -> "Use"
-        is GameAction.HoldItem -> "Hold"
-        is GameAction.WearItem -> "Wear"
-        is GameAction.TakeOffItem -> "Take off"
-        is GameAction.DropItem -> "Drop"
-        is GameAction.TakeItem -> "Take"
-        is GameAction.Craft -> "Make"
-        is GameAction.TakeDownBoards -> "Take down"
-        // The home has its own buttons.
-        is GameAction.GoOut, is GameAction.PutAway, is GameAction.TakeAlong, is GameAction.Sleep, is GameAction.Learn,
-        is GameAction.Nap, is GameAction.Read, is GameAction.Tend, is GameAction.Harvest, is GameAction.Cook,
-        is GameAction.BreakUp, is GameAction.BuildBench, is GameAction.Improve, is GameAction.Make, is GameAction.Fortify,
-        is GameAction.MoveIn,
-        -> ""
+        is RaidAction -> title
+        is CombatAction -> title
+        is GearAction -> title
+        else -> ""
+    }
+
+private val RaidAction.title: String
+    get() = when (this) {
+        is RaidAction.Move -> if (pace == Pace.SNEAK) "Sneak" else "Walk"
+        is RaidAction.Search -> if (care == SearchCare.CAREFUL) "Search carefully" else "Search fast"
+        is RaidAction.LieLow -> "Lie low"
+        is RaidAction.OpenPrize -> "Open it"
+        is RaidAction.UseFeature -> "Use it"
+        is RaidAction.UnlockDoor -> "Unlock"
+        is RaidAction.ForceDoor -> "Force it"
+        is RaidAction.BreakWindow -> "Break it"
+        is RaidAction.Leave -> "Leave"
+        is RaidAction.TakeDownBoards -> "Take down"
+    }
+
+private val CombatAction.title: String
+    get() = when (this) {
+        is CombatAction.Strike -> if (sure) "Sure strike" else "Strike"
+        is CombatAction.Shove -> "Shove"
+        is CombatAction.Shoot -> "Shoot"
+        is CombatAction.SlipPast -> "Slip past"
+        is CombatAction.SprintPast -> "Sprint past"
+    }
+
+private val GearAction.title: String
+    get() = when (this) {
+        is GearAction.UseItem -> "Use"
+        is GearAction.HoldItem -> "Hold"
+        is GearAction.WearItem -> "Wear"
+        is GearAction.TakeOffItem -> "Take off"
+        is GearAction.DropItem -> "Drop"
+        is GearAction.TakeItem -> "Take"
+        is GearAction.Craft -> "Make"
+        is GearAction.PutAway, is GearAction.TakeAlong -> ""
     }
 
 /** The item in the pack that this is about. */
 private fun GameAction.packItem(): ItemTypeId? = when (this) {
-    is GameAction.UseItem -> item
-    is GameAction.HoldItem -> item
-    is GameAction.WearItem -> item
-    is GameAction.TakeOffItem -> item
-    is GameAction.DropItem -> item
+    is GearAction.UseItem -> item
+    is GearAction.HoldItem -> item
+    is GearAction.WearItem -> item
+    is GearAction.TakeOffItem -> item
+    is GearAction.DropItem -> item
     else -> null
 }
 
 private fun GameAction.target(): EnemyId? = when (this) {
-    is GameAction.Strike -> enemy
-    is GameAction.Shove -> enemy
-    is GameAction.Shoot -> enemy
+    is CombatAction.Strike -> enemy
+    is CombatAction.Shove -> enemy
+    is CombatAction.Shoot -> enemy
     else -> null
 }
 
 private fun GameAction.way(): PassageId? = when (this) {
-    is GameAction.Move -> through
-    is GameAction.UnlockDoor -> door
-    is GameAction.ForceDoor -> door
-    is GameAction.BreakWindow -> window
-    is GameAction.Leave -> through
-    is GameAction.SlipPast -> through
-    is GameAction.SprintPast -> through
-    is GameAction.Craft -> door
-    is GameAction.TakeDownBoards -> door
+    is RaidAction.Move -> through
+    is RaidAction.UnlockDoor -> door
+    is RaidAction.ForceDoor -> door
+    is RaidAction.BreakWindow -> window
+    is RaidAction.Leave -> through
+    is CombatAction.SlipPast -> through
+    is CombatAction.SprintPast -> through
+    is GearAction.Craft -> door
+    is RaidAction.TakeDownBoards -> door
     else -> null
 }

@@ -1,25 +1,11 @@
-package dev.whatsleft.engine
+package dev.whatsleft.engine.home
 
 import dev.whatsleft.content.GameContent
-import dev.whatsleft.content.Skill
-import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
+import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.gear.take
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.SkillId
-import dev.whatsleft.model.Survivor
-
-/** The most health and energy a survivor can have, and the slots in their pack. */
-data class Limits(val health: Int, val energy: Int, val packSlots: Int)
-
-internal fun GameContent.limitsOf(survivor: Survivor) = Limits(
-    rules.survivor.health + skill(survivor) { health },
-    rules.survivor.energy + skill(survivor) { energy },
-    rules.pack.slots + skill(survivor) { packSlots },
-)
-
-/** What everything learned adds up to. */
-internal fun GameContent.skill(survivor: Survivor, amount: Skill.() -> Int): Int = survivor.skills.sumOf { skills.getValue(it).amount() }
 
 /**
  * What can be learned now. Every prize is worth one lesson. The seed
@@ -38,8 +24,8 @@ internal fun lessons(state: GameState, content: GameContent): List<SkillId> {
 private const val LESSONS = 1_000_000L
 
 /** What raises a limit fills it by as much, so it helps at once. */
-internal fun Draft.learn(action: GameAction.Learn, content: GameContent) {
+internal fun Draft.learn(action: HomeAction.Learn, content: GameContent) {
     val skill = content.skills.getValue(action.skill)
     changeSurvivor { it.copy(skills = it.skills + skill.id, health = it.health + skill.health, energy = it.energy + skill.energy) }
-    record(GameEvent.SkillLearned(skill.id))
+    record(HomeEvent.SkillLearned(skill.id))
 }

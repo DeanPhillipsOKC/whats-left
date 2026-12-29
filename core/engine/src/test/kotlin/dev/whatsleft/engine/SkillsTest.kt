@@ -1,12 +1,17 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.engine.combat.CombatAction
+import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.home.HomeEvent
+import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.model.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SkillsTest : RaidTest() {
-    private val leave = GameAction.Leave(frontDoor)
+    private val leave = RaidAction.Leave(frontDoor)
 
     /** Just out of a building, with [prizes] taken so far and [skills] learned. */
     private fun out(prizes: Int, skills: List<String> = emptyList(), seed: Long = 1): GameState {
@@ -16,7 +21,7 @@ class SkillsTest : RaidTest() {
 
     private fun ids(names: List<String>) = names.map { SkillId("skill.$it") }
 
-    private fun GameState.offered() = engine.legalActions(this).filterIsInstance<GameAction.Learn>().map { it.skill }
+    private fun GameState.offered() = engine.legalActions(this).filterIsInstance<HomeAction.Learn>().map { it.skill }
 
     private fun with(vararg skills: String, state: GameState = start()) = state.copy(people = state.people.withPerson(state.survivor.copy(skills = ids(skills.toList()))))
 
@@ -26,9 +31,9 @@ class SkillsTest : RaidTest() {
         val out = out(prizes = 1)
         assertEquals(rules.lessonsOffered, out.offered().distinct().size)
         for (skill in out.offered()) {
-            val step = out.after(GameAction.Learn(skill))
+            val step = out.after(HomeAction.Learn(skill))
             assertEquals(listOf(skill), step.state.survivor.skills)
-            assertEquals(listOf(GameEvent.SkillLearned(skill)), step.all<GameEvent.SkillLearned>())
+            assertEquals(listOf(HomeEvent.SkillLearned(skill)), step.all<HomeEvent.SkillLearned>())
             assertEquals(out.turn to out.raid.noise, step.state.turn to step.state.raid.noise)
             assertEquals(emptyList(), step.state.offered())
         }
@@ -49,7 +54,7 @@ class SkillsTest : RaidTest() {
     @Test
     fun `nothing is offered more often than it can be learned, and then there is nothing left`() {
         var state = out(prizes = 1_000)
-        while (true) state = state.after(engine.legalActions(state).firstOrNull { it is GameAction.Learn } ?: break).state
+        while (true) state = state.after(engine.legalActions(state).firstOrNull { it is HomeAction.Learn } ?: break).state
         assertEquals(content.skills.mapValues { it.value.most }, state.survivor.skills.groupingBy { it }.eachCount())
         assertEquals(emptyList(), state.offered())
     }
@@ -63,11 +68,11 @@ class SkillsTest : RaidTest() {
         assertEquals(rules.home.sleep.health + 6, engine.sleepHealth(tired))
         assertEquals(1, engine.sleepHealth(plain.copy(people = plain.people.withPerson(plain.survivor.copy(health = 9)))))
 
-        val careful = GameAction.Search(SearchCare.CAREFUL)
+        val careful = RaidAction.Search(SearchCare.CAREFUL)
         assertEquals(2, engine.cost(with("keen_eye"), careful).turns)
-        assertEquals(1, engine.cost(with("keen_eye"), GameAction.Search(SearchCare.FAST)).turns)
+        assertEquals(1, engine.cost(with("keen_eye"), RaidAction.Search(SearchCare.FAST)).turns)
 
-        val slip = GameAction.SlipPast(frontDoor)
+        val slip = CombatAction.SlipPast(frontDoor)
         val fight = start(enemies = listOf(awake(1, room = 0)))
         assertEquals(engine.chance(fight, slip)!! + 20, engine.chance(with("slippery", "slippery", state = fight), slip))
     }
@@ -75,17 +80,17 @@ class SkillsTest : RaidTest() {
     @Test
     fun `more health and energy help at once, and healing goes up to the new limit`() {
         val hurt = out(prizes = 1, seed = (1L..50L).first { SkillId("skill.tough") in out(prizes = 1, seed = it).offered() }).let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 4))) }
-        val tough = hurt.after(GameAction.Learn(SkillId("skill.tough"))).state
+        val tough = hurt.after(HomeAction.Learn(SkillId("skill.tough"))).state
         assertEquals(7, tough.survivor.health)
         val bandage = ItemStack(ItemTypeId("item.bandage"), 1)
         val full = with("tough", state = start(health = 12, pack = listOf(bandage)))
-        assertEquals(13, full.after(GameAction.UseItem(bandage.item)).state.survivor.health)
+        assertEquals(13, full.after(GearAction.UseItem(bandage.item)).state.survivor.health)
     }
 
     @Test
     fun `a bigger pack holds more`() {
         val water = ItemStack(jug, 20)
-        val found = { state: GameState -> state.after(GameAction.Search(SearchCare.CAREFUL)).state.survivor.pack.sumOf { it.count } }
+        val found = { state: GameState -> state.after(RaidAction.Search(SearchCare.CAREFUL)).state.survivor.pack.sumOf { it.count } }
         assertEquals(found(start(loot = listOf(water))) + 3 / engine.slotsUsed(start(pack = listOf(ItemStack(jug, 1)))), found(with("deep_pockets", state = start(loot = listOf(water)))))
     }
 }

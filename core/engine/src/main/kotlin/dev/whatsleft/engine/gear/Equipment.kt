@@ -1,4 +1,4 @@
-package dev.whatsleft.engine
+package dev.whatsleft.engine.gear
 
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.Armor
@@ -8,26 +8,27 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Rules
 import dev.whatsleft.content.Span
+import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.canPay
 import dev.whatsleft.engine.combat.of
+import dev.whatsleft.engine.raid.of
 import dev.whatsleft.model.Enemy
-import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Stats
 import dev.whatsleft.model.Survivor
 
 /** Every other weapon in the pack. Possible in a fight too, at the price of a turn. */
-internal fun holdActions(state: GameState, content: GameContent): List<GameAction> =
+internal fun holdActions(state: GameState, content: GameContent): List<GearAction> =
     state.survivor.pack.map { it.item }
         .filter { content.items.getValue(it).attack != null && it != state.survivor.inHand }
-        .map(GameAction::HoldItem)
+        .map(GearAction::HoldItem)
 
-internal fun wearActions(state: GameState, content: GameContent): List<GameAction> =
+internal fun wearActions(state: GameState, content: GameContent): List<GearAction> =
     state.survivor.pack.map { it.item }
         .filter { ItemTag.CLOTHING in content.items.getValue(it).tags && it !in state.survivor.worn }
-        .map(GameAction::WearItem) +
-        state.survivor.worn.filter { content.items.getValue(it).armor != null }.map(GameAction::TakeOffItem)
+        .map(GearAction::WearItem) +
+        state.survivor.worn.filter { content.items.getValue(it).armor != null }.map(GearAction::TakeOffItem)
 
 /** Any weapon beats bare hands, so the first one to come along needs no choice. */
 internal fun Draft.fillEmptyHands(content: GameContent) {
@@ -37,7 +38,7 @@ internal fun Draft.fillEmptyHands(content: GameContent) {
 
 internal fun Draft.hold(item: ItemTypeId) {
     changeSurvivor { it.copy(inHand = item) }
-    record(GameEvent.ItemHeld(item))
+    record(GearEvent.ItemHeld(item))
 }
 
 /** Armor takes the place of the armor worn before. */
@@ -45,12 +46,12 @@ internal fun Draft.wear(item: ItemTypeId, content: GameContent) {
     fun isArmor(id: ItemTypeId) = content.items.getValue(id).armor != null
     if (isArmor(item)) state.survivor.worn.filter(::isArmor).forEach { takeOff(it) }
     changeSurvivor { it.copy(worn = it.worn + item) }
-    record(GameEvent.ItemWorn(item))
+    record(GearEvent.ItemWorn(item))
 }
 
 internal fun Draft.takeOff(item: ItemTypeId) {
     changeSurvivor { it.copy(worn = it.worn - item) }
-    record(GameEvent.ItemTakenOff(item))
+    record(GearEvent.ItemTakenOff(item))
 }
 
 internal fun GameContent.armorOf(survivor: Survivor): Armor? = survivor.worn.firstNotNullOfOrNull { items.getValue(it).armor }
@@ -100,6 +101,10 @@ private fun AttackRules.against(enemy: Enemy, rules: Rules): AttackRules {
     val blocks = rules.enemies.of(enemy.kind).blocks
     return copy(damage = Span((damage.min - blocks).coerceAtLeast(0), (damage.max - blocks).coerceAtLeast(0)))
 }
+
+/** Moving about in armor makes more noise. */
+internal fun GameContent.moving(cost: ActionCost, survivor: Survivor): ActionCost =
+    quietened(cost.copy(noise = cost.noise + (armorOf(survivor)?.moreNoise ?: 0)), survivor)
 
 internal fun GameContent.quietened(cost: ActionCost, survivor: Survivor): ActionCost =
     cost.copy(noise = quietened(cost.noise, survivor))

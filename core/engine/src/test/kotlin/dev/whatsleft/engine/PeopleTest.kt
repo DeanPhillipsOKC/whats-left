@@ -1,5 +1,8 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.*
 import kotlin.random.Random
 import kotlin.test.Test
@@ -14,7 +17,7 @@ class PeopleTest : RaidTest() {
         it.copy(people = it.people.withPerson(Survivor(jonas, "Jonas", health, energy, rules.survivor.stats, listOf(ItemStack(jug, 1)), inHand = null, worn = emptySet(), movedIn = 3)))
     }
 
-    private val goOut = GameAction.GoOut(BuildingId(2))
+    private val goOut = TownAction.GoOut(BuildingId(2))
 
     /** Done when, W-93. */
     @Test
@@ -42,8 +45,8 @@ class PeopleTest : RaidTest() {
         val out = two(energy = 5).after(goOut).state
         val home = out.copy(you = jonas)
         val legal = engine.legalActions(home)
-        assertTrue(GameAction.Tend(Way.QUIET) in legal && legal.none { it is GameAction.Move || it is GameAction.GoOut }, "$legal")
-        val after = home.after(GameAction.Cook(beans)).state
+        assertTrue(HomeAction.Tend(Way.QUIET) in legal && legal.none { it is RaidAction.Move || it is TownAction.GoOut }, "$legal")
+        val after = home.after(HomeAction.Cook(beans)).state
         assertEquals(out.raid, after.raid)
         assertEquals(out.people.getValue(mara), after.people.getValue(mara))
         assertEquals(jonas to 10, after.survivor.run { id to energy })
@@ -64,7 +67,7 @@ class PeopleTest : RaidTest() {
     @Test
     fun `after a death the stranger gets an id of their own, and whoever lives here stays`() {
         val dead = two().let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 0)), home = it.home.copy(things = listOf(rules.home.bench.item))) }
-        val next = dead.after(GameAction.MoveIn).state
+        val next = dead.after(HomeAction.MoveIn).state
         assertEquals(setOf(jonas, SurvivorId(3)), next.people.keys)
         assertEquals(SurvivorId(3) to 2, next.you to next.survivor.movedIn)
         assertEquals(dead.people.getValue(jonas), next.people.getValue(jonas))

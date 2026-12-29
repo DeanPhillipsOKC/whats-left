@@ -4,8 +4,10 @@ import android.content.res.Resources
 import android.graphics.BitmapFactory
 import dev.whatsleft.app.R
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.combat.CombatAction
+import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.model.EnemyId
-import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.PassageId
@@ -34,11 +36,11 @@ class ArtTest {
     private val foe = EnemyId(1)
     private val knife = ItemTypeId("item.kitchen_knife")
 
-    private val actions = Pace.entries.map { GameAction.Move(door, it) } + SearchCare.entries.map { GameAction.Search(it) } +
+    private val actions = Pace.entries.map { RaidAction.Move(door, it) } + SearchCare.entries.map { RaidAction.Search(it) } +
         listOf(
-            GameAction.UnlockDoor(door), GameAction.ForceDoor(door), GameAction.BreakWindow(door), GameAction.Leave(door),
-            GameAction.LieLow, GameAction.Shove(foe), GameAction.SlipPast(door), GameAction.SprintPast(door), GameAction.DropItem(knife), GameAction.TakeDownBoards(door),
-        ) + content.recipes.keys.map { GameAction.Craft(it, null) }
+            RaidAction.UnlockDoor(door), RaidAction.ForceDoor(door), RaidAction.BreakWindow(door), RaidAction.Leave(door),
+            RaidAction.LieLow, CombatAction.Shove(foe), CombatAction.SlipPast(door), CombatAction.SprintPast(door), GearAction.DropItem(knife), RaidAction.TakeDownBoards(door),
+        ) + content.recipes.keys.map { GearAction.Craft(it, null) }
 
     @Test
     fun `every item and every action has its own picture`() {
@@ -48,10 +50,10 @@ class ArtTest {
 
     @Test
     fun `a strike shows what it is made with`() {
-        assertEquals(R.drawable.icon_shove, Art.of(GameAction.Strike(foe)))
-        assertEquals(R.drawable.icon_strike, Art.of(GameAction.Strike(foe), knife))
-        assertEquals(R.drawable.icon_shotgun, Art.of(GameAction.Shoot(foe), ItemTypeId("item.shotgun")))
-        assertEquals(Art.of(ItemTypeId("item.bandage")), Art.of(GameAction.UseItem(ItemTypeId("item.bandage"))))
+        assertEquals(R.drawable.icon_shove, Art.of(CombatAction.Strike(foe)))
+        assertEquals(R.drawable.icon_strike, Art.of(CombatAction.Strike(foe), knife))
+        assertEquals(R.drawable.icon_shotgun, Art.of(CombatAction.Shoot(foe), ItemTypeId("item.shotgun")))
+        assertEquals(Art.of(ItemTypeId("item.bandage")), Art.of(GearAction.UseItem(ItemTypeId("item.bandage"))))
     }
 
     @Test

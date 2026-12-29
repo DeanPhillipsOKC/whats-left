@@ -13,7 +13,8 @@ abstract class RaidTest {
     protected val content = loadContent()
     protected val rules = content.rules
     /** The same two each day, only with new numbers. */
-    protected val engine = Engine(content) { home -> listOf(building(2 * home.day, "pharmacy"), building(2 * home.day + 1, "clinic", risky = true)) }
+    protected val neighborhood = Neighborhood { home -> listOf(building(2 * home.day, "pharmacy"), building(2 * home.day + 1, "clinic", risky = true)) }
+    protected val engine = Engine(content, neighborhood)
 
     protected fun building(id: Int, type: String, risky: Boolean = false): Raid = start().raid.let {
         it.copy(building = it.building.copy(BuildingId(id), BuildingTypeId("building.$type")), risky = risky)

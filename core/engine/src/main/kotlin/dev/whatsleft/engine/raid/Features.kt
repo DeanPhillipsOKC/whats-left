@@ -1,4 +1,4 @@
-package dev.whatsleft.engine
+package dev.whatsleft.engine.raid
 
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.Alarm
@@ -10,14 +10,20 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.SleepingWard
+import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.combat.CombatEvent
 import dev.whatsleft.engine.combat.loadedAmmo
 import dev.whatsleft.engine.combat.of
+import dev.whatsleft.engine.gear.attackWith
+import dev.whatsleft.engine.gear.takeOneFromPack
+import dev.whatsleft.engine.home.canImprove
+import dev.whatsleft.engine.home.improve
 import dev.whatsleft.engine.movement.isOpen
+import dev.whatsleft.engine.room
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Raid
@@ -27,7 +33,7 @@ import dev.whatsleft.model.RoomTypeId
 /** What only this kind of building has, until it is used up. */
 internal fun GameContent.featureOf(raid: Raid): FeatureType? = raid.building.feature?.takeIf { !it.used }?.let { buildings.getValue(raid.building.type).feature }
 
-internal fun featureActions(state: GameState, content: GameContent): List<GameAction> = if (canUse(state, content)) listOf(GameAction.UseFeature) else emptyList()
+internal fun featureActions(state: GameState, content: GameContent): List<RaidAction> = if (canUse(state, content)) listOf(RaidAction.UseFeature) else emptyList()
 
 private fun canUse(state: GameState, content: GameContent): Boolean {
     val raid = state.raid
@@ -36,14 +42,13 @@ private fun canUse(state: GameState, content: GameContent): Boolean {
         is Bell, is Lever -> here
         is Alarm -> here && raid.building.prize.opened
         is Bench -> here && state.survivor.inHand.let { it != null && content.canImprove(state.survivor, it) }
-        is Gas -> canShootIn(state) && content.loadedAmmo(state.survivor) != null
+        is Gas -> state.canShootIn() && content.loadedAmmo(state.survivor) != null
         is SleepingWard, is Cellar, null -> false
     }
 }
 
 /** The room full of gas is right behind an open door or window, and the survivor knows it. */
-internal fun canShootIn(state: GameState): Boolean {
-    val raid = state.raid
+internal fun GameState.canShootIn(): Boolean {
     val gas = checkNotNull(raid.building.feature).room
     return raid.room(gas).seen && raid.building.passages.any { it.isOpen() && (it.from == gas && it.to == raid.room || it.from == raid.room && it.to == gas) }
 }
@@ -63,14 +68,14 @@ internal fun GameContent.forcedPrize(raid: Raid): ActionCost? = (featureOf(raid)
 /** The noise an alarm adds on each turn of this [action]. */
 internal fun GameContent.alarmDuring(raid: Raid, action: GameAction): Int {
     val alarm = featureOf(raid) as? Alarm ?: return 0
-    return if (action !is GameAction.UseFeature && (raid.building.prize.opened || action is GameAction.OpenPrize)) alarm.noise else 0
+    return if (action !is RaidAction.UseFeature && (raid.building.prize.opened || action is RaidAction.OpenPrize)) alarm.noise else 0
 }
 
 internal fun Draft.useFeature(content: GameContent) {
     val room = checkNotNull(raid.building.feature).room
     val feature = content.featureOf(raid)
     changeRaid { it.copy(building = it.building.copy(feature = it.building.feature?.copy(used = true))) }
-    record(GameEvent.FeatureUsed(room))
+    record(RaidEvent.FeatureUsed(room))
     when (feature) {
         is Bell -> {
             // Its noise is that of the action itself.
@@ -96,7 +101,7 @@ private fun Draft.free(content: GameContent, room: RoomId) {
     val stats = content.rules.enemies.of(EnemyKind.SLEEPER)
     val enemy = Enemy(id, EnemyKind.SLEEPER, room, stats.health, awake = false, waits = stats.turnsPerMove, staggered = false)
     changeRaid { it.copy(enemies = it.enemies + enemy, nextEnemy = EnemyId(id.value + 1)) }
-    record(GameEvent.EnemyFreed(id, enemy.kind, room))
+    record(CombatEvent.EnemyFreed(id, enemy.kind, room))
 }
 
 /** A shot was fired in the survivor's room. With gas in it, that is the end of everybody there. */
@@ -108,10 +113,10 @@ internal fun Draft.shotInHere(content: GameContent) {
 }
 
 private fun Draft.burn(room: RoomId) {
-    record(GameEvent.RoomBurned(room))
+    record(RaidEvent.RoomBurned(room))
     val dead = raid.enemies.filter { it.room == room }
     changeRaid { raid -> raid.copy(enemies = raid.enemies - dead.toSet()) }
-    dead.forEach { record(GameEvent.EnemyDied(it.id)) }
+    dead.forEach { record(CombatEvent.EnemyDied(it.id)) }
     if (room != raid.room) return
     changeSurvivor { it.copy(health = 0) }
     die()

@@ -13,15 +13,19 @@ import dev.whatsleft.content.Product
 import dev.whatsleft.content.Recipe
 import dev.whatsleft.content.Skill
 import dev.whatsleft.content.SleepingWard
+import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Step
-import dev.whatsleft.engine.inSight
+import dev.whatsleft.engine.combat.CombatAction
+import dev.whatsleft.engine.combat.CombatEvent
+import dev.whatsleft.engine.gear.GearEvent
+import dev.whatsleft.engine.home.HomeEvent
+import dev.whatsleft.engine.raid.RaidEvent
+import dev.whatsleft.engine.raid.inSight
 import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
-import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.PassageId
@@ -101,8 +105,8 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
     val after = step.state.raid
     val seen = after.inSight()
     val kinds = before.raid.enemies.associate { it.id to it.kind } +
-        step.events.filterIsInstance<GameEvent.EnemyAppeared>().associate { it.enemy to it.kind } +
-        step.events.filterIsInstance<GameEvent.EnemyFreed>().associate { it.enemy to it.kind }
+        step.events.filterIsInstance<CombatEvent.EnemyAppeared>().associate { it.enemy to it.kind } +
+        step.events.filterIsInstance<CombatEvent.EnemyFreed>().associate { it.enemy to it.kind }
     val rooms = (before.raid.enemies + after.enemies).associate { it.id to it.room }
     fun name(enemy: EnemyId) = kinds.getValue(enemy).title.lowercase()
 
@@ -111,132 +115,125 @@ fun describe(before: GameState, step: Step, content: GameContent): List<String> 
         enemies.groupBy(::name).map { (name, same) -> if (same.size == 1) one(name) else more("${same.size} $name${if (name == EnemyKind.RIOT_DEAD.title.lowercase()) "" else "s"}") }
             .joinToString(" ")
 
-    val cameIn = step.events.filterIsInstance<GameEvent.EnemyMoved>().filter { it.to == after.room }.map { it.enemy }
-    val gotIn = step.events.filterIsInstance<GameEvent.EnemyAppeared>().filter { it.room in seen }.map { it.enemy }
-    val woke = step.events.filterIsInstance<GameEvent.EnemyWoke>().map { it.enemy }.filter { rooms[it] in seen }
+    val cameIn = step.events.filterIsInstance<CombatEvent.EnemyMoved>().filter { it.to == after.room }.map { it.enemy }
+    val gotIn = step.events.filterIsInstance<CombatEvent.EnemyAppeared>().filter { it.room in seen }.map { it.enemy }
+    val woke = step.events.filterIsInstance<CombatEvent.EnemyWoke>().map { it.enemy }.filter { rooms[it] in seen }
     val swarmNews = "Every one of them heard that."
 
-    val found = step.events.filterIsInstance<GameEvent.ItemFound>().map { content.nameOf(it.found) }
-    val left = step.events.filterIsInstance<GameEvent.ItemLeftBehind>().map { content.nameOf(it.left) }
-    val hurt = step.events.filterIsInstance<GameEvent.EnemyHurt>().firstOrNull()
+    val found = step.events.filterIsInstance<RaidEvent.ItemFound>().map { content.nameOf(it.found) }
+    val left = step.events.filterIsInstance<RaidEvent.ItemLeftBehind>().map { content.nameOf(it.left) }
+    val hurt = step.events.filterIsInstance<CombatEvent.EnemyHurt>().firstOrNull()
 
-    val burned = step.events.any { it is GameEvent.RoomBurned }
+    val burned = step.events.any { it is RaidEvent.RoomBurned }
     fun roomName(id: RoomId) = content.rooms.getValue(after.building.rooms.first { it.id == id }.type).name.lowercase()
 
     fun wasShut(door: PassageId) = listOf(before.raid, after).any { raid -> (raid.building.passages.first { it.id == door } as Door).shut }
 
     val lines = step.events.mapNotNull { event ->
         when (event) {
-            is GameEvent.RoomSearched, is GameEvent.PrizeOpened -> listOfNotNull(
-                if (event is GameEvent.PrizeOpened) "${content.prizeName(before.raid.building)}: open." else if (found.isEmpty() && left.isEmpty()) "You find nothing." else null,
+            is RaidEvent.RoomSearched, is RaidEvent.PrizeOpened -> listOfNotNull(
+                if (event is RaidEvent.PrizeOpened) "${content.prizeName(before.raid.building)}: open." else if (found.isEmpty() && left.isEmpty()) "You find nothing." else null,
                 if (found.isEmpty()) null else "You find ${found.joinToString()}.",
                 if (left.isEmpty()) null else "No room in the pack for ${left.joinToString()}.",
             ).joinToString(" ")
-            is GameEvent.DoorChanged -> when {
-                (step.events.any { it is GameEvent.ArrivalReached }) -> null
+            is RaidEvent.DoorChanged -> when {
+                (step.events.any { it is RaidEvent.ArrivalReached }) -> null
                 event.to == DoorState.UNLOCKED -> "The key turns."
                 else -> "The door gives way."
             }
-            is GameEvent.WindowBroken ->
-                if (step.events.any { it is GameEvent.ArrivalReached }) null else "The glass comes down."
-            is GameEvent.OddsRolled -> when (val action = event.action) {
-                is GameAction.Strike, is GameAction.Shoot ->
+            is RaidEvent.WindowBroken ->
+                if (step.events.any { it is RaidEvent.ArrivalReached }) null else "The glass comes down."
+            is SharedEvent.OddsRolled -> when (val action = event.action) {
+                is CombatAction.Strike, is CombatAction.Shoot ->
                     if (event.success) (if (hurt?.damage == 0) "Its armor stops all of it." else "You hit it for ${hurt?.damage ?: 0}.") else "You miss."
-                is GameAction.Shove -> if (event.success) (if (action.through == null) "You shove the ${name(action.enemy)} back." else "You shove the ${name(action.enemy)} out and shut the door.") else "It does not budge."
-                is GameAction.SlipPast -> if (event.success) "You slip past." else "You cannot get past."
+                is CombatAction.Shove -> if (event.success) (if (action.through == null) "You shove the ${name(action.enemy)} back." else "You shove the ${name(action.enemy)} out and shut the door.") else "It does not budge."
+                is CombatAction.SlipPast -> if (event.success) "You slip past." else "You cannot get past."
                 else -> null
             }
-            is GameEvent.SurvivorRestored -> "That helps: ${givesBack(event.health, event.energy)}."
-            is GameEvent.ItemHeld -> "In hand: ${content.items.getValue(event.item).name}."
-            is GameEvent.ItemWorn -> "Now worn: ${content.items.getValue(event.item).name}."
-            is GameEvent.ItemTakenOff -> "No longer worn: ${content.items.getValue(event.item).name}."
-            is GameEvent.ItemDropped -> "You put down: ${content.items.getValue(event.item).name}."
-            is GameEvent.ItemTaken -> "You pick up: ${content.items.getValue(event.item).name}."
-            is GameEvent.Crafted -> when (val made = content.recipes.getValue(event.recipe).makes) {
+            is SharedEvent.SurvivorRestored -> "That helps: ${givesBack(event.health, event.energy)}."
+            is GearEvent.ItemHeld -> "In hand: ${content.items.getValue(event.item).name}."
+            is GearEvent.ItemWorn -> "Now worn: ${content.items.getValue(event.item).name}."
+            is GearEvent.ItemTakenOff -> "No longer worn: ${content.items.getValue(event.item).name}."
+            is GearEvent.ItemDropped -> "You put down: ${content.items.getValue(event.item).name}."
+            is GearEvent.ItemTaken -> "You pick up: ${content.items.getValue(event.item).name}."
+            is GearEvent.Crafted -> when (val made = content.recipes.getValue(event.recipe).makes) {
                 is Product.Barricade -> "The boards are up."
                 is Product.Lure -> "It hangs by the tape, for now."
                 is Product.Item -> "You made ${content.items.getValue(made.item).name.lowercase()}."
             }
-            is GameEvent.BoardsTakenDown -> if (wasShut(event.door)) "You open the door again." else "The boards come down."
+            is RaidEvent.BoardsTakenDown -> if (wasShut(event.door)) "You open the door again." else "The boards come down."
             // Several blows during one action are one piece of news.
-            is GameEvent.BoardsStruck -> when {
+            is RaidEvent.BoardsStruck -> when {
                 event.left == 0 -> if (wasShut(event.door)) "The door gives way." else "The boards give way."
-                step.events.any { it is GameEvent.BoardsStruck && it.door == event.door && it.left < event.left } -> null
+                step.events.any { it is RaidEvent.BoardsStruck && it.door == event.door && it.left < event.left } -> null
                 else -> if (wasShut(event.door)) "Something pounds on the door." else "Something pounds on the boards."
             }
-            is GameEvent.LureWentOff -> "Nails crash down in the ${roomName(event.room)}."
+            is RaidEvent.LureWentOff -> "Nails crash down in the ${roomName(event.room)}."
             // The first of them speaks for all.
-            is GameEvent.SneakedUpOn -> when {
-                event != step.events.first { it is GameEvent.SneakedUpOn } -> null
+            is CombatEvent.SneakedUpOn -> when {
+                event != step.events.first { it is CombatEvent.SneakedUpOn } -> null
                 event.caught -> "The ${name(event.enemy)} has not noticed you."
                 else -> "The ${name(event.enemy)} saw you coming."
             }
-            is GameEvent.SkillLearned -> "Learned: ${content.skills.getValue(event.skill).name}."
+            is HomeEvent.SkillLearned -> "Learned: ${content.skills.getValue(event.skill).name}."
             // A second scream says nothing new.
-            is GameEvent.EnemyScreamed -> if (event == step.events.first { it is GameEvent.EnemyScreamed }) "The ${name(event.enemy)} screams." else null
-            is GameEvent.EnemyBurst -> "It bursts all over you."
-            is GameEvent.EnemyDied -> if (burned) null else "The ${name(event.enemy)} goes down."
-            is GameEvent.FeatureUsed -> when (val feature = content.buildings.getValue(after.building.type).feature) {
+            is CombatEvent.EnemyScreamed -> if (event == step.events.first { it is CombatEvent.EnemyScreamed }) "The ${name(event.enemy)} screams." else null
+            is CombatEvent.EnemyBurst -> "It bursts all over you."
+            is CombatEvent.EnemyDied -> if (burned) null else "The ${name(event.enemy)} goes down."
+            is RaidEvent.FeatureUsed -> when (val feature = content.buildings.getValue(after.building.type).feature) {
                 is Bell -> "It rings through the whole building."
                 is Lever -> "Somewhere a lock clicks. ${feature.cells} cells slide open."
                 is Alarm -> "The alarm dies."
                 is Bench -> "The ${content.items.getValue(checkNotNull(step.state.survivor.inHand)).name.lowercase()} hits harder now."
                 is Gas, is SleepingWard, is Cellar -> null
             }
-            is GameEvent.RoomBurned -> "The ${roomName(event.room)} goes up in flames." + step.events.count { it is GameEvent.EnemyDied }.let { if (it == 0) "" else " It takes $it of the dead with it." }
+            is RaidEvent.RoomBurned -> "The ${roomName(event.room)} goes up in flames." + step.events.count { it is CombatEvent.EnemyDied }.let { if (it == 0) "" else " It takes $it of the dead with it." }
             // A second time says nothing new.
-            is GameEvent.AlarmRang -> if (event == step.events.first { it is GameEvent.AlarmRang }) (if (step.events.any { it is GameEvent.PrizeOpened }) "An alarm goes off." else "The alarm is ringing.") else null
+            is RaidEvent.AlarmRang -> if (event == step.events.first { it is RaidEvent.AlarmRang }) (if (step.events.any { it is RaidEvent.PrizeOpened }) "An alarm goes off." else "The alarm is ringing.") else null
             // The first of a group speaks for all of it.
-            is GameEvent.EnemyWoke ->
+            is CombatEvent.EnemyWoke ->
                 if (event.enemy == woke.firstOrNull()) counted(woke, { if (it == EnemyKind.CRAWLER.title.lowercase()) "It crawls out." else "The $it wakes." }, { "$it wake." }) else null
-            is GameEvent.EnemyMoved ->
+            is CombatEvent.EnemyMoved ->
                 if (event.enemy == cameIn.firstOrNull() && event.to == after.room) {
                     counted(cameIn, { "A $it comes in." }, { "$it come in." })
                 } else {
                     null
                 }
-            is GameEvent.EnemyAppeared ->
+            is CombatEvent.EnemyAppeared ->
                 if (event.enemy == gotIn.firstOrNull()) {
                     counted(gotIn, { "A $it gets in from the street." }, { "$it get in from the street." })
                 } else {
                     null
                 }
-            is GameEvent.NoiseThresholdCrossed ->
+            is RaidEvent.NoiseThresholdCrossed ->
                 if (event.threshold == content.rules.noise.wakeSleepers.at) "Loud enough to wake any sleepers nearby." else null
-            is GameEvent.ArrivalExpected -> when (event.arrival.kind) {
+            is RaidEvent.ArrivalExpected -> when (event.arrival.kind) {
                 ArrivalKind.GROUP -> "Something outside heard that."
                 ArrivalKind.RUNNER -> "A runner outside heard that."
                 ArrivalKind.WANDERER -> null
                 ArrivalKind.SWARM -> swarmNews
             }
-            is GameEvent.ArrivalPassed -> if (event === step.events.first { it is GameEvent.ArrivalPassed }) "Something shuffles past. It doesn’t find you." else null
-            is GameEvent.EnergySpent, is GameEvent.DoorShut, is GameEvent.EnemyFreed, is GameEvent.TurnPassed, is GameEvent.SurvivorMoved, is GameEvent.RoomSeen, is GameEvent.ItemFound, is GameEvent.ItemLeftBehind,
-            is GameEvent.NoiseChanged, is GameEvent.ArrivalReached, is GameEvent.SurvivorHurt, is GameEvent.EnemyMissed,
-            is GameEvent.ItemUsed, is GameEvent.EnemyStaggered, is GameEvent.EnemyRecovered, is GameEvent.EnemyHurt,
-            is GameEvent.SurvivorDied, is GameEvent.SurvivorLeft,
-            is GameEvent.BuildingEntered, is GameEvent.HoursPassed, is GameEvent.DayBegan, is GameEvent.ItemPutAway, is GameEvent.ItemTakenAlong,
-            is GameEvent.HomeNoiseChanged, is GameEvent.NightVisit, is GameEvent.BookRead, is GameEvent.GardenGrew, is GameEvent.GardenHarvested, is GameEvent.MealCooked,
-            is GameEvent.ThingAdded, is GameEvent.ScrapChanged, is GameEvent.WeaponImproved, is GameEvent.ItemMade, is GameEvent.FenceBuilt,
-            is GameEvent.HomeDamaged, is GameEvent.MovedIn,
-            -> null
+            is RaidEvent.ArrivalPassed -> if (event === step.events.first { it is RaidEvent.ArrivalPassed }) "Something shuffles past. It doesn’t find you." else null
+            // Everything else can be seen, or happens at home.
+            else -> null
         }
     }
     return listOfNotNull(
-        damageTaken(step.events.filterIsInstance<GameEvent.SurvivorHurt>(), ::name),
-        misses(step.events.filterIsInstance<GameEvent.EnemyMissed>(), ::name),
+        damageTaken(step.events.filterIsInstance<CombatEvent.SurvivorHurt>(), ::name),
+        misses(step.events.filterIsInstance<CombatEvent.EnemyMissed>(), ::name),
     ) +
         // A swarm is expected at every exit, which is still one piece of news.
         lines.filterIndexed { index, line -> line != swarmNews || index == lines.indexOf(swarmNews) }
 }
 
-private fun misses(misses: List<GameEvent.EnemyMissed>, name: (EnemyId) -> String): String? = when (misses.size) {
+private fun misses(misses: List<CombatEvent.EnemyMissed>, name: (EnemyId) -> String): String? = when (misses.size) {
     0 -> null
     1 -> "The ${name(misses.single().by)} misses you."
     else -> "${misses.size} of the dead miss you."
 }
 
 /** Every hit, and what they add up to. */
-private fun damageTaken(hits: List<GameEvent.SurvivorHurt>, name: (EnemyId) -> String): String? {
+private fun damageTaken(hits: List<CombatEvent.SurvivorHurt>, name: (EnemyId) -> String): String? {
     val blocked = hits.sumOf { it.blocked }.let { if (it == 0) "" else " Armor stopped $it." }
     return when (hits.size) {
         0 -> null

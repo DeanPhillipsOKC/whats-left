@@ -1,5 +1,6 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.engine.combat.CombatEvent
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
@@ -68,7 +69,7 @@ internal class Draft(state: GameState) {
     fun wake(where: (Enemy) -> Boolean) {
         val waking = raid.enemies.filter { !it.awake && where(it) }
         changeRaid { raid -> raid.copy(enemies = raid.enemies.map { if (it in waking) it.copy(awake = true) else it }) }
-        waking.forEach { record(GameEvent.EnemyWoke(it.id)) }
+        waking.forEach { record(CombatEvent.EnemyWoke(it.id)) }
     }
 }
 

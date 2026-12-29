@@ -10,6 +10,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import dev.whatsleft.app.raid.Drawn
 import dev.whatsleft.app.raid.LocalReader
+import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.Home
@@ -32,7 +34,7 @@ class HomeScreensTest : Drawn() {
     )
 
     @Composable
-    private fun Screen(game: HomeGame, onAct: (GameAction) -> Unit = {}, onGoOut: (GameAction.GoOut) -> Unit = {}) = HomeScreen(game, onAct, onGoOut, {}, {}, {})
+    private fun Screen(game: HomeGame, onAct: (GameAction) -> Unit = {}, onGoOut: (TownAction.GoOut) -> Unit = {}) = HomeScreen(game, onAct, onGoOut, {}, {}, {})
 
     @Test
     fun home() = picture("home") { Screen(morning) }
@@ -52,7 +54,7 @@ class HomeScreensTest : Drawn() {
 
     /** The morning after somebody came to a side without boards. */
     @Test
-    fun visited() = picture("home-visited") { Screen(morning.with(health = 7, energy = 4, change = { loud(it).copy(day = 3, noise = 48, boards = emptyMap()) }).after(GameAction.Sleep)) }
+    fun visited() = picture("home-visited") { Screen(morning.with(health = 7, energy = 4, change = { loud(it).copy(day = 3, noise = 48, boards = emptyMap()) }).after(HomeAction.Sleep)) }
 
     @Test
     fun garden() = picture("home-garden", before = { station("Garden") }) { Screen(morning.with(hour = 2, health = 7, energy = 4, change = { it.copy(noise = 22, garden = 2, things = listOf(ItemTypeId("item.hot_plate"))) })) }
@@ -76,11 +78,11 @@ class HomeScreensTest : Drawn() {
     @Test
     fun `everything at home has one line on the first day, and none after it`() {
         assertEquals(Spot.entries.toSet(), morning.view.hints.keys)
-        assertEquals(emptyMap<Spot, String>(), morning.after(GameAction.Sleep).view.hints)
+        assertEquals(emptyMap<Spot, String>(), morning.after(HomeAction.Sleep).view.hints)
     }
 
     @Test
-    fun stranger() = picture("stranger") { Screen(dead.after(GameAction.MoveIn)) }
+    fun stranger() = picture("stranger") { Screen(dead.after(HomeAction.MoveIn)) }
 
     private val dead by lazy { morning.with(health = 0, change = { loud(it).copy(day = 7, danger = 7) }) }
 
@@ -151,10 +153,10 @@ class HomeScreensTest : Drawn() {
             for (spot in listOf("Bench", "Fence")) check({ station(spot) }) { Screen(morning.with(change = workshop)) }
             check({ tab("Build") }) { Screen(morning.with(change = workshop)) }
             for (thing in listOf("propane_grill", "hot_plate")) check({ station("Stove") }) { Screen(morning.with(energy = 3, change = { it.copy(things = listOf(ItemTypeId("item.$thing"))) })) }
-            check { Screen(morning.with(energy = 4, change = { loud(it).copy(boards = emptyMap(), garden = 0) }).after(GameAction.Sleep)) }
+            check { Screen(morning.with(energy = 4, change = { loud(it).copy(boards = emptyMap(), garden = 0) }).after(HomeAction.Sleep)) }
             check { Screen(dead) }
-            check { Screen(dead.after(GameAction.MoveIn)) }
-            check { Screen(dead.after(GameAction.MoveIn).with(health = 0, change = { it.copy(day = 15, things = emptyList(), boards = emptyMap()) })) }
+            check { Screen(dead.after(HomeAction.MoveIn)) }
+            check { Screen(dead.after(HomeAction.MoveIn).with(health = 0, change = { it.copy(day = 15, things = emptyList(), boards = emptyMap()) })) }
             check(::openPack) { Screen(morning.with(pack = listOf("fire_axe", "jerky"))) }
             check { Screen(taught) }
             assertEquals("At $scale", emptySet<String>(), cut)

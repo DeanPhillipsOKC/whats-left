@@ -6,6 +6,8 @@ import dev.whatsleft.app.raid.Tally
 import dev.whatsleft.app.raid.summaryOf
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.RandomStreams
@@ -30,15 +32,15 @@ class HomeGame internal constructor(
 
     /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
     fun after(action: GameAction): HomeGame {
-        require(action !is GameAction.GoOut) { "Going out leads to a raid" }
+        require(action !is TownAction.GoOut) { "Going out leads to a raid" }
         if (action !in engine.legalActions(state)) return this
         // Nothing at home is left to chance.
         val step = engine.reduce(state, action, RandomStreams.fromSeed(state.home.seed))
-        return HomeGame(content, step.state, if (action is GameAction.MoveIn) Tally() else tally, homeNews(state, action, step, content))
+        return HomeGame(content, step.state, if (action is HomeAction.MoveIn) Tally() else tally, homeNews(state, action, step, content))
     }
 
     /** Null when that place is not there any more, or it is too late. */
-    fun goOut(action: GameAction.GoOut): RaidGame? {
+    fun goOut(action: TownAction.GoOut): RaidGame? {
         if (action !in engine.legalActions(state)) return null
         val random = generator.randomFor(state.home, action.to)
         return RaidGame.enter(engine.reduce(state, action, random).state, random, tally, content)
@@ -56,9 +58,9 @@ class HomeGame internal constructor(
         fun afterDeath(raid: RaidGame, content: GameContent): HomeGame? {
             val state = raid.snapshot.state
             val engine = Engine(content, RaidGenerator(content))
-            if (GameAction.MoveIn !in engine.legalActions(state)) return null
-            val step = engine.reduce(state, GameAction.MoveIn, RandomStreams.fromSeed(state.home.seed))
-            return HomeGame(content, step.state, Tally(), homeNews(state, GameAction.MoveIn, step, content))
+            if (HomeAction.MoveIn !in engine.legalActions(state)) return null
+            val step = engine.reduce(state, HomeAction.MoveIn, RandomStreams.fromSeed(state.home.seed))
+            return HomeGame(content, step.state, Tally(), homeNews(state, HomeAction.MoveIn, step, content))
         }
 
         /** Back from a building, with everything that was found. */

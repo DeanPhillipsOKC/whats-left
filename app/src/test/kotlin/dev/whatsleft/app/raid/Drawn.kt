@@ -22,16 +22,17 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import dev.whatsleft.app.MainActivity
 import dev.whatsleft.content.loadContent
-import dev.whatsleft.model.GameAction
+import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.model.RandomStream
-import java.io.File
-import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import kotlin.math.abs
 
 /** Two machines can round a blended edge differently. No eye can see this much, out of 255. */
 private const val ROUNDING = 3
@@ -72,8 +73,8 @@ abstract class Drawn {
         val dice = RandomStream(seed)
         return generateSequence(RaidGame.start(content, seed).goIn()) { game ->
             val view = game.view
-            val choices = (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices }.filter { drops || it.action !is GameAction.DropItem }
-            val wise = if (!careful) emptyList() else choices.filter { it.action is GameAction.OpenPrize }.ifEmpty { choices.filter { it.price.health == 0 } }
+            val choices = (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices }.filter { drops || it.action !is GearAction.DropItem }
+            val wise = if (!careful) emptyList() else choices.filter { it.action is RaidAction.OpenPrize }.ifEmpty { choices.filter { it.price.health == 0 } }
             if (game.isOut) game.onward(content).goIn() else if (choices.isEmpty()) null else game.after(wise.ifEmpty { choices }.let { it[dice.nextInt(it.size)] }.action)
         }
     }

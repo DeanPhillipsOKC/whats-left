@@ -8,6 +8,7 @@ import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.movement.isOpen
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
@@ -38,7 +39,7 @@ class View(private val state: GameState, private val engine: Engine) {
 
     /** Where to go today, with whether each is the risky one. Empty inside a building and after dark. */
     val places: Map<GameAction, Boolean> =
-        if (isHome) state.home.places.associate { GameAction.GoOut(it.building.id) to it.risky }.filterKeys { it in legal } else emptyMap()
+        if (isHome) state.home.places.associate { TownAction.GoOut(it.building.id) to it.risky }.filterKeys { it in legal } else emptyMap()
 
     /** The dead who will land a hit on the next turn unless something is done about it. */
     val aboutToHit: List<Enemy> = engine.nextMoves(state).let { moves ->

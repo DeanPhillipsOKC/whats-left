@@ -1,27 +1,28 @@
-package dev.whatsleft.engine
+package dev.whatsleft.engine.gear
 
 import dev.whatsleft.content.GameContent
-import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.GameEvent
+import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.minusOne
+import dev.whatsleft.engine.plusStack
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 
 /** Anything can be put away, and whatever fits in the pack can be taken along. */
-internal fun stashActions(state: GameState, content: GameContent): List<GameAction> {
-    return state.survivor.pack.map { GameAction.PutAway(it.item) } +
-        state.home.stash.filter { content.roomFor(state.survivor, it.item) > 0 }.map { GameAction.TakeAlong(it.item) }
+internal fun stashActions(state: GameState, content: GameContent): List<GearAction> {
+    return state.survivor.pack.map { GearAction.PutAway(it.item) } +
+        state.home.stash.filter { content.roomFor(state.survivor, it.item) > 0 }.map { GearAction.TakeAlong(it.item) }
 }
 
-internal fun Draft.putAway(action: GameAction.PutAway) {
+internal fun Draft.putAway(action: GearAction.PutAway) {
     val stack = state.survivor.pack.first { it.item == action.item }
     changeSurvivor { it.copy(pack = it.pack - stack, inHand = it.inHand.takeIf { held -> held != action.item }, worn = it.worn - action.item) }
     changeHome { it.copy(stash = it.stash.plusStack(stack)) }
-    record(GameEvent.ItemPutAway(stack))
+    record(GearEvent.ItemPutAway(stack))
 }
 
-internal fun Draft.takeAlong(action: GameAction.TakeAlong, content: GameContent) {
+internal fun Draft.takeAlong(action: GearAction.TakeAlong, content: GameContent) {
     changeHome { it.copy(stash = it.stash.minusOne(action.item)) }
     changeSurvivor { it.copy(pack = it.pack.plusStack(ItemStack(action.item, 1))) }
-    record(GameEvent.ItemTakenAlong(action.item))
+    record(GearEvent.ItemTakenAlong(action.item))
     fillEmptyHands(content)
 }
