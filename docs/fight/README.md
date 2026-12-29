@@ -9,7 +9,9 @@ An example for the builder. **Not ready to build yet.** It waits for Dean to pla
 ## The questions it answers
 
 1. Is a small team more fun than one person?
-2. Is a fight without luck more fun? Missing frustrated Dean in his playtest.
+2. Is a fight without luck more fun?
+
+**What Dean said (2026-12-29):** a lot of fun, but he isn't sure about the squares. Luck is fine. What frustrated him in his playtest was that the game was hard and he didn't understand the strategy. The next example is [without squares](../fight-places/README.md).
 
 ## The rules in short
 
