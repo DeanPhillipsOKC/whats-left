@@ -23,6 +23,9 @@ class MergedManifests(
     override fun asArguments() = listOf("-Dmanifests=${files.asPath}")
 }
 val mergedManifests = objects.fileCollection()
+// The commit that this is built from, which is in every journal. Only the same build is sure to play it the same way.
+val commit = providers.exec { commandLine("git", "describe", "--always", "--dirty", "--abbrev=9", "--exclude=*") }.standardOutput.asText.map { it.trim() }
+androidComponents.onVariants { variant -> variant.outputs.forEach { out -> out.versionName = commit.map { "0.1-$it" } } }
 androidComponents.onVariants { mergedManifests.from(it.artifacts.get(SingleArtifact.MERGED_MANIFEST)) }
 
 android {
@@ -59,6 +62,7 @@ dependencies {
     implementation(projects.core.content)
     implementation(projects.core.director)
     implementation(projects.core.engine)
+    implementation(projects.core.journal)
     implementation(projects.core.worldgen)
     implementation(projects.platform.storage)
 

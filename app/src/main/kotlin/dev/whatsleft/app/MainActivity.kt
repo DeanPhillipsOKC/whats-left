@@ -1,5 +1,6 @@
 package dev.whatsleft.app
 
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Color
 import android.media.AudioManager
@@ -16,16 +17,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import dev.whatsleft.app.home.HomeScreen
+import dev.whatsleft.app.journal.Told
 import dev.whatsleft.app.raid.JournalScreen
 import dev.whatsleft.app.raid.MoreScreen
 import dev.whatsleft.app.raid.RaidScreen
 import dev.whatsleft.app.raid.RaidViewModel
 import dev.whatsleft.app.raid.TitleScreen
-
-/** Android refuses to pass on more than about a megabyte. */
-private const val MOST_SHARED = 500
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     private val raid: RaidViewModel by viewModels()
@@ -45,10 +46,13 @@ class MainActivity : ComponentActivity() {
                 back = open
                 open = page
             }
+            // Reading something else is not thinking about the next move.
+            LaunchedEffect(open) { if (open == "") raid.look() }
             when (open) {
                 "journal" -> {
-                    val runs = remember { raid.pastRuns() }
-                    JournalScreen(runs, onShare = { share(runs) }, onClose = { open = back })
+                    var moves by remember { mutableStateOf<List<Told>?>(null) }
+                    LaunchedEffect(Unit) { raid.readJournal { moves = it } }
+                    JournalScreen(moves, remember { raid.pastRuns() }, onShare = { raid.shareJournal(::share) }, onClose = { open = back })
                 }
                 "more" -> MoreScreen(remember { raid.soundLicenses() }, raid.speaker.on, raid.speaker::turn, onClose = { open = back })
                 "title" -> TitleScreen(
@@ -72,15 +76,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        raid.look()
+    }
+
     override fun onStop() {
         super.onStop()
         raid.speaker.hush()
     }
 
     /** Nothing leaves the phone unless Dean picks where to send it. */
-    private fun share(runs: List<String>) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, runs.takeLast(MOST_SHARED).joinToString("\n"))
+    private fun share(journal: File) {
+        val file = FileProvider.getUriForFile(this, "$packageName.shared", journal)
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, file).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The list of apps shows its name, and is allowed to read it.
+        send.clipData = ClipData.newRawUri(journal.name, file)
         startActivity(Intent.createChooser(send, null))
     }
 }

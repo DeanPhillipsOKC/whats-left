@@ -8,28 +8,37 @@ import androidx.lifecycle.AndroidViewModel
 import dev.whatsleft.app.home.HomeGame
 import dev.whatsleft.app.home.openHome
 import dev.whatsleft.app.home.saved
+import dev.whatsleft.app.journal.Journal
+import dev.whatsleft.app.journal.Told
+import dev.whatsleft.app.journal.scene
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
+import dev.whatsleft.journal.Rerun
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.storage.BestScore
 import dev.whatsleft.storage.HomeFile
+import dev.whatsleft.storage.JournalFiles
 import dev.whatsleft.storage.RaidLog
 import dev.whatsleft.storage.RunFile
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.Executors
 import kotlin.random.Random
 
 private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 /** Keeps the home and the building the survivor is in, also when Android closes the app. */
-class RaidViewModel(app: Application) : AndroidViewModel(app) {
+class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
     private val content = loadContent()
     private val log = RaidLog(File(app.filesDir, "raids.txt"))
     private val longest = BestScore(File(app.filesDir, "days.txt"))
     private val run = RunFile(File(app.filesDir, "run.txt"))
     private val homeFile = HomeFile(File(app.filesDir, "home.txt"))
+
+    private val behind = Executors.newSingleThreadExecutor { work -> Thread(work, "journal").apply { priority = Thread.MIN_PRIORITY } }
+    private val journal = Journal(JournalFiles(File(app.filesDir, "journal")), app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(), behind)
 
     val speaker = PhoneSpeaker(app)
 
@@ -57,6 +66,7 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         if (inside == null) {
             val next = home.after(action)
             if (next === home) return
+            home.let { before -> journal.add(before::scene, action, { Rerun.atHome(next.state) }, next.news) }
             // A life can also end at home. It is logged once, when it does.
             if (home.summary == null) next.summary?.let { log(it.record + " · seed ${next.state.home.seed}", it.days) }
             keep(next)
@@ -65,6 +75,7 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         val next = inside.after(action)
         // A second tap gives the same game back, so a death is never logged twice.
         if (next === inside) return
+        journal.add(inside::scene, action, next::snapshot, next.news)
         raid = next
         run.add(next.lineAfter(action))
         next.record?.let { log(it, checkNotNull(next.summary).days) }
@@ -78,11 +89,17 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
     /** After a death: the next morning with somebody else in the house, or a new one when it is lost. */
     fun goOn() {
         val next = home.after(HomeAction.MoveIn)
-        if (next === home) newHome() else keep(next)
+        if (next === home) return newHome()
+        home.let { before -> journal.add(before::scene, HomeAction.MoveIn, { Rerun.atHome(next.state) }, next.news) }
+        keep(next)
     }
 
     fun goOut(action: TownAction.GoOut) {
-        if (raid == null) raid = home.goOut(action)?.also { run.begin(it.lineAfter(null)) }
+        if (raid != null) return
+        val next = home.goOut(action) ?: return
+        home.let { before -> journal.add(before::scene, action, next::snapshot, listOfNotNull(next.opening)) }
+        raid = next
+        run.begin(next.lineAfter(null))
     }
 
     fun goIn() {
@@ -91,6 +108,7 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         if (next === inside) return
         raid = next
         run.add(next.lineAfter(null))
+        journal.look()
     }
 
     /** From a building. After a death a stranger moves in, or there is a new home. */
@@ -98,6 +116,7 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         val inside = raid ?: return
         if (inside.summary != null) {
             val next = HomeGame.afterDeath(inside, content) ?: return newHome()
+            journal.add(inside::scene, HomeAction.MoveIn, { Rerun.atHome(next.state) }, next.news)
             keep(next)
             return leave()
         }
@@ -105,20 +124,39 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
         // The building is only forgotten once everything from it is at home.
         keep(HomeGame.back(inside, content))
         leave()
+        journal.look()
     }
 
     fun newHome() {
         keep(freshHome())
         leave()
+        journal.look()
     }
 
     /** Every life that ended on this phone, oldest first. */
     fun pastRuns(): List<String> = log.read()
 
+    /** The game can be seen again, so the time to think starts now. */
+    fun look() = journal.look()
+
+    /** The newest moves, once everything that was done is written down. */
+    internal fun readJournal(show: (List<Told>) -> Unit) = journal.behind {
+        val moves = journal.newest(MOST_SHOWN)
+        app.mainExecutor.execute { show(moves) }
+    }
+
+    /** One file with the journal of the last 30 days, and every life that ended. */
+    fun shareJournal(done: (File) -> Unit) =
+        journal.share(File(app.cacheDir, "journal/whats-left-journal.txt"), pastRuns()) { file -> app.mainExecutor.execute { done(file) } }
+
     /** Where every sound in the app is from, and under which license. */
     fun soundLicenses(): List<String> = getApplication<Application>().assets.open("licenses/sounds.txt").bufferedReader().use { it.readLines() }
 
-    override fun onCleared() = speaker.release()
+    override fun onCleared() {
+        speaker.release()
+        // What was given to it before is still written.
+        behind.shutdown()
+    }
 
     private fun keep(next: HomeGame) {
         home = next
@@ -154,6 +192,9 @@ class RaidViewModel(app: Application) : AndroidViewModel(app) {
     // Only the seed comes from outside. Everything after it is repeatable.
     private fun freshHome() = HomeGame.start(content, seed = Random.nextLong())
 }
+
+/** More than anybody scrolls through. The shared file has all of them. */
+private const val MOST_SHOWN = 500
 
 private const val BACK_HOME = "The game has changed since you last played, so you are back home, as you were before you went out. The raid is kept on the phone."
 private const val UNREAD = "Your home could not be opened after a change to the game. It is kept on the phone, and this is a new one."

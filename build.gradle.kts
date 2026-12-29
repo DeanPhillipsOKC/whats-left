@@ -6,5 +6,5 @@ plugins {
 tasks.register("coreTest") {
     group = "verification"
     description = "Runs the tests of every :core module."
-    dependsOn(listOf("content", "director", "engine", "model", "worldgen").map { ":core:$it:test" })
+    dependsOn(listOf("content", "director", "engine", "journal", "model", "worldgen").map { ":core:$it:test" })
 }

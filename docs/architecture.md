@@ -225,6 +225,7 @@ flowchart TD
     engine[":core:engine<br/>every change to the game"]
     worldgen[":core:worldgen<br/>seed to streets, floor plans, loot, threats"]
     director[":core:director<br/>picks from the written stories"]
+    journal[":core:journal<br/>what was done, and playing it again"]
     content[":core:content<br/>presets"]
     model[":core:model<br/>shared types, ids, interfaces"]
   end
@@ -252,6 +253,8 @@ The prototype uses no game engine, because a turn-based map does not need physic
 **Jobs and days.** What can be done at home is content, in `jobs.json`. When a day ends, everybody and everything at home has a turn: work, food, the garden, noise, health ([ADR 0060](adr/0060-jobs-and-the-end-of-a-day.md)).
 
 **Saving.** Each part writes and reads its own piece of the saved home, with its own version. A piece that is missing gets its beginning, and a test fails when a field of the state is not saved ([ADR 0061](adr/0061-each-part-saves-itself.md)).
+
+**The journal.** Every action is written down with what was seen, what else was possible and what came of it, and the tools can play it again, exactly ([ADR 0062](adr/0062-the-journal.md)).
 
 ### Rules every agent must follow
 
@@ -283,7 +286,7 @@ app/
 
 ### What is stored
 
-Today, before there is a city: `home.txt` (the home and its survivor, as plain names and numbers with a version), `run.txt` (the building they are in, as a door and the actions after it), `raids.txt` (one line for each life that ended) and `days.txt` (the longest life). The home outlives every update ([ADR 0051](adr/0051-a-home-and-days.md)). The tables below are for the city.
+Today, before there is a city: `home.txt` (the home and its survivor, as plain names and numbers with a version), `run.txt` (the building they are in, as a door and the actions after it), `raids.txt` (one line for each life that ended) `days.txt` (the longest life), and a file in `journal/` for each of the last 30 days of play ([ADR 0062](adr/0062-the-journal.md)). The home outlives every update ([ADR 0051](adr/0051-a-home-and-days.md)). The tables below are for the city.
 
 | Table | Holds | Notes |
 | --- | --- | --- |

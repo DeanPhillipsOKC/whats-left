@@ -24,6 +24,7 @@ include(
     ":core:content",
     ":core:director",
     ":core:engine",
+    ":core:journal",
     ":core:model",
     ":core:worldgen",
     ":platform:storage",

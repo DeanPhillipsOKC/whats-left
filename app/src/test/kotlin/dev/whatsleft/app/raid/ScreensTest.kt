@@ -46,6 +46,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.whatsleft.app.journal.Told
+import dev.whatsleft.app.journal.scene
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.combat.CombatAction
 import dev.whatsleft.engine.combat.CombatEvent
@@ -57,14 +59,15 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.RandomStream
+import java.io.File
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
-import java.io.File
-import kotlin.math.abs
 
 /**
  * Draws fixed moments of the game and compares them with the pictures in docs/screens.
@@ -443,7 +446,16 @@ class ScreensTest : Drawn() {
     fun journal() {
         val ended = (1L..6L).map { seed -> play(seed).first { it.record != null }.record!! }
         val runs = ended.mapIndexed { index, record -> "2026-01-0${index + 1} 20:15 · $record" }
-        picture("journal") { JournalScreen(runs, onShare = {}, onClose = {}) }
+        // As it stands an hour after the fourth life ended.
+        var game = RaidGame.start(content, 2).goIn()
+        val moves = (0..13).mapNotNull { index ->
+            val before = game
+            val dice = RandomStream(index.toLong())
+            val action = (game.view.subjects + game.view.ways).flatMap { it.choices }.ifEmpty { return@mapNotNull null }.let { it[dice.nextInt(it.size)].action }
+            game = game.after(action)
+            before.scene().options.getValue(action).let { Told("2026-01-0${if (index < 8) 3 else 4}T20:${30 + index}:00", if (index < 8) 1 else 2, it.name, it.odds, game.news) }
+        }
+        picture("journal") { JournalScreen(moves.asReversed(), runs.take(4), onShare = {}, onClose = {}) }
     }
 
     private val aRun = Unfinished(4, "Police station")
@@ -486,7 +498,7 @@ class ScreensTest : Drawn() {
             check("title") { TitleScreen(aRun, 4, {}, {}, {}, {}) }
             check("title without a run") { TitleScreen(null, 0, {}, {}, {}, {}) }
             for (moment in moments) check("out") { Raid(moment.still()) }
-            check("journal") { JournalScreen(runs.take(1), {}, {}) }
+            check("journal") { JournalScreen(listOf(Told("2026-01-02T20:15:00", 2, "Shambler 1: Strike", 65, listOf("The shambler goes down."))), runs.take(1), {}, {}) }
             assertEquals("At $scale", emptySet<String>(), cut)
         }
     }

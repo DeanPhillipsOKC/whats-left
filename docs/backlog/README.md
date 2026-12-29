@@ -22,8 +22,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 4 | [W-94](items/W-94.md) Each part of the game brings its own rules | build | Done | 4 | 5 |
 | 5 | [W-95](items/W-95.md) Work at home is content, and every day has an end | build | Done | 4 | 5 |
 | 6 | [W-96](items/W-96.md) Each part saves itself | build | Done | 3 | 5 |
-| 7 | [W-97](items/W-97.md) A journal that says why | build | Todo | 4 | 5 |
-| 8 | [W-98](items/W-98.md) The same game, and a journal | playtest | Todo, waits for W-97 | 1 | 4 |
+| 7 | [W-97](items/W-97.md) A journal that says why | build | Done | 4 | 5 |
+| 8 | [W-98](items/W-98.md) The same game, and a journal | playtest | Todo | 1 | 4 |
 
 ## Later
 
@@ -37,4 +37,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-75 done, 15 dropped.
+76 done, 15 dropped.

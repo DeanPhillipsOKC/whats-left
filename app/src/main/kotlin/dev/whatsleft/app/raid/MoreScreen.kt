@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.whatsleft.app.journal.Told
 
 /** A screen on paper, with one button at the bottom to go back. */
 @Composable
@@ -45,14 +46,45 @@ private fun Page(title: String, onClose: () -> Unit, share: (() -> Unit)? = null
     }
 }
 
-/** Every past run, with the newest first. */
+/** Every move and every life that ended, with the newest first. [moves] is null while they are read. */
 @Composable
-fun JournalScreen(runs: List<String>, onShare: () -> Unit, onClose: () -> Unit) = Page("Journal", onClose, onShare.takeIf { runs.isNotEmpty() }) {
-    if (runs.isEmpty()) item { Words("Nobody has died yet") }
-    items(runs.asReversed()) { run ->
-        Entry(remember(run) { PastRun(run) })
-        Spacer(Modifier.fillMaxWidth().height(1.dp).background(Look.line))
+internal fun JournalScreen(moves: List<Told>?, runs: List<String>, onShare: () -> Unit, onClose: () -> Unit) {
+    val pages = remember(moves, runs) { pagesOf(moves.orEmpty(), runs) }
+    Page("Journal", onClose, onShare.takeIf { pages.isNotEmpty() }) {
+        if (pages.isEmpty() && moves != null) item { Words("Nothing has happened yet") }
+        for (page in pages) {
+            if (page.day != null) item { Words(page.day, Modifier.padding(top = 6.dp), size = 20, bold = true) }
+            items(page.moves) { Words(it.text) }
+            if (page.life != null) item {
+                Entry(remember(page.life) { PastRun(page.life) })
+                Spacer(Modifier.fillMaxWidth().height(1.dp).background(Look.line))
+            }
+        }
     }
+}
+
+/** The moves of one day at home, or a [life] that ended. */
+private class JournalPage(val day: String?, val moves: List<Told>, val life: String?)
+
+/** Both begin with their date and time. A life ends with its last move, so it stands above it. */
+private fun pagesOf(moves: List<Told>, lives: List<String>): List<JournalPage> {
+    fun minute(text: String) = text.take(16).replace('T', ' ')
+    val left = ArrayDeque(moves)
+    val pages = mutableListOf<JournalPage>()
+    fun turnTo(isLater: (Told) -> Boolean) {
+        while (left.isNotEmpty() && isLater(left.first())) {
+            val first = left.first()
+            val same = left.takeWhile { it.day == first.day && it.at.take(10) == first.at.take(10) && isLater(it) }
+            repeat(same.size) { left.removeFirst() }
+            pages += JournalPage("Day ${first.day}", same, life = null)
+        }
+    }
+    for (life in lives.asReversed()) {
+        turnTo { minute(it.at) > minute(life) }
+        pages += JournalPage(null, emptyList(), life)
+    }
+    turnTo { true }
+    return pages
 }
 
 /** What matters on one line, and the rest after a tap. */

@@ -62,6 +62,7 @@ Record these in an ADR or the item's outcome, and carry on:
 | Core tests only | `./gradlew coreTest` |
 | Simulator | `./gradlew :tools:simulator:run` |
 | Simulator, other runs per bot and first seed | `./gradlew :tools:simulator:run --args="500 1"` |
+| Read a journal that Dean shared, on the commit in its first line | `./gradlew :tools:simulator:run --args="journal FILE"` |
 | Redraw `docs/screens`, then look at what changed | `./gradlew :app:testDebugUnitTest --tests "*ScreensTest" -PdrawScreens` |
 | Check the backlog | `python3 .claude/skills/backlog/scripts/backlog.py check` |
 | Install on the phone | `./gradlew :app:installDebug` |
