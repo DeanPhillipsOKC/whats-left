@@ -6,4 +6,5 @@ plugins {
 dependencies {
     api(projects.core.model)
     api(projects.core.content)
+    testImplementation(projects.core.worldgen)
 }

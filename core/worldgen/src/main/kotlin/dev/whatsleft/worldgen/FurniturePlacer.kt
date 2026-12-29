@@ -4,20 +4,22 @@ import dev.whatsleft.content.Blocks
 import dev.whatsleft.content.FurnitureType
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.model.Area
+import dev.whatsleft.model.BODY
 import dev.whatsleft.model.Box
 import dev.whatsleft.model.Furniture
 import dev.whatsleft.model.POINTS_PER_SQUARE
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.Place
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.Side
+import dev.whatsleft.model.WALL
 import dev.whatsleft.model.WallSpot
+import dev.whatsleft.model.box
+import dev.whatsleft.model.doorstep
+import dev.whatsleft.model.front
+import dev.whatsleft.model.overlaps
 import dev.whatsleft.model.shuffled
-
-/** How much of a room the wall takes on each side, in points. */
-const val WALL = 1
-
-/** How much room somebody needs on each side of their middle, in points. */
-const val BODY = 1
+import dev.whatsleft.model.square
 
 /**
  * Puts furniture into rooms: at the walls, clear of every door and window, and so that a person can still walk from each
@@ -80,7 +82,7 @@ class FurniturePlacer(private val content: GameContent) {
     }
 
     /** Whether all [doors], and the front of all [things], can be reached from each other. */
-    private fun canWalk(room: Box, things: List<Furniture>, doors: List<Pair<Int, Int>>): Boolean {
+    private fun canWalk(room: Box, things: List<Furniture>, doors: List<Place>): Boolean {
         val goals = doors + things.map { it.front() }
         val floor = room.grown(-WALL - BODY)
         val columns = floor.width + 1
@@ -125,35 +127,9 @@ class FurniturePlacer(private val content: GameContent) {
     }
 }
 
-/** Where somebody stands who is right in front of the middle of it. */
-fun Furniture.front(): Pair<Int, Int> = when (back) {
-    Side.TOP -> box.x + box.width / 2 to box.bottom + BODY
-    Side.BOTTOM -> box.x + box.width / 2 to box.y - BODY
-    Side.LEFT -> box.right + BODY to box.y + box.height / 2
-    Side.RIGHT -> box.x - BODY to box.y + box.height / 2
-}
-
-/** Where somebody stands who has just come in here. */
-fun WallSpot.doorstep(): Pair<Int, Int> = square().let {
-    val middle = POINTS_PER_SQUARE / 2
-    when (side) {
-        Side.TOP -> it.x + middle to it.y + WALL + BODY
-        Side.BOTTOM -> it.x + middle to it.bottom - WALL - BODY
-        Side.LEFT -> it.x + WALL + BODY to it.y + middle
-        Side.RIGHT -> it.right - WALL - BODY to it.y + middle
-    }
-}
-
-/** In points. */
-internal fun Area.box() = Box(x * POINTS_PER_SQUARE, y * POINTS_PER_SQUARE, width * POINTS_PER_SQUARE, height * POINTS_PER_SQUARE)
-
-private fun WallSpot.square() = Area(x, y, 1, 1).box()
-
 /** The same piece of wall, seen from its other side. */
 private fun WallSpot.fromBeyond(): WallSpot = beyond().let { (x, y) ->
     WallSpot(x, y, when (side) { Side.TOP -> Side.BOTTOM; Side.BOTTOM -> Side.TOP; Side.LEFT -> Side.RIGHT; Side.RIGHT -> Side.LEFT })
 }
 
 private fun Box.grown(by: Int) = Box(x - by, y - by, width + 2 * by, height + 2 * by)
-
-private fun Box.overlaps(other: Box) = x < other.right && other.x < right && y < other.bottom && other.y < bottom

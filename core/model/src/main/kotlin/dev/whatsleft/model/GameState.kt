@@ -225,19 +225,6 @@ data class Prize(val room: RoomId, val holds: List<ItemStack>, val opened: Boole
 @Serializable
 data class Area(val x: Int, val y: Int, val width: Int, val height: Int)
 
-/**
- * Places inside a building are counted in points, from its upper left corner. A square is two steps wide, and a step has
- * four points. They are whole numbers, so that the same moves end in the same place on every phone.
- */
-const val POINTS_PER_SQUARE = 8
-
-/** A rectangle of points, which goes from [x] to [x] + [width]. */
-@Serializable
-data class Box(val x: Int, val y: Int, val width: Int, val height: Int) {
-    val right: Int get() = x + width
-    val bottom: Int get() = y + height
-}
-
 /** Something that stands in a room, with its [back] to this side. [box] is all that it covers, and [solid] is what nobody can walk through. */
 @Serializable
 data class Furniture(val type: FurnitureId, val box: Box, val back: Side, val solid: List<Box> = listOf(box))

@@ -33,7 +33,7 @@ private val buildings: List<Pair<Building, String>> by lazy {
 
 class BuildingGeneratorTest {
     /** Asks for each point of a room whether somebody fits there and can walk there [from] its first door. */
-    private fun Room.floor(from: Pair<Int, Int>): (Pair<Int, Int>) -> Boolean {
+    private fun Room.floor(from: Place): (Place) -> Boolean {
         val solid = furniture.flatMap { it.solid }
         val (left, top) = area.x * POINTS_PER_SQUARE to area.y * POINTS_PER_SQUARE
         val (columns, rows) = area.width * POINTS_PER_SQUARE to area.height * POINTS_PER_SQUARE
@@ -43,7 +43,7 @@ class BuildingGeneratorTest {
             inside && solid.none { x + BODY > it.x && x - BODY < it.right && y + BODY > it.y && y - BODY < it.bottom }
         }
         val been = BooleanArray(fits.size)
-        val next = ArrayDeque(listOf((from.second - top) * columns + from.first - left))
+        val next = ArrayDeque(listOf((from.y - top) * columns + from.x - left))
         while (next.isNotEmpty()) {
             val at = next.removeLast()
             if (!fits[at] || been[at]) continue
