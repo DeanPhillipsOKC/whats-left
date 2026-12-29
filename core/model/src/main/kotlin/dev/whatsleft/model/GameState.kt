@@ -259,7 +259,13 @@ data class Room(
     val under: RoomId? = null,
     /** What stands here from the start. */
     val furniture: List<Furniture> = emptyList(),
+    /** A search that isn't finished. It waits here until somebody goes on with it. */
+    val searching: Searching? = null,
 )
+
+/** A search of so many [turns] that makes so much [noise] in all. [finds] has what each turn that is left will bring, and nobody knows that yet. */
+@Serializable
+data class Searching(val care: SearchCare, val turns: Int, val noise: Int, val finds: List<List<ItemStack>>)
 
 @Serializable
 enum class SearchState {

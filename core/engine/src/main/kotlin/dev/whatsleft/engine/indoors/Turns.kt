@@ -1,0 +1,162 @@
+package dev.whatsleft.engine.indoors
+
+import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Rules
+import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.Toll
+import dev.whatsleft.engine.combat.comingKind
+import dev.whatsleft.engine.distancesFrom
+import dev.whatsleft.engine.fight.changeCrowd
+import dev.whatsleft.engine.fight.changeDead
+import dev.whatsleft.engine.fight.crowd
+import dev.whatsleft.engine.fight.deadTurn
+import dev.whatsleft.engine.fight.facingTo
+import dev.whatsleft.engine.fight.goDown
+import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.nearest
+import dev.whatsleft.engine.movement.breakOpen
+import dev.whatsleft.engine.movement.isOpen
+import dev.whatsleft.engine.passage
+import dev.whatsleft.engine.pay
+import dev.whatsleft.engine.priceOf
+import dev.whatsleft.engine.raid.RaidEvent
+import dev.whatsleft.engine.raid.expect
+import dev.whatsleft.engine.raid.expectTheHour
+import dev.whatsleft.engine.raid.nearestExit
+import dev.whatsleft.engine.room
+import dev.whatsleft.engine.walking.Ground
+import dev.whatsleft.engine.walking.isFree
+import dev.whatsleft.engine.walking.steps
+import dev.whatsleft.engine.walking.waysFrom
+import dev.whatsleft.model.Arrival
+import dev.whatsleft.model.ArrivalKind
+import dev.whatsleft.model.Dead
+import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.Facing
+import dev.whatsleft.model.Mood
+import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.Place
+import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.doorstep
+
+/**
+ * One turn on the clock, for everything that was done since [before]: the dead do what was shown, then the hour takes its toll, everybody hears what was done in this
+ * turn, and whatever is due comes in. Nobody finds those who [hide].
+ *
+ * Whoever only hears or sees somebody now has its next turn for that. So nothing that happens here hurts anybody before
+ * they have chosen again.
+ */
+internal fun Draft.passTurn(content: GameContent, random: RandomStream, before: Look = Look(state, content.groundOf(raid)), hide: Boolean = false, hush: Int = 0): IndoorEvent.Stopped? {
+    val turn = state.turn + 1
+    setTurn(turn)
+    record(RaidEvent.TurnPassed(turn))
+    // Everything that was heard in this turn was done before the dead had theirs.
+    val heard = crowd.people.values.filter { it.noise > 0 }.map { it.at to it.noise }
+    if (hide) restUp(content) else deadTurn(content, content.groundOf(raid))
+    if (raid.status == RaidStatus.ACTIVE) feelTheHour(content.rules)
+    if (raid.status != RaidStatus.ACTIVE) return null
+    val rules = content.rules.noise
+    val falls = (if (turn % rules.fallsEveryTurns == 0) rules.fallsBy else 0) + hush
+    changeNoise((raid.noise - falls).coerceAtLeast(0) + heard.sumOf { it.second }, content)
+    listen(heard, content)
+    for (arrival in raid.arrivals.filter { it.turn == turn }) if (hide) record(RaidEvent.ArrivalPassed(arrival)) else arrive(arrival, content, random)
+    expectTheHour(content.rules)
+    lookAround(content)
+    val after = Look(state, content.groundOf(raid))
+    val stop = after.stopSince(before)
+    changeCrowd { it.copy(met = it.met + after.dead.keys, known = after.dead.keys) }
+    return stop
+}
+
+/** Where you are now, and what can be seen from there for the first time. */
+internal fun Draft.lookAround(content: GameContent) {
+    val ground = content.groundOf(raid)
+    crowd.people[state.you]?.let { you -> ground.roomAt(you.at) }?.let { room -> changeRaid { it.copy(room = room.id) } }
+    for (stand in crowd.people.values) ground.roomAt(stand.at)?.let { room ->
+        if (!raid.room(room.id).seen) {
+            changeRoom(room.id) { it.copy(seen = true) }
+            record(RaidEvent.RoomSeen(room.id))
+        }
+    }
+}
+
+private fun Draft.restUp(content: GameContent) =
+    changeCrowd { crowd -> crowd.copy(people = crowd.people.mapValues { (_, stand) -> stand.copy(actions = content.rules.fight.actions, guards = false, noise = 0, hasWalked = false) }) }
+
+/** It wears everybody down, and whoever has nothing left dies of it. */
+private fun Draft.feelTheHour(rules: Rules) {
+    if ((state.turn - raid.startedAt) % rules.hour.turns != 0) return
+    for (who in crowd.people.keys) {
+        val person = state.people.getValue(who)
+        asSomebody(who) { pay(priceOf(rules.hour.energy, person).let { it.copy(health = it.health.coerceAtMost(person.health)) }, Toll.CLOCK) }
+        if (state.people.getValue(who).health == 0) goDown(who)
+    }
+}
+
+/** Sets off each mark that the noise rises past, the lowest first. */
+private fun Draft.changeNoise(level: Int, content: GameContent) {
+    val rules = content.rules.noise
+    val (from, to) = raid.noise to level.coerceAtMost(rules.max)
+    if (to == from) return
+    changeRaid { it.copy(noise = to, loudest = maxOf(it.loudest, to)) }
+    record(RaidEvent.NoiseChanged(from, to))
+    fun crossed(mark: Int) = (mark in from + 1..to).also { if (it) record(RaidEvent.NoiseThresholdCrossed(mark)) }
+    if (crossed(rules.wakeSleepers.at)) {
+        val ground = content.groundOf(raid)
+        val distances = distancesFrom(raid.room, raid.building) { true }
+        hear(content) { dead -> dead.mood == Mood.ASLEEP && dead.kind == EnemyKind.SLEEPER && ground.roomAt(dead.at)?.let { distances[it.id] }.let { it != null && it <= rules.wakeSleepers.withinRooms } }
+    }
+    fun send(kind: ArrivalKind, inTurns: Int) = raid.nearestExit(raid.room)?.let { expect(Arrival(kind, it.id, state.turn + inTurns)) }
+    if (crossed(rules.drawRunner.at)) send(ArrivalKind.RUNNER, rules.drawRunner.arrivesInTurns)
+    if (crossed(rules.drawGroup.at)) send(ArrivalKind.GROUP, rules.drawGroup.arrivesInTurns)
+    if (crossed(rules.swarm.at) && raid.arrivals.none { it.kind == ArrivalKind.SWARM }) {
+        raid.building.passages.filter { it.to == null }.forEach { expect(Arrival(ArrivalKind.SWARM, it.id, state.turn + rules.swarm.arrivesInTurns)) }
+    }
+}
+
+/** Whoever stands around hears what is done near them, also behind a shut door. The louder it is, the farther it carries. */
+private fun Draft.listen(heard: List<Pair<Place, Int>>, content: GameContent) {
+    if (heard.isEmpty() || crowd.dead.none { it.mood == Mood.IDLE }) return
+    val open = content.groundOf(raid) { true }
+    val reached = heard.map { (at, noise) -> open.waysFrom(at, atMost = steps(noise * content.rules.fight.hearsSteps)) }
+    hear(content) { dead -> dead.mood == Mood.IDLE && reached.any { dead.at in it } }
+}
+
+/** Everyone [who] is so goes after the nearest person. In this turn it can't bite any more. */
+internal fun Draft.hear(content: GameContent, who: (Dead) -> Boolean) {
+    val open by lazy { content.groundOf(raid) { true } }
+    for (dead in crowd.dead.filter(who)) {
+        val person = nearest(dead, crowd.people, open.waysFrom(dead.at)) ?: continue
+        changeDead(dead.id) { it.copy(mood = Mood.HUNTING, after = person, facing = it.at.facingTo(crowd.people.getValue(person).at, it.facing)) }
+        changeCrowd { it.copy(known = it.known - dead.id) }
+        record(IndoorEvent.DeadHeard(dead.id))
+    }
+}
+
+private fun Draft.arrive(arrival: Arrival, content: GameContent, random: RandomStream) {
+    record(RaidEvent.ArrivalReached(arrival))
+    val count = when (arrival.kind) {
+        ArrivalKind.GROUP -> content.rules.noise.drawGroup.size
+        ArrivalKind.WANDERER, ArrivalKind.RUNNER -> 1
+        ArrivalKind.SWARM -> content.rules.noise.swarm.comeInPerExit
+    }
+    repeat(count) { comeIn(arrival.at, content, random, certainly = EnemyKind.RUNNER.takeIf { arrival.kind == ArrivalKind.RUNNER }) }
+}
+
+/** Through a shut door or window if it has to. It knows already where everybody is. */
+private fun Draft.comeIn(exit: PassageId, content: GameContent, random: RandomStream, certainly: EnemyKind?) {
+    if (!raid.passage(exit).isOpen()) breakOpen(exit)
+    val kind = certainly ?: comingKind(content.rules, random)
+    val ground: Ground = content.groundOf(raid)
+    val taken = crowd.dead.map { it.at } + crowd.people.values.map { it.at }
+    val door = raid.passage(exit).spot.doorstep()
+    val at = checkNotNull(ground.waysFrom(door).nearest { ground.isFree(it, taken) }) { "The building is full" }
+    val id = raid.nextEnemy
+    val new = Dead(id, kind, at, Facing(0, 1), content.rules.fight.kinds.getValue(kind).health, Mood.HUNTING, after = null)
+    val after = nearest(new, crowd.people, ground.waysFrom(at)) ?: crowd.people.keys.first()
+    changeRaid { it.copy(nextEnemy = EnemyId(id.value + 1)) }
+    changeCrowd { it.copy(dead = it.dead + new.copy(after = after, facing = at.facingTo(it.people.getValue(after).at, new.facing))) }
+    record(IndoorEvent.DeadCameIn(id, kind, at, exit))
+}

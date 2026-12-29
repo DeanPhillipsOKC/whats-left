@@ -598,6 +598,8 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("hitsOpen", fight.hitsOpen, health)
         range("shoveChance", fight.shoveChance, percent)
         range("guardEnergy", fight.guardEnergy, 0..energyMax)
+        range("walkNoise", fight.walkNoise, 0..noiseMax)
+        range("hearsSteps", fight.hearsSteps, 0..100)
         at("kinds") {
             for (kind in EnemyKind.entries - fight.kinds.keys) problem("", "$kind is missing")
             for ((kind, dead) in fight.kinds) at(kind.name.lowercase()) {

@@ -250,6 +250,7 @@ data class AttackRules(
 /**
  * A fight with places. Everybody has so many [actions] a turn, and one of them takes a person [walkSteps] or [sneakSteps] far.
  * One of the dead that can't see it coming takes at least [hitsOpen]. To be on guard takes [guardEnergy].
+ * A turn in which somebody walks makes [walkNoise], and each point of noise carries [hearsSteps] far to one of the dead that stands around.
  */
 @Serializable
 data class FightRules(
@@ -259,6 +260,8 @@ data class FightRules(
     val hitsOpen: Int,
     val shoveChance: Int,
     val guardEnergy: Int,
+    val walkNoise: Int,
+    val hearsSteps: Int,
     val kinds: Map<EnemyKind, DeadRules>,
 )
 

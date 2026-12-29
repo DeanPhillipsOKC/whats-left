@@ -152,14 +152,14 @@ private fun Draft.changeNoise(to: Int, source: RoomId, rules: NoiseRules) {
 }
 
 /** The nearest to [room] as sound travels, open or not. */
-private fun Raid.nearestExit(room: RoomId): Passage? {
+internal fun Raid.nearestExit(room: RoomId): Passage? {
     val distances = distancesFrom(room, building) { true }
     return building.passages.filter { it.to == null && it.from in distances }
         .minWithOrNull(compareBy({ distances.getValue(it.from) }, { it.id.value }))
 }
 
 /** The dead who come with the hour are on their way a little before it. */
-private fun Draft.expectTheHour(rules: Rules) {
+internal fun Draft.expectTheHour(rules: Rules) {
     val strikes = state.nextHour(rules.hour)
     if (strikes - state.turn != rules.hour.noticedTurnsAhead) return
     val dead = state.deadWithTheHour(rules)
@@ -173,7 +173,7 @@ internal fun GameState.deadWithTheHour(rules: Rules): Int = when {
     else -> rules.hour.dead
 }
 
-private fun Draft.expect(arrival: Arrival) {
+internal fun Draft.expect(arrival: Arrival) {
     changeRaid { it.copy(arrivals = it.arrivals + arrival) }
     record(RaidEvent.ArrivalExpected(arrival))
 }

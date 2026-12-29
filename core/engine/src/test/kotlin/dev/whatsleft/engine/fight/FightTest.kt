@@ -39,7 +39,7 @@ class FightTest {
         val people = listOfNotNull(armed, mara?.let { armed.copy(id = MARA, name = "Mara") }).associateBy { it.id }
         val stands = listOfNotNull(YOU to you, mara?.let { MARA to it }).associate { (id, at) -> id to Stand(at, Facing(1, 0), rules.actions) }
         val building = built.raid.building.copy(rooms = listOf(room), passages = emptyList(), prize = built.raid.building.prize.copy(room = room.id))
-        return built.copy(people = people, raid = built.raid.copy(building = building, room = room.id, enemies = emptyList(), crowd = Crowd(stands, dead.toList()), team = people.keys.toList()))
+        return built.copy(people = people, raid = built.raid.copy(building = building, room = room.id, enemies = emptyList(), crowd = Crowd(stands, dead.toList(), known = dead.map { it.id }.toSet()), team = people.keys.toList()))
     }
 
     private fun GameState.crowd() = raid.crowd!!
@@ -58,14 +58,14 @@ class FightTest {
 
     @Test
     fun `a walk of three steps takes one action, and six take both`() {
-        val state = room(Place(4, 4))
+        val state = room(Place(4, 4), dead(1, 28, 28))
         assertEquals(1, state.does(FightAction.Walk(YOU, Place(16, 4))).state.crowd().people.getValue(YOU).actions)
         val far = state.does(FightAction.Walk(YOU, Place(28, 4))).state
-        assertEquals(Stand(Place(28, 4), Facing(1, 0), actions = 0, isQuiet = false), far.crowd().people.getValue(YOU))
+        assertEquals(Stand(Place(28, 4), Facing(1, 0), actions = 0, noise = rules.walkNoise, hasWalked = true), far.crowd().people.getValue(YOU))
         assertFalse(state.can(FightAction.Walk(YOU, Place(29, 4))) || state.can(FightAction.Walk(YOU, Place(4, 4))) || far.can(FightAction.Walk(YOU, Place(27, 4))))
         // Sneaking is a third as fast, and quiet.
         assertFalse(state.can(FightAction.Walk(YOU, Place(13, 4), Pace.SNEAK)))
-        assertTrue(state.does(FightAction.Walk(YOU, Place(12, 4), Pace.SNEAK)).state.crowd().people.getValue(YOU).let { it.isQuiet && it.actions == 0 })
+        assertTrue(state.does(FightAction.Walk(YOU, Place(12, 4), Pace.SNEAK)).state.crowd().people.getValue(YOU).let { it.noise == 0 && it.actions == 0 })
         // The next turn begins with all actions again.
         assertEquals(rules.actions, far.does(end).state.crowd().people.getValue(YOU).actions)
     }
@@ -246,7 +246,7 @@ class FightTest {
             Dead(EnemyId(index), kind, places[index + 3], Facing(random.nextInt(7) - 3, 1), rules.kinds.getValue(kind).health, mood, team.first().takeIf { mood == Mood.HUNTING })
         }
         val stands = team.withIndex().associate { (index, id) -> id to Stand(places[index], Facing(0, 1), rules.actions) }
-        return state.copy(people = people, raid = state.raid.copy(building = building, enemies = emptyList(), crowd = Crowd(stands, dead), team = team))
+        return state.copy(people = people, raid = state.raid.copy(building = building, enemies = emptyList(), nextEnemy = EnemyId(dead.size), crowd = Crowd(stands, dead, known = dead.map { it.id }.toSet()), team = team))
     }
 
     @Test
@@ -261,7 +261,7 @@ class FightTest {
                 if (state.isOver || state.crowd().people.isEmpty()) break
                 val crowd = state.crowd()
                 val ground = content.groundOf(state.raid)
-                val can = engine.legalActions(state)
+                val can = engine.legalActions(state).ifEmpty { listOf(FightAction.EndTurn) }
                 val who = crowd.people.entries.filter { it.value.actions > 0 }.map { it.key }
                 val action = if (who.isNotEmpty() && random.nextInt(3) == 0) {
                     val walker = who[random.nextInt(who.size)]
@@ -272,24 +272,26 @@ class FightTest {
                 val step = engine.reduce(state, action, streams)
                 if (action == FightAction.EndTurn) {
                     // Everything that happened was shown, and everything that was shown happened.
-                    val lost = crowd.people.keys.associateWith { state.people.getValue(it).health - step.state.people.getValue(it).health }
-                    val expected = shown.values.filterIsInstance<DeadMove.Bite>().groupBy { it.who }.mapValues { (_, all) -> all.sumOf { it.damage } }
+                    val lost = crowd.people.keys.associateWith { id -> step.events.filterIsInstance<FightEvent.PersonBitten>().filter { it.who == id }.sumOf { it.damage } }
+                    val expected = shown.values.filterIsInstance<DeadMove.Bite>().groupBy { it.who }.mapValues { (who, all) -> all.sumOf { it.damage }.coerceAtMost(state.people.getValue(who).health) }
                     assertEquals(expected.filterValues { it > 0 }, lost.filterValues { it > 0 }, "Seed $seed, move $move")
                     for (dead in step.state.crowd().dead) {
-                        val before = crowd.dead.first { it.id == dead.id }
+                        // One that came in just now is not in the fight yet.
+                        val before = crowd.dead.firstOrNull { it.id == dead.id } ?: continue
                         val walk = shown[dead.id] as? DeadMove.Walk
                         assertEquals(walk?.path?.last() ?: before.at, dead.at, "Seed $seed, move $move")
                         if (walk != null) assertFalse(shown[dead.id] is DeadMove.Bite)
                     }
                     bites += expected.size
                     walks += shown.values.count { it is DeadMove.Walk }
-                } else {
+                } else if (engine.isFight(state)) {
                     // Only the dead hurt anybody, and only in their own turn.
-                    for (id in crowd.people.keys) assertEquals(0, step.events.filterIsInstance<FightEvent.PersonBitten>().count { it.who == id })
+                    assertTrue(step.events.none { it is FightEvent.PersonBitten })
                 }
                 state = step.state
                 val everybody = state.crowd().run { dead.map { it.at } + people.values.map { it.at } }
-                assertTrue(everybody.all(ground::fits), "Seed $seed, move $move: in a wall")
+                val now = content.groundOf(state.raid)
+                assertTrue(everybody.all(now::fits), "Seed $seed, move $move: in a wall")
                 for ((index, one) in everybody.withIndex()) for (other in everybody.drop(index + 1)) {
                     assertTrue(one.below != other.below || hypot((one.x - other.x).toDouble(), (one.y - other.y).toDouble()) >= 3, "Seed $seed, move $move: $one in $other after $action")
                 }
@@ -306,7 +308,7 @@ class FightTest {
                 val random = RandomStream(seed)
                 val streams = RandomStreams.fromSeed(seed)
                 return (1..30).fold(fightIn(seed)) { state, _ ->
-                    if (state.isOver) state else engine.legalActions(state).let { engine.reduce(state, it[random.nextInt(it.size)], streams).state }
+                    if (state.isOver) state else engine.legalActions(state).ifEmpty { listOf(FightAction.EndTurn) }.let { engine.reduce(state, it[random.nextInt(it.size)], streams).state }
                 }
             }
             assertEquals(play(), play())

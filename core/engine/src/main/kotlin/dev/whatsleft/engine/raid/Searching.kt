@@ -63,8 +63,7 @@ internal fun Draft.search(action: RaidAction.Search, content: GameContent, rando
 }
 
 /** Puts it in the pack, and on the floor of this room as far as there is no space. */
-private fun Draft.find(stack: ItemStack, content: GameContent) {
-    val here = raid.room
+internal fun Draft.find(stack: ItemStack, content: GameContent, here: RoomId = raid.room) {
     val taken = stack.count.coerceAtMost(content.roomFor(state.survivor, stack.item))
     if (taken > 0) {
         val takenStack = stack.copy(count = taken)

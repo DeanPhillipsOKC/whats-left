@@ -30,15 +30,19 @@ internal fun Draft.arrive(arrival: Arrival, rules: Rules, random: RandomStream) 
 /** One of the dead comes in from the street, through a shut door or window if it has to. Its kind is a matter of chance unless it is [certainly] one. */
 internal fun Draft.comeIn(exit: PassageId, rules: Rules, random: RandomStream, certainly: EnemyKind? = null) {
     if (!raid.passage(exit).isOpen()) breakOpen(exit)
-    val runner = rules.enemies.runner
-    val runs = certainly == null && raid.noise >= runner.appearsAtNoise && random.nextInt(100) < runner.percentOfArrivals
-    val kind = certainly ?: if (runs) EnemyKind.RUNNER else EnemyKind.SHAMBLER
+    val kind = certainly ?: comingKind(rules, random)
     val id = raid.nextEnemy
     val room = raid.passage(exit).from
     val stats = rules.enemies.of(kind)
     val enemy = Enemy(id, kind, room, stats.health, awake = true, waits = stats.turnsPerMove, staggered = false)
     changeRaid { it.copy(enemies = it.enemies + enemy, nextEnemy = EnemyId(id.value + 1)) }
     record(CombatEvent.EnemyAppeared(id, kind, room, exit))
+}
+
+/** Runners only join when it is loud. */
+internal fun Draft.comingKind(rules: Rules, random: RandomStream): EnemyKind {
+    val runner = rules.enemies.runner
+    return if (raid.noise >= runner.appearsAtNoise && random.nextInt(100) < runner.percentOfArrivals) EnemyKind.RUNNER else EnemyKind.SHAMBLER
 }
 
 /** The swarm is outside this exit, so nobody leaves through it without slipping past. */

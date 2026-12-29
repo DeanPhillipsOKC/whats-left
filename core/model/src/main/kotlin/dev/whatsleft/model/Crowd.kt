@@ -5,7 +5,14 @@ import kotlinx.serialization.Serializable
 
 /** Everybody in the building who is still up or could get up again, and where they are. */
 @Serializable
-data class Crowd(val people: Map<SurvivorId, Stand>, val dead: List<Dead>)
+data class Crowd(
+    val people: Map<SurvivorId, Stand>,
+    val dead: List<Dead>,
+    /** Those of the dead who were in view when this turn began. Only they can bite in it. */
+    val known: Set<EnemyId> = emptySet(),
+    /** Those who were ever in view. */
+    val met: Set<EnemyId> = emptySet(),
+)
 
 /** A direction, as so many points along each side. Only the angle counts, and not how long it is. */
 @Serializable
@@ -20,8 +27,10 @@ data class Stand(
     val actions: Int,
     /** Ready for the next one that bites. It is over when the dead have had their turn. */
     val guards: Boolean = false,
-    /** Has done nothing in this turn but sneak or stand still. */
-    val isQuiet: Boolean = true,
+    /** What they did in this turn was so loud. The building hears it when the turn is over. */
+    val noise: Int = 0,
+    /** Steps are only counted once a turn, however many there are. */
+    val hasWalked: Boolean = false,
 )
 
 /** One of the dead. */

@@ -1,5 +1,6 @@
 package dev.whatsleft.engine.fight
 
+import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.Blocks
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.Draft
@@ -10,7 +11,17 @@ import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Toll
 import dev.whatsleft.engine.Turn
 import dev.whatsleft.engine.canPay
+import dev.whatsleft.engine.gear.moving
+import dev.whatsleft.engine.gear.quietened
 import dev.whatsleft.engine.gear.strikeOf
+import dev.whatsleft.engine.indoors.IndoorEvent
+import dev.whatsleft.engine.indoors.Interruption
+import dev.whatsleft.engine.indoors.Look
+import dev.whatsleft.engine.indoors.inView
+import dev.whatsleft.engine.indoors.isFight
+import dev.whatsleft.engine.indoors.lookAround
+import dev.whatsleft.engine.indoors.makeNoise
+import dev.whatsleft.engine.indoors.passTurn
 import dev.whatsleft.engine.jsonFor
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.pay
@@ -26,7 +37,9 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
+import dev.whatsleft.model.Passage
 import dev.whatsleft.model.Raid
+import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.SurvivorId
 
@@ -40,7 +53,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
         if (moment != Moment.RAID && moment != Moment.FIGHT) return emptyList()
         val ground = content.groundOf(state.raid)
         return crowd.people.keys.filter { crowd.people.getValue(it).actions > 0 }.flatMap { who ->
-            val scene = Scene(state, content, ground, who)
+            val scene = Scene(state, content, ground, who, moment == Moment.FIGHT)
             buildList {
                 for (dead in crowd.dead) {
                     if (scene.blow(FightAction.Strike(who, dead.id)) != null) add(FightAction.Strike(who, dead.id))
@@ -48,14 +61,18 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
                 }
                 if (!scene.stand.guards && canPay(content.rules.fight.guardEnergy, scene.person)) add(FightAction.Guard(who))
             }
-        } + FightAction.EndTurn
+        } + listOfNotNull(FightAction.EndTurn.takeIf { moment == Moment.FIGHT })
     }
 
     override fun allows(action: FightAction, moment: Moment, state: GameState, content: GameContent): Boolean {
-        if (action !is FightAction.Walk) return super.allows(action, moment, state, content)
         val crowd = state.raid.crowd
-        if (crowd == null || action.who !in crowd.people || moment != Moment.RAID && moment != Moment.FIGHT) return false
-        return Scene(state, content, content.groundOf(state.raid), action.who).actionsTo(action.to, action.pace) != null
+        return when {
+            crowd == null || moment != Moment.RAID && moment != Moment.FIGHT -> false
+            action is FightAction.Walk -> action.who in crowd.people && Scene(state, content, content.groundOf(state.raid), action.who, moment == Moment.FIGHT).actionsTo(action.to, action.pace) != null
+            // Out of a fight it is only never offered, because there is "Wait".
+            action is FightAction.EndTurn -> true
+            else -> super.allows(action, moment, state, content)
+        }
     }
 
     override fun price(action: FightAction, state: GameState, content: GameContent): Price = when (action) {
@@ -73,11 +90,14 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
         val content = turn.content
         val ground = content.groundOf(raid)
         val price = price(action, state, content)
+        // One that was seen earlier in this turn, and can't be seen now, is as unexpected as any other.
+        if (!isFight(state, content)) changeCrowd { it.copy(known = it.known intersect it.inView(ground).map { dead -> dead.id }.toSet()) }
         when (action) {
-            is FightAction.Walk -> {
-                val scene = Scene(state, content, ground, action.who)
-                val actions = checkNotNull(scene.actionsTo(action.to, action.pace))
-                walk(action.who, scene.ways(action.pace).pathTo(action.to), action.pace, actions)
+            is FightAction.Walk -> if (isFight(state, content)) {
+                val scene = Scene(state, content, ground, action.who, fights = true)
+                walk(action.who, scene.ways(action.pace).pathTo(action.to), action.pace, checkNotNull(scene.actionsTo(action.to, action.pace)), content)
+            } else {
+                return goAllTheWay(action, content, turn.random.combat)
             }
             is FightAction.Strike -> hit(action, action.who, action.target, price, content, ground, turn.random.combat)
             is FightAction.Shove -> hit(action, action.who, action.target, price, content, ground, turn.random.combat)
@@ -86,44 +106,76 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
                 changeStand(action.who) { it.copy(actions = it.actions - 1, guards = true) }
                 record(FightEvent.PersonGuards(action.who))
             }
-            is FightAction.EndTurn -> deadTurn(content, ground)
+            is FightAction.EndTurn -> {
+                passTurn(content, turn.random.combat)?.let(::record)
+                return
+            }
+        }
+        // Once there is nobody to fight, a turn needs nobody to end it.
+        if (crowd.people.values.all { it.actions == 0 } && !isFight(state, content)) passTurn(content, turn.random.combat)?.let(::record)
+    }
+
+    /** Turn by turn, until they are there or something stops them. */
+    private fun Draft.goAllTheWay(action: FightAction.Walk, content: GameContent, random: RandomStream) {
+        val each = steps(content.rules.fight.run { if (action.pace == Pace.SNEAK) sneakSteps else walkSteps })
+        while (true) {
+            val before = Look(state, content.groundOf(raid))
+            val scene = Scene(state, content, content.groundOf(raid), action.who, fights = false)
+            val ways = scene.ways(action.pace)
+            val whole = ways.lengthTo(action.to) ?: return record(IndoorEvent.Stopped(Interruption.BLOCKED, by = null, turnsLeft = 0))
+            val actions = scene.stand.actions
+            val next = if (actions == 0) scene.stand.at else ways.along(action.to, each * actions)
+            if (next != scene.stand.at) walk(action.who, ways.pathTo(next), action.pace, (checkNotNull(ways.lengthTo(next)) + each - 1) / each, content)
+            // Part of a turn is left. What they see from there is news all the same.
+            if (next == action.to && crowd.people.getValue(action.who).actions > 0) return Look(state, content.groundOf(raid)).stopSince(before).let { if (it != null) record(it) }
+            val stop = passTurn(content, random, before)
+            val left = whole - checkNotNull(ways.lengthTo(next))
+            val turn = each * content.rules.fight.actions
+            if (stop != null) return record(stop.copy(turnsLeft = (left + turn - 1) / turn))
+            if (next == action.to || raid.status != RaidStatus.ACTIVE) return
         }
     }
 
-    private fun Draft.walk(who: SurvivorId, path: List<Place>, pace: Pace, actions: Int) {
+    private fun Draft.walk(who: SurvivorId, path: List<Place>, pace: Pace, actions: Int, content: GameContent) {
         val before = listOf(crowd.people.getValue(who).at) + path
         changeStand(who) {
-            it.copy(at = path.last(), facing = before[before.size - 2].facingTo(path.last(), it.facing), actions = it.actions - actions, guards = false, isQuiet = it.isQuiet && pace == Pace.SNEAK)
+            it.copy(at = path.last(), facing = before[before.size - 2].facingTo(path.last(), it.facing), actions = it.actions - actions, guards = false)
         }
         record(FightEvent.PersonWalked(who, path, pace))
+        if (pace == Pace.WALK && !crowd.people.getValue(who).hasWalked) {
+            makeNoise(who, content.moving(ActionCost(turns = 0, content.rules.fight.walkNoise), state.people.getValue(who)).noise)
+            changeStand(who) { it.copy(hasWalked = true) }
+        }
+        lookAround(content)
     }
 
     private fun Draft.hit(action: FightAction, who: SurvivorId, target: EnemyId, price: Price, content: GameContent, ground: Ground, random: RandomStream) {
-        val scene = Scene(state, content, ground, who)
+        val scene = Scene(state, content, ground, who, fights = true)
         val from = checkNotNull(scene.standTo(target))
         val blow = checkNotNull(scene.blow(action))
-        if (from != scene.stand.at) walk(who, scene.ways(Pace.WALK).pathTo(from), Pace.WALK, actions = 1)
+        if (from != scene.stand.at) walk(who, scene.ways(Pace.WALK).pathTo(from), Pace.WALK, actions = 1, content)
         val dead = crowd.dead.first { it.id == target }
         asSomebody(who) { pay(price, Toll.DEED) }
-        changeStand(who) { it.copy(actions = it.actions - 1, facing = it.at.facingTo(dead.at, it.facing), guards = false, isQuiet = false) }
+        changeStand(who) { it.copy(actions = it.actions - 1, facing = it.at.facingTo(dead.at, it.facing), guards = false) }
+        makeNoise(who, if (blow is Blow.Hit) content.strikeOf(scene.person).noise else content.quietened(content.rules.actions.shove, scene.person).noise)
+        // Hit or not, it is awake now and turns around. It has noticed them once it has had its turn.
+        changeDead(target) { it.copy(mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood, facing = if (it.mood == Mood.HUNTING) it.facing else it.at.facingTo(from, it.facing)) }
         if (blow.chance < SURE) {
             val works = random.nextInt(100) < blow.chance
             record(SharedEvent.OddsRolled(action, blow.chance, works))
-            // It wakes up from it all the same.
-            if (!works) return changeDead(target) { it.copy(mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood) }
+            if (!works) return
         }
         when (blow) {
             is Blow.Hit -> {
                 record(FightEvent.DeadHurt(target, blow.damage, dies = blow.healthLeft == 0))
                 if (blow.healthLeft == 0) changeCrowd { crowd -> crowd.copy(dead = crowd.dead.filter { it.id != target }) }
-                else changeDead(target) { it.copy(health = blow.healthLeft, mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood) }
+                else changeDead(target) { it.copy(health = blow.healthLeft) }
             }
             is Blow.Push -> {
                 if (blow.to != dead.at) {
                     changeDead(target) { it.copy(at = blow.to) }
                     record(FightEvent.DeadPushed(target, blow.to))
                 }
-                changeDead(target) { it.copy(mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood) }
                 blow.falls.forEach { fall(it) }
             }
         }
@@ -132,31 +184,34 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
 
 /** What a strike or a shove does if it works. Null for anything else, and when it isn't possible. */
 internal fun blow(action: FightAction, state: GameState, content: GameContent): Blow? = when (action) {
-    is FightAction.Strike -> Scene(state, content, content.groundOf(state.raid), action.who).blow(action)
-    is FightAction.Shove -> Scene(state, content, content.groundOf(state.raid), action.who).blow(action)
+    is FightAction.Strike -> Scene(state, content, content.groundOf(state.raid), action.who, fights = true).blow(action)
+    is FightAction.Shove -> Scene(state, content, content.groundOf(state.raid), action.who, fights = true).blow(action)
     else -> null
 }
 
 /** The building as it is now, for everybody who walks and looks. */
-internal fun GameContent.groundOf(raid: Raid) = Ground(raid.building, { furniture.getValue(it).blocks == Blocks.VIEW }, { it.isOpen() })
+internal fun GameContent.groundOf(raid: Raid, open: (Passage) -> Boolean = { it.isOpen() }) = Ground(raid.building, { furniture.getValue(it).blocks == Blocks.VIEW }, open)
 
-/** What [who] can do from where they are. */
-internal class Scene(state: GameState, private val content: GameContent, private val ground: Ground, private val who: SurvivorId) {
+/** What [who] can do from where they are. Unless somebody [fights], they can walk as far as they like. */
+internal class Scene(state: GameState, private val content: GameContent, private val ground: Ground, private val who: SurvivorId, private val fights: Boolean) {
     private val rules = content.rules.fight
     private val crowd: Crowd = checkNotNull(state.raid.crowd)
     val person = state.people.getValue(who)
     val stand = crowd.people.getValue(who)
 
     /** Whoever has one of the dead on them needs a whole turn to get away. */
-    val isCaught = crowd.bitersOf(who, ground).isNotEmpty()
+    private val isCaught = fights && crowd.bitersOf(who, ground).isNotEmpty()
 
-    private val walks by lazy { ground.waysFrom(stand.at, crowd.others(who), steps(rules.walkSteps * mostWalks())) }
-    private val sneaks by lazy { ground.waysFrom(stand.at, crowd.others(who), steps(rules.sneakSteps * mostWalks())) }
+    private val walks by lazy { waysAt(rules.walkSteps) }
+    private val sneaks by lazy { waysAt(rules.sneakSteps) }
 
-    /** Everywhere they get to in this turn. */
+    private fun waysAt(steps: Int): Ways {
+        val walks = if (isCaught) stand.actions / rules.actions else stand.actions
+        return if (fights) ground.waysFrom(stand.at, crowd.others(who), steps(steps * walks)) else ground.waysFrom(stand.at, crowd.others(who))
+    }
+
+    /** Everywhere they get to, in this turn when there is a fight. */
     fun ways(pace: Pace): Ways = if (pace == Pace.SNEAK) sneaks else walks
-
-    private fun mostWalks() = if (isCaught) stand.actions / rules.actions else stand.actions
 
     /** The actions that it takes to go there, or null when they don't get there. */
     fun actionsTo(place: Place, pace: Pace): Int? {
@@ -168,7 +223,7 @@ internal class Scene(state: GameState, private val content: GameContent, private
     /** Where to stand to touch it, which is right here when it is in reach. Null when they don't get there and have an action left. */
     fun standTo(target: EnemyId): Place? {
         val dead = crowd.dead.firstOrNull { it.id == target } ?: return null
-        if (stand.actions < 1) return null
+        if (stand.actions < 1 || !ground.canSee(stand.at, dead.at)) return null
         if (ground.canTouch(stand.at, dead.at)) return stand.at
         if (stand.actions < 2 || isCaught) return null
         return walks.nearest { ground.canTouch(it, dead.at) }?.takeIf { walks.lengthTo(it)!! <= steps(rules.walkSteps * (stand.actions - 1)) }

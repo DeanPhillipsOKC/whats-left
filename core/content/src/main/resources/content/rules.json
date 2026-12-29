@@ -99,7 +99,7 @@
     "cityLostAtAverage": 8
   },
   "fight": {
-    "actions": 2, "walkSteps": 3, "sneakSteps": 1, "hitsOpen": 5, "shoveChance": 85, "guardEnergy": 1,
+    "actions": 2, "walkSteps": 3, "sneakSteps": 1, "hitsOpen": 5, "shoveChance": 85, "guardEnergy": 1, "walkNoise": 2, "hearsSteps": 3,
     "kinds": {
       "shambler": { "health": 3, "steps": 2, "bite": 2 },
       "sleeper": { "health": 3, "steps": 2, "bite": 2 },

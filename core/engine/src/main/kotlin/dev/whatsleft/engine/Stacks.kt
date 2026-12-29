@@ -12,3 +12,6 @@ internal fun List<ItemStack>.plusStack(added: ItemStack): List<ItemStack> =
 
 internal fun List<ItemStack>.minusOne(item: ItemTypeId): List<ItemStack> =
     mapNotNull { if (it.item != item) it else if (it.count > 1) it.copy(count = it.count - 1) else null }
+
+internal fun List<ItemStack>.minusStack(gone: ItemStack): List<ItemStack> =
+    mapNotNull { if (it.item != gone.item) it else if (it.count > gone.count) it.copy(count = it.count - gone.count) else null }

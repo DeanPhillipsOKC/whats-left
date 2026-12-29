@@ -34,6 +34,7 @@ import dev.whatsleft.engine.home.passHours
 import dev.whatsleft.engine.home.scrapAt
 import dev.whatsleft.engine.home.sleepHealth
 import dev.whatsleft.engine.home.visitors
+import dev.whatsleft.engine.indoors.isFight
 import dev.whatsleft.engine.movement.hasKeyTo
 import dev.whatsleft.engine.movement.lightUp
 import dev.whatsleft.engine.raid.NoiseAhead
@@ -84,7 +85,7 @@ class Engine internal constructor(private val content: GameContent, private val 
     private fun momentOf(state: GameState): Moment = when {
         state.isOver -> Moment.OVER
         state.isAtHome -> Moment.HOME
-        state.raid.enemiesInTheWay().isNotEmpty() -> Moment.FIGHT
+        isFight(state) -> Moment.FIGHT
         else -> Moment.RAID
     }
 
@@ -94,8 +95,8 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** Whether [action] can be done now. It also knows the walks, which [legalActions] leaves out because there are so many. */
     fun isLegal(state: GameState, action: GameAction): Boolean = parts.any { it.has(action) } && partOf(action).allows(action, momentOf(state), state, content)
 
-    /** Every place that [who] gets to in this turn, and the actions it takes. */
-    fun reach(state: GameState, who: SurvivorId, pace: Pace): Map<Place, Int> = Scene(state, content, content.groundOf(state.raid), who).run { ways(pace).places.mapNotNull { place -> actionsTo(place, pace)?.let { place to it } }.toMap() }
+    /** Every place that [who] gets to, in this turn when it is a fight, and the actions it takes. */
+    fun reach(state: GameState, who: SurvivorId, pace: Pace): Map<Place, Int> = Scene(state, content, content.groundOf(state.raid), who, isFight(state)).run { ways(pace).places.mapNotNull { place -> actionsTo(place, pace)?.let { place to it } }.toMap() }
 
     /** What a strike or a shove does if it works. Null when it isn't possible. */
     fun blow(state: GameState, action: FightAction): Blow? = blow(action, state, content)
@@ -199,7 +200,7 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     /** One of the dead is in the way, so only a fight, a way past or another weapon is possible. */
     fun isFight(state: GameState): Boolean =
-        state.raid.status == RaidStatus.ACTIVE && state.raid.enemiesInTheWay().isNotEmpty()
+        state.raid.status == RaidStatus.ACTIVE && if (state.raid.crowd == null) state.raid.enemiesInTheWay().isNotEmpty() else isFight(state, content)
 
     /** What each of this [kind] starts with. */
     fun healthOf(kind: EnemyKind): Int = content.rules.enemies.of(kind).health
@@ -251,7 +252,7 @@ class Engine internal constructor(private val content: GameContent, private val 
             draft.changeHomeNoise(effort.noise, content)
         }
         draft.lightUp(content)
-        if (!state.isAtHome) draft.passTurns(action, cost(state, action), state, content, random.combat)
+        if (!state.isAtHome && state.raid.crowd == null) draft.passTurns(action, cost(state, action), state, content, random.combat)
         if (!state.isAtHome && draft.state.isAtHome) draft.comeHome(content, neighborhood)
         return Step(draft.state, draft.events)
     }
