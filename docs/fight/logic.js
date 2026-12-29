@@ -38,7 +38,7 @@ function loud(s,n,out){if(!n)return;s.noise+=n;if(s.noise>=NOISE){s.noise-=NOISE
 function hurt(s,z,d,out){z.hp-=d;out.push({t:'hit',id:z.id,x:z.x,y:z.y,d,dies:z.hp<=0});if(z.hp<=0){s.people.forEach(p=>{if(p.hold===z.id)p.hold=null});s.dead=s.dead.filter(q=>q!==z);return true}}
 /** One thing that somebody does. Returns what happened, in order, for the screen to show. */
 function act(s,id,m,o={}){const p=s.people.find(q=>q.id===id),out=[];if(!p||!up(p)||p.ap<1||s.over)return out;
-if(m==='walk'){const c=reach(s,p)[key(o.x,o.y)];if(!c||!c.d)return out;const path=trail(c);letGo(s,p);p.guard=0;const b=path.length>1?path[path.length-2]:{x:p.x,y:p.y};p.fx=Math.sign(o.x-b.x);p.fy=Math.sign(o.y-b.y);out.push({t:'walk',id,path:[{x:p.x,y:p.y},...path]});const cost=caught(s,p)?2:1;p.x=o.x;p.y=o.y;p.ap-=cost;
+if(m==='walk'){const cost=caught(s,p)?2:1,c=reach(s,p)[key(o.x,o.y)];if(!c||!c.d)return out;const path=trail(c);letGo(s,p);p.guard=0;const b=path.length>1?path[path.length-2]:{x:p.x,y:p.y};p.fx=Math.sign(o.x-b.x);p.fy=Math.sign(o.y-b.y);out.push({t:'walk',id,path:[{x:p.x,y:p.y},...path]});p.x=o.x;p.y=o.y;p.ap-=cost;
 if(s.item&&!s.got&&near(p,s.item)<=1){s.got=1;out.push({t:'got',id})}for(const q of s.people)if(!q.met&&active(s).some(a=>near(a,q)<=1)){q.met=true;q.ap=1;out.push({t:'met',id:q.id})}
 if(isExit(s,p.x,p.y)&&mayLeave(s)){p.gone=1;p.ap=0;out.push({t:'left',id})}}
 else{const z=o.z!=null?s.dead.find(q=>q.id===o.z):null,l=look(s,p,m,z);if(l.no)return out;if(m!=='hold')letGo(s,p);p.guard=0;if(z)face(p,z.x,z.y);p.ap--;out.push({t:m,id,z:z&&z.id,x:z&&z.x,y:z&&z.y});
