@@ -173,7 +173,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
         if (action is TownAction.GoOut) return onGoOut(action)
         if (page != 0) return onAct(action)
         scope.launch {
-            val doing = Doing(spot.at, spot.stand, sleeps = action is HomeAction.Sleep, long = deed.hours > 0, loud = deed.noise > 0, cooks = action is HomeAction.Cook)
+            val doing = Doing(spot.at, spot.stand, sleeps = action is HomeAction.Sleep, long = deed.hours > 0, loud = deed.noise > 0, cooks = spot == Spot.STOVE && action is HomeAction.Work)
             walker.act(doing) {
                 val before = now.view
                 onAct(action)

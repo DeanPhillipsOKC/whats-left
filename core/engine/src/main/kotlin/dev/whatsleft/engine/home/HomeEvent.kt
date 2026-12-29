@@ -5,13 +5,20 @@ import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.JobId
 import dev.whatsleft.model.SkillId
+import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** What happens at home, and to the hours of the day. */
 @Serializable
 sealed interface HomeEvent : GameEvent {
+    /** Somebody else did the work they do every day. What came of it was said just before. */
+    @Serializable
+    @SerialName("work_done")
+    data class WorkDone(val who: SurvivorId, val job: JobId) : HomeEvent
+
     @Serializable
     @SerialName("skill_learned")
     data class SkillLearned(val skill: SkillId) : HomeEvent

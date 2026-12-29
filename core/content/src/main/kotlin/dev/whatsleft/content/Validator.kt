@@ -221,6 +221,65 @@ internal fun validateRecipes(recipes: List<Recipe>, items: List<ItemType>): List
         }
     }.problems
 
+internal fun validateJobs(jobs: List<Job>, items: List<ItemType>, skills: List<Skill>?, rules: Rules): List<ContentProblem> =
+    Checker(JOBS_FILE).apply {
+        val itemsById = items.associateBy { it.id }
+        fun item(field: String, id: ItemTypeId, tag: ItemTag? = null) {
+            val found = itemsById[id]
+            if (found == null || tag != null && tag !in found.tags) problem(field, "${if (tag == null) "no item" else "nothing with the tag ${tag.name.lowercase()}"} has the id \"${id.value}\"")
+        }
+        fun work(hours: Int, noise: Int, least: Int = 1) {
+            range("hours", hours, least..rules.day.light)
+            range("noise", noise, 0..rules.home.noise.max)
+        }
+        val seen = mutableSetOf<String>()
+        each(jobs) { job ->
+            id(job.id.value, "job", seen)
+            name(job.name)
+            work(job.hours, job.noise, least = 0)
+            at("uses") {
+                each(job.uses) { part ->
+                    item("item", part.item)
+                    range("count", part.count, 1..20)
+                }
+            }
+            job.at?.let { item("at", it, ItemTag.HOME) }
+            if (skills != null && job.skill != null && skills.none { it.id == job.skill }) problem("skill", "no skill has the id \"${job.skill.value}\"")
+            job.easier?.let { easier ->
+                at("easier") {
+                    item("with", easier.with, ItemTag.HOME)
+                    name(easier.name)
+                    work(easier.hours, easier.noise)
+                }
+            }
+            at("result") {
+                when (val result = job.result) {
+                    is Outcome.Rest -> range("health", result.health, 1..100)
+                    is Outcome.Study -> if (rules.home.books.none { it.id == result.book }) problem("book", "no book has the id \"${result.book.value}\"")
+                    is Outcome.Grow -> range("steps", result.steps, 1..rules.home.garden.ready)
+                    is Outcome.Harvest -> {
+                        item("item", result.item, ItemTag.FOOD)
+                        range("count", result.count, 1..20)
+                    }
+                    is Outcome.Meal -> {
+                        range("health", result.health, 0..100)
+                        range("energy", result.energy, 1..100)
+                    }
+                    is Outcome.Build -> item("thing", result.thing, ItemTag.HOME)
+                    is Outcome.Make -> {
+                        item("item", result.item)
+                        range("count", result.count, 1..20)
+                    }
+                    is Outcome.Strengthen -> range("boards", result.boards, 1..rules.home.fence.most)
+                    is Outcome.Improve, is Outcome.BreakUp -> Unit
+                }
+            }
+        }
+        // Without one of these, something at home could not be used at all.
+        for (book in rules.home.books) if (jobs.none { (it.result as? Outcome.Study)?.book == book.id }) problem("", "nobody can read \"${book.id.value}\"")
+        if (jobs.none { it.result is Outcome.Harvest }) problem("", "nobody can harvest the garden")
+    }.problems
+
 internal fun validateBuildings(
     buildings: List<BuildingType>,
     rooms: List<RoomType>,
@@ -544,19 +603,6 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
             range("health", rules.home.sleep.health, 1..rules.survivor.health.coerceIn(1, 100))
             range("energy", rules.home.sleep.energy, 0..energyMax)
         }
-        fun job(job: Job) = at("job") {
-            range("hours", job.hours, 1..rules.day.light)
-            range("noise", job.noise, 0..rules.home.noise.max)
-            range("scrap", job.scrap, 0..20)
-        }
-        fun ways(field: String, ways: Ways) = at(field) {
-            for ((way, job) in listOf("quiet" to ways.quiet, "loud" to ways.loud)) at(way) {
-                range("hours", job.hours, 1..rules.day.light)
-                range("noise", job.noise, 0..rules.home.noise.max)
-                range("scrap", job.scrap, 0..20)
-                if (way == "quiet" && job.noise > 0) problem("noise", "the quiet way makes a sound")
-            }
-        }
         fun homeThing(field: String, id: ItemTypeId) {
             if (items != null && items.none { it.id == id && ItemTag.HOME in it.tags }) problem(field, "nothing for the home has the id \"${id.value}\"")
         }
@@ -567,26 +613,13 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         at("bench") {
             val bench = rules.home.bench
             homeThing("item", bench.item)
-            ways("build", bench.build)
-            ways("improve", bench.improve)
             range("mostTimes", bench.mostTimes, 1..10)
-            at("makes") {
-                each(bench.makes) { made ->
-                    if (items != null && items.none { it.id == made.item }) problem("item", "no item has the id \"${made.item.value}\"")
-                    ways("work", made.work)
-                }
-            }
-        }
-        at("nap") {
-            range("health", rules.home.nap.health, 1..100)
-            job(rules.home.nap.job)
         }
         at("books") {
             val seen = mutableSetOf<String>()
             each(rules.home.books) { book ->
                 id(book.id.value, "book", seen)
                 name(book.name)
-                job(book.job)
                 range("sittings", book.sittings, 1..10)
                 range("sleep", book.sleep, 0..100)
                 range("boards", book.boards, 0..10)
@@ -598,28 +631,10 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
             range("ready", garden.ready, 1..100)
             range("start", garden.start, 0..garden.ready)
             range("perNight", garden.perNight, 0..garden.ready)
-            if (items != null && items.none { it.id == garden.gives.item && ItemTag.FOOD in it.tags }) problem("gives", "no food has the id \"${garden.gives.item.value}\"")
-            range("gives.count", garden.gives.count, 1..20)
-            at("harvest") { range("hours", garden.harvest.hours, 1..rules.day.light) }
-            for ((way, tending) in listOf("tend" to garden.tend, "pump" to garden.pump)) at(way) {
-                range("growth", tending.growth, 1..garden.ready)
-                job(tending.job)
-            }
-        }
-        at("stove") {
-            range("energy", rules.home.stove.energy, 1..100)
-            range("health", rules.home.stove.health, 0..100)
-            job(rules.home.stove.job)
         }
         at("fence") {
             range("most", rules.home.fence.most, 1..20)
             range("boards", rules.home.fence.boards, 0..rules.home.fence.most)
-            range("adds", rules.home.fence.adds, 1..20)
-            ways("work", rules.home.fence.work)
-            at("drill") {
-                homeThing("item", rules.home.fence.drill.item)
-                job(rules.home.fence.drill.job)
-            }
         }
         at("noise") {
             val noise = rules.home.noise

@@ -15,12 +15,13 @@ import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.JobId
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.SkillId
 import dev.whatsleft.model.SurvivorId
-import dev.whatsleft.model.Way
+import dev.whatsleft.model.Task
 import dev.whatsleft.model.withPerson
 import dev.whatsleft.worldgen.RaidGenerator
 import java.io.File
@@ -88,7 +89,7 @@ class HomeGameTest {
             if (home.summary != null) return@live
             val deeds = home.view.deeds
             // Dropping something at home would only lose it.
-            fun hasButton(actions: Collection<GameAction>) = actions.filter { it !is HomeAction.Cook }.toSet() to actions.any { it is HomeAction.Cook }
+            fun hasButton(actions: Collection<GameAction>) = actions.partition { (it as? HomeAction.Work)?.job == JobId("job.cook") }.let { (meals, others) -> others.toSet() to meals.isNotEmpty() }
             // Every meal is as good, so the stove takes the first.
             assertEquals(hasButton(engine.legalActions(home.state)), hasButton(deeds.mapNotNull { it.choice?.action }))
             assertTrue(deeds.all { it.choice != null || it.line.isNotBlank() })
@@ -110,7 +111,7 @@ class HomeGameTest {
     @Test
     fun `everybody who lives here is saved, and you are still you`() {
         val alone = HomeGame.start(content, 1)
-        val jonas = alone.state.survivor.copy(id = SurvivorId(2), name = "Jonas", health = 4, skills = listOf(SkillId("skill.tough")), movedIn = 3)
+        val jonas = alone.state.survivor.copy(id = SurvivorId(2), name = "Jonas", health = 4, skills = listOf(SkillId("skill.tough")), movedIn = 3, task = Task(JobId("job.improve_quiet"), ItemTypeId("item.crowbar")))
         val home = HomeGame(content, alone.state.copy(people = alone.state.people.withPerson(jonas), you = jonas.id), alone.tally, emptyList())
         val again = assertNotNull(openHome(home.saved(), content)).state
         assertEquals(home.state.people to home.state.you, again.people to again.you)
@@ -249,7 +250,7 @@ class HomeGameTest {
             val morning = evening.after(HomeAction.Sleep)
             assertContains(morning.news.single(), if (come == 0) "Nobody came" else "The noise brought $come to the ")
         }
-        assertContains(home.with(noise = 30).after(HomeAction.Tend(Way.LOUD)).news, "Something has turned this way.")
+        assertContains(home.with(noise = 30).after(HomeAction.Work(JobId("job.pump"))).news, "Something has turned this way.")
     }
 
     /** Done when, W-78. */
@@ -277,7 +278,7 @@ class HomeGameTest {
     @Test
     fun `work at the bench is still there after the app was closed`() {
         var home = HomeGame.start(content, 1).with(things = listOf("workbench"))
-        home = home.after(HomeAction.Improve(ItemTypeId("item.kitchen_knife"), Way.LOUD)).after(HomeAction.Improve(ItemTypeId("item.kitchen_knife"), Way.LOUD))
+        home = home.after(HomeAction.Work(JobId("job.improve_loud"), ItemTypeId("item.kitchen_knife"))).after(HomeAction.Work(JobId("job.improve_loud"), ItemTypeId("item.kitchen_knife")))
         val again = openHome(home.saved(), content)!!
         assertEquals(mapOf(ItemTypeId("item.kitchen_knife") to 2), again.state.survivor.honed)
         assertEquals(true to 0, again.view.hasBench to again.view.scrap)

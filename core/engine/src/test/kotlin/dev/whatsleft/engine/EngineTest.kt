@@ -187,12 +187,12 @@ class EngineTest : RaidTest() {
         assertEquals(9, once.state.survivor.health)
         assertEquals(use.turns, once.state.turn)
         assertEquals(listOf(ItemStack(bandage, 1)) + pack.drop(1), once.state.survivor.pack)
-        assertEquals(listOf(SharedEvent.SurvivorRestored(use.health, 0)), once.all<SharedEvent.SurvivorRestored>())
+        assertEquals(listOf(SharedEvent.SurvivorRestored(use.health, 0, SurvivorId(1))), once.all<SharedEvent.SurvivorRestored>())
 
         val twice = once.state.after(GearAction.UseItem(bandage))
         assertEquals(10, twice.state.survivor.health)
         assertEquals(pack.drop(1), twice.state.survivor.pack)
-        assertEquals(listOf(SharedEvent.SurvivorRestored(1, 0)), twice.all<SharedEvent.SurvivorRestored>())
+        assertEquals(listOf(SharedEvent.SurvivorRestored(1, 0, SurvivorId(1))), twice.all<SharedEvent.SurvivorRestored>())
 
         val fed = start(energy = 1, pack = pack).after(GearAction.UseItem(beans)).state.survivor
         assertEquals(1 + checkNotNull(content.items.getValue(beans).use).energy, fed.energy)

@@ -4,6 +4,7 @@ import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.ItemTag
@@ -27,7 +28,6 @@ import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
-import dev.whatsleft.model.Way
 import dev.whatsleft.model.Window
 
 /** What a bot does about a sleeper in a room it wants to search. Searching wakes it. */
@@ -165,10 +165,10 @@ class Bot(private val style: Style, private val content: GameContent, private va
     }
 
     /** Whatever the light is still good for, always the quiet way. The fence comes first. */
-    private fun chore(view: View): GameAction? =
-        listOf(HomeAction.Harvest, HomeAction.Fortify(Way.QUIET), HomeAction.BuildBench(Way.QUIET)).firstOrNull { it in view.legal }
-            ?: view.legal.firstOrNull { it is HomeAction.Read }
-            ?: listOf(HomeAction.Tend(Way.QUIET), HomeAction.Nap).firstOrNull { it in view.legal }
+    private fun chore(view: View): GameAction? {
+        val quiet = view.legal.filterIsInstance<HomeAction.Work>().map { it to content.jobs.getValue(it.job) }.filter { (_, job) -> job.noise == 0 }
+        return USEFUL.firstNotNullOfOrNull { kind -> quiet.firstOrNull { (_, job) -> kind.isInstance(job.result) } }?.first
+    }
 
     /** One of everything that helps in a building comes along, and the rest is safe at home. */
     private fun stays(view: View, item: ItemTypeId): Boolean {
@@ -382,6 +382,9 @@ class Bot(private val style: Style, private val content: GameContent, private va
             ?: CombatAction.SlipPast(through)
 
     private companion object {
+        /** What a day at home is good for, the most useful first. */
+        val USEFUL = listOf(Outcome.Harvest::class, Outcome.Strengthen::class, Outcome.Build::class, Outcome.Study::class, Outcome.Grow::class, Outcome.Rest::class)
+
         /** What [Goal.TWO_ROOMS] means, and what is enough to go home with a full pack. */
         const val ENOUGH_ROOMS = 2
 

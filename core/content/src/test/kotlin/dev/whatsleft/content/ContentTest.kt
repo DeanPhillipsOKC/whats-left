@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 class ContentTest {
-    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json").associateWith { file ->
+    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json", "jobs.json").associateWith { file ->
         checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() }
     }
 
@@ -57,7 +57,7 @@ class ContentTest {
         val loot = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
         val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }.toSet()
         val made = content.recipes.values.mapNotNull { (it.makes as? Product.Item)?.item }.toSet()
-        val home = content.rules.home.run { finds.map { it.item } + garden.gives.item + scrap.item + bench.item + fence.drill.item }.toSet()
+        val home = (content.rules.home.run { finds.map { it.item } + scrap.item } + content.jobs.values.flatMap { job -> listOfNotNull(job.at, job.easier?.with, (job.result as? Outcome.Harvest)?.item, (job.result as? Outcome.Build)?.thing) }).toSet()
         assertEquals(content.items.keys - waiting, loot + keys + made + home)
     }
 
@@ -265,6 +265,16 @@ class ContentTest {
         assertOnly(problemsAfter("rules.json", "\"afterLoudRaid\": 15", "\"afterLoudRaid\": 25"), "rules.json", "home.noise.visits", "too low for somebody who is quiet")
         assertOnly(problemsAfter("rules.json", "\"sittings\": 2, \"sleep\": 2", "\"sittings\": 2"), "rules.json", "home.books[1].sleep", "teaches nothing")
         assertOnly(problemsAfter("rules.json", "\"item\": \"item.hot_plate\"", "\"item\": \"item.hammer\""), "rules.json", "home.finds[2].item", "nothing for the home")
+    }
+
+    @Test
+    fun `a job that can't work is named`() {
+        assertOnly(problemsAfter("jobs.json", "\"id\": \"job.pump\"", "\"id\": \"job.tend\""), "jobs.json", "[5].id", "duplicate id")
+        assertOnly(problemsAfter("jobs.json", "\"with\": \"item.hand_drill\"", "\"with\": \"item.hammer\""), "jobs.json", "[13].easier.with", "nothing with the tag home")
+        assertOnly(problemsAfter("jobs.json", "\"item\": \"item.scrap\"", "\"item\": \"item.screws\""), "jobs.json", "[7].uses[0].item", "no item has the id")
+        assertOnly(problemsAfter("jobs.json", "\"id\": \"job.nap\",", "\"id\": \"job.nap\", \"skill\": \"skill.sleepy\","), "jobs.json", "[0].skill", "no skill has the id")
+        assertOnly(problemsAfter("jobs.json", "\"type\": \"rest\"", "\"type\": \"dance\""), "jobs.json", "[0].result", "dance")
+        assertEquals(listOf("[1].result.book", ""), problemsAfter("jobs.json", "\"book\": \"book.carpentry\"", "\"book\": \"book.cooking\"").map { it.field })
     }
 
     @Test

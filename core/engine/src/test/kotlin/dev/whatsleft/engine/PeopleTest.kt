@@ -1,6 +1,8 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.*
@@ -45,8 +47,8 @@ class PeopleTest : RaidTest() {
         val out = two(energy = 5).after(goOut).state
         val home = out.copy(you = jonas)
         val legal = engine.legalActions(home)
-        assertTrue(HomeAction.Tend(Way.QUIET) in legal && legal.none { it is RaidAction.Move || it is TownAction.GoOut }, "$legal")
-        val after = home.after(HomeAction.Cook(beans)).state
+        assertTrue(work("tend") in legal && legal.none { it is RaidAction.Move || it is TownAction.GoOut }, "$legal")
+        val after = home.after(work("cook", beans)).state
         assertEquals(out.raid, after.raid)
         assertEquals(out.people.getValue(mara), after.people.getValue(mara))
         assertEquals(jonas to 10, after.survivor.run { id to energy })
@@ -56,7 +58,7 @@ class PeopleTest : RaidTest() {
     fun `what one of them does at home changes nobody else`() {
         for (you in listOf(mara, jonas)) {
             val state = two(health = 5, energy = 5).copy(you = you)
-            for (action in engine.legalActions(state)) {
+            for (action in engine.legalActions(state) - HomeAction.Sleep) {
                 val after = state.after(action).state
                 assertEquals(state.people - you, after.people - you, "$action")
                 assertEquals(you, after.you)
@@ -70,7 +72,80 @@ class PeopleTest : RaidTest() {
         val next = dead.after(HomeAction.MoveIn).state
         assertEquals(setOf(jonas, SurvivorId(3)), next.people.keys)
         assertEquals(SurvivorId(3) to 2, next.you to next.survivor.movedIn)
-        assertEquals(dead.people.getValue(jonas), next.people.getValue(jonas))
+        assertEquals("Jonas" to 3, next.people.getValue(jonas).run { name to movedIn })
         assertEquals(listOf(Life("Mara", 1)), next.home.former)
+    }
+
+    private fun GameState.doing(who: SurvivorId, task: Task?) = copy(people = people.withPerson(people.getValue(who).copy(task = task)))
+
+    private fun GameState.at(change: (Home) -> Home) = copy(home = change(home))
+
+    private fun Step.done() = all<HomeEvent.WorkDone>().map { it.who to it.job.value }
+
+    /** Done when, W-95. */
+    @Test
+    fun `two people with different jobs both get them done in one day`() {
+        val lin = SurvivorId(3)
+        val state = two(health = 4, energy = 6).let { it.copy(people = it.people.withPerson(it.people.getValue(jonas).copy(id = lin, name = "Lin"))) }
+            .doing(jonas, Task(JobId("job.tend"))).doing(lin, Task(JobId("job.read_first_aid"))).at { it.copy(garden = 0) }
+        val step = state.after(HomeAction.Sleep)
+        assertEquals(listOf(jonas to "job.tend", lin to "job.read_first_aid"), step.done())
+        // One step from the work, and one from the night.
+        assertEquals(1 + rules.home.garden.perNight, step.state.home.garden)
+        assertEquals(mapOf(BookId("book.first_aid") to 1), step.state.people.getValue(lin).read)
+        // Everybody eats and heals, and nobody forgets what they do.
+        for (id in listOf(jonas, lin)) {
+            val person = step.state.people.getValue(id)
+            assertEquals(listOf(6 - rules.home.sleep.energy, 4 + rules.home.sleep.health), listOf(person.energy, person.health))
+            assertEquals(state.people.getValue(id).task, person.task)
+        }
+        assertEquals(mara, step.state.you)
+        assertEquals(2, step.state.after(HomeAction.Sleep).done().size)
+    }
+
+    @Test
+    fun `everything has its turn at the end of a day, in the same order`() {
+        val state = two(health = 4).doing(jonas, Task(JobId("job.pump"))).at { it.copy(garden = 0, noise = 80, boards = FenceSide.entries.associateWith { 3 }) }.let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 4))) }
+        val turns = state.after(HomeAction.Sleep).events.map {
+            when (it) {
+                is HomeEvent.WorkDone -> "work"
+                is SharedEvent.EnergySpent -> "food"
+                is HomeEvent.GardenGrew -> "garden"
+                is HomeEvent.NightVisit -> "visit"
+                is HomeEvent.HomeNoiseChanged -> if (it.to > it.from) "loud work" else "noise"
+                is SharedEvent.SurvivorRestored -> "health"
+                is HomeEvent.DayBegan -> "day"
+                else -> "$it"
+            }
+        }
+        assertEquals(listOf("garden", "loud work", "work", "food", "food", "garden", "visit", "noise", "health", "health", "day"), turns)
+    }
+
+    @Test
+    fun `work that can't be done is left, and costs nothing`() {
+        // Nothing to build with, a garden that is ready, and somebody who is out.
+        val poor = two().doing(jonas, Task(JobId("job.fence_quiet")))
+        assertEquals(emptyList(), poor.after(HomeAction.Sleep).done())
+        val ready = two().doing(jonas, Task(JobId("job.tend"))).at { it.copy(garden = rules.home.garden.ready) }
+        assertEquals(emptyList(), ready.after(HomeAction.Sleep).done())
+        val scraps = poor.at { it.copy(stash = it.stash + ItemStack(rules.home.scrap.item, 1), boards = FenceSide.entries.associateWith { 1 }) }.after(HomeAction.Sleep)
+        assertEquals(listOf(jonas to "job.fence_quiet"), scraps.done())
+        assertTrue(scraps.state.home.boards.values.all { it == 2 } && scraps.state.home.stash.none { it.item == rules.home.scrap.item })
+        // The day also ends for them when somebody dies and a stranger comes.
+        val dead = two().doing(jonas, Task(JobId("job.tend"))).at { it.copy(garden = 0, things = listOf(rules.home.bench.item)) }.let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 0))) }
+        val next = dead.after(HomeAction.MoveIn)
+        assertEquals(listOf(jonas to "job.tend"), next.done())
+        assertEquals(setOf(jonas, SurvivorId(3)), next.state.people.keys)
+    }
+
+    @Test
+    fun `a job can need a skill`() {
+        val skill = SkillId("skill.tough")
+        val jobs = checkNotNull(javaClass.getResourceAsStream("/content/jobs.json")).use { it.readBytes().decodeToString() }
+        val picky = loadContent { file -> if (file == "jobs.json") jobs.replace("\"id\": \"job.tend\",", "\"id\": \"job.tend\", \"skill\": \"${skill.value}\",") else checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() } }
+        val engine = Engine(picky, neighborhood)
+        val state = two()
+        assertTrue(work("tend") !in engine.legalActions(state))
+        assertTrue(work("tend") in engine.legalActions(state.copy(people = state.people.withPerson(state.survivor.copy(skills = listOf(skill))))))
     }
 }

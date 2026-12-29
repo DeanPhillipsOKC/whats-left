@@ -2,7 +2,7 @@ package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.GameContent
-import dev.whatsleft.content.Job
+import dev.whatsleft.content.ItemCount
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.combat.CombatPart
 import dev.whatsleft.engine.gear.GearPart
@@ -28,6 +28,9 @@ internal enum class Moment { HOME, RAID, FIGHT, OVER }
 /** What the rules can use while an action is carried out. [before] is the state from before anything was paid for it. */
 internal class Turn(val content: GameContent, val neighborhood: Neighborhood, val random: RandomStreams, val before: GameState)
 
+/** The [hours] and the [noise] of something done at home, and what is gone after it. */
+internal data class Effort(val hours: Int, val noise: Int = 0, val uses: List<ItemCount> = emptyList())
+
 /**
  * One part of the game, with its own actions of the type [A], what they cost, and what they do. The engine asks the part that an
  * action belongs to, and knows none of them by name. A new action needs nothing outside its part, and a new part only its place in [PARTS].
@@ -44,13 +47,14 @@ internal abstract class Part<A : GameAction>(private val type: KClass<A>) {
     /** The turns it takes in a building, and the noise it makes there. */
     open fun cost(action: A, state: GameState, content: GameContent): ActionCost = ActionCost(turns = 0, noise = 0)
 
-    /** The hours, the noise and the scrap it takes at home. */
-    open fun job(action: A, state: GameState, content: GameContent): Job = Job(hours = 0)
+    /** What it takes at home. */
+    open fun effort(action: A, state: GameState, content: GameContent): Effort = Effort(hours = 0)
 
     /** The energy it takes, and the health that pays for what is missing. */
     open fun price(action: A, state: GameState, content: GameContent): Price = Price(energy = 0, health = 0)
 
-    open fun toll(action: A): Toll = Toll.DEED
+    /** What it is paid for, or null when the price is taken by its own rules. */
+    open fun toll(action: A): Toll? = Toll.DEED
 
     /** The chance that it works, as a percentage, or null when it always does. */
     open fun chance(action: A, state: GameState, content: GameContent): Int? = null

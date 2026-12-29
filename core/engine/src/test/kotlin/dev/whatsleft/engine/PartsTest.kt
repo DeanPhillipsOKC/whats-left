@@ -6,11 +6,13 @@ import dev.whatsleft.engine.combat.CombatAction
 import dev.whatsleft.engine.combat.CombatEvent
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.gear.GearEvent
+import dev.whatsleft.engine.gear.take
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.home.SideVisit
 import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.engine.raid.RaidEvent
+import dev.whatsleft.engine.raid.noiseAhead
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.engine.town.TownEvent
 import dev.whatsleft.model.*
@@ -71,7 +73,7 @@ class PartsTest : RaidTest() {
         assertEquals(ActionCost(3, 10) to 40, whistling.cost(state, whistle) to whistling.chance(state, whistle))
         val step = whistling.reduce(state, whistle, RandomStreams.fromSeed(1))
         // It is paid for, it happens, time passes, and it is heard.
-        assertEquals(listOf(SharedEvent.EnergySpent(1, 0, Toll.DEED), TuneEvent.Whistled(2), RaidEvent.TurnPassed(1)), step.events.take(3))
+        assertEquals(listOf(SharedEvent.EnergySpent(1, 0, Toll.DEED, state.you), TuneEvent.Whistled(2), RaidEvent.TurnPassed(1)), step.events.take(3))
         assertEquals(listOf(state.turn + 3, state.survivor.energy - 1, whistling.noiseAhead(state, whistle).to), step.state.run { listOf(turn, survivor.energy, raid.noise) })
         val json = jsonOf(parts)
         assertEquals("""{"type":"whistle","times":2}""", json.encodeToString<GameAction>(whistle))
@@ -118,17 +120,9 @@ class PartsTest : RaidTest() {
         RaidAction.TakeDownBoards(PassageId(1)),
         TownAction.GoOut(BuildingId(4)),
         GearAction.PutAway(bandage),
-        HomeAction.Nap,
-        HomeAction.Read(BookId("book.first_aid")),
-        HomeAction.Tend(Way.LOUD),
-        HomeAction.Harvest,
-        HomeAction.Cook(bandage),
-        HomeAction.BreakUp(knife),
+        work("nap"),
+        work("cook", bandage),
         HomeAction.MoveIn,
-        HomeAction.BuildBench(Way.QUIET),
-        HomeAction.Improve(knife, Way.LOUD),
-        HomeAction.Make(knife, Way.QUIET),
-        HomeAction.Fortify(Way.LOUD),
         GearAction.TakeAlong(bandage),
         HomeAction.Learn(SkillId("skill.tough")),
     )
@@ -162,7 +156,7 @@ class PartsTest : RaidTest() {
         GearEvent.ItemHeld(knife),
         GearEvent.ItemWorn(gloves),
         GearEvent.ItemTakenOff(gloves),
-        SharedEvent.SurvivorRestored(health = 2, energy = 0),
+        SharedEvent.SurvivorRestored(health = 2, energy = 0, SurvivorId(1)),
         CombatEvent.EnemyStaggered(EnemyId(1)),
         CombatEvent.EnemyRecovered(EnemyId(1)),
         CombatEvent.EnemyHurt(EnemyId(1), 2),
@@ -181,6 +175,7 @@ class PartsTest : RaidTest() {
         RaidEvent.SurvivorLeft(PassageId(0)),
         TownEvent.BuildingEntered(BuildingId(4)),
         HomeEvent.HoursPassed(2),
+        HomeEvent.WorkDone(SurvivorId(2), JobId("job.tend")),
         HomeEvent.DayBegan(2),
         GearEvent.ItemPutAway(ItemStack(bandage, 2)),
         HomeEvent.HomeNoiseChanged(20, 45),
@@ -198,7 +193,7 @@ class PartsTest : RaidTest() {
         HomeEvent.FenceBuilt(2),
         GearEvent.ItemTakenAlong(bandage),
         RaidEvent.DoorShut(PassageId(1)),
-        SharedEvent.EnergySpent(energy = 1, health = 2, Toll.CLOCK),
+        SharedEvent.EnergySpent(energy = 1, health = 2, Toll.CLOCK, SurvivorId(1)),
     )
 
     private val news = listOf(RaidEvent::class, CombatEvent::class, HomeEvent::class, TownEvent::class, GearEvent::class, SharedEvent::class)

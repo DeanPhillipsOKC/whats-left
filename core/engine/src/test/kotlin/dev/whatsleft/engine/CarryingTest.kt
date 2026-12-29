@@ -1,8 +1,8 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.content.Outcome
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.gear.GearEvent
-import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.engine.raid.RaidEvent
@@ -93,7 +93,7 @@ class CarryingTest : RaidTest() {
                 enemies = listOf(awake(1, room = 3)),
             )
             repeat(80) {
-                val action = engine.legalActions(state).filter { it !is RaidAction.Leave && it !is TownAction.GoOut && it !is HomeAction.Harvest }.randomOrNull(dice) ?: return@repeat
+                val action = engine.legalActions(state).filter { it !is RaidAction.Leave && it !is TownAction.GoOut && !it.leadsTo<Outcome.Harvest>() }.randomOrNull(dice) ?: return@repeat
                 val step = engine.reduce(state, action, random)
                 val used = step.events.mapNotNull { (it as? GearEvent.ItemUsed)?.item ?: (it as? HomeEvent.MealCooked)?.item }.groupingBy { it }.eachCount() +
                     step.events.filterIsInstance<HomeEvent.NightVisit>().flatMap { it.took }.associate { it.item to it.count }

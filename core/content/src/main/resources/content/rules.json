@@ -14,32 +14,14 @@
       { "item": "item.scrap", "count": 2 }
     ],
     "sleep": { "health": 5, "energy": 2 },
-    "nap": { "health": 1, "job": { "hours": 2 } },
     "books": [
-      { "id": "book.carpentry", "name": "Carpentry", "job": { "hours": 2 }, "sittings": 2, "boards": 1 },
-      { "id": "book.first_aid", "name": "First aid", "job": { "hours": 2 }, "sittings": 2, "sleep": 2 }
+      { "id": "book.carpentry", "name": "Carpentry", "sittings": 2, "boards": 1 },
+      { "id": "book.first_aid", "name": "First aid", "sittings": 2, "sleep": 2 }
     ],
-    "garden": {
-      "start": 1, "perNight": 1, "ready": 4, "gives": { "item": "item.vegetables", "count": 4 }, "harvest": { "hours": 1 },
-      "tend": { "growth": 1, "job": { "hours": 2 } },
-      "pump": { "growth": 2, "job": { "hours": 1, "noise": 20 } }
-    },
-    "stove": { "energy": 3, "health": 1, "job": { "hours": 1, "noise": 25 } },
+    "garden": { "start": 1, "perNight": 1, "ready": 4 },
     "scrap": { "item": "item.scrap", "percent": 75 },
-    "bench": {
-      "item": "item.workbench",
-      "build": { "quiet": { "hours": 4, "scrap": 3 }, "loud": { "hours": 2, "noise": 30, "scrap": 3 } },
-      "improve": { "quiet": { "hours": 4, "scrap": 1 }, "loud": { "hours": 1, "noise": 35, "scrap": 1 } },
-      "mostTimes": 2,
-      "makes": [
-        { "item": "item.board_armor", "work": { "quiet": { "hours": 4, "scrap": 3 }, "loud": { "hours": 1, "noise": 35, "scrap": 3 } } }
-      ]
-    },
-    "fence": {
-      "boards": 3, "most": 6, "adds": 1,
-      "work": { "quiet": { "hours": 3, "scrap": 1 }, "loud": { "hours": 1, "noise": 30, "scrap": 1 } },
-      "drill": { "item": "item.hand_drill", "job": { "hours": 1, "scrap": 1 } }
-    },
+    "bench": { "item": "item.workbench", "mostTimes": 2 },
+    "fence": { "boards": 3, "most": 6 },
     "noise": {
       "fallsPerNight": 30, "loudFrom": 45, "afterLoudRaid": 15, "afterDark": 15, "max": 100,
       "visits": [{ "from": 40, "dead": 2 }, { "from": 75, "dead": 4 }]

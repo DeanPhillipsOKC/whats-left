@@ -34,8 +34,7 @@ internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
     val names = RandomStream(state.home.seed).shuffled(rules.home.names.drop(1))
     val name = names.getOrNull(former.size - 1) ?: "Stranger ${former.size + 1}"
     changeHome { it.copy(former = former, danger = it.danger / 2) }
-    growOverNight(content)
-    newDay(content, neighborhood)
+    endDay(content, neighborhood, isVisited = false)
     val stranger = Survivor(
         SurvivorId(maxOf(state.people.keys.maxOf { it.value }, former.size) + 1), name, rules.survivor.health, rules.survivor.energy, rules.survivor.stats, pack = emptyList(), inHand = null, worn = emptySet(),
         // The work that went into a weapon is still in it.

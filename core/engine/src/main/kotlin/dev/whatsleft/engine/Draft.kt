@@ -40,6 +40,14 @@ internal class Draft(state: GameState) {
     /** You, whoever that is. */
     fun changeSurvivor(change: (Survivor) -> Survivor) = changePerson(state.you, change)
 
+    /** Lets the rules about you work for somebody else: what you can do, anybody can. */
+    fun asSomebody(id: SurvivorId, rules: Draft.() -> Unit) {
+        val you = state.you
+        state = state.copy(you = id)
+        rules()
+        state = state.copy(you = you)
+    }
+
     /** Nobody is in the building any more. */
     fun endRaid(next: Raid = raid) = changeRaid { next.copy(status = RaidStatus.LEFT, team = emptyList()) }
 

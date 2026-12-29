@@ -1,6 +1,9 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.content.Job
+import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.model.*
 
 /**
@@ -100,6 +103,13 @@ abstract class RaidTest {
 
     protected fun GameState.after(action: GameAction, seed: Long = 1) =
         engine.reduce(this, action, RandomStreams.fromSeed(seed))
+
+    /** The job with this short name, as somebody would choose it. */
+    protected fun work(id: String, on: ItemTypeId? = null) = HomeAction.Work(JobId("job.$id"), on)
+
+    protected fun job(id: String): Job = content.jobs.getValue(JobId("job.$id"))
+
+    protected inline fun <reified R : Outcome> GameAction.leadsTo(): Boolean = this is HomeAction.Work && content.jobs.getValue(job).result is R
 
     protected fun sleeper(id: Int, room: Int) =
         Enemy(EnemyId(id), EnemyKind.SLEEPER, RoomId(room), health = 3, awake = false, waits = 2, staggered = false)

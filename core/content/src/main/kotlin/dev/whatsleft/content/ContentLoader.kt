@@ -17,6 +17,7 @@ internal const val ITEMS_FILE = "items.json"
 internal const val BUILDINGS_FILE = "buildings.json"
 internal const val RECIPES_FILE = "recipes.json"
 internal const val SKILLS_FILE = "skills.json"
+internal const val JOBS_FILE = "jobs.json"
 internal const val STORIES_FILE = "stories.json"
 
 /** Loads the content shipped with the game. Throws [ContentException] listing every mistake found. */
@@ -31,6 +32,7 @@ fun loadContent(read: (file: String) -> String): GameContent {
     val buildings = parse<List<BuildingType>>(BUILDINGS_FILE, read, problems)
     val recipes = parse<List<Recipe>>(RECIPES_FILE, read, problems)
     val skills = parse<List<Skill>>(SKILLS_FILE, read, problems)
+    val jobs = parse<List<Job>>(JOBS_FILE, read, problems)
     val stories = parse<Stories>(STORIES_FILE, read, problems)
 
     if (rules != null) problems += validateRules(rules, items, recipes)
@@ -39,13 +41,14 @@ fun loadContent(read: (file: String) -> String): GameContent {
     if (rooms != null && items != null) problems += validateRooms(rooms, items)
     if (recipes != null && items != null) problems += validateRecipes(recipes, items)
     if (skills != null) problems += validateSkills(skills, rules)
+    if (jobs != null && items != null && rules != null) problems += validateJobs(jobs, items, skills, rules)
     if (buildings != null && rooms != null && items != null) problems += validateBuildings(buildings, rooms, items)
     // The texts are checked against everything else, so a mistake there would show up here again.
     if (stories != null && buildings != null && rooms != null && items != null && problems.isEmpty()) {
         problems += validateStories(stories, buildings, rooms, items)
     }
 
-    if (rules == null || rooms == null || items == null || buildings == null || recipes == null || stories == null || skills == null) {
+    if (rules == null || rooms == null || items == null || buildings == null || recipes == null || stories == null || skills == null || jobs == null) {
         throw ContentException(problems)
     }
     if (problems.isNotEmpty()) throw ContentException(problems)
@@ -57,6 +60,7 @@ fun loadContent(read: (file: String) -> String): GameContent {
         recipes.associateBy { it.id },
         stories,
         skills.associateBy { it.id },
+        jobs.associateBy { it.id },
     )
 }
 

@@ -4,7 +4,6 @@ import dev.whatsleft.model.BookId
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.Stats
-import dev.whatsleft.model.Way
 import kotlinx.serialization.Serializable
 
 /** The numbers from "Core rules" in docs/architecture.md, as loaded from rules.json. */
@@ -66,15 +65,13 @@ data class StrangerRules(val fromDay: Int, val moreEvery: Int) {
 @Serializable
 data class RiskyRules(val moreDead: Int, val moreFinds: Int)
 
-/** What is in the [stash] on the first day, and what can be done at home. */
+/** What is in the [stash] on the first day, and the numbers of the home. What can be done there is in [Job]. */
 @Serializable
 data class HomeRules(
     val stash: List<ItemCount>,
     val sleep: SleepRules,
-    val nap: Nap,
     val books: List<Book>,
     val garden: Garden,
-    val stove: Stove,
     val scrap: Scrap,
     val bench: HomeBench,
     val fence: Fence,
@@ -87,51 +84,25 @@ data class HomeRules(
     val names: List<String>,
 )
 
-/** Work at home takes [hours] of light and some [scrap], and is heard as [noise]. */
-@Serializable
-data class Job(val hours: Int, val noise: Int = 0, val scrap: Int = 0)
-
-/** The same work, slow and silent or fast and heard. */
-@Serializable
-data class Ways(val quiet: Job, val loud: Job) {
-    fun by(way: Way): Job = if (way == Way.QUIET) quiet else loud
-}
-
 /** What everything is built from. In [percent] of the rooms behind the entry of a building there is some. */
 @Serializable
 data class Scrap(val item: ItemTypeId, val percent: Int)
 
-/** It is an [item] like everything else for the home. At most [mostTimes] it can [improve] the same weapon. */
+/** It is an [item] like everything else for the home. The same weapon can be improved on it [mostTimes] at most. */
 @Serializable
-data class HomeBench(val item: ItemTypeId, val build: Ways, val improve: Ways, val mostTimes: Int, val makes: List<MadeAtHome>)
-
-@Serializable
-data class MadeAtHome(val item: ItemTypeId, val work: Ways)
-
-@Serializable
-data class Nap(val health: Int, val job: Job)
+data class HomeBench(val item: ItemTypeId, val mostTimes: Int)
 
 /** Read after so many [sittings]. Then sleep heals [sleep] more, and each board counts [boards] more, for as long as the reader lives. */
 @Serializable
-data class Book(val id: BookId, val name: String, val job: Job, val sittings: Int, val sleep: Int = 0, val boards: Int = 0)
+data class Book(val id: BookId, val name: String, val sittings: Int, val sleep: Int = 0, val boards: Int = 0)
 
-/** It grows by [perNight], and by more when somebody works in it. Once it is [ready] it [gives] a harvest and starts over at 0. */
+/** It grows by [perNight], and by more when somebody works in it. Once it is [ready] it can be harvested, and starts over at 0. */
 @Serializable
-data class Garden(val start: Int, val perNight: Int, val ready: Int, val gives: ItemCount, val harvest: Job, val tend: Tending, val pump: Tending)
+data class Garden(val start: Int, val perNight: Int, val ready: Int)
 
+/** Each of the four sides has [boards] at first, and [most] at most. */
 @Serializable
-data class Tending(val growth: Int, val job: Job)
-
-/** A hot meal gives back [energy] more than a cold one, and [health]. The noise is that of the fire, until something better was found. */
-@Serializable
-data class Stove(val energy: Int, val health: Int, val job: Job)
-
-/** Each of the four sides has [boards] at first, and [most] at most. Work on it [adds] some to every side at once. The [drill] makes the quiet way quicker. */
-@Serializable
-data class Fence(val boards: Int, val most: Int, val adds: Int, val work: Ways, val drill: Drill)
-
-@Serializable
-data class Drill(val item: ItemTypeId, val job: Job)
+data class Fence(val boards: Int, val most: Int)
 
 /** It falls by [fallsPerNight]. Coming home adds [afterLoudRaid] when the raid was as loud as [loudFrom], and [afterDark] when the light was gone. */
 @Serializable

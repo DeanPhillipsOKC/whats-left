@@ -34,14 +34,14 @@ class EnergyTest : RaidTest() {
             state.copy(raid = state.raid.copy(building = state.raid.building.copy(rooms = state.raid.building.rooms.map { it.copy(search = SearchState.SEARCHED_CAREFULLY) })))
         }
         val step = quiet.after(RaidAction.LieLow)
-        assertEquals(listOf(SharedEvent.EnergySpent(1, 0, Toll.CLOCK)), step.tolls())
+        assertEquals(listOf(SharedEvent.EnergySpent(1, 0, Toll.CLOCK, SurvivorId(1))), step.tolls())
         assertEquals(9, step.state.survivor.energy)
     }
 
     @Test
     fun `without energy the clock takes health, also the last of it`() {
         val worn = start(turn = 9, energy = 0, health = 2).after(walk)
-        assertEquals(listOf(SharedEvent.EnergySpent(0, 1, Toll.CLOCK)), worn.tolls())
+        assertEquals(listOf(SharedEvent.EnergySpent(0, 1, Toll.CLOCK, SurvivorId(1))), worn.tolls())
         assertEquals(1 to RaidStatus.ACTIVE, worn.state.survivor.health to worn.state.raid.status)
         val dead = start(turn = 9, energy = 0, health = 1).after(walk)
         assertEquals(0 to RaidStatus.DIED, dead.state.survivor.health to dead.state.raid.status)

@@ -728,7 +728,7 @@ internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameCon
         item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
         hits != null -> "Strikes: $hits"
         id == content.rules.home.scrap.item -> "To build with at home. ${item.perSlot} fit in one place"
-        id == content.rules.home.fence.drill.item -> "For home. Puts up boards in no time"
+        content.jobs.values.any { it.easier?.with == id } -> "For home. Puts up boards in no time"
         item.cooks != null -> if (item.cooks == 0) "For home. Cooks without a sound" else "For home. Cooks with little smoke"
         ItemTag.AMMO in item.tags ->
             "For the ${content.items.values.filter { it.ammo == item.id }.joinToString { it.name.lowercase() }}"

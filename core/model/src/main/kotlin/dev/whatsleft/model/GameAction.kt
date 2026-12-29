@@ -9,13 +9,6 @@ interface GameAction
 /** Something an action caused. Events are added to the log and never changed. Each part of the game has its own. */
 interface GameEvent
 
-/** The two ways to work at home. */
-@Serializable
-enum class Way {
-    @SerialName("quiet") QUIET,
-    @SerialName("loud") LOUD,
-}
-
 @Serializable
 enum class Pace {
     @SerialName("sneak") SNEAK,

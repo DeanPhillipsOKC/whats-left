@@ -9,7 +9,6 @@ import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.RaidStatus
-import dev.whatsleft.model.Way
 import dev.whatsleft.model.withPerson
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,7 +77,7 @@ class StrangerTest : RaidTest() {
         repeat(60) {
             state = state.die().after(HomeAction.MoveIn).state
             assertTrue(names.add(state.survivor.name))
-            state = state.copy(home = state.home.copy(stash = listOf(ItemStack(scrap, 1)))).after(HomeAction.Fortify(Way.LOUD)).state
+            state = state.copy(home = state.home.copy(stash = listOf(ItemStack(scrap, 1)))).after(work("fence_loud")).state
         }
     }
 }

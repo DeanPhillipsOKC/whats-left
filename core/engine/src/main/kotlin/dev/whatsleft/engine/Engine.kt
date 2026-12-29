@@ -6,6 +6,7 @@ import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
+import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.combat.enemiesInTheWay
@@ -21,7 +22,7 @@ import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.boardsAdded
 import dev.whatsleft.engine.home.canImprove
 import dev.whatsleft.engine.home.changeHomeNoise
-import dev.whatsleft.engine.home.changeScrap
+import dev.whatsleft.engine.home.useUp
 import dev.whatsleft.engine.home.passHours
 import dev.whatsleft.engine.home.scrapAt
 import dev.whatsleft.engine.home.sleepHealth
@@ -100,16 +101,16 @@ class Engine internal constructor(private val content: GameContent, private val 
         .coerceAtMost(limits(state).health - state.survivor.health + price(state, HomeAction.Sleep).health)
 
     /** The hours a legal [action] at home takes. */
-    fun hours(state: GameState, action: GameAction): Int = partOf(action).job(action, state, content).hours
+    fun hours(state: GameState, action: GameAction): Int = partOf(action).effort(action, state, content).hours
 
     /** The scrap that [action] takes, whether or not there is enough. */
-    fun scrap(state: GameState, action: GameAction): Int = partOf(action).job(action, state, content).scrap
+    fun scrap(state: GameState, action: GameAction): Int = partOf(action).effort(action, state, content).uses.filter { it.item == content.rules.home.scrap.item }.sumOf { it.count }
 
     /** All the scrap in the house. */
     fun scrapLeft(state: GameState): Int = content.scrapAt(state)
 
-    /** The boards that one piece of work puts on every side of the fence. */
-    fun boardsAdded(state: GameState): Int = content.boardsAdded(state.survivor)
+    /** The boards that this [work] puts on every side of the fence. */
+    fun boardsAdded(state: GameState, work: Outcome.Strengthen): Int = content.boardsAdded(work, state.survivor)
 
     /** A bench can still make this weapon better. */
     fun canImprove(state: GameState, weapon: ItemTypeId): Boolean = content.canImprove(state.survivor, weapon)
@@ -155,7 +156,7 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     /** The turns a legal [action] takes and the noise it makes, whether or not it works. At home there are [hours] in place of turns. */
     fun cost(state: GameState, action: GameAction): ActionCost = partOf(action).let {
-        if (state.isAtHome) ActionCost(turns = 0, noise = it.job(action, state, content).noise) else it.cost(action, state, content)
+        if (state.isAtHome) ActionCost(turns = 0, noise = it.effort(action, state, content).noise) else it.cost(action, state, content)
     }
 
     /** Without it, only something that picks locks opens this [door] quietly. */
@@ -219,13 +220,13 @@ class Engine internal constructor(private val content: GameContent, private val 
             with(part) { draft.perform(action, turn) }
             return Step(draft.state, draft.events)
         }
-        draft.pay(part.price(action, state, content), part.toll(action))
-        val job = part.job(action, state, content).takeIf { state.isAtHome }
-        if (job != null) draft.changeScrap(-job.scrap, content)
+        part.toll(action)?.let { draft.pay(part.price(action, state, content), it) }
+        val effort = part.effort(action, state, content).takeIf { state.isAtHome }
+        if (effort != null) draft.useUp(effort.uses, content)
         with(part) { draft.perform(action, turn) }
-        if (job != null) {
-            draft.passHours(job.hours)
-            draft.changeHomeNoise(job.noise, content)
+        if (effort != null) {
+            draft.passHours(effort.hours)
+            draft.changeHomeNoise(effort.noise, content)
         }
         draft.lightUp(content)
         if (!state.isAtHome) draft.passTurns(action, cost(state, action), state, content, random.combat)

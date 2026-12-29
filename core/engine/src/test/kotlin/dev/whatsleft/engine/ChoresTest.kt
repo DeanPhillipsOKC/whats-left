@@ -1,5 +1,6 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.content.Outcome
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.gear.take
 import dev.whatsleft.engine.home.HomeAction
@@ -11,7 +12,6 @@ import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
-import dev.whatsleft.model.Way
 import dev.whatsleft.model.withPerson
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,10 +19,10 @@ import kotlin.test.assertTrue
 
 class ChoresTest : RaidTest() {
     private val house = rules.home
-    private val firstAid = HomeAction.Read(BookId("book.first_aid"))
+    private val firstAid = work("read_first_aid")
     private val grill = ItemTypeId("item.propane_grill")
     private val plate = ItemTypeId("item.hot_plate")
-    private val vegetables = house.garden.gives.let { ItemStack(it.item, it.count) }
+    private val vegetables = (job("harvest").result as Outcome.Harvest).let { ItemStack(it.item, it.count) }
 
     private fun yard(noise: Int = 0, garden: Int = 1, hour: Int = 0, health: Int = 6, energy: Int = 3, things: List<ItemTypeId> = emptyList(), boards: Int = 3, food: Int = 5): GameState =
         home(health, energy, stash = if (food == 0) emptyList() else listOf(ItemStack(beans, food)), hour = hour)
@@ -33,23 +33,23 @@ class ChoresTest : RaidTest() {
     @Test
     fun `every job takes its hours and makes its noise, and the quiet way makes none`() {
         val home = yard()
-        for (action in listOf(HomeAction.Nap, firstAid, HomeAction.Tend(Way.QUIET), HomeAction.Tend(Way.LOUD), HomeAction.Cook(beans))) {
+        for (action in listOf(work("nap"), firstAid, work("tend"), work("pump"), work("cook", beans))) {
             val after = home.after(action).state
             assertEquals(engine.hours(home, action) to engine.cost(home, action).noise, after.home.hour to after.home.noise, "$action")
             assertTrue(engine.hours(home, action) > 0)
         }
-        for (action in listOf(HomeAction.Nap, firstAid, HomeAction.Tend(Way.QUIET))) assertEquals(0, engine.cost(home, action).noise)
-        assertEquals(house.garden.pump.job.noise, engine.cost(home, HomeAction.Tend(Way.LOUD)).noise)
-        assertEquals(house.noise.max, yard(noise = house.noise.max - 1).after(HomeAction.Tend(Way.LOUD)).state.home.noise)
+        for (action in listOf(work("nap"), firstAid, work("tend"))) assertEquals(0, engine.cost(home, action).noise)
+        assertEquals(job("pump").noise, engine.cost(home, work("pump")).noise)
+        assertEquals(house.noise.max, yard(noise = house.noise.max - 1).after(work("pump")).state.home.noise)
     }
 
     @Test
     fun `nothing is started that would last into the night`() {
         val pump = yard(hour = rules.day.light - 1)
-        assertTrue(HomeAction.Tend(Way.LOUD) in legal(pump))
-        assertTrue(HomeAction.Tend(Way.QUIET) !in legal(pump) && firstAid !in legal(pump))
+        assertTrue(work("pump") in legal(pump))
+        assertTrue(work("tend") !in legal(pump) && firstAid !in legal(pump))
         val dark = legal(yard(hour = rules.day.light))
-        assertTrue(dark.none { it is HomeAction.Tend || it is HomeAction.Read || it is HomeAction.Cook || it is HomeAction.Nap })
+        assertTrue(dark.none { it.leadsTo<Outcome.Grow>() || it.leadsTo<Outcome.Study>() || it.leadsTo<Outcome.Meal>() || it.leadsTo<Outcome.Rest>() })
         // Cold food needs no light.
         assertTrue(GearAction.UseItem(beans) in dark && HomeAction.Sleep in dark)
     }
@@ -58,28 +58,29 @@ class ChoresTest : RaidTest() {
     fun `the garden grows at night and by work, and a harvest fills the stash`() {
         val garden = house.garden
         assertEquals(1 + garden.perNight, yard().after(HomeAction.Sleep).state.home.garden)
-        assertEquals(1 + garden.tend.growth, yard().after(HomeAction.Tend(Way.QUIET)).state.home.garden)
-        assertEquals(garden.ready, yard(garden = garden.ready - 1).after(HomeAction.Tend(Way.LOUD)).state.home.garden)
-        assertTrue(HomeAction.Harvest !in legal(yard()))
+        assertEquals(1 + (job("tend").result as Outcome.Grow).steps, yard().after(work("tend")).state.home.garden)
+        assertEquals(garden.ready, yard(garden = garden.ready - 1).after(work("pump")).state.home.garden)
+        assertTrue(work("harvest") !in legal(yard()))
         val ready = yard(garden = garden.ready)
-        assertTrue(legal(ready).none { it is HomeAction.Tend })
+        assertTrue(legal(ready).none { it.leadsTo<Outcome.Grow>() })
         assertEquals(garden.ready, ready.after(HomeAction.Sleep).state.home.garden)
-        val step = ready.after(HomeAction.Harvest)
+        val step = ready.after(work("harvest"))
         assertEquals(0 to true, step.state.home.garden to (vegetables in step.state.home.stash))
     }
 
     @Test
     fun `a hot meal gives more than a cold one, the same on every stove, and each stove is quieter`() {
-        val cook = HomeAction.Cook(beans)
+        val cook = work("cook", beans)
+        val meal = job("cook").result as Outcome.Meal
         val noise = listOf(emptyList(), listOf(grill), listOf(grill, plate), listOf(plate)).map { things ->
             val step = yard(things = things).after(cook)
-            assertEquals(6 + house.stove.health to 3 + 3 + house.stove.energy, step.state.survivor.let { it.health to it.energy })
+            assertEquals(6 + meal.health to 3 + 3 + meal.energy, step.state.survivor.let { it.health to it.energy })
             assertEquals(4, step.state.home.stash.single().count)
             step.state.home.noise
         }
-        assertEquals(listOf(house.stove.job.noise, 8, 0, 0), noise)
-        assertTrue(legal(yard(food = 0)).none { it is HomeAction.Cook })
-        assertTrue(legal(yard(health = 10, energy = 10)).none { it is HomeAction.Cook })
+        assertEquals(listOf(job("cook").noise, 8, 0, 0), noise)
+        assertTrue(legal(yard(food = 0)).none { it.leadsTo<Outcome.Meal>() })
+        assertTrue(legal(yard(health = 10, energy = 10)).none { it.leadsTo<Outcome.Meal>() })
     }
 
     @Test
@@ -199,15 +200,14 @@ class ChoresTest : RaidTest() {
     @Test
     fun `everything that is built takes its hours and its scrap, and only the fast way is heard`() {
         val knife = ItemTypeId("item.kitchen_knife")
-        val armor = ItemTypeId("item.board_armor")
-        for (way in Way.entries) for (action in listOf(HomeAction.BuildBench(way), HomeAction.Improve(knife, way), HomeAction.Make(armor, way), HomeAction.Fortify(way))) {
-            val home = shed(5, things = if (action is HomeAction.BuildBench) emptyList() else listOf(bench), pack = listOf(ItemStack(knife, 1)))
+        for (way in listOf("quiet", "loud")) for (action in listOf(work("bench_$way"), work("improve_$way", knife), work("armor_$way"), work("fence_$way"))) {
+            val home = shed(5, things = if (action.leadsTo<Outcome.Build>()) emptyList() else listOf(bench), pack = listOf(ItemStack(knife, 1)))
             assertTrue(action in legal(home), "$action")
             val after = home.after(action).state
             assertEquals(5 - engine.scrap(home, action), after.scraps(), "$action")
             assertEquals(engine.hours(home, action) to engine.cost(home, action).noise, after.home.hour to after.home.noise, "$action")
             assertTrue(engine.scrap(home, action) > 0 && engine.hours(home, action) > 0)
-            assertEquals(way == Way.QUIET, engine.cost(home, action).noise == 0, "$action")
+            assertEquals(way == "quiet", engine.cost(home, action).noise == 0, "$action")
             // One less than it takes, and it can't be done.
             val poor = shed(engine.scrap(home, action) - 1, things = home.home.things, pack = listOf(ItemStack(knife, 1)))
             assertTrue(action !in legal(poor), "$action")
@@ -217,37 +217,37 @@ class ChoresTest : RaidTest() {
     @Test
     fun `scrap is taken from the pack and the stash alike`() {
         val home = shed(1, pack = listOf(ItemStack(scrap, 2)))
-        val after = home.after(HomeAction.BuildBench(Way.QUIET)).state
+        val after = home.after(work("bench_quiet")).state
         assertEquals(listOf(bench) to 0, after.home.things to after.scraps())
-        assertTrue(legal(after).none { it is HomeAction.BuildBench })
+        assertTrue(legal(after).none { it.leadsTo<Outcome.Build>() })
     }
 
     @Test
     fun `a weapon gets better twice, wherever it was worked on`() {
         val knife = ItemTypeId("item.kitchen_knife")
-        val file = HomeAction.Improve(knife, Way.LOUD)
+        val file = work("improve_loud", knife)
         val home = shed(5, things = listOf(bench), pack = listOf(ItemStack(knife, 1)))
         val first = home.after(file).state
         val second = first.after(file).state
         assertEquals(listOf(0, 1, 2), listOf(home, first, second).map { engine.attackWith(it, knife).damage.min - engine.attackWith(home, knife).damage.min })
         assertTrue(file !in legal(second))
-        assertTrue(legal(second).none { it is HomeAction.Improve })
+        assertTrue(legal(second).none { it.leadsTo<Outcome.Improve>() })
     }
 
     @Test
     fun `one piece of work strengthens every side, the book counts double, and nothing gets past the most`() {
-        fun after(boards: Int, read: Map<BookId, Int> = emptyMap()) = shed(1, boards = boards, read = read).after(HomeAction.Fortify(Way.QUIET)).state.home.boards.values.toSet()
+        fun after(boards: Int, read: Map<BookId, Int> = emptyMap()) = shed(1, boards = boards, read = read).after(work("fence_quiet")).state.home.boards.values.toSet()
         val carpentry = house.books.first { it.boards > 0 }.let { mapOf(it.id to it.sittings) }
         assertEquals(setOf(4), after(3))
         assertEquals(setOf(5), after(3, carpentry))
         assertEquals(setOf(house.fence.most), after(house.fence.most - 1, carpentry))
-        assertTrue(legal(shed(1, boards = house.fence.most)).none { it is HomeAction.Fortify })
+        assertTrue(legal(shed(1, boards = house.fence.most)).none { it.leadsTo<Outcome.Strengthen>() })
     }
 
     @Test
     fun `the hand drill makes the quiet way as quick as the hammer`() {
-        val quiet = HomeAction.Fortify(Way.QUIET)
-        val drilled = shed(1, things = listOf(house.fence.drill.item))
+        val quiet = work("fence_quiet")
+        val drilled = shed(1, things = listOf(checkNotNull(job("fence_quiet").easier).with))
         assertEquals(listOf(3, 1), listOf(shed(1), drilled).map { engine.hours(it, quiet) })
         assertEquals(0, engine.cost(drilled, quiet).noise)
     }
@@ -256,8 +256,8 @@ class ChoresTest : RaidTest() {
     fun `boards and nails break up into scrap, and a weapon doesn't`() {
         val boards = ItemTypeId("item.boards")
         val home = shed(0, pack = listOf(ItemStack(boards, 1), ItemStack(ItemTypeId("item.kitchen_knife"), 1)))
-        assertEquals(listOf(HomeAction.BreakUp(boards)), legal(home).filterIsInstance<HomeAction.BreakUp>())
-        val after = home.after(HomeAction.BreakUp(boards)).state
+        assertEquals(listOf(work("break_up", boards)), legal(home).filter { it.leadsTo<Outcome.BreakUp>() })
+        val after = home.after(work("break_up", boards)).state
         assertEquals(2 to 0, after.scraps() to after.home.hour)
         assertTrue(after.survivor.pack.none { it.item == boards })
     }

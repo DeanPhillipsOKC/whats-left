@@ -50,7 +50,7 @@ class EquipmentTest : RaidTest() {
         assertEquals(Price(need - 1, 1), engine.price(with(need - 1), strike))
         for (seed in 1L..20L) {
             val step = with(energy = 0, health = need + 1).after(strike, seed)
-            assertEquals(listOf(SharedEvent.EnergySpent(0, need, Toll.DEED)), step.all<SharedEvent.EnergySpent>())
+            assertEquals(listOf(SharedEvent.EnergySpent(0, need, Toll.DEED, SurvivorId(1))), step.all<SharedEvent.EnergySpent>())
             // The strike that takes nearly everything is still one with the axe.
             assertEquals(65, step.all<SharedEvent.OddsRolled>().single().chance)
             step.all<CombatEvent.EnemyHurt>().forEach { assertEquals(3, it.damage) }

@@ -24,10 +24,10 @@ import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.JobId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SkillId
-import dev.whatsleft.model.Way
 
 /** The icons that Dean painted, and those of [FeatureType], which were drawn to match them. Each is 256 pixels wide, whatever the phone. */
 internal object Art {
@@ -127,18 +127,30 @@ internal object Art {
     }
 
     private fun of(action: HomeAction, weapon: ItemTypeId?): Int? = when (action) {
-        is HomeAction.Sleep, is HomeAction.Nap -> R.drawable.icon_sleep
-        is HomeAction.Read -> R.drawable.icon_journal
-        is HomeAction.Tend -> if (action.way == Way.QUIET) R.drawable.icon_work_gloves else R.drawable.icon_pump
-        is HomeAction.Harvest -> R.drawable.icon_vegetables
-        is HomeAction.Cook -> R.drawable.icon_cook
-        is HomeAction.BreakUp -> R.drawable.icon_scrap
-        is HomeAction.BuildBench -> if (action.way == Way.QUIET) R.drawable.icon_screwdriver else R.drawable.icon_hammer
-        is HomeAction.Improve, is HomeAction.Make -> if ((action as? HomeAction.Improve)?.way == Way.QUIET || (action as? HomeAction.Make)?.way == Way.QUIET) R.drawable.icon_file else R.drawable.icon_forge
-        is HomeAction.Fortify -> if (action.way == Way.LOUD) R.drawable.icon_hammer else weapon?.let { of(it) } ?: R.drawable.icon_screwdriver
+        is HomeAction.Sleep -> R.drawable.icon_sleep
+        is HomeAction.Work -> weapon?.let { of(it) } ?: jobs[action.job] ?: R.drawable.icon_build
         is HomeAction.MoveIn -> R.drawable.icon_walk
         is HomeAction.Learn -> R.drawable.icon_journal
     }
+
+    private val jobs = mapOf(
+        "nap" to R.drawable.icon_sleep,
+        "read_carpentry" to R.drawable.icon_journal,
+        "read_first_aid" to R.drawable.icon_journal,
+        "harvest" to R.drawable.icon_vegetables,
+        "tend" to R.drawable.icon_work_gloves,
+        "pump" to R.drawable.icon_pump,
+        "cook" to R.drawable.icon_cook,
+        "bench_quiet" to R.drawable.icon_screwdriver,
+        "bench_loud" to R.drawable.icon_hammer,
+        "improve_quiet" to R.drawable.icon_file,
+        "armor_quiet" to R.drawable.icon_file,
+        "improve_loud" to R.drawable.icon_forge,
+        "armor_loud" to R.drawable.icon_forge,
+        "fence_quiet" to R.drawable.icon_screwdriver,
+        "fence_loud" to R.drawable.icon_hammer,
+        "break_up" to R.drawable.icon_scrap,
+    ).mapKeys { JobId("job.${it.key}") }
 
     private fun of(action: TownAction): Int? = when (action) {
         is TownAction.GoOut -> R.drawable.icon_walk

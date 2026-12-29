@@ -2,6 +2,7 @@ package dev.whatsleft.engine
 
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -16,12 +17,12 @@ sealed interface SharedEvent : GameEvent {
     /** What an item or sleep gave back, after the limits. */
     @Serializable
     @SerialName("survivor_restored")
-    data class SurvivorRestored(val health: Int, val energy: Int) : SharedEvent
+    data class SurvivorRestored(val health: Int, val energy: Int, val who: SurvivorId) : SharedEvent
 
     /** What [toll] took: [energy] first, and [health] for whatever was missing. */
     @Serializable
     @SerialName("energy_spent")
-    data class EnergySpent(val energy: Int, val health: Int, val toll: Toll) : SharedEvent
+    data class EnergySpent(val energy: Int, val health: Int, val toll: Toll, val who: SurvivorId) : SharedEvent
 }
 
 /** What the survivor pays energy for. */

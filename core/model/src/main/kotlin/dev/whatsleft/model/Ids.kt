@@ -46,6 +46,11 @@ value class RecipeId(val value: String)
 @JvmInline
 value class SkillId(val value: String)
 
+/** Something to do at home. */
+@Serializable
+@JvmInline
+value class JobId(val value: String)
+
 /** Something to read at home. */
 @Serializable
 @JvmInline

@@ -23,9 +23,10 @@ import dev.whatsleft.app.raid.nameOf
 import dev.whatsleft.app.raid.prizeName
 import dev.whatsleft.app.raid.purposeOf
 import dev.whatsleft.app.raid.statsOf
-import dev.whatsleft.content.Book
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
+import dev.whatsleft.content.Job
+import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Step
@@ -42,7 +43,6 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Raid
-import dev.whatsleft.model.Way
 
 /** Everything the screen shows of the home. */
 data class HomeView(
@@ -153,7 +153,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         garden = Meter(home.garden, own.garden.ready),
         hasBench = hasBench,
         scrap = engine.scrapLeft(state),
-        plans = if (hasBench) weapons.map(::improve) + own.bench.makes.map { made(it.item) } else emptyList(),
+        plans = if (hasBench) weapons.map(::improve) + made else emptyList(),
         fire = fire,
         fence = FenceSide.entries.map { Meter(home.boards[it] ?: 0, own.fence.most) },
         hints = if (home.day == 1 && home.former.isEmpty()) HINTS else emptyMap(),
@@ -172,43 +172,48 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
     private fun improve(weapon: ItemTypeId): BuildPlan {
         val name = content.items.getValue(weapon).name
         val done = if (engine.canImprove(state, weapon)) null else "Can’t get any better"
-        fun way(way: Way, title: String) = job(HomeAction.Improve(weapon, way), title, "Hits 1 harder", done)
-        return BuildPlan(Offer(name, "Hits for ${engine.attackWith(state, weapon).damage}", way(Way.QUIET, "File it"), way(Way.LOUD, "Forge it")), checkNotNull(Art.of(weapon)), done)
+        val ways = jobs<Outcome.Improve>().map { work(it, "Hits 1 harder", done, weapon) }
+        return BuildPlan(Offer(name, "Hits for ${engine.attackWith(state, weapon).damage}", ways.first(), ways.getOrNull(1)), checkNotNull(Art.of(weapon)), done)
     }
 
-    private fun made(item: ItemTypeId): BuildPlan {
-        fun way(way: Way, title: String) = job(HomeAction.Make(item, way), title, "Into the stash")
-        val offer = Offer(content.items.getValue(item).name, engine.purposeOf(state, item, content), way(Way.QUIET, "Slowly"), way(Way.LOUD, "Fast"))
-        return BuildPlan(offer, checkNotNull(Art.of(item)), if (offer.deeds.all { it.choice == null }) offer.left!!.line else null)
+    /** What can be made at the bench, each with every way to make it. */
+    private val made = jobs<Outcome.Make>().groupBy { (it.result as Outcome.Make).item }.map { (item, ways) ->
+        val deeds = ways.map { work(it, "Into the stash") }
+        val offer = Offer(content.items.getValue(item).name, engine.purposeOf(state, item, content), deeds.first(), deeds.getOrNull(1))
+        BuildPlan(offer, checkNotNull(Art.of(item)), if (offer.deeds.all { it.choice == null }) offer.left!!.line else null)
     }
 
-    private fun read(book: Book): Deed {
-        val half = (survivor.read[book.id] ?: 0) in 1..<book.sittings
+    private fun read(job: Job): Deed {
+        val book = own.books.first { it.id == (job.result as Outcome.Study).book }
+        val sittings = survivor.read[book.id] ?: 0
         val teaches = if (book.sleep > 0) "Sleep heals ${book.sleep} more" else "Boards hold better"
-        return job(HomeAction.Read(book.id), book.name, if (half) "$teaches. Half read" else teaches, if ((survivor.read[book.id] ?: 0) >= book.sittings) "Learned" else null)
+        return work(job, if (sittings in 1..<book.sittings) "$teaches. Half read" else teaches, if (sittings >= book.sittings) "Learned" else null)
     }
+
+    /** What there is to do at home with this kind of result. */
+    private inline fun <reified R : Outcome> jobs(): List<Job> = content.jobs.values.filter { it.result is R }
 
     /** Work that needs light. */
-    private fun job(action: GameAction, name: String, line: String, blocked: String? = null, tool: ItemTypeId? = null): Deed {
+    private fun work(job: Job, line: String, blocked: String? = null, on: ItemTypeId? = null): Deed {
+        val action = HomeAction.Work(job.id, on)
+        val easier = job.easier?.takeIf { it.with in home.things }
         val short = engine.scrap(state, action) > engine.scrapLeft(state)
-        return deed(action, name, line, if (short) "Not enough scrap" else if (light == 0) "Too dark for it" else "Too late today", blocked, engine.hours(state, action), tool)
+        return deed(action, easier?.name ?: job.name, line, if (short) "Not enough scrap" else if (light == 0) "Too dark for it" else "Too late today", blocked, engine.hours(state, action), easier?.with)
     }
 
     private fun offer(spot: Spot): Offer = when (spot) {
         Spot.BED -> Offer(
             "Bed", "Safe. This is where you heal", deed(HomeAction.Sleep, "Sleep", "+${engine.sleepHealth(state)} health, until morning"),
-            job(HomeAction.Nap, "Nap", "+${own.nap.health} health", if (survivor.health == limits.health) "You are well" else null),
+            jobs<Outcome.Rest>().first().let { work(it, "+${(it.result as Outcome.Rest).health} health", if (survivor.health == limits.health) "You are well" else null) },
         )
-        Spot.BOOKS -> own.books.map(::read).let { Offer("Books", "Reading makes no sound", it.first(), it.last()) }
+        Spot.BOOKS -> jobs<Outcome.Study>().map(::read).let { Offer("Books", "Reading makes no sound", it.first(), it.last()) }
         Spot.GARDEN -> {
             val left = own.garden.ready - home.garden
             if (left <= 0) {
-                Offer("Garden", "Ready", job(HomeAction.Harvest, "Harvest", "${count(own.garden.gives.count, "meal")} for the stash"), null)
+                Offer("Garden", "Ready", jobs<Outcome.Harvest>().first().let { work(it, "${count((it.result as Outcome.Harvest).count, "meal")} for the stash") }, null)
             } else {
-                Offer(
-                    "Garden", "Ready in $left. Grows ${own.garden.perNight} each night",
-                    job(HomeAction.Tend(Way.QUIET), "Tend by hand", "+${own.garden.tend.growth} growth"), job(HomeAction.Tend(Way.LOUD), "Run the pump", "+${own.garden.pump.growth} growth"),
-                )
+                val ways = jobs<Outcome.Grow>().map { work(it, "+${(it.result as Outcome.Grow).steps} growth") }
+                Offer("Garden", "Ready in $left. Grows ${own.garden.perNight} each night", ways.first(), ways.getOrNull(1))
             }
         }
         Spot.STOVE -> {
@@ -222,18 +227,15 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         }
         Spot.BENCH ->
             if (!hasBench) {
-                Offer("Workbench", "Not built. It makes better gear", job(HomeAction.BuildBench(Way.QUIET), "Build slowly", "Screws only"), job(HomeAction.BuildBench(Way.LOUD), "Build fast", "Nails and noise"))
+                val ways = jobs<Outcome.Build>().filter { (it.result as Outcome.Build).thing == own.bench.item }.map { work(it, if (it.noise == 0) "Screws only" else "Nails and noise") }
+                Offer("Workbench", "Not built. It makes better gear", ways.first(), ways.getOrNull(1))
             } else {
-                weapons.firstOrNull()?.let { improve(it).offer } ?: made(own.bench.makes.first().item).offer
+                weapons.firstOrNull()?.let { improve(it).offer } ?: made.first().offer
             }
         Spot.FENCE -> {
             val full = if (home.boards.values.all { it >= own.fence.most } && home.boards.size == FenceSide.entries.size) "As strong as it gets" else null
-            val adds = "+${engine.boardsAdded(state)} on every side"
-            val drill = own.fence.drill.item.takeIf { it in home.things }
-            Offer(
-                "Fence", full ?: "Weakest side: ${FenceSide.entries.minOf { home.boards[it] ?: 0 }} of ${own.fence.most} boards",
-                job(HomeAction.Fortify(Way.QUIET), if (drill != null) "Use the drill" else "Screw boards", adds, full, drill), job(HomeAction.Fortify(Way.LOUD), "Hammer boards", adds, full),
-            )
+            val ways = jobs<Outcome.Strengthen>().map { work(it, "+${engine.boardsAdded(state, it.result as Outcome.Strengthen)} on every side", full) }
+            Offer("Fence", full ?: "Weakest side: ${FenceSide.entries.minOf { home.boards[it] ?: 0 }} of ${own.fence.most} boards", ways.first(), ways.getOrNull(1))
         }
         Spot.GATE -> Offer("Front gate", if (light == 0) "Too dark to go out" else "${count(home.places.size, "place")} you could raid", null, null)
     }
@@ -250,7 +252,8 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
     private fun cook(meal: ItemStack?): Deed {
         val item = meal?.item ?: ANY_MEAL
         val blocked = if (meal == null) "Nothing to eat" else if (survivor.energy == limits.energy && survivor.health == limits.health) "Not hungry" else null
-        return job(HomeAction.Cook(item), "Cook it", givesBack(own.stove.health, checkNotNull(content.items.getValue(item).use).energy + own.stove.energy), blocked)
+        val job = jobs<Outcome.Meal>().first()
+        return (job.result as Outcome.Meal).let { work(job, givesBack(it.health, checkNotNull(content.items.getValue(item).use).energy + it.energy), blocked, item) }
     }
 
     private fun place(raid: Raid): Place {
@@ -284,7 +287,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         val use = item.use
         return when {
             use != null -> deed(GearAction.UseItem(id), if (ItemTag.FOOD in item.tags) "Eat" else "Use", givesBack(use.health, use.energy), "Not needed now")
-            item.scrap != null -> deed(HomeAction.BreakUp(id), "Break up", "+${item.scrap} scrap")
+            item.scrap != null -> work(jobs<Outcome.BreakUp>().first(), "+${item.scrap} scrap", on = id)
             stashed -> null
             item.attack != null -> deed(GearAction.HoldItem(id), "Hold", "Takes it in hand", "In your hand")
             item.armor != null && id in survivor.worn -> deed(GearAction.TakeOffItem(id), "Take off", "Quieter without it")
@@ -321,6 +324,8 @@ internal fun count(number: Int, what: String) = "$number $what${if (number == 1)
 internal fun homeNews(before: GameState, action: GameAction, step: Step, content: GameContent): List<String> {
     val marks = content.rules.home.noise.visits.map { it.from }
     val home = step.state.home
+    val job = (action as? HomeAction.Work)?.let { content.jobs.getValue(it.job) }
+    val quiet = job?.noise == 0
     if (action is HomeAction.MoveIn) return listOf(strangerNews(step, content))
     return step.events.mapNotNull { event ->
         when (event) {
@@ -335,19 +340,15 @@ internal fun homeNews(before: GameState, action: GameAction, step: Step, content
             is HomeEvent.BookRead -> content.rules.home.books.first { it.id == event.book }.let {
                 if (!event.finished) "One more sitting, and you know this one." else if (it.sleep > 0) "Learned: a night in bed heals ${it.sleep} more." else "Learned: every board you put up now holds better."
             }
-            is HomeEvent.GardenGrew -> when ((action as? HomeAction.Tend)?.way) {
-                Way.QUIET -> "Weeds out, water in. Nobody noticed."
-                Way.LOUD -> "The pump rattles down the whole street."
-                null -> null
-            }
+            is HomeEvent.GardenGrew -> if (job == null) null else if (quiet) "Weeds out, water in. Nobody noticed." else "The pump rattles down the whole street."
             is HomeEvent.GardenHarvested -> "${count(event.stack.count, "meal")} out of your own ground."
             is HomeEvent.HomeNoiseChanged -> if (marks.any { it in event.from + 1..event.to }) "Something has turned this way." else null
-            is HomeEvent.ThingAdded -> if ((action as? HomeAction.BuildBench)?.way == Way.QUIET) "A bench of your own, and nobody heard it." else "Done. Every blow rang down the street."
+            is HomeEvent.ThingAdded -> if (quiet) "A bench of your own, and nobody heard it." else "Done. Every blow rang down the street."
             is HomeEvent.WeaponImproved -> "The ${content.items.getValue(event.item).name.lowercase()} hits harder now."
             is HomeEvent.ItemMade -> "${content.items.getValue(event.item).name}, made by hand. It is in the stash."
-            is HomeEvent.FenceBuilt -> if ((action as? HomeAction.Fortify)?.way == Way.QUIET) "Tight, and nobody heard a thing." else "Quick work. You can hear it three streets away."
+            is HomeEvent.FenceBuilt -> if (quiet) "Tight, and nobody heard a thing." else "Quick work. You can hear it three streets away."
             is HomeEvent.ScrapChanged -> if (event.by > 0) "${event.by} pieces to build with." else null
-            is HomeEvent.HoursPassed -> if (action is HomeAction.Nap) "Two quiet hours with your boots off." else null
+            is HomeEvent.HoursPassed -> if (job?.result is Outcome.Rest) "Two quiet hours with your boots off." else null
             else -> null
         }
     }

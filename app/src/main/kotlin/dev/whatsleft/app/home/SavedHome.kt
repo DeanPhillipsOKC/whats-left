@@ -13,10 +13,12 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Home
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.JobId
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.SkillId
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
+import dev.whatsleft.model.Task
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -76,6 +78,9 @@ internal data class SavedSurvivor(
     val met: List<String> = emptyList(),
     val read: Map<String, Int> = emptyMap(),
     val movedIn: Int? = null,
+    /** What they do each day, and on what. */
+    val job: String? = null,
+    val on: String? = null,
 )
 
 @Serializable
@@ -109,7 +114,7 @@ private fun Survivor.saved(tally: Tally, turns: Int) = SavedSurvivor(
     id.value, name, health, energy, pack.counts(), inHand?.value, worn.map(ItemTypeId::value),
     skills.map(SkillId::value), honed.flatMap { (weapon, times) -> List(times) { weapon.value } }, prizes, turns,
     tally.peakNoise, tally.damage, tally.found.mapKeys { (item, _) -> item.value }, tally.hungry, tally.met.map(EnemyKind::name),
-    read.mapKeys { (book, _) -> book.value }, movedIn,
+    read.mapKeys { (book, _) -> book.value }, movedIn, task?.job?.value, task?.on?.value,
 )
 
 private fun List<ItemStack>.counts() = groupBy { it.item.value }.mapValues { (_, same) -> same.sumOf { it.count } }
@@ -142,6 +147,7 @@ private fun restore(saved: SavedHome, content: GameContent): HomeGame {
             worn.mapNotNull { item -> has(item) { it.wear != null || it.armor != null } }.toSet(),
             skills.map(::SkillId).filter { it in content.skills }, honed.map(::ItemTypeId).filter { it in content.items }.groupingBy { it }.eachCount(), prizes,
             read.mapKeys { BookId(it.key) }.filterKeys { id -> rules.books.any { it.id == id } }, movedIn,
+            job?.let { Task(JobId(it), on?.let(::ItemTypeId)) }?.takeIf { it.job in content.jobs && (it.on == null || it.on in content.items) },
         )
     }
     val you = person(saved.survivor, saved.survivor.movedIn ?: saved.movedIn)

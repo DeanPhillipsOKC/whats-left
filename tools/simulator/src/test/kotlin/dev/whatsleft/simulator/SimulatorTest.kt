@@ -1,8 +1,10 @@
 package dev.whatsleft.simulator
 
+import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.raid.RaidAction
 import dev.whatsleft.model.*
 import dev.whatsleft.worldgen.RaidGenerator
@@ -83,13 +85,14 @@ class SimulatorTest {
             val result = simulator.play(seed, { view ->
                 // Leaving at once would hide the later states, so it stays until nothing else is left.
                 val staying = view.legal.filter { it !is RaidAction.Leave }.ifEmpty { view.legal }
-                staying[dice.nextInt(staying.size)].also { used += it::class.simpleName!!; (it as? GearAction.Craft)?.let { craft -> made += craft.recipe } }
+                staying[dice.nextInt(staying.size)].also { used += (it as? HomeAction.Work)?.job?.value ?: it::class.simpleName!!; (it as? GearAction.Craft)?.let { craft -> made += craft.recipe } }
             }, days = 15, strangers = true)
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }
-        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOut", "PutAway", "TakeAlong", "UseFeature", "LieLow", "Sleep", "Nap", "Read", "Tend", "Harvest", "Cook", "BreakUp", "BuildBench", "Improve", "Fortify", "MoveIn")
+        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOut", "PutAway", "TakeAlong", "UseFeature", "LieLow", "Sleep", "MoveIn")
         // Making armor takes more scrap than somebody who does anything at all ever saves up.
-        assertEquals(all, used - setOf("Leave", "Make"))
+        val jobs = content.jobs.values.filter { it.result !is Outcome.Make }.map { it.id.value }
+        assertEquals(all + jobs, used.filter { it != "Leave" && (it in jobs || !it.startsWith("job.armor")) }.toSet())
         assertEquals(content.recipes.keys, made.toSet())
     }
 

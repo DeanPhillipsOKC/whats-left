@@ -107,6 +107,8 @@ data class Survivor(
     val read: Map<BookId, Int> = emptyMap(),
     /** The day they came to live in this home. */
     val movedIn: Int = 1,
+    /** What they do at home each day, until they get something else to do. You choose for yourself, hour by hour. */
+    val task: Task? = null,
 ) {
     init {
         val carried = pack.map { it.item }
@@ -347,3 +349,7 @@ enum class EnemyKind {
 fun interface Neighborhood {
     fun placesFor(home: Home): List<Raid>
 }
+
+/** A [job] at home, and what it is done [on] when there is a choice: a weapon, or something to eat. */
+@Serializable
+data class Task(val job: JobId, val on: ItemTypeId? = null)

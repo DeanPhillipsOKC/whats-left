@@ -15,7 +15,7 @@ internal fun canPay(cost: Int, survivor: Survivor): Boolean = priceOf(cost, surv
 internal fun Draft.pay(price: Price, toll: Toll) {
     if (price.energy == 0 && price.health == 0) return
     changeSurvivor { it.copy(energy = it.energy - price.energy, health = it.health - price.health) }
-    record(SharedEvent.EnergySpent(price.energy, price.health, toll))
+    record(SharedEvent.EnergySpent(price.energy, price.health, toll, state.you))
 }
 
 internal fun Draft.restore(health: Int, energy: Int, content: GameContent) {
@@ -25,5 +25,5 @@ internal fun Draft.restore(health: Int, energy: Int, content: GameContent) {
         it.copy(health = (it.health + health).coerceAtMost(most.health), energy = (it.energy + energy).coerceAtMost(most.energy))
     }
     val after = state.survivor
-    if (after != before) record(SharedEvent.SurvivorRestored(after.health - before.health, after.energy - before.energy))
+    if (after != before) record(SharedEvent.SurvivorRestored(after.health - before.health, after.energy - before.energy, state.you))
 }

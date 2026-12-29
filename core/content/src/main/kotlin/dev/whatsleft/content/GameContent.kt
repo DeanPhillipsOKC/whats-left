@@ -2,6 +2,7 @@ package dev.whatsleft.content
 
 import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.JobId
 import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.SkillId
@@ -19,6 +20,8 @@ class GameContent internal constructor(
     val stories: Stories,
     /** In the order of the file, which the seed picks from. */
     val skills: Map<SkillId, Skill>,
+    /** What can be done at home, in the order of the file, which the screen and the bots keep to. */
+    val jobs: Map<JobId, Job>,
 ) {
     /** False for what waits on a later rule. Nothing like that is ever found. */
     fun worksInARaid(item: ItemTypeId): Boolean =

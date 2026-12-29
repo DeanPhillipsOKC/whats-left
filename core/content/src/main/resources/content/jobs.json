@@ -1,0 +1,18 @@
+[
+  { "id": "job.nap", "name": "Nap", "hours": 2, "result": { "type": "rest", "health": 1 } },
+  { "id": "job.read_carpentry", "name": "Carpentry", "hours": 2, "result": { "type": "study", "book": "book.carpentry" } },
+  { "id": "job.read_first_aid", "name": "First aid", "hours": 2, "result": { "type": "study", "book": "book.first_aid" } },
+  { "id": "job.harvest", "name": "Harvest", "hours": 1, "result": { "type": "harvest", "item": "item.vegetables", "count": 4 } },
+  { "id": "job.tend", "name": "Tend by hand", "hours": 2, "result": { "type": "grow", "steps": 1 } },
+  { "id": "job.pump", "name": "Run the pump", "hours": 1, "noise": 20, "result": { "type": "grow", "steps": 2 } },
+  { "id": "job.cook", "name": "Cook it", "hours": 1, "noise": 25, "result": { "type": "meal", "health": 1, "energy": 3 } },
+  { "id": "job.bench_quiet", "name": "Build slowly", "hours": 4, "uses": [{ "item": "item.scrap", "count": 3 }], "result": { "type": "build", "thing": "item.workbench" } },
+  { "id": "job.bench_loud", "name": "Build fast", "hours": 2, "noise": 30, "uses": [{ "item": "item.scrap", "count": 3 }], "result": { "type": "build", "thing": "item.workbench" } },
+  { "id": "job.improve_quiet", "name": "File it", "hours": 4, "uses": [{ "item": "item.scrap", "count": 1 }], "at": "item.workbench", "result": { "type": "improve" } },
+  { "id": "job.armor_quiet", "name": "Slowly", "hours": 4, "uses": [{ "item": "item.scrap", "count": 3 }], "at": "item.workbench", "result": { "type": "make", "item": "item.board_armor", "count": 1 } },
+  { "id": "job.improve_loud", "name": "Forge it", "hours": 1, "noise": 35, "uses": [{ "item": "item.scrap", "count": 1 }], "at": "item.workbench", "result": { "type": "improve" } },
+  { "id": "job.armor_loud", "name": "Fast", "hours": 1, "noise": 35, "uses": [{ "item": "item.scrap", "count": 3 }], "at": "item.workbench", "result": { "type": "make", "item": "item.board_armor", "count": 1 } },
+  { "id": "job.fence_quiet", "name": "Screw boards", "hours": 3, "uses": [{ "item": "item.scrap", "count": 1 }], "easier": { "with": "item.hand_drill", "name": "Use the drill", "hours": 1 }, "result": { "type": "strengthen", "boards": 1 } },
+  { "id": "job.fence_loud", "name": "Hammer boards", "hours": 1, "noise": 30, "uses": [{ "item": "item.scrap", "count": 1 }], "result": { "type": "strengthen", "boards": 1 } },
+  { "id": "job.break_up", "name": "Break up", "hours": 0, "result": { "type": "break_up" } }
+]
