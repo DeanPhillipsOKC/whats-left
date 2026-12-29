@@ -30,11 +30,16 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 - **Vehicles:** a bicycle, and motor vehicles that need gas and parts.
 - **No AI while people play.** Money: about $2 for the game as it is, about $10 when it is complete. Ads or not is open.
 
+## Agreed
+
+- **No nameless workers.** Everybody is a person with a face, a skill, two traits and a job, and gets deeper with trust. (2026-12-29)
+- **The builder only builds.** Claude does the vision, the review and the examples to work from.
+- **It is fine to say that the art is made with AI.**
+
 ## Ideas from Claude, not agreed yet
 
 - When you die, you carry on as somebody from your town: a partner, or years later a child.
 - Books unlock, doing improves. Only useful work counts, and easy tasks stop teaching.
-- No nameless workers. Everybody is a person with a face, a skill, two traits and a job, and gets deeper with trust.
 - About 24 written people, of whom one game shows about 10. Start with 6.
 - Each person has two or three possible secrets, and each game picks one. The clues always match it.
 - Many short talks of two to four steps that meet again at the end. What changes is trust and what people remember. No giant trees.
@@ -47,4 +52,4 @@ A running list from the brainstorm with Dean that started on 2026-12-29. **Nothi
 
 ## Topics still to talk through
 
-People (now), skills, food and running out, combat moves, building the town, expeditions.
+People (now, with [an example of a talk](talk/README.md)), skills, food and running out, combat moves, building the town, expeditions.

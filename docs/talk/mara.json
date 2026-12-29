@@ -1,0 +1,967 @@
+{
+ "id": "mara",
+ "name": "Mara",
+ "was": "swimming teacher",
+ "truths": {
+  "dog": "It was a dog. His name is Biscuit.",
+  "bite": "It was a bite, three days old.",
+  "scout": "It was wire. Somebody sent her to count your boards."
+ },
+ "start": "gate",
+ "steps": {
+  "gate": {
+   "scene": "gate",
+   "face": "wary",
+   "lines": [
+    {
+     "tell": "Three knocks. The dead don’t knock."
+    },
+    {
+     "say": "Please. I saw your light."
+    },
+    {
+     "tell": {
+      "dog": "A woman stands at the gate with a rag around her hand. It is stiff and brown, and tied twice.",
+      "bite": "A woman stands at the gate with a rag around her hand. It is wet through, and dark at the edges.",
+      "scout": "A woman stands at the gate with a rag around her hand. It is clean. Everything else about her isn’t."
+     }
+    },
+    {
+     "say": "Dog bite. I swear."
+    }
+   ],
+   "replies": [
+    {
+     "text": "“Show me.”",
+     "to": "show"
+    },
+    {
+     "text": "“What’s your name?”",
+     "trust": 1,
+     "remember": "You asked for my name before anything else.",
+     "to": "name"
+    },
+    {
+     "text": "Hold the lamp up to her hand",
+     "needs": "First aid",
+     "to": "aid"
+    },
+    {
+     "text": "Say nothing, and watch her eyes",
+     "needs": "Former cop",
+     "to": "eyes"
+    },
+    {
+     "text": "“Keep walking.”",
+     "trust": -2,
+     "remember": "You didn’t even open the gate.",
+     "set": [
+      "away"
+     ],
+     "to": "END"
+    }
+   ]
+  },
+  "show": {
+   "scene": "gate",
+   "face": {
+    "dog": "soft",
+    "bite": "afraid",
+    "scout": "wary"
+   },
+   "lines": [
+    {
+     "tell": {
+      "dog": "She unwraps all of it. Four small holes, healing. She almost laughs.",
+      "bite": "She pulls the rag an inch, and stops.",
+      "scout": "One long straight cut. You can’t see teeth anywhere."
+     }
+    },
+    {
+     "say": {
+      "dog": "He was more scared than I was.",
+      "bite": "It’s stuck. You don’t want to see it.",
+      "scout": "It was a strange dog."
+     }
+    }
+   ],
+   "replies": [
+    {
+     "text": "“And your name?”",
+     "trust": 1,
+     "to": "name",
+     "when": {
+      "not": "named"
+     }
+    },
+    {
+     "text": "“That’s no dog bite.”",
+     "to": "accuse"
+    },
+    {
+     "text": "“What do you want?”",
+     "to": "ask"
+    }
+   ],
+   "set": [
+    "seen"
+   ]
+  },
+  "aid": {
+   "scene": "gate",
+   "face": {
+    "dog": "soft",
+    "bite": "afraid",
+    "scout": "wary"
+   },
+   "lines": [
+    {
+     "tell": {
+      "dog": "Four punctures, a few days old, closing well. A dog, and not a big one.",
+      "bite": "Two curved rows of flat teeth. No dog has a mouth like that. You can feel the heat of her skin without touching it.",
+      "scout": "A clean, straight cut. Wire, not teeth. Whatever did this, it didn’t bark."
+     }
+    },
+    {
+     "say": {
+      "dog": "Do I get to keep it?",
+      "bite": "You know what you’re looking at.",
+      "scout": "Are you a doctor, or just nosy?"
+     }
+    }
+   ],
+   "set": [
+    "seen",
+    "knows"
+   ],
+   "replies": [
+    {
+     "text": "“Keep it dry. It’s healing.”",
+     "when": {
+      "truth": "dog"
+     },
+     "trust": 2,
+     "remember": "You looked at my hand like it mattered.",
+     "to": "ask"
+    },
+    {
+     "text": "“How long ago?”",
+     "when": {
+      "truth": "bite"
+     },
+     "trust": 2,
+     "remember": "You knew, and you didn’t step back.",
+     "to": "accuse"
+    },
+    {
+     "text": "“That was wire. Try again.”",
+     "when": {
+      "truth": "scout"
+     },
+     "to": "accuse"
+    },
+    {
+     "text": "Say nothing about it",
+     "to": "ask"
+    }
+   ]
+  },
+  "eyes": {
+   "scene": "gate",
+   "face": "wary",
+   "lines": [
+    {
+     "tell": {
+      "dog": "She looks at the lamp, the door, the pot on the stove. Hungry people look at food.",
+      "bite": "She keeps the hand behind the post. When you look at it, she looks at the ground.",
+      "scout": "She looks along the left side of your fence, then the right. Her lips move. She is counting."
+     }
+    },
+    {
+     "say": {
+      "dog": "Is that soup?",
+      "bite": "It’s nothing. Really.",
+      "scout": "Nice fence. You do that by yourself?"
+     }
+    }
+   ],
+   "set": [
+    "knows"
+   ],
+   "replies": [
+    {
+     "text": "“It is. When did you last eat?”",
+     "when": {
+      "truth": "dog"
+     },
+     "trust": 2,
+     "remember": "You asked when I last ate.",
+     "to": "ask"
+    },
+    {
+     "text": "“Then let me see it.”",
+     "when": {
+      "truth": "bite"
+     },
+     "to": "accuse"
+    },
+    {
+     "text": "“How many boards did you count?”",
+     "when": {
+      "truth": "scout"
+     },
+     "to": "accuse"
+    },
+    {
+     "text": "Say nothing about it",
+     "to": "ask"
+    }
+   ]
+  },
+  "name": {
+   "scene": "gate",
+   "face": "soft",
+   "lines": [
+    {
+     "say": "Mara."
+    },
+    {
+     "tell": "“Mara what?” you ask."
+    },
+    {
+     "say": "Just Mara. There’s nobody left to tell me apart from."
+    }
+   ],
+   "replies": [
+    {
+     "text": "“What do you want, Mara?”",
+     "to": "ask"
+    },
+    {
+     "text": "“I’m sorry.”",
+     "trust": 1,
+     "to": "ask"
+    },
+    {
+     "text": "“Show me the hand, Mara.”",
+     "when": {
+      "not": "seen"
+     },
+     "to": "show"
+    }
+   ],
+   "set": [
+    "named"
+   ]
+  },
+  "accuse": {
+   "scene": "gate",
+   "face": {
+    "dog": "wary",
+    "bite": "afraid",
+    "scout": "afraid"
+   },
+   "lines": [
+    {
+     "tell": {
+      "dog": "She holds the hand out, all of it, right under your lamp.",
+      "bite": "She is quiet for a long time.",
+      "scout": "Her good hand goes to the gate, then away from it."
+     }
+    },
+    {
+     "say": {
+      "dog": "It is, though. His name is Biscuit. He’s locked in a laundry on Elm Street so he wouldn’t follow me.",
+      "bite": "Three days. I just wanted one evening with a light on.",
+      "scout": "There’s wire behind the rail yard. My brother is still on the other side of it. They want to know how many boards you have."
+     }
+    }
+   ],
+   "set": [
+    "told"
+   ],
+   "replies": [
+    {
+     "text": "“I’m sorry. I had to ask.”",
+     "when": {
+      "truth": "dog"
+     },
+     "trust": 1,
+     "to": "ask"
+    },
+    {
+     "text": "“Then have it. One evening.”",
+     "when": {
+      "truth": "bite"
+     },
+     "trust": 3,
+     "remember": "You gave me an evening with a light on.",
+     "set": [
+      "house"
+     ],
+     "to": "table"
+    },
+    {
+     "text": "“What’s your brother’s name?”",
+     "when": {
+      "truth": "scout"
+     },
+     "trust": 3,
+     "remember": "You asked about my brother, not about the men.",
+     "to": "ask"
+    },
+    {
+     "text": "“I’ve been on your side of a gate.”",
+     "needs": "Paroled last week",
+     "trust": 3,
+     "remember": "You said you’d stood where I stood.",
+     "to": "ask"
+    },
+    {
+     "text": "“You should have started with that.”",
+     "trust": -1,
+     "to": "ask"
+    }
+   ]
+  },
+  "ask": {
+   "scene": "gate",
+   "face": "wary",
+   "lines": [
+    {
+     "tell": "Something moves at the end of the street. She hears it too."
+    },
+    {
+     "when": {
+      "has": "named"
+     },
+     "say": "One night. I can work for it."
+    },
+    {
+     "when": {
+      "not": "named"
+     },
+     "say": "One night. I can work for it. I’m Mara."
+    }
+   ],
+   "replies": [
+    {
+     "text": "“Come in. There’s soup.”",
+     "trust": 2,
+     "remember": "You gave me soup.",
+     "set": [
+      "house"
+     ],
+     "to": "table"
+    },
+    {
+     "text": "“Sit down before you fall down.”",
+     "needs": "Housewife",
+     "trust": 3,
+     "remember": "You put a blanket on me and didn’t ask.",
+     "set": [
+      "house"
+     ],
+     "to": "table"
+    },
+    {
+     "text": "“The shed. I lock it from outside.”",
+     "remember": "You locked the door behind me.",
+     "set": [
+      "shed"
+     ],
+     "to": "shed"
+    },
+    {
+     "text": "Hand her a bandage. “That’s all I have.”",
+     "trust": 1,
+     "remember": "You gave me a bandage and closed the gate.",
+     "set": [
+      "away",
+      "bandage"
+     ],
+     "to": "END"
+    },
+    {
+     "text": "“No. Keep walking.”",
+     "trust": -2,
+     "remember": "You heard them coming, and still said no.",
+     "set": [
+      "away"
+     ],
+     "to": "END"
+    }
+   ],
+   "set": [
+    "named"
+   ]
+  },
+  "table": {
+   "scene": "house",
+   "face": "soft",
+   "lines": [
+    {
+     "when": {
+      "not": "named"
+     },
+     "say": "I’m Mara, by the way."
+    },
+    {
+     "tell": {
+      "dog": "She puts half of her bread in her pocket when she thinks you don’t see it.",
+      "bite": "She holds the bowl with both hands and doesn’t eat. The spoon rattles.",
+      "scout": "She sits where she can see both doors."
+     }
+    },
+    {
+     "say": "You’ve got it nice here. How many are you?"
+    }
+   ],
+   "replies": [
+    {
+     "text": "“Just me.”",
+     "trust": 1,
+     "remember": "You told me you were alone. Nobody says that anymore.",
+     "to": "before"
+    },
+    {
+     "text": "“Enough of us.”",
+     "remember": "You lied about how many you were. I saw one bowl.",
+     "to": "before"
+    },
+    {
+     "text": "“Why do you ask?”",
+     "trust": -1,
+     "to": "before"
+    },
+    {
+     "text": "“Hold this pipe while I fix the pump.”",
+     "needs": "Mechanic",
+     "trust": 2,
+     "remember": "You let me hold the pipe. It was good to be useful.",
+     "to": "pump"
+    }
+   ],
+   "set": [
+    "named"
+   ]
+  },
+  "pump": {
+   "scene": "house",
+   "face": "soft",
+   "lines": [
+    {
+     "tell": {
+      "dog": "She holds it steady, bad hand and all, and hums.",
+      "bite": "The pipe shakes. It is cold in here, and she is sweating.",
+      "scout": "She knows her tools. She also asks which bolt holds the gate."
+     }
+    },
+    {
+     "say": "I haven’t fixed anything in a year. Only left things."
+    }
+   ],
+   "replies": [
+    {
+     "text": "“What did you do before?”",
+     "to": "before"
+    },
+    {
+     "text": "“You’re hired.”",
+     "trust": 1,
+     "to": "before"
+    }
+   ]
+  },
+  "before": {
+   "scene": "house",
+   "face": "soft",
+   "lines": [
+    {
+     "say": "I taught swimming. Six-year-olds, mostly. Nobody asks for that now."
+    }
+   ],
+   "replies": [
+    {
+     "text": "“Somebody will.”",
+     "trust": 2,
+     "remember": "You said somebody will want to swim again.",
+     "to": "hand"
+    },
+    {
+     "text": "“Can you cook?”",
+     "to": "hand"
+    },
+    {
+     "text": "“We need people who can fight.”",
+     "trust": -1,
+     "to": "hand"
+    }
+   ]
+  },
+  "hand": {
+   "scene": "house",
+   "face": {
+    "dog": "soft",
+    "bite": "afraid",
+    "scout": "wary"
+   },
+   "lines": [
+    {
+     "tell": {
+      "dog": "Far away, a dog barks. She stops talking until it stops.",
+      "bite": "Her hand lies on the table between you. The rag has started to drip.",
+      "scout": "She looks at the calendar on your wall. Then at Thursday."
+     }
+    }
+   ],
+   "replies": [
+    {
+     "text": "“Is there something you want to tell me?”",
+     "when": {
+      "trust": 4
+     },
+     "to": "tells"
+    },
+    {
+     "text": "“Is there something you want to tell me?”",
+     "when": {
+      "trustUnder": 4
+     },
+     "to": "nothing"
+    },
+    {
+     "text": "“Get some sleep.”",
+     "to": "END"
+    }
+   ]
+  },
+  "tells": {
+   "scene": "house",
+   "face": "afraid",
+   "lines": [
+    {
+     "say": {
+      "dog": "I left my dog locked in a laundry on Elm Street. I keep thinking he thinks I’m not coming back.",
+      "bite": "It wasn’t a dog. It’s been three days. I’m so sorry about your bowl.",
+      "scout": "Six men behind the rail yard. They have my brother. I’m supposed to leave your gate open on Thursday."
+     }
+    }
+   ],
+   "set": [
+    "told"
+   ],
+   "replies": [
+    {
+     "text": "“Thank you for telling me.”",
+     "trust": 2,
+     "remember": "You said thank you, when I told you the worst thing.",
+     "to": "END"
+    },
+    {
+     "text": "“You brought that into my house?”",
+     "trust": -3,
+     "remember": "I told you, and you looked at me like that.",
+     "to": "END"
+    }
+   ]
+  },
+  "nothing": {
+   "scene": "house",
+   "face": "wary",
+   "lines": [
+    {
+     "say": "No. Good soup, though."
+    },
+    {
+     "tell": "She smiles with only her mouth."
+    }
+   ],
+   "replies": [
+    {
+     "text": "“Good night, then.”",
+     "to": "END"
+    },
+    {
+     "text": "Lock your own door tonight",
+     "remember": "I heard you turn the key.",
+     "set": [
+      "careful"
+     ],
+     "to": "END"
+    }
+   ]
+  },
+  "shed": {
+   "scene": "shed",
+   "face": "afraid",
+   "lines": [
+    {
+     "tell": "You turn the key. It is a loud key."
+    },
+    {
+     "say": "Are you still there?"
+    },
+    {
+     "tell": {
+      "dog": "You hear her humming, the way people hum to animals.",
+      "bite": "Her breathing is quick, even though she is sitting still.",
+      "scout": "You hear a fingernail run along the boards. One. Two. Three."
+     }
+    }
+   ],
+   "replies": [
+    {
+     "text": "“I’m here.”",
+     "trust": 2,
+     "remember": "You sat on the other side of the door.",
+     "to": "door"
+    },
+    {
+     "text": "Push a bowl of soup under the door",
+     "trust": 2,
+     "remember": "You pushed soup under the door.",
+     "to": "door"
+    },
+    {
+     "text": "Open the door again",
+     "trust": 3,
+     "remember": "You came back and opened the door.",
+     "set": [
+      "house"
+     ],
+     "to": "table"
+    },
+    {
+     "text": "“Go to sleep.”",
+     "to": "END"
+    }
+   ],
+   "set": [
+    "named"
+   ]
+  },
+  "door": {
+   "scene": "shed",
+   "face": "soft",
+   "lines": [
+    {
+     "say": {
+      "dog": "Do you like dogs?",
+      "bite": "Leave it locked. Whatever I say later. All right?",
+      "scout": "You should put another board on the left side."
+     }
+    }
+   ],
+   "replies": [
+    {
+     "text": "“What do you mean?”",
+     "trust": 1,
+     "to": "through"
+    },
+    {
+     "text": "“Good night, Mara.”",
+     "to": "END"
+    }
+   ]
+  },
+  "through": {
+   "scene": "shed",
+   "face": "afraid",
+   "lines": [
+    {
+     "say": {
+      "dog": "Mine’s in a laundry on Elm Street. He’ll be waiting.",
+      "bite": "It wasn’t a dog. You were right to use the key.",
+      "scout": "Because that’s the side I’m supposed to tell them about."
+     }
+    }
+   ],
+   "set": [
+    "told"
+   ],
+   "replies": [
+    {
+     "text": "“We’ll sort it out in the morning.”",
+     "trust": 2,
+     "remember": "You said ‘we’.",
+     "to": "END"
+    },
+    {
+     "text": "Say nothing, and walk away",
+     "trust": -1,
+     "remember": "I told you, and heard you walk away.",
+     "to": "END"
+    }
+   ]
+  }
+ },
+ "endings": [
+  {
+   "id": "dog-joins",
+   "when": {
+    "truth": "dog",
+    "not": "away",
+    "trust": 3
+   },
+   "title": "She comes back",
+   "scene": "morning",
+   "face": "soft",
+   "joins": true,
+   "text": "You let her go at dawn, and you think that’s that. At noon there are three knocks. Mara has mud to the knees, and a small brown dog under one arm. “This is Biscuit,” she says. “He’s sorry about the hand.”",
+   "gain": [
+    "Mara moves in. She can teach.",
+    "Biscuit barks before anybody reaches the fence."
+   ]
+  },
+  {
+   "id": "dog-leaves",
+   "when": {
+    "truth": "dog",
+    "not": "away"
+   },
+   "title": "A folded blanket",
+   "scene": "empty",
+   "text": "She leaves at first light, and doesn’t ask for breakfast. The blanket is folded. Nothing is missing. Under it she has written with a burnt stick: “Thank you for the roof.”",
+   "gain": [
+    "Nothing lost. Somewhere a dog gets his person back."
+   ]
+  },
+  {
+   "id": "dog-even",
+   "when": {
+    "truth": "dog",
+    "has": "bandage"
+   },
+   "title": "Even",
+   "scene": "empty",
+   "text": "Two days later a small brown dog sits at your gate. Somebody has tied a bag of potatoes to his collar, and a note: “Now we’re even. M.” He lets you take it, and trots off like he has somewhere to be.",
+   "gain": [
+    "6 potatoes, good for planting."
+   ]
+  },
+  {
+   "id": "dog-waits",
+   "when": {
+    "truth": "dog"
+   },
+   "title": "Somebody else’s dog",
+   "scene": "empty",
+   "text": "In the morning a small brown dog sits outside your gate. He looks at every sound on the street, and then at you. He waits until evening. Then he goes on looking somewhere else.",
+   "gain": [
+    "Nothing. It really was a dog."
+   ]
+  },
+  {
+   "id": "bite-goodbye",
+   "when": {
+    "truth": "bite",
+    "has": [
+     "told",
+     "house"
+    ],
+    "not": "away"
+   },
+   "title": "One evening with a light on",
+   "scene": "empty",
+   "text": "She is gone before dawn, as she said she would be. The bowl is washed. Beside it lies a key with a paper label, in a teacher’s neat letters: “Pharmacy, cellar. Nobody has opened it. Not even me.”",
+   "gain": [
+    "A key to a cellar full of medicine."
+   ]
+  },
+  {
+   "id": "bite-key",
+   "when": {
+    "truth": "bite",
+    "has": [
+     "told",
+     "shed"
+    ],
+    "not": "away"
+   },
+   "title": "Two keys",
+   "scene": "empty",
+   "text": "Before dawn she knocks, the way people knock. You turn your key, and she hands you another one. It has a paper label, in a teacher’s neat letters: “Pharmacy, cellar. Nobody has opened it.” Then she walks to the end of the street, and doesn’t look back.",
+   "gain": [
+    "A key to a cellar full of medicine."
+   ]
+  },
+  {
+   "id": "bite-careful",
+   "when": {
+    "truth": "bite",
+    "has": "careful",
+    "not": "away"
+   },
+   "title": "A knock at your own door",
+   "scene": "house",
+   "text": "In the night something knocks at the door of your room. Slowly. People don’t knock like that. The lock holds until it’s light, and then you do what has to be done.",
+   "gain": [
+    "You are safe.",
+    "You will never know if she wanted to tell you."
+   ]
+  },
+  {
+   "id": "bite-house",
+   "when": {
+    "truth": "bite",
+    "has": "house",
+    "not": "away"
+   },
+   "title": "The chair falls over",
+   "scene": "house",
+   "text": "You wake because a chair falls over. She stands in the kitchen with her back to you, very still. “Mara?” you say. It turns around.",
+   "gain": [
+    "You live. It costs you 4 health.",
+    "The signs were there."
+   ]
+  },
+  {
+   "id": "bite-shed",
+   "when": {
+    "truth": "bite",
+    "has": "shed",
+    "not": "away"
+   },
+   "title": "The shed",
+   "scene": "shed",
+   "text": "In the morning something knocks from inside the shed. Slowly. You stand there with the key in your hand for a long time.",
+   "gain": [
+    "You are safe, and you were right.",
+    "It doesn’t feel like that."
+   ]
+  },
+  {
+   "id": "bite-bandage",
+   "when": {
+    "truth": "bite",
+    "has": "bandage"
+   },
+   "title": "Still folded",
+   "scene": "empty",
+   "text": "A few days later you find your bandage three streets away, on a doorstep, still folded. There’s a pencil line on the wall above it: “For somebody it can help.”",
+   "gain": [
+    "1 bandage."
+   ]
+  },
+  {
+   "id": "bite-fence",
+   "when": {
+    "truth": "bite"
+   },
+   "title": "A rag",
+   "scene": "empty",
+   "text": "Two nights later one of the dead walks along your fence. It pulls at a board, gives up, and wanders on. There is a rag around its left hand.",
+   "gain": [
+    "1 board lost.",
+    "Now you know whose rag that was."
+   ]
+  },
+  {
+   "id": "scout-stands",
+   "when": {
+    "truth": "scout",
+    "has": "told",
+    "not": "away",
+    "trust": 3
+   },
+   "title": "Thursday",
+   "scene": "morning",
+   "face": "wary",
+   "joins": true,
+   "text": "She draws the rail yard on the back of a soup label: the wire, the six men, the room where her brother sleeps. “They come on Thursday,” she says. “They think the left side is weak. So let’s talk about the left side.”",
+   "gain": [
+    "Mara moves in. She knows the way in.",
+    "You have until Thursday.",
+    "Her brother is still there."
+   ]
+  },
+  {
+   "id": "scout-chalk",
+   "when": {
+    "truth": "scout",
+    "has": "told",
+    "not": "away"
+   },
+   "title": "Chalk",
+   "scene": "empty",
+   "text": "She is gone. So is a day’s worth of food. On the inside of your gate, where only you would see it, is one word in chalk: THURSDAY.",
+   "gain": [
+    "2 meals lost.",
+    "A warning. That is more than she had to leave."
+   ]
+  },
+  {
+   "id": "scout-stays",
+   "when": {
+    "truth": "scout",
+    "has": "house",
+    "not": "away",
+    "trust": 6
+   },
+   "title": "Three in the morning",
+   "scene": "house",
+   "face": "afraid",
+   "joins": true,
+   "text": "You wake at three. Mara stands at your gate with the bolt in her hand. She has been standing there for a while. “I was supposed to open it,” she says. She puts it back. “I don’t think I’m going to.”",
+   "gain": [
+    "Mara moves in, and has a lot to explain.",
+    "Somebody out there is waiting for a gate to open."
+   ]
+  },
+  {
+   "id": "scout-steals",
+   "when": {
+    "truth": "scout",
+    "has": "house",
+    "not": "away"
+   },
+   "title": "The gate is open",
+   "scene": "empty",
+   "text": "The gate stands open in the morning. Half of your stash is gone. She has left you the soup pot, washed, as if that makes a difference.",
+   "gain": [
+    "Half of the stash is gone.",
+    "She was counting. You could have seen it."
+   ]
+  },
+  {
+   "id": "scout-numbers",
+   "when": {
+    "truth": "scout",
+    "has": "shed",
+    "not": "away"
+   },
+   "title": "Numbers",
+   "scene": "empty",
+   "text": "The lock is open, and it was opened from inside. Nothing is missing. But every board on the left side of your fence has a small number on it, in chalk.",
+   "gain": [
+    "Nothing lost. Yet."
+   ]
+  },
+  {
+   "id": "scout-returned",
+   "when": {
+    "truth": "scout",
+    "has": "bandage"
+   },
+   "title": "A knock, and nobody there",
+   "scene": "empty",
+   "text": "A week later there are three knocks, and nobody at the gate. Your bandage lies on the ground, unused. Somebody has written on it: “Left side. Thursday. Sorry.”",
+   "gain": [
+    "1 bandage, and a warning."
+   ]
+  },
+  {
+   "id": "scout-thursday",
+   "when": {
+    "truth": "scout"
+   },
+   "title": "The left side",
+   "scene": "empty",
+   "text": "On Thursday six men come. They don’t try the gate. They walk straight to the left side, where the boards are weakest. Somebody told them which.",
+   "gain": [
+    "A fight, on the side that was weakest."
+   ]
+  }
+ ]
+}
