@@ -176,7 +176,7 @@ Six buildings in ten hold everything one recipe needs, together in one room.
 | Shoot, throw, pull something over, shut a door | As far as you can see, or right there |
 | Wait | Nothing. The dead come to you |
 
-**The dead.** One that touches you has hold of you, and bites in the next turn. So every bite is shown before the choice that lets it happen. With one of them on you, you still get two steps far, with two one and a half, and with three none. One that hasn't noticed you can't be missed, takes more damage and dies with hardly a sound. Their numbers are in `rules.json`, and their moves in `engine/fight/DeadTurn.kt`.
+**The dead.** One that touches you has hold of you, and bites in the next turn. So every bite is shown before the choice that lets it happen. With one of them on you, you still get two steps far, with two one and a half, and with three none. They are slow and stupid, and there are many: about 8 in a small building and 16 in the school, mostly in groups where there is something to find. One that stands around sees only in front of it. One that hears something goes there to look. One that is after you forgets you when it hasn't seen you for 5 turns, and until then it takes along whoever stands right beside it. A bottle draws everybody near it for 5 turns, except those who have hold of somebody ([ADR 0076](adr/0076-the-dead-forget.md)). One that hasn't noticed you can't be missed, takes more damage and dies with hardly a sound. Their numbers are in `rules.json`, and their moves in `engine/fight/DeadTurn.kt`.
 
 **Whoever is with you** acts by fixed rules, which are in `engine/indoors/Companion.kt`: what has hold of you comes first, then what has hold of them, then what comes near.
 
