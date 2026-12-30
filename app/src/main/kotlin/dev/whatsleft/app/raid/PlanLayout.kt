@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import dev.whatsleft.model.Area
+import dev.whatsleft.model.Mood
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.Side
@@ -57,6 +58,8 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
     fun tapAt(at: Offset, reach: Set<Place>, zoom: Float = 1f): Tap? {
         val squares = (at - corner) / square
         fun away(from: Offset) = (from - squares).getDistance()
+        // A finger on the head means the one it belongs to. Whoever is in front counts first.
+        plan.enemies.filter { it.isDrawnAt(squares) }.maxByOrNull { it.at.y }?.let { return Tap.Choose(Pick.Dead(it.id)) }
         plan.enemies.minByOrNull { away(it.at.squares()) }?.takeIf { away(it.at.squares()) < BODY }?.let { return Tap.Choose(Pick.Dead(it.id)) }
         val near = (letters.map { Pick.Way(it.way) to it.at } + marks.mapNotNull { spot -> spot.mark.pick?.let { it to spot.at } }).minByOrNull { (it.second - at).getDistance() }
         if (near != null && (near.second - at).getDistance() < minOf(FINGER * dp / zoom, LETTER * square)) return Tap.Choose(near.first)
@@ -67,6 +70,11 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
         val seen = plan.rooms.any { it.area.holds(squares) }
         if (seen) return reach.filter { it.below == plan.below }.minByOrNull { away(it.squares()) }?.takeIf { away(it.squares()) < FLOOR }?.let { Tap.Walk(it) }
         return wayTo(squares)?.let { Tap.Choose(Pick.Way(it.id)) }
+    }
+
+    private fun PlanEnemy.isDrawnAt(squares: Offset): Boolean {
+        val off = squares - at.squares()
+        return !isDown && mood != Mood.ASLEEP && off.x in -HALF..HALF && off.y in -HIGH..HALF
     }
 
     /** On the dark, or outside: the nearest way there. */
@@ -135,6 +143,10 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
 
         /** How far off a tap can be, in squares. */
         private const val BODY = 0.48f
+
+        /** Half as wide as somebody is drawn, and how far they reach up from where they stand. */
+        private const val HALF = 0.22f
+        private const val HIGH = 0.95f
         private const val LETTER = 0.36f
         private const val DOOR = 0.3f
         private const val YOU = 0.3f

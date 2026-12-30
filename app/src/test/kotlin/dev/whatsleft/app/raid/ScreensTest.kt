@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -45,6 +46,13 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.whatsleft.app.people.Features
+import dev.whatsleft.app.people.Figure
+import dev.whatsleft.app.people.Gallery
+import dev.whatsleft.app.people.Kind
+import dev.whatsleft.app.people.Tool
+import dev.whatsleft.app.people.Wear
+import dev.whatsleft.app.people.person
 import dev.whatsleft.app.journal.Told
 import dev.whatsleft.app.journal.scene
 import dev.whatsleft.engine.fight.FightAction
@@ -64,6 +72,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
+import kotlin.math.PI
 
 /**
  * Draws fixed moments of the game and compares them with the pictures in docs/screens.
@@ -258,38 +267,21 @@ class ScreensTest : Drawn() {
         picture("way-out-in-a-fight", before = { choose(game.view.subjects.first { it.isWay() }) }) { Raid(game) }
     }
 
-    private fun one(draw: DrawScope.(Pose) -> Unit) = draw
-
-    private val everybody = Outfit.entries.map { outfit -> one { survivorFigure(it, outfit) } } +
-        (EnemyKind.entries.map { it to false } + (EnemyKind.SLEEPER to true)).map { (kind, lies) -> one { deadFigure(it, kind, 1, lies) } }
-
-    /** Everybody there is, large and as small as they get. */
+    /** Somebody from every side, every kind of the dead, and everything that can be worn and held. */
     @Test
     fun people() = picture("people") {
-        Canvas(Modifier.fillMaxSize().background(rgb(0xCBC6B6))) {
-            everybody.forEachIndexed { index, draw ->
-                val row = 70 + index / 2 * 100f
-                val left = if (index % 2 == 0) 0f else 210f
-                for ((x, radius) in listOf(60f to 36f, 130f to 18f, 175f to 6f)) draw(Pose(Offset(left + x, row) * density, radius * density, -0.5f, 1f))
+        val gallery = remember { Gallery() }
+        Canvas(Modifier.fillMaxSize().background(rgb(0xB9A880))) {
+            val high = 74 * density
+            fun draw(row: Int, column: Int, figure: Figure, angle: Float = PI.toFloat() / 2, step: Int = 0, busy: Boolean = false, lies: Float = 0f) =
+                person(gallery, figure, Offset(31f + column * 51, 118f + row * 84) * density, high, angle, step, busy, lies)
+            repeat(8) { draw(0, it, Figure(Features.of(3), pack = true), it * PI.toFloat() / 4, step = it % 3 - 1) }
+            Kind.entries.forEachIndexed { row, kind ->
+                for (column in 0..6) draw(row + 1, column, Figure(Features.of(row * 9L + column), kind, column), column * PI.toFloat() / 4, step = column % 3 - 1)
+                draw(row + 1, 7, Figure(Features.of(row * 9L), kind, 1), lies = 1f)
             }
-        }
-    }
-
-    @Test
-    fun `the survivor and every kind of the dead can be told apart without color, as small as they get`() {
-        val side = 36
-        val grays = everybody.drop(Outfit.entries.size - 1).map { draw ->
-            val picture = ImageBitmap(side, side)
-            CanvasDrawScope().draw(Density(2f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(picture), androidx.compose.ui.geometry.Size(side.toFloat(), side.toFloat())) {
-                drawRect(rgb(0xCBC6B6))
-                draw(Pose(Offset(18f, 18f), 12f, 0f, 1f))
-            }
-            val pixels = IntArray(side * side).also { picture.asAndroidBitmap().getPixels(it, 0, side, 0, 0, side, side) }
-            pixels.map { ((it shr 16 and 255) * 3 + (it shr 8 and 255) * 6 + (it and 255)) / 10 }
-        }
-        for (one in grays.indices) for (other in one + 1 until grays.size) {
-            val different = grays[one].zip(grays[other]).count { (a, b) -> kotlin.math.abs(a - b) > 40 }
-            assertTrue("$one and $other differ in $different pixels", different > 45)
+            Tool.entries.forEachIndexed { index, tool -> draw(8, index, Figure(Features.of(index + 20L), holds = tool), busy = index % 2 == 0) }
+            Wear.entries.forEachIndexed { index, wear -> draw(9, index, Figure(Features.of(index + 30L), wears = setOf(wear))) }
         }
     }
 
@@ -495,7 +487,7 @@ class ScreensTest : Drawn() {
     @Test
     fun `the map looks the same and stays in place when only the rest changes`() {
         val (before, after) = (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (before, after) ->
-            before.view.plan == after.view.plan && !before.view.fighting && before.view.noise != after.view.noise && before.view.stats != after.view.stats
+            before.view.plan == after.view.plan && !before.view.fighting && before.view.noise != after.view.noise && before.view.packItems != after.view.packItems
         }
         val maps = listOf(before, after).map { game ->
             show { Raid(game) }

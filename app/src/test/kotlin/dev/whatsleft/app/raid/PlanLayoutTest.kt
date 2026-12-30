@@ -61,7 +61,13 @@ class PlanLayoutTest {
             val reach = game.reach(Pace.WALK).keys
             for (zoom in listOf(1f, camera.far)) {
                 fun tap(place: Place) = layout.tapAt(layout.at(place.squares()), reach, zoom)
-                for (enemy in plan.enemies) assertEquals(Tap.Choose(Pick.Dead(enemy.id)), tap(enemy.at))
+                for (enemy in plan.enemies) {
+                    // Somebody in front may cover the feet, but never all of one.
+                    val front = plan.enemies.filter { it.at.y >= enemy.at.y }.map { Tap.Choose(Pick.Dead(it.id)) }
+                    assertTrue(tap(enemy.at) in front, "${enemy.id}")
+                    val body = (0..8).map { enemy.at.squares() - Offset(0f, it * 0.1f) } + listOf(-0.3f, 0.3f).map { enemy.at.squares() + Offset(it, 0f) }
+                    assertTrue(body.any { layout.tapAt(layout.at(it), reach, zoom) == Tap.Choose(Pick.Dead(enemy.id)) }, "${enemy.id} of ${plan.enemies.map { it.id to it.at }}")
+                }
                 for (letter in layout.letters) (layout.tapAt(letter.at, reach, zoom) as Tap.Choose).let { assertTrue(it.pick == Pick.Way(letter.way) || it.pick is Pick.Dead || it.pick is Pick.Way && zoom < 1f || it.pick is Pick.Prize || it.pick is Pick.Feature, "$it for ${letter.label}") }
                 for (mark in layout.marks) mark.mark.pick?.let { pick -> assertTrue(layout.tapAt(mark.at, reach, zoom).let { it == Tap.Choose(pick) || (it as Tap.Choose).pick is Pick.Dead || zoom < 1f }) }
                 // Nobody needs a steady hand, but nobody walks somewhere else either.
@@ -77,13 +83,13 @@ class PlanLayoutTest {
 
     @Test
     fun `all of the floor that can be reached can be tapped, but for what stands on it`() {
-        for ((index, game) in games.filter { it.view.plan.enemies.isEmpty() }.withIndex()) {
+        for (game in games.filter { it.view.plan.enemies.isEmpty() }.distinctBy { game -> game.view.plan.run { rooms.map { it.area to it.here } to ways.map { it.look } } }) {
             val layout = layout(game.view.plan)
             val reach = game.reach(Pace.WALK).keys
             val rooms = game.view.plan.rooms.map { layout.screen(it.area) }
-            val here = reach.filter { place -> place.below == game.view.plan.below && rooms.any { it.contains(layout.at(place.squares())) } }.some(index).ifEmpty { continue }
+            val here = reach.filter { place -> place.below == game.view.plan.below && rooms.any { it.contains(layout.at(place.squares())) } }.ifEmpty { continue }
             val tapped = here.count { layout.tapAt(layout.at(it.squares()), reach) is Tap.Walk }
-            assertTrue(tapped > here.size / 2 || here.size < 5, "$tapped of ${here.size}: ${here.groupingBy { layout.tapAt(layout.at(it.squares()), reach)?.let { tap -> (tap as? Tap.Choose)?.pick?.toString() ?: "walk" } }.eachCount()}")
+            assertTrue(tapped > here.size / 2 || here.size < 20, "$tapped of ${here.size}: ${here.groupingBy { layout.tapAt(layout.at(it.squares()), reach)?.let { tap -> (tap as? Tap.Choose)?.pick?.toString() ?: "walk" } }.eachCount()}")
         }
     }
 

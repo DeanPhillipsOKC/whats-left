@@ -1,6 +1,8 @@
 package dev.whatsleft.app.home
 
 import androidx.compose.ui.geometry.Offset
+import dev.whatsleft.app.people.Figure
+import dev.whatsleft.app.people.Mood
 import dev.whatsleft.app.raid.Art
 import dev.whatsleft.app.raid.BuildPlan
 import dev.whatsleft.app.raid.Choice
@@ -9,9 +11,8 @@ import dev.whatsleft.app.raid.Icon
 import dev.whatsleft.app.raid.Icons
 import dev.whatsleft.app.raid.Meter
 import dev.whatsleft.app.raid.NoiseMark
-import dev.whatsleft.app.raid.OUTFITS
 import dev.whatsleft.app.raid.Offer
-import dev.whatsleft.app.raid.Outfit
+import dev.whatsleft.app.raid.figure
 import dev.whatsleft.app.raid.PackView
 import dev.whatsleft.app.raid.Pick
 import dev.whatsleft.app.raid.Subject
@@ -59,7 +60,7 @@ data class HomeView(
     val lessons: List<Lesson>,
     /** The pack, and the stash under it. */
     val pack: PackView,
-    val outfit: Outfit,
+    val figure: Figure,
     val noise: Meter,
     /** Where more of the dead come at night. */
     val noiseMarks: List<NoiseMark>,
@@ -145,7 +146,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
             survivor.pack.sortedBy { it.item != survivor.inHand && it.item !in survivor.worn }.map { thing(it, stashed = false) }, Meter(engine.slotsUsed(state), limits.packSlots),
             home.stash.map { thing(it, stashed = true) }, "At home", engine.statsOf(state), content.learned(survivor),
         ),
-        outfit = survivor.worn.firstNotNullOfOrNull { OUTFITS[it.value] } ?: Outfit.COAT,
+        figure = survivor.figure(Mood.CALM),
         noise = Meter(home.noise, own.noise.max),
         noiseMarks = own.noise.visits.map { NoiseMark(it.from, "${it.dead} come at night") },
         tonight = visitors.size.let { if (it == 0) "nobody hears you" else "$it ${if (it == 1) "comes" else "come"} tonight" },

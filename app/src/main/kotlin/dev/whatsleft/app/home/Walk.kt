@@ -3,6 +3,7 @@ package dev.whatsleft.app.home
 import android.animation.ValueAnimator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -22,6 +23,10 @@ internal class Walker(at: Offset) {
     var at by mutableStateOf(at)
         private set
     var angle by mutableFloatStateOf(0.6f)
+        private set
+
+    /** Which foot is in front while they walk. */
+    var step by mutableIntStateOf(0)
         private set
 
     /** Until it has been shown. */
@@ -82,7 +87,10 @@ internal class Walker(at: Offset) {
         val far = (to - from).getDistance()
         if (far < 0.05f) return
         angle = atan2(to.y - from.y, to.x - from.x)
-        over((far * 160).toInt()) { at = from + (to - from) * it }
+        over((far * 160).toInt()) {
+            at = from + (to - from) * it
+            step = if (it >= 1f) 0 else listOf(1, 0, -1, 0)[(it * far * 5).toInt() % 4]
+        }
     }
 
     /** Calls [show] with 0 to 1 in this time. The phone's own setting for animations counts. */

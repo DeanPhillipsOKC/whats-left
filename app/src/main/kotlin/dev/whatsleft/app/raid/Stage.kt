@@ -19,7 +19,13 @@ import kotlin.math.sin
 internal const val AT_REST = Int.MAX_VALUE
 
 /** How somebody stands at one moment. [angle] is where they face, in radians, with 0 to the right. [reach] is how far they stretch out their arms. */
-internal data class Pose(val at: Offset, val radius: Float, val angle: Float, val alpha: Float, val reach: Float = 0f, /** From 0 to 1 while they dig through something. */ val dig: Float = 0f)
+internal data class Pose(
+    val at: Offset, val radius: Float, val angle: Float, val alpha: Float, val reach: Float = 0f, /** From 0 to 1 while they dig through something. */ val dig: Float = 0f,
+    /** Which foot is in front, if any. */ val step: Int = 0, /** From 0 to 1 while they fall over. */ val lies: Float = 0f,
+) {
+    /** Both hands are up. While they dig, now and then. */
+    val busy: Boolean get() = reach > 0f || dig > 0f && (dig * 14).toInt() % 2 == 0
+}
 
 internal data class DeadPose(val enemy: PlanEnemy, val pose: Pose)
 
@@ -236,21 +242,38 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         private val own = motion?.beats.orEmpty().filter { it.event.dead() == id }
 
         fun at(now: Int): DeadPose? {
-            val alpha = (if (appears == null) 1f else share(now, appears, FADE)) * if (leaves == null) 1f else 1 - share(now, leaves - fades, fades)
-            return if (alpha <= 0f) null else DeadPose(looks(now), track.at(now).copy(alpha = alpha))
+            // Whoever falls for good lies there for a moment before they are gone.
+            val alpha = (if (appears == null) 1f else share(now, appears, FADE)) * if (leaves == null) 1f else 1 - share(now, leaves - fades / 2, fades / 2)
+            return if (alpha <= 0f) null else DeadPose(looks(now), track.at(now).copy(alpha = alpha, lies = lies(now)))
+        }
+
+        private val PlanEnemy.lies get() = if (isDown || mood == Mood.ASLEEP) 1f else 0f
+
+        /** Falling over takes a moment, and so does getting up. */
+        private fun lies(now: Int): Float {
+            if (motion == null || now >= motion.busy) return to.lies
+            var (enemy, lies) = from to from.lies
+            for (beat in own) {
+                if (beat.at > now) break
+                enemy = enemy.after(beat.event)
+                lies = mix(lies, enemy.lies, ease(share(now, beat.at, Ms.FALL)))
+            }
+            return lies
         }
 
         private fun looks(now: Int): PlanEnemy {
             if (motion == null || now >= motion.busy) return to
             var enemy = from
-            for (beat in own) if (beat.at <= now) enemy = when (val event = beat.event) {
-                is FightEvent.DeadHurt -> enemy.copy(health = (enemy.health - event.damage).coerceAtLeast(0), isDown = enemy.isDown || event.dies, mood = if (enemy.mood == Mood.ASLEEP) Mood.IDLE else enemy.mood)
-                is FightEvent.DeadFell -> enemy.copy(isDown = true)
-                is FightEvent.DeadGotUp -> enemy.copy(isDown = false)
-                is FightEvent.DeadNoticed, is IndoorEvent.DeadHeard -> enemy.copy(mood = Mood.HUNTING)
-                else -> enemy
-            }
+            for (beat in own) if (beat.at <= now) enemy = enemy.after(beat.event)
             return enemy
+        }
+
+        private fun PlanEnemy.after(event: GameEvent) = when (event) {
+            is FightEvent.DeadHurt -> copy(health = (health - event.damage).coerceAtLeast(0), isDown = isDown || event.dies, mood = if (mood == Mood.ASLEEP) Mood.IDLE else mood)
+            is FightEvent.DeadFell -> copy(isDown = true)
+            is FightEvent.DeadGotUp -> copy(isDown = false)
+            is FightEvent.DeadNoticed, is IndoorEvent.DeadHeard -> copy(mood = Mood.HUNTING)
+            else -> this
         }
     }
 
@@ -270,7 +293,7 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
                 return Pose(between(from, to, moved), scale.radius, turn(fromAngle, toAngle, moved), 1f)
             }
             val (at, angle) = line.at(now)
-            return Pose(at, scale.radius, turn(angle, toAngle, if (line === lines.last()) share(now, line.leg.end - Ms.TURN, Ms.TURN) else 0f), 1f)
+            return Pose(at, scale.radius, turn(angle, toAngle, if (line === lines.last()) share(now, line.leg.end - Ms.TURN, Ms.TURN) else 0f), 1f, step = line.step(now))
         }
 
         fun prints(): List<Print> = lines.flatMap { it.prints() }.mapIndexed { index, print -> print.copy(left = index % 2 == 0) }
@@ -284,6 +307,12 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         fun at(now: Int): Pair<Offset, Float> {
             val share = share(now, leg.start, leg.length)
             return along((if (leg.eased) ease(share) else share) * whole)
+        }
+
+        /** One foot, both, the other foot, both. */
+        fun step(now: Int): Int {
+            val share = share(now, leg.start, leg.length)
+            return if (share <= 0f || share >= 1f) 0 else STEPS[((if (leg.eased) ease(share) else share) * whole / (STEP * dp)).toInt() % STEPS.size]
         }
 
         private fun along(distance: Float): Pair<Offset, Float> {
@@ -308,6 +337,8 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         const val FADE = 160
         const val SHIFT = 200
         const val PRINT_GAP = 11
+        const val STEP = 9
+        val STEPS = listOf(1, 0, -1, 0)
 
         /** In dp. */
         const val KNOCK = 9

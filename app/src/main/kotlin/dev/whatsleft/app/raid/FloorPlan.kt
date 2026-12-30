@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.whatsleft.app.R
+import dev.whatsleft.app.people.Gallery
+import dev.whatsleft.app.people.person
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.WallSpot
@@ -102,6 +104,7 @@ internal fun FloorPlan(
     val text = rememberTextMeasurer(cacheSize = 64)
     val resources = LocalResources.current
     val album = remember(resources) { Album(resources) }
+    val gallery = remember { Gallery() }
     val here = plan.rooms.first { it.here }.name
     // Taps are worked out from the picture that was drawn last.
     val seen = remember { arrayOfNulls<View>(1) }
@@ -174,7 +177,7 @@ internal fun FloorPlan(
             val view = View(layout, camera, { stage.survivor(AT_REST).at }) { closeness }
             seen[0] = view
             val art = Pictures(before, after, sky.layer, spilled.layer, floor.layer, near.isNotEmpty())
-            onDrawBehind { Cast(this, text, plan, traces, layoutBefore, layout, stage, light, inks, album, ringed, camera, closeness, beat?.value ?: 0f).draw(art, motion, now(), pack()) }
+            onDrawBehind { Cast(this, text, plan, traces, layoutBefore, layout, stage, light, inks, album, gallery, ringed, camera, closeness, beat?.value ?: 0f).draw(art, motion, now(), pack()) }
         },
     )
 }
@@ -255,6 +258,7 @@ private class Cast(
     private val light: Light,
     private val inks: Inks,
     private val album: Album,
+    private val gallery: Gallery,
     private val chosen: Pick?,
     private val camera: Camera,
     private val closeness: Float,
@@ -332,15 +336,17 @@ private class Cast(
         val fallen = stage.night(now)
         scope.building {
             for ((ripple, at) in stage.ripples(now)) ripple(ripple, at, now)
-            for ((enemy, pose) in dead) if (enemy.isDown) one(enemy, pose, still)
-            if (survivor.alpha > 0f && fallen < 1f && still && plan.fate == Fate.INSIDE) drawCircle(Color.White, survivor.radius * RING, survivor.at, 0.9f, Stroke(2.5f * dp))
-            survivorFigure(survivor.copy(alpha = survivor.alpha * (1 - fallen)), plan.outfit)
-            fallenFigure(survivor.copy(alpha = survivor.alpha * fallen), plan.outfit)
+            if (still && plan.fate == Fate.INSIDE) ring(survivor, Color.White, Stroke(2.5f * dp))
+            if (still) for ((enemy, pose) in dead) if (chosen == Pick.Dead(enemy.id)) ring(pose, Look.alarm, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
+            // Whoever stands lower on the screen is in front, and whoever lies on the floor is behind everybody.
+            val people = dead.map { (enemy, pose) -> enemy.figure to pose } + (plan.you.figure to survivor.copy(lies = fallen, reach = if (plan.you.guards && still) 1f else survivor.reach))
+            for ((figure, pose) in people.sortedWith(compareBy({ (_, pose) -> pose.lies < 0.5f }, { (_, pose) -> pose.at.y }))) {
+                person(gallery, figure, pose.at + Offset(0f, FEET * layout.square), TALL * layout.square, pose.angle, pose.step, pose.busy, pose.lies, pose.alpha)
+            }
             if (plan.you.guards && still) guard(survivor)
-            for ((enemy, pose) in dead) if (!enemy.isDown) one(enemy, pose, still)
             for ((enemy, pose) in dead) health(enemy, pose)
             motion?.digs?.firstOrNull { now >= it.start && now < it.start + it.length }?.let { dig(survivor.at, share(now, it.start, it.length)) }
-            if (still) for (enemy in plan.enemies) if (enemy.bites) bite(layout.at(enemy.at.squares()), survivor.at)
+            if (still) for (enemy in plan.enemies) if (enemy.bites) bite(layout.at(enemy.at.squares()) - up, survivor.at - up)
             stage.slash(now)?.let { slash(it) }
         }
         if (motion != null && motion.strokes.size > 1 && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
@@ -348,9 +354,13 @@ private class Cast(
         stage.rising(now).forEach(::rise)
     }
 
-    private fun DrawScope.one(enemy: PlanEnemy, pose: Pose, still: Boolean) {
-        if (still && chosen == Pick.Dead(enemy.id)) drawCircle(Look.alarm, pose.radius * RING, pose.at, style = Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
-        deadFigure(pose, enemy.kind, enemy.id.value, lies = enemy.isDown || enemy.mood == Mood.ASLEEP)
+    /** From the feet of somebody to the middle of them. */
+    private val up = Offset(0f, 0.38f * layout.square)
+
+    /** Around their feet. */
+    private fun DrawScope.ring(pose: Pose, color: Color, stroke: Stroke) {
+        val size = Size(0.86f, 0.46f) * layout.square
+        drawOval(color, pose.at + Offset(0f, FEET * layout.square * 0.8f) - Offset(size.width, size.height) / 2f, size, 0.95f, stroke)
     }
 
     /** Everywhere that somebody gets to in this turn, as one soft light on the floor. */
@@ -386,7 +396,7 @@ private class Cast(
     private fun DrawScope.health(enemy: PlanEnemy, pose: Pose) {
         val wide = layout.square * 0.13f
         val high = layout.square * 0.11f
-        val start = pose.at + Offset(-enemy.most * wide / 2, pose.radius * 1.25f)
+        val start = pose.at + Offset(-enemy.most * wide / 2, (FEET + if (pose.lies > 0.5f) 0.22f else 0.07f) * layout.square)
         drawRect(Color(0xFF17181D), start - Offset(dp, dp), Size(enemy.most * wide + dp, high + 2 * dp), pose.alpha)
         for (index in 0 until enemy.most) drawRect(if (index < enemy.health) Color(0xFFE4553C) else Color(0xFF4A4A50), start + Offset(index * wide, 0f), Size(wide - dp, high), pose.alpha)
     }
@@ -394,13 +404,13 @@ private class Cast(
     /** It hasn't noticed anybody, or it sleeps. */
     private fun tag(enemy: PlanEnemy, pose: Pose) {
         val sign = if (enemy.mood == Mood.IDLE) "?" else if (enemy.mood == Mood.ASLEEP) "z" else return
-        badge(sign, (pose.at + Offset(pose.radius, -pose.radius) * 0.95f).shown(), 9.5f * dp * signs, Look.paper, Look.ink, pose.alpha)
+        badge(sign, (pose.at + (if (pose.lies > 0.5f) Offset(0.42f * enemy.figure.falls, -0.22f) else Offset(0.33f, -0.85f)) * layout.square).shown(), 9.5f * dp * signs, Look.paper, Look.ink, pose.alpha)
     }
 
     private fun DrawScope.guard(pose: Pose) {
-        val side = layout.square * 0.42f
-        val at = pose.at + Offset(pose.radius * 1.1f, -pose.radius * 1.1f) - Offset(side, side) / 2f
-        drawImage(album[R.drawable.icon_board_armor], dstOffset = IntOffset(at.x.toInt(), at.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), filterQuality = FilterQuality.High)
+        val side = layout.square * 0.44f
+        val at = pose.at + Offset(0.3f, -0.3f) * layout.square - Offset(side, side) / 2f
+        drawImage(album[R.drawable.icon_guard], dstOffset = IntOffset(at.x.toInt(), at.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), filterQuality = FilterQuality.High)
     }
 
     /** It can be pulled over from where the survivor is. */
@@ -617,15 +627,16 @@ private class Cast(
     private fun rise(rising: Rising) = with(scope) {
         val style = nameStyle(22, bold = true)
         val drawn = text.measure(rising.text, style)
-        val at = rising.from.shown() + Offset(-drawn.size.width / 2f, -(34 + 24 * rising.passed) * dp)
+        val at = (rising.from - up * 1.7f).shown() + Offset(-drawn.size.width / 2f, -(20 + 24 * rising.passed) * dp)
         val alpha = 1 - (rising.passed - 0.5f).coerceAtLeast(0f) * 2
         drawText(drawn, inks.floor, at, alpha, drawStyle = haloStroke(5 * dp))
         drawText(drawn, if (rising.danger) inks.danger else inks.ink, at, alpha, drawStyle = Fill)
     }
 
     private companion object {
-        /** The ring around somebody, against how big they are. */
-        const val RING = 1.55f
+        /** How tall somebody is, in squares, and how far in front of their place their feet are. */
+        const val TALL = 1.12f
+        const val FEET = 0.13f
         val BITE = Color(0xFFD8301A)
         val WALKS = Color(0xFFFF8A72)
 

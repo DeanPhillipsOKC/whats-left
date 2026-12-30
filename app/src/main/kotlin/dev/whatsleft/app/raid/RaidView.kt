@@ -2,6 +2,8 @@ package dev.whatsleft.app.raid
 
 import androidx.compose.ui.geometry.Offset
 import dev.whatsleft.app.R
+import dev.whatsleft.app.people.Figure
+import dev.whatsleft.app.people.Mood as Feeling
 import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
@@ -128,8 +130,6 @@ internal val RoughSpot.words: String
 
 internal const val UNSEEN = "Unseen room"
 
-internal val OUTFITS = mapOf("item.leather_jacket" to Outfit.JACKET, "item.police_vest" to Outfit.VEST, "item.board_armor" to Outfit.BOARDS)
-
 /** With this much energy left or less, it is time to eat. */
 internal const val TIRED = 2
 
@@ -171,7 +171,6 @@ data class PlanView(
     val dusk: Float = 0f,
     val fate: Fate = Fate.INSIDE,
     /** What the survivor has on. */
-    val outfit: Outfit = Outfit.COAT,
     val marks: List<PlanMark> = emptyList(),
     /** What can be pulled over now. */
     val tall: List<PlanTall> = emptyList(),
@@ -180,7 +179,7 @@ data class PlanView(
 )
 
 /** Where somebody alive stands. [angle] is where they face, in radians, with 0 to the right. */
-data class PlanPerson(val at: Place, val angle: Float, val guards: Boolean = false)
+data class PlanPerson(val at: Place, val angle: Float, val figure: Figure, val guards: Boolean = false)
 
 /** Something in this building that can be used. In a [room] that has been seen, or else about at [near], in squares, with [where] in words. */
 data class PlanMark(
@@ -229,6 +228,7 @@ enum class WayLook(val title: String) {
 data class PlanEnemy(
     val id: EnemyId,
     val kind: EnemyKind,
+    val figure: Figure,
     val at: Place,
     val angle: Float,
     val health: Int,
@@ -445,8 +445,11 @@ private class RaidViewBuilder(
     }
 
     /** Once the survivor is gone, they are drawn where they were last. */
-    private fun you(): PlanPerson = stand?.let { PlanPerson(it.at, it.facing.angle, it.guards) } ?: last
-        ?: PlanPerson(raid.building.passages.first { it.id == raid.building.frontDoor }.spot.doorstep(), angle = 0f)
+    private fun you(): PlanPerson {
+        val figure = state.survivor.figure(if (fighting || state.survivor.health <= LOW) Feeling.AFRAID else Feeling.WARY)
+        return stand?.let { PlanPerson(it.at, it.facing.angle, figure, it.guards) } ?: last?.copy(figure = figure)
+            ?: PlanPerson(raid.building.passages.first { it.id == raid.building.frontDoor }.spot.doorstep(), angle = 0f, figure)
+    }
 
     private fun plan(): PlanView {
         val areas = rooms.values.map { it.area }
@@ -461,7 +464,7 @@ private class RaidViewBuilder(
             enemies = enemies.filter { it.at.below == below }.map { dead ->
                 val move = moves[dead.id]
                 PlanEnemy(
-                    dead.id, dead.kind, dead.at, dead.facing.angle, dead.health, maxOf(dead.health, engine.healthOf(dead.kind)), dead.mood, dead.isDown,
+                    dead.id, dead.kind, state.figure(dead.id, dead.kind), dead.at, dead.facing.angle, dead.health, maxOf(dead.health, engine.healthOf(dead.kind)), dead.mood, dead.isDown,
                     bites = move is DeadMove.Bite, walks = (move as? DeadMove.Walk)?.path.orEmpty(),
                 )
             },
@@ -473,7 +476,6 @@ private class RaidViewBuilder(
                 RaidStatus.LEFT -> Fate.OUT
                 RaidStatus.DIED -> Fate.DEAD
             },
-            outfit = state.survivor.worn.firstNotNullOfOrNull { OUTFITS[it.value] } ?: Outfit.COAT,
             marks = marks(width, height),
             tall = tall(),
             weak = state.survivor.health <= LOW,

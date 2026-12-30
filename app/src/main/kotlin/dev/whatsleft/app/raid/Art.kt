@@ -104,7 +104,7 @@ internal object Art {
         is FightAction.Walk -> if (action.pace == Pace.SNEAK) R.drawable.icon_sneak else R.drawable.icon_walk
         is FightAction.Strike, is FightAction.Shoot -> weapon?.let { of(it) } ?: R.drawable.icon_shove
         is FightAction.Shove -> R.drawable.icon_shove
-        is FightAction.Guard -> R.drawable.icon_board_armor
+        is FightAction.Guard -> R.drawable.icon_guard
         is FightAction.EndTurn -> R.drawable.icon_sleep
     }
 

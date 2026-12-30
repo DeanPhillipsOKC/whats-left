@@ -61,6 +61,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.whatsleft.app.R
+import dev.whatsleft.app.people.Features
+import dev.whatsleft.app.people.Figure
+import dev.whatsleft.app.people.Gallery
+import dev.whatsleft.app.people.Kind
+import dev.whatsleft.app.people.person
 import dev.whatsleft.app.raid.AfterLife
 import dev.whatsleft.app.raid.Art
 import dev.whatsleft.app.raid.Bar
@@ -78,26 +83,21 @@ import dev.whatsleft.app.raid.Newsreader
 import dev.whatsleft.app.raid.NoButton
 import dev.whatsleft.app.raid.NoiseBar
 import dev.whatsleft.app.raid.Offer
-import dev.whatsleft.app.raid.Outfit
 import dev.whatsleft.app.raid.PackSheet
 import dev.whatsleft.app.raid.Panel
 import dev.whatsleft.app.raid.Pick
 import dev.whatsleft.app.raid.Picture
 import dev.whatsleft.app.raid.PlainButton
-import dev.whatsleft.app.raid.Pose
 import dev.whatsleft.app.raid.RunOver
 import dev.whatsleft.app.raid.RunSummary
 import dev.whatsleft.app.raid.TIRED
 import dev.whatsleft.app.raid.Two
 import dev.whatsleft.app.raid.Words
-import dev.whatsleft.app.raid.deadFigure
 import dev.whatsleft.app.raid.grown
 import dev.whatsleft.app.raid.haloStroke
 import dev.whatsleft.app.raid.plainDeed
-import dev.whatsleft.app.raid.survivorFigure
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
-import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import kotlinx.coroutines.delay
@@ -322,6 +322,7 @@ internal fun HomePicture(view: HomeView, walker: Walker, chosen: Spot?, modifier
     val picked by rememberUpdatedState(onPick)
     val ringed by rememberUpdatedState(chosen)
     val look = HomeLook(view.fence.map { it.value * 6 / it.max }, view.fire, view.garden.value / view.garden.max.toFloat(), view.hasBench)
+    val gallery = remember { Gallery() }
     val words = "Your home from above. " + if (view.light.value == 0) "It is dark." else "${hours(view.light.value)} of light left."
     val spots = view.stations.map { it.spot }
     Spacer(
@@ -341,10 +342,10 @@ internal fun HomePicture(view: HomeView, walker: Walker, chosen: Spot?, modifier
             val dark = if (view.light.value == 0) 0.72f else late * 0.5f
             onDrawBehind {
                 drawLayer(art)
-                view.visitors.forEachIndexed { index, side -> dead(frame, visitorAt(side, index), Offset(4f, 4.5f), index) }
+                view.visitors.forEachIndexed { index, side -> dead(gallery, frame, visitorAt(side, index), Offset(4f, 4.5f), index) }
                 walker.doing?.takeIf { it.cooks }?.let { smoke(frame, view.fire, walker.work) }
                 evening(frame, maxOf(dark, walker.night * 0.94f), late)
-                survivor(frame, walker, view.outfit)
+                survivor(gallery, frame, walker, view.figure)
                 walker.doing?.takeIf { it.loud }?.let { rings(frame, it.at, walker.work) }
                 if (walker.night == 0f) for (spot in spots) badge(spot, frame.screen(spot.at), spot == ringed)
                 walker.rising?.let { (lines, share) ->
@@ -385,10 +386,14 @@ private fun visitorAt(side: FenceSide, index: Int): Offset = when (side) {
     FenceSide.LEFT -> Offset(-0.42f, 2.6f + index * 1.2f)
 }
 
-private fun DrawScope.dead(frame: HomeFrame, at: Offset, toward: Offset, number: Int) {
+private fun DrawScope.dead(gallery: Gallery, frame: HomeFrame, at: Offset, toward: Offset, number: Int) {
     val angle = (toward - at).let { atan2(it.y, it.x) }
-    deadFigure(Pose(frame.screen(at), 0.42f * frame.unit, angle, alpha = 1f), EnemyKind.SHAMBLER, number)
+    person(gallery, Figure(Features.of(number + 90L), Kind.SHAMBLER, number), frame.screen(at) + Offset(0f, FEET * frame.unit), TALL * frame.unit, angle)
 }
+
+/** How tall somebody is, against a square of the home, and how far in front of their place their feet are. */
+private const val TALL = 1.7f
+private const val FEET = 0.45f
 
 /** What a loud job sounds like from above: rings that go out over the fence. */
 private fun DrawScope.rings(frame: HomeFrame, from: Offset, share: Float) {
@@ -412,8 +417,8 @@ private fun DrawScope.smoke(frame: HomeFrame, fire: HomeLook.Fire, share: Float)
     }
 }
 
-private fun DrawScope.survivor(frame: HomeFrame, walker: Walker, outfit: Outfit) =
-    survivorFigure(Pose(frame.screen(walker.at), 0.42f * frame.unit, walker.angle, alpha = 1f, dig = walker.work), outfit)
+private fun DrawScope.survivor(gallery: Gallery, frame: HomeFrame, walker: Walker, figure: Figure) =
+    person(gallery, figure, frame.screen(walker.at) + Offset(0f, FEET * frame.unit), TALL * frame.unit, walker.angle, walker.step, busy = walker.work > 0f && (walker.work * 16).toInt() % 2 == 0)
 
 private fun DrawScope.badge(spot: Spot, at: Offset, chosen: Boolean) {
     val radius = 17 * density
