@@ -305,7 +305,9 @@ internal fun blow(action: FightAction, state: GameState, content: GameContent): 
 }
 
 /** The building as it is now, for everybody who walks and looks. */
-internal fun GameContent.groundOf(raid: Raid, open: (Passage) -> Boolean = { it.isOpen() }) = Ground(raid.building, { furniture.getValue(it).blocks == Blocks.VIEW }, open)
+internal fun GameContent.groundOf(raid: Raid): Ground = Ground.of(raid.building) { groundOf(raid) { it.isOpen() } }
+
+internal fun GameContent.groundOf(raid: Raid, open: (Passage) -> Boolean) = Ground(raid.building, { furniture.getValue(it).blocks == Blocks.VIEW }, open)
 
 /** Not farther than anybody can throw. */
 internal fun FightRules.isInThrow(from: Place, to: Place): Boolean = from.squaredTo(to) <= (throwSteps * POINTS_PER_STEP).let { it * it }

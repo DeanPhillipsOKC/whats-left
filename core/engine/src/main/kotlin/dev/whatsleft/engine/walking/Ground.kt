@@ -113,7 +113,7 @@ internal class PointMap(plan: Plan) {
 
     companion object {
         private const val LEVELS = 2
-        private const val WAYS_KEPT = 24
+        private const val WAYS_KEPT = 48
         private const val MAPS_KEPT = 6
         private val maps = ThreadLocal.withInitial { Recent<Plan, PointMap>(MAPS_KEPT) }
 
@@ -168,7 +168,12 @@ class Ground(private val building: Building, high: (FurnitureId) -> Boolean, ope
                 ?.let { way -> building.rooms.first { it.id == way.from } }
 
     /** Asked for hundreds of places in a row, so each door is only looked at once. */
-    private class Doorway(val gap: Box?, val steps: List<Place>)
+    private inner class Doorway(val gap: Box?, val steps: List<Place>) {
+        /** Everywhere that a hand gets to it from. */
+        val near: Set<Place> by lazy {
+            steps.flatMap { step -> (step.y - REACH..step.y + REACH).flatMap { y -> (step.x - REACH..step.x + REACH).map { x -> Place(x, y, step.below) } }.filter { map.isInside(it) && canTouch(it, step) } }.toSet()
+        }
+    }
 
     private val doorways = HashMap<PassageId, Doorway>()
 
@@ -195,7 +200,7 @@ class Ground(private val building: Building, high: (FurnitureId) -> Boolean, ope
     }
 
     /** Whether somebody here can do something to this door or window. */
-    fun reachesDoor(place: Place, passage: Passage): Boolean = doorsteps(passage).any { canTouch(place, it) } && !isInDoorway(place, passage)
+    fun reachesDoor(place: Place, passage: Passage): Boolean = place in doorwayOf(passage).near && !isInDoorway(place, passage)
 
     /** Everywhere in this [room] that somebody can stand, but for the doorways. */
     internal fun placesIn(room: Room): List<Place> = room.area.box().run {
@@ -244,6 +249,21 @@ class Ground(private val building: Building, high: (FurnitureId) -> Boolean, ope
         /** Two bodies are never closer than this, and touch each other up to that. Both are squares of the distance in points. */
         const val CLOSEST = 9
         private const val FARTHEST_TOUCH = 23
+
+        /** Nobody touches anything that is farther away than this along either wall. */
+        private const val REACH = 4
+
+        /** The last few buildings. Any change makes a new one, so the same one always has the same ground. */
+        private val known = ThreadLocal.withInitial { ArrayDeque<Pair<Building, Ground>>() }
+
+        fun of(building: Building, make: () -> Ground): Ground = known.get().let { last ->
+            last.firstOrNull { it.first === building }?.second ?: make().also { made ->
+                if (last.size == GROUNDS_KEPT) last.removeFirst()
+                last.addLast(building to made)
+            }
+        }
+
+        private const val GROUNDS_KEPT = 4
     }
 }
 

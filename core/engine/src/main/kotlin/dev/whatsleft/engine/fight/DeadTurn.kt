@@ -46,12 +46,15 @@ sealed interface DeadMove {
  * what happens. A bite is also in here when an earlier one is enough, because somebody could still eat something before the turn ends.
  */
 internal fun deadMoves(state: GameState, content: GameContent, ground: Ground): Map<EnemyId, DeadMove> {
-    // What is loud in that turn counts, and not what is loud now.
-    val then = state.copy(turn = state.turn + 1)
-    val tough = then.copy(people = state.people.mapValues { (_, person) -> person.copy(health = person.health + UNHURT) })
-    // With all of its damage, and not only the health that was left.
-    val bites = movesIn(tough, content, ground).filterValues { it is DeadMove.Bite }
-    return movesIn(then, content, ground) + bites
+    // What is loud in that turn counts, and not what is loud now. Nobody says goodbye when it ends the raid, so it is the same for whoever is you.
+    val then = state.copy(turn = state.turn + 1, raid = state.raid.copy(companion = null))
+    return movesIn(then, content, ground) + bitesOf(state, content, ground)
+}
+
+/** Only the bites, with all of their damage and not only the health that was left. */
+internal fun bitesOf(state: GameState, content: GameContent, ground: Ground): Map<EnemyId, DeadMove.Bite> {
+    val tough = state.copy(turn = state.turn + 1, raid = state.raid.copy(companion = null), people = state.people.mapValues { (_, person) -> person.copy(health = person.health + UNHURT) })
+    return movesIn(tough, content, ground).mapNotNull { (id, move) -> (move as? DeadMove.Bite)?.let { id to it } }.toMap()
 }
 
 private fun movesIn(state: GameState, content: GameContent, ground: Ground): Map<EnemyId, DeadMove> {

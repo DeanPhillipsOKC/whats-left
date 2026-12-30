@@ -75,7 +75,8 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
         val view = game.view
         // Sorting out the pack takes several taps, so it stays open for them. When a fight starts, the dead come first.
         val stays = panel == Panel.PACK && acted.sortsPack() && view.status == RaidStatus.ACTIVE && view.fighting == this.game.view.fighting
-        return if (stays) Seat(game, view.thing(pick), panel) else Seat(game, view.startPick(before).takeIf { game.offerFor(it) != null } ?: Pick.Here, null)
+        // Whoever has let go of something is asked what they do right here.
+        return if (stays) Seat(game, view.thing(pick), panel) else if (acted is GoalAction.GiveUp) Seat(game, Pick.Here, null) else Seat(game, view.startPick(before).takeIf { game.offerFor(it) != null } ?: Pick.Here, null)
     }
 
     /** The last action. */
@@ -147,7 +148,10 @@ fun RaidScreen(
     }
     /** Chooses it, and does the first thing about it when it is chosen already. A tap on yourself lets go of everything. */
     fun tap(pick: Pick) {
-        if (pick == Pick.Here) shown.givingUp()?.let { return act(Choice(it)) }
+        if (pick == Pick.Here) shown.givingUp()?.let {
+            seat.choose(pick)
+            return act(Choice(it))
+        }
         val offer = shown.offerFor(pick) ?: return
         val first = offer.left?.let { if (sneaks) it.sneaking ?: it else it }
         if (pick != seat.pick || pick == Pick.Here) seat.choose(pick) else if (first?.hold == false) first.choice?.let(::act)

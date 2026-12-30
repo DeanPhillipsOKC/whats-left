@@ -79,6 +79,8 @@ internal fun Draft.useFeature(who: SurvivorId, content: GameContent, random: Ran
     val room = checkNotNull(raid.building.feature).room
     changeRaid { it.copy(building = it.building.copy(feature = it.building.feature?.copy(used = true))) }
     record(RaidEvent.FeatureUsed(room))
+    // None of it changes who bites in this turn, and a player doesn't know where all of it leads.
+    if (trial != null) return
     when (feature) {
         is Bell -> {
             // Its own noise is that of ringing it. They set out in this very turn.

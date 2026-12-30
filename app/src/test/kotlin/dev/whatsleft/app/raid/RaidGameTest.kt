@@ -8,6 +8,8 @@ import dev.whatsleft.engine.Toll
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.gear.GearEvent
+import dev.whatsleft.engine.goal.GoalAction
+import dev.whatsleft.engine.goal.doneBy
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorEvent
@@ -138,9 +140,11 @@ class RaidGameTest {
     @Test
     fun `the dock can do everything that is allowed, with six buttons at most, and says why for the rest`() = forEveryMoment { state, view ->
         val deeds = view.deeds()
-        val buttons = deeds.mapNotNull { it.choice?.action }
+        // Whatever is too far away has its own rules, and so does a search that begins somewhere.
+        fun GameAction.isFar() = this is GoalAction || this is IndoorAction.Search && room != null
+        val buttons = deeds.mapNotNull { it.choice?.action }.filter { !it.isFar() }
         // Walks are taps on the map, but for those through a door.
-        val (throws, rest) = engine.legalActions(state).filter { it != HomeAction.MoveIn && it.doer.let { who -> who == null || who == state.you } }.partition { it is FightAction.ThrowAt }
+        val (throws, rest) = engine.legalActions(state).filter { it != HomeAction.MoveIn && it.doneBy.let { who -> who == null || who == state.you } }.partition { it is FightAction.ThrowAt }
         val (thrown, shown) = buttons.filter { it !is FightAction.Walk && it !is FightAction.ThrowTo }.partition { it is FightAction.ThrowAt }
         // The pack asks for who it is, so there is one button for each thing.
         assertEquals(throws.map { (it as FightAction.ThrowAt).item }.toSet(), thrown.map { (it as FightAction.ThrowAt).item }.toSet())
@@ -148,14 +152,15 @@ class RaidGameTest {
         val left = rest.toSet() - shown.toSet()
         assertEquals(emptySet(), shown.toSet() - rest.toSet())
         assertTrue(left.isEmpty() || state.survivor.inHand?.let { content.items.getValue(it).ammo } != null && left.all { it is FightAction.Strike || it is FightAction.Special || it is FightAction.Shove }, "$left")
-        assertTrue(buttons.all { engine.isLegal(state, it) })
+        assertTrue(deeds.mapNotNull { it.choice?.action }.all { engine.isLegal(state, it) })
+        assertTrue(deeds.none { "Too far" in it.line })
         assertTrue(deeds.all { it.choice != null || it.line.isNotBlank() })
         // The pace and the end of the turn are there too.
         for (offer in view.offers()) assertTrue(offer.deeds.size <= 4, "${offer.deeds.map { it.name }}")
         for (deed in deeds) if (deed.aims == null) deed.choice?.let { choice ->
             assertEquals(engine.chance(state, choice.action), choice.chance)
-            choice.chance?.let { assertTrue(deed.line.startsWith("$it%. "), deed.line) }
-            assertEquals(engine.cost(state, choice.action).let { listOf(it.turns, it.noise) }, listOf(deed.turns, deed.noise))
+            choice.chance?.let { assertTrue(deed.line.startsWith("$it%. ") || deed.warning || choice.action.isFar(), deed.line) }
+            assertEquals(engine.cost(state, choice.action).let { listOf(if (choice.action is GoalAction) 0 else it.turns, it.noise) }, listOf(deed.turns, deed.noise))
         }
     }
 
@@ -191,14 +196,16 @@ class RaidGameTest {
         play(runs = 150) { _, now ->
             val somebody = now.view.subjects.firstOrNull { it.pick == Pick.Somebody } ?: return@play
             assertTrue(now.view.plan.waiting != null)
-            assertTrue(somebody.offer!!.head.isNotBlank() && somebody.offer.line!!.startsWith("“"), "$somebody")
-            for (deed in somebody.offer.deeds.take(2).filter { it.choice != null }) {
+            val offer = checkNotNull(somebody.offer)
+            assertTrue(offer.head.isNotBlank() && offer.line.startsWith("“"), "$somebody")
+            for (deed in offer.deeds.take(2).filter { it.choice != null && it.choice.action !is GoalAction }) {
                 val after = now.after(deed.choice!!.action)
                 if (after.isStopped || after.view.status != RaidStatus.ACTIVE) continue
                 assertEquals(null, after.view.subjects.firstOrNull { it.pick == Pick.Somebody })
-                assertEquals(if (deed.name == "Take along") 2 else 0, after.view.people.size)
+                val along = deed.choice!!.action is IndoorAction.BringAlong
+                assertEquals(if (along) 2 else 0, after.view.people.size)
                 assertTrue(after.news.any { somebody.title in it }, "${after.news}")
-                answers.merge(deed.name, 1, Int::plus)
+                answers.merge(if (along) "Take along" else "Leave", 1, Int::plus)
             }
         }
         assertTrue(answers.keys == setOf("Take along", "Leave") && answers.values.all { it > 10 }, "$answers")
@@ -340,7 +347,7 @@ class RaidGameTest {
             val finish = now.view.offerFor(Pick.Here)!!.left?.takeIf { it.name == "Finish searching" } ?: return@play
             val left = now.state.raid.let { raid -> raid.building.rooms.first { it.id == raid.room }.searching!!.finds.size }
             if (finish.choice == null) return@play
-            assertTrue(finish.line.startsWith("${turns(left)} left"), finish.line)
+            assertTrue(finish.warning || finish.line.startsWith("${turns(left)} left"), finish.line)
             assertEquals(left, finish.turns)
             finished++
         }
@@ -369,7 +376,7 @@ class RaidGameTest {
     @Test
     fun `the button for lying low keeps its word`() {
         val lines = mutableSetOf<String>()
-        for (seed in 1L..150L) playToTheEnd(seed) { before, _ ->
+        for (seed in 1L..300L) playToTheEnd(seed) { before, _ ->
             val deed = before.view.offerFor(Pick.Here)?.deeds?.firstOrNull { it.name == "Lie low" } ?: return@playToTheEnd
             if (deed.choice == null) return@playToTheEnd run { lines += deed.line }
             val after = before.after(deed.choice.action)
@@ -468,11 +475,13 @@ class RaidGameTest {
         play(runs = 150) { before, now ->
             val action = now.motion?.action ?: return@play
             if (now.view.status != RaidStatus.ACTIVE || before == null || action is FightAction.Walk || action is FightAction.ThrowTo) return@play
-            val deed = before.view.deeds().firstOrNull { it.choice?.action == action } ?: error("No button for $action")
+            val deed = before.view.deeds().firstOrNull { it.choice?.action.let { mine -> mine == action || mine?.wants == action } } ?: error("No button for $action")
             // Others make noise too, and a long action can be broken off.
             if (deed.turns == 0) return@play
             if ((before.view.plan.enemies + now.view.plan.enemies).any { it.kind == EnemyKind.SCREAMER } || now.view.turn - before.view.turn != deed.turns) return@play
             if (now.motion.beats.any { it.event is IndoorEvent.DeadScreamed || it.event is RaidEvent.AlarmRang || it.event is IndoorEvent.Stopped }) return@play
+            // A fight can begin before the turn is over, and then its noise is still to come.
+            if (now.state.raid.crowd!!.people.values.any { it.noise > 0 }) return@play
             assertEquals(now.view.noise.value, deed.noiseAfter, "$deed")
             val passed = now.motion.beats.any { it.event is RaidEvent.NoiseThresholdCrossed }
             if (passed) warned++

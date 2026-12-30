@@ -173,7 +173,9 @@ class RaidGame private constructor(
         // Whoever comes into a new room can look around first.
         val then = if (played in real.state.raid.crowd?.people.orEmpty() && (noticed != null || firstVisit)) played else nextAfter(played, real.state)
         val hungry = if (active && step.starves(played) && !tally.hungry) "You are running on nothing. Eat." else null
-        val next = raidView(real.state.playing(then, engine), engine, content, last = view.plan.you, yours = real.state.you, fell = step.events.any { it is FightEvent.PersonFell && it.who == played })
+        // Whoever falls lies where they went, and not where they came from.
+        val fellAt = step.events.filterIsInstance<FightEvent.PersonWalked>().lastOrNull { it.who == played }?.path?.last()
+        val next = raidView(real.state.playing(then, engine), engine, content, last = view.plan.you.let { if (fellAt == null) it else it.copy(at = fellAt) }, yours = real.state.you, fell = step.events.any { it is FightEvent.PersonFell && it.who == played })
         val inView = (view.plan.enemies + next.plan.enemies).map { it.id }.toSet()
         val news = describe(state, step, content, inView) + listOfNotNull(hungry, noticed)
         // The room's own line comes last, so it never pushes out something that matters more.

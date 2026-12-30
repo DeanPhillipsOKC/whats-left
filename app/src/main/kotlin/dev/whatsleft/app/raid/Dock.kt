@@ -230,7 +230,9 @@ internal fun SmallButton(deed: Deed, modifier: Modifier, ready: Boolean, show: S
                 .padding(horizontal = 8.dp, vertical = 5.dp),
             Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
         ) {
-            Painted(deed.picture, Modifier.size(36.dp))
+            // With a long price the name needs the room more than the picture does.
+            val parts = listOf(deed.turns > 0, deed.noise > 0, deed.price.energy > 0, deed.price.health + deed.bites > 0).count { it }
+            if (parts < 4) Painted(deed.picture, Modifier.size(if (parts > 2) 22.dp else 36.dp))
             Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                     Words(deed.name, Modifier.weight(1f), size = 17, bold = true, lines = 1, least = 8)

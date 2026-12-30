@@ -185,7 +185,7 @@ class ScreensTest : Drawn() {
     @Test
     fun aiming() {
         val brick = ItemTypeId("item.brick")
-        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.packItems.any { item -> item.item == brick && item.offer!!.deeds.any { deed -> deed.choice?.action is FightAction.ThrowAt } } }
+        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.risk < it.view.health.value && it.view.packItems.any { item -> item.item == brick && item.offer!!.deeds.any { deed -> deed.choice?.action is FightAction.ThrowAt } } }
         var thrown: GameAction? = null
         picture("aiming", before = {
             openPack()
@@ -224,10 +224,12 @@ class ScreensTest : Drawn() {
         show { Raid(crowd) }
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val least = 48 * compose.density.density
+        var chosen = crowd.view.startPick(null)
         for (subject in crowd.view.subjects) {
-            if (subject.pick != Pick.Here || crowd.view.startPick(null) != Pick.Here) choose(subject)
+            // A second tap would do it already.
+            if (subject.pick != chosen) choose(subject)
+            chosen = subject.pick
             val names = subject.offer!!.deeds.map { it.words }
-            if (compose.onAllNodes(hasContentDescription(names.first()) and hasTestTag("big")).fetchSemanticsNodes().isEmpty()) choose(subject)
             for (name in names) button(name).assertIsDisplayed()
             for (target in compose.onAllNodes(hasClickAction() and !isSelectable()).fetchSemanticsNodes()) {
                 assertTrue("${target.config}", target.boundsInRoot.height >= least - 1 && target.boundsInRoot.width >= least)
@@ -573,7 +575,7 @@ class ScreensTest : Drawn() {
     @Test
     fun `the map looks the same and stays in place when only the rest changes`() {
         val (before, after) = (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (before, after) ->
-            before.view.plan == after.view.plan && !before.view.fighting && before.view.noise != after.view.noise && before.view.packItems != after.view.packItems
+            before.view.plan == after.view.plan && before.view.people == after.view.people && !before.view.fighting && before.view.noise != after.view.noise && before.view.packItems != after.view.packItems
         }
         val maps = listOf(before, after).map { game ->
             show { Raid(game) }

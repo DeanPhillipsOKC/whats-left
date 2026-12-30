@@ -15,6 +15,7 @@ import dev.whatsleft.engine.fight.DeadMove
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.Scene
 import dev.whatsleft.engine.fight.blow
+import dev.whatsleft.engine.fight.bitesOf
 import dev.whatsleft.engine.fight.deadMoves
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.movesOf
@@ -144,13 +145,13 @@ class Engine internal constructor(private val content: GameContent, private val 
      * Who bites whom when this turn is over right after [action], and what it takes from them. Empty while somebody still has something to do, because
      * they are asked again before that. What is uncertain can end in two ways, and this has the bites of both.
      */
-    fun bitesAfter(state: GameState, action: GameAction): Map<EnemyId, DeadMove.Bite> = listOf(true, false).map { works ->
+    fun bitesAfter(state: GameState, action: GameAction): Map<EnemyId, DeadMove.Bite> = (if (chance(state, action) == null) listOf(true) else listOf(true, false)).map { works ->
         val draft = Draft(state, Trial(works))
         try {
             with(partOf(action)) { draft.perform(action, Turn(content, neighborhood, RandomStreams.fromSeed(0), before = state)) }
             emptyMap()
         } catch (_: TurnEnds) {
-            deadMoves(draft.state).mapNotNull { (id, move) -> (move as? DeadMove.Bite)?.let { id to it } }.toMap()
+            bitesOf(draft.state, content, content.groundOf(draft.raid))
         }
     }.reduce { one, other -> one + other }
 

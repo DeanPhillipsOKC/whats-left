@@ -6,6 +6,7 @@ import dev.whatsleft.journal.beginAt
 import dev.whatsleft.journal.markOf
 import dev.whatsleft.journal.toLine
 import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.goal.GoalAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Snapshot
@@ -91,6 +92,9 @@ internal class Journal(
 /** Walking has no button, because the map is what is tapped. */
 private fun nameOf(action: GameAction): String = when {
     action is FightAction.Walk -> if (action.pace == Pace.SNEAK) "Sneak" else "Walk"
+    action is GoalAction.GiveUp -> "Not there after all"
+    // What isn't in this room has a button only while it is chosen.
+    action is GoalAction.GoFor -> if (action.what is FightAction.Walk) nameOf(action.what) else "On the way: ${nameOf(action.what)}"
     else -> action::class.java.simpleName
 }
 

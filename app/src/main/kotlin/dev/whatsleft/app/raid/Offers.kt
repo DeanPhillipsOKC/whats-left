@@ -222,7 +222,7 @@ internal class OfferMaker(
         // The turn is over when nobody has anything left to do. Its own button says all of it in words.
         val bites = if (!fighting || action == FightAction.EndTurn) emptyMap() else engine.bitesAfter(state, action).values.groupBy { it.who }.mapValues { (_, all) -> all.sumOf { it.damage } }.filterValues { it > 0 }
         val killed = bites.entries.firstOrNull { (who, damage) -> damage >= state.people.getValue(who).health - if (who == you) paid.health else 0 }?.key
-        val last = killed?.let { if (it == you) "The bites can kill you" else "The bites can kill ${state.people.getValue(it).name}" }
+        val last = killed?.let { if (it == yours) "The bites can kill you" else "The bites can kill ${state.people.getValue(it).name}" }
         return Deed(
             name, last ?: if (saysMark && !warning && !hold && !far) mark else shown, Art.of((action as? GoalAction.GoFor)?.what ?: action, weapon), if (far) 0 else cost.turns, cost.noise, paid, choice,
             warning = warning || saysMark || last != null, hold = hold || last != null, bites = bites.values.sum(), noiseAfter = ahead.to, isLoud = mark != null,
@@ -445,7 +445,7 @@ internal class OfferMaker(
     private fun more(blows: Int) = if (blows == 1) "1 hit" else "$blows hits"
 
     private fun atDoor(action: IndoorAction.AtDoor, name: String, line: String, blocked: String? = null): Deed =
-        if (blocked != null) deed(action, name, line, blocked) else reaching(action, name, line, all = "$name, ${if (raid.building.passages.first { it.id == action.door } is Window) "the window" else "the door"}")
+        if (blocked != null) deed(action, name, line, blocked) else reaching(action, name, line, all = name)
 
     private fun boardUp(way: Door, name: String): Deed {
         val recipe = content.recipes.values.first { it.makes is Product.Barricade }
@@ -537,17 +537,21 @@ internal class OfferMaker(
         val shove = blow(FightAction.Shove(you, enemy.id), "Shove", null, if (kind.isHeavy) "Too heavy" else if (enemy.isDown) "It is down already" else out)
         val special = engine.moves(state, you).firstOrNull()?.let { move -> FightAction.Special(you, move.id, enemy.id).let { blow(it, move.name, state.survivor.inHand, whyNot(move, out)) } }
         val target = (goal as? FightAction)?.takeIf { it.target == enemy.id } ?: FightAction.Strike(you, enemy.id)
-        val last = holdOrGuard(enemy, kind.isHeavy, out) ?: guard(target)
-        val guarded = goGuarded(target).takeIf { fighting }
-        if (gun == null) return offer(head, "$next.", strike, shove, special, last, guarded.takeIf { last?.choice?.action != it?.choice?.action })
+        val hold = holdOrGuard(enemy, kind.isHeavy, out)
+        val guard = guard(target).takeIf { hold == null || (it?.choice?.action as? GoalAction.GoFor)?.guarded == true }
+        // Nobody has more than six buttons. All of them only walk there in this turn, but for the one on guard, so one of those has to wait until it is in reach.
+        fun four(first: Deed?, second: Deed?, third: Deed?): Offer {
+            val all = listOfNotNull(first, second, third, hold, guard)
+            return offer(head, "$next.", *(if (all.size <= 4) all else all - (if (goal == FightAction.Hold(you, enemy.id)) shove else hold!!)).toTypedArray())
+        }
+        if (gun == null) return four(strike, shove, special)
         val shoot = blow(FightAction.Shoot(you, enemy.id), "Shoot", gun, if (stand?.actions == 0) NOTHING_LEFT else if (rounds == 0) "Not loaded" else "Something is in the way")
-        val also = guarded.takeIf { last?.choice?.action != it?.choice?.action }
         // There are never more than four of them, so a gun leaves out what is worth the least against this one.
         val isOpen = (engine.blow(state, FightAction.Strike(you, enemy.id)) as? Blow.Hit)?.opening != null
         return when {
-            enemy.isDown || kind.isHeavy -> offer(head, "$next.", strike, special.takeIf { rounds > 0 } ?: shove, shoot, last, also)
-            isOpen || rounds == 0 -> offer(head, "$next.", strike, shove, shoot, last, also)
-            else -> offer(head, "$next.", special, shove, shoot, last, also)
+            enemy.isDown || kind.isHeavy -> four(strike, special.takeIf { rounds > 0 } ?: shove, shoot)
+            isOpen || rounds == 0 -> four(strike, shove, shoot)
+            else -> four(special, shove, shoot)
         }
     }
 

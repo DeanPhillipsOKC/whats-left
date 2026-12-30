@@ -100,7 +100,7 @@ class JournalTest {
         var nights = 0
         for (seed in 1L..25L) {
             folder.resolve("days").deleteRecursively()
-            now = LocalDateTime.of(2026, 1, 1, 23, 30)
+            now = LocalDateTime.of(2026, 1, 1, 23, 50)
             val end = play(journal(), seed, 300)
             val entries = lines().map { assertNotNull(entryOf(it), it) }
             val again = rerun.play(entries)
@@ -122,8 +122,8 @@ class JournalTest {
             val legal = rerun.engine.legalActions(moment.state)
             // The stove takes the first meal there is, because each is as good.
             unnamed += (legal - scene.options.keys).filter { (it as? HomeAction.Work)?.job != JobId("job.cook") }.map { "$it" }
-            // The way through a door is a walk, and walks are not listed.
-            assertEquals(emptySet(), scene.options.keys.filter { it !is FightAction.Walk }.toSet() - legal.toSet(), scene.saw)
+            // Walks, the way to something, and a search that begins somewhere are not listed. The rules know them all the same.
+            assertEquals(emptySet(), scene.options.keys.filter { !rerun.engine.isLegal(moment.state, it) }.toSet(), scene.saw)
             for (action in legal) assertEquals(rerun.engine.chance(moment.state, action), scene.options[action]?.odds)
             assertTrue(scene.saw.endsWith("."), scene.saw)
         }

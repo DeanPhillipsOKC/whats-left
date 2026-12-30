@@ -11,6 +11,7 @@ import dev.whatsleft.app.raid.Icon
 import dev.whatsleft.app.raid.Icons
 import dev.whatsleft.app.raid.Meter
 import dev.whatsleft.app.raid.NoiseMark
+import dev.whatsleft.app.raid.Later
 import dev.whatsleft.app.raid.Offer
 import dev.whatsleft.app.raid.figure
 import dev.whatsleft.app.raid.PackView
@@ -280,7 +281,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
             label = null, title = head, detail = purpose, item = stack.item, heavy = item.heavy, count = stack.count, slots = engine.slotsUsed(stack),
             tag = if (stashed) null else if (stack.item == survivor.inHand) "In hand" else if (stack.item in survivor.worn) "Worn" else null,
             pick = Pick.Thing(stack.item, onFloor = stashed),
-            offer = Offer(head, purpose, use(stack.item, stashed), if (stashed) deed(GearAction.TakeAlong(stack.item), "Take along", "Into your pack", "No room for it") else deed(GearAction.PutAway(stack.item), "Put away", "Stays at home")),
+            asked = Later { Offer(head, purpose, use(stack.item, stashed), if (stashed) deed(GearAction.TakeAlong(stack.item), "Take along", "Into your pack", "No room for it") else deed(GearAction.PutAway(stack.item), "Put away", "Stays at home")) },
             note = content.noteOf(stack.item),
         )
     }

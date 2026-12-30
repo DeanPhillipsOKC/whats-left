@@ -282,8 +282,7 @@ data class Subject(
     val slots: Int = 1,
     val foe: Foe? = null,
     val pick: Pick = Pick.Here,
-    /** What the buttons do while this is chosen. */
-    val offer: Offer? = null,
+    private val asked: Later? = null,
     /** Takes two slots of the pack. */
     val heavy: Boolean = false,
     val count: Int = 1,
@@ -291,7 +290,21 @@ data class Subject(
     val tag: String? = null,
     /** What else it is good for in a fight. */
     val note: String? = null,
-)
+) {
+    /** What the buttons do while this is chosen. */
+    val offer: Offer? get() = asked?.offer
+}
+
+/** What nobody has to work out until it is chosen. Only what comes of it counts. */
+class Later(make: () -> Offer?) {
+    val offer: Offer? by lazy(make)
+
+    override fun equals(other: Any?) = other is Later && other.offer == offer
+
+    override fun hashCode() = offer.hashCode()
+
+    override fun toString() = offer.toString()
+}
 
 /** One of the dead. [next] is what it does next. */
 data class Foe(
@@ -407,17 +420,17 @@ private class RaidViewBuilder(
         subjects = if (isOn) subjects() else emptyList(),
         lures = raid.lures.filter { it.until > state.turn }.map(::lure),
         packItems = pack.map { stack ->
-            val offer = if (isOn) offers.packed(stack.item, content.nameOf(stack), engine.purposeOf(state, stack.item, content)) else null
+            val offer = if (isOn) Later { offers.packed(stack.item, content.nameOf(stack), engine.purposeOf(state, stack.item, content)) } else null
             Subject(
                 label = null,
                 title = carried(stack),
                 detail = engine.purposeOf(state, stack.item, content),
-                blocked = if (fighting && offer?.deeds.orEmpty().none { it.choice != null }) NOT_IN_A_FIGHT else null,
+                blocked = if (fighting && offer?.offer?.deeds.orEmpty().none { it.choice != null }) NOT_IN_A_FIGHT else null,
                 item = stack.item,
                 heavy = content.items.getValue(stack.item).heavy, count = stack.count,
                 tag = if (stack.item == state.survivor.inHand) "In hand" else if (stack.item in state.survivor.worn) "Worn" else null,
                 pick = Pick.Thing(stack.item, onFloor = false),
-                offer = offer,
+                asked = offer,
                 note = content.noteOf(stack.item),
             )
         },
@@ -451,7 +464,7 @@ private class RaidViewBuilder(
             item = stack.item,
             heavy = content.items.getValue(stack.item).heavy, count = stack.count,
             pick = Pick.Thing(stack.item, onFloor = true),
-            offer = offer,
+            asked = Later { offer },
             note = content.noteOf(stack.item),
         )
     }
@@ -567,7 +580,7 @@ private class RaidViewBuilder(
         feature()?.let(::add)
         if (!raid.building.prize.opened && raid.building.prize.room == raid.room) add(prize())
         addAll(waysHere(raid).map(::wayOut))
-        for (pull in offers.pulls()) Pick.Tall(pull.room, pull.index).let { add(Subject(null, nameOf(pull), "Tall enough to pull over", pick = it, offer = offers.thing(it))) }
+        for (pull in offers.pulls()) Pick.Tall(pull.room, pull.index).let { add(Subject(null, nameOf(pull), "Tall enough to pull over", pick = it, asked = Later { offers.thing(it) })) }
     }
 
     private fun somebody(): Subject? {
@@ -578,7 +591,7 @@ private class RaidViewBuilder(
             Plight.HIDING -> "Hiding in here"
         }
         val detail = "$plight · ${meeting.person.health} health"
-        return Subject(null, meeting.person.name, detail, pick = Pick.Somebody, offer = offers.somebody(meeting))
+        return Subject(null, meeting.person.name, detail, pick = Pick.Somebody, asked = Later { offers.somebody(meeting) })
     }
 
     private fun thing(pull: IndoorAction.PullOver) = rooms.getValue(pull.room).furniture[pull.index]
@@ -655,7 +668,7 @@ private class RaidViewBuilder(
                 near = offers.touches(dead.id), away = stand?.let { (it.at.squares() - dead.at.squares()).getDistance() } ?: 0f,
             ),
             pick = Pick.Dead(dead.id),
-            offer = offers.dead(dead, dead.kind.title, next),
+            asked = Later { offers.dead(dead, dead.kind.title, next) },
         )
     }
 
@@ -667,7 +680,7 @@ private class RaidViewBuilder(
             SearchState.SEARCHED_FAST -> "Some may be left"
             SearchState.SEARCHED_CAREFULLY -> "Nothing more to find"
         } + if (floor.isEmpty()) "" else " · ${floor.sumOf { it.count }} on the floor"
-        return Subject(null, nameOf(raid.room), detail, pick = Pick.Here, offer = offers.here(nameOf(raid.room), detail, left))
+        return Subject(null, nameOf(raid.room), detail, pick = Pick.Here, asked = Later { offers.here(nameOf(raid.room), detail, left) })
     }
 
     /** Only where something can be done with it. */
@@ -682,7 +695,7 @@ private class RaidViewBuilder(
             is SleepingWard, is Cellar -> false
         }
         if (!offer) return null
-        return Subject(null, type.name, if (here) "in here" else "in the ${nameOf(checkNotNull(featureRoom)).lowercase()}", pick = Pick.Feature, offer = offers.feature(type))
+        return Subject(null, type.name, if (here) "in here" else "in the ${nameOf(checkNotNull(featureRoom)).lowercase()}", pick = Pick.Feature, asked = Later { offers.feature(type) })
     }
 
     /** Null until its room has been seen, and for what is no thing in a room. */
@@ -695,7 +708,7 @@ private class RaidViewBuilder(
 
     private val prizeType = content.buildings.getValue(raid.building.type).prize
 
-    private fun prize() = Subject(null, prizeType.name, prizeWhere(), pick = Pick.Prize, offer = offers.prize(prizeType.name, prizeWhere().replaceFirstChar { it.uppercase() }))
+    private fun prize() = Subject(null, prizeType.name, prizeWhere(), pick = Pick.Prize, asked = Later { offers.prize(prizeType.name, prizeWhere().replaceFirstChar { it.uppercase() }) })
 
     private fun prizeWhere(): String {
         val room = raid.building.prize.room
@@ -730,7 +743,7 @@ private class RaidViewBuilder(
             else -> UNSEEN
         }
         val kind = if (way.id == raid.building.frontDoor) "Front door" else if (way.isHatch()) "Hatch" else way.look().title
-        return Subject(wayLabels.getValue(way.id), to, kind, pick = Pick.Way(way.id), offer = offers.way(way, "$kind ${wayLabels.getValue(way.id)}", to))
+        return Subject(wayLabels.getValue(way.id), to, kind, pick = Pick.Way(way.id), asked = Later { offers.way(way, "$kind ${wayLabels.getValue(way.id)}", to) })
     }
 
     private fun nameOf(room: RoomId) = content.rooms.getValue(rooms.getValue(room).type).name

@@ -1,15 +1,15 @@
 package dev.whatsleft.engine.goal
 
+import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Reach
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.Moment
 import dev.whatsleft.engine.canPay
-import dev.whatsleft.engine.fight.DeadMove
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.Scene
+import dev.whatsleft.engine.fight.bitesOf
 import dev.whatsleft.engine.fight.changeCrowd
-import dev.whatsleft.engine.fight.deadMoves
 import dev.whatsleft.engine.fight.doer
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.isInThrow
@@ -46,7 +46,7 @@ val GameAction.doneBy: SurvivorId? get() = when (this) {
 internal class Leg(val to: Place, val actions: Int, val guards: Boolean = false, val ends: Boolean = false)
 
 /** The way of one person to where [what] can be done. */
-internal class Toward(private val state: GameState, private val content: GameContent, private val what: GameAction) {
+internal class Toward private constructor(private val state: GameState, private val content: GameContent, private val what: GameAction, @Suppress("unused") made: Unit) {
     private val who = checkNotNull(what.doneBy)
     private val rules = content.rules.fight
     private val raid = state.raid
@@ -75,6 +75,9 @@ internal class Toward(private val state: GameState, private val content: GameCon
 
     /** How it will be when they are there, with a whole turn before them. */
     val there: GameState? by lazy { (place ?: behind?.nearest(checkNotNull(isGood)))?.let { at -> state.at(at, rules.actions).takeIf { what is FightAction.Walk || part.allows(what, moment, it, content) } } }
+
+    /** What it costs once they are there. A walk is over then. */
+    val cost: ActionCost by lazy { if (what is FightAction.Walk) ActionCost(turns = 0, noise = 0) else part.cost(what, checkNotNull(there), content) }
 
     val length: Int? get() = place?.let(ways::lengthTo)
 
@@ -132,7 +135,7 @@ internal class Toward(private val state: GameState, private val content: GameCon
 
     private fun isBitten(leg: Leg, pace: Pace): Boolean {
         val then = Draft(state).apply { goAlong(who, leg, pace, content) }.state
-        return deadMoves(then, content, ground).values.any { it is DeadMove.Bite && it.who == who }
+        return bitesOf(then, content, ground).values.any { it.who == who }
     }
 
     /** The turns until it is done, this one included, as long as nothing moves. */
@@ -140,7 +143,7 @@ internal class Toward(private val state: GameState, private val content: GameCon
         val length = if (there == null) return null else length ?: behind?.let { it.lengthTo(checkNotNull(it.nearest(checkNotNull(isGood)))) } ?: return null
         val each = steps(if (pace == Pace.SNEAK) rules.sneakSteps else rules.walkSteps)
         var walks = (length + each - 1) / each
-        val cost = part.cost(what, checkNotNull(there), content).turns
+        val cost = cost.turns
         val needs = if (what is FightAction.Walk) 0 else if (cost > 0) rules.actions else (what as? FightAction.Special)?.let { content.moves.getValue(it.move).actions } ?: 1
         // Whoever has one of them on them gets away with a whole turn, and no farther than with one action.
         val isCaught = fights && Scene(state, content, ground, who, fights = true).isCaught
@@ -153,6 +156,21 @@ internal class Toward(private val state: GameState, private val content: GameCon
         }
         if (needs > left - walks) turns++
         return turns + (cost - 1).coerceAtLeast(0)
+    }
+
+    /** What was worked out about one moment. */
+    private class Known(val state: GameState, val content: GameContent) {
+        val all = HashMap<GameAction, Toward>()
+    }
+
+    companion object {
+        /** A button asks for the same way about ten times, so that of the last moment is kept. Each thread has its own. */
+        private val known = ThreadLocal<Known?>()
+
+        operator fun invoke(state: GameState, content: GameContent, what: GameAction): Toward {
+            val now = known.get()?.takeIf { it.state === state && it.content === content } ?: Known(state, content).also(known::set)
+            return now.all.getOrPut(what) { Toward(state, content, what, Unit) }
+        }
     }
 }
 

@@ -61,16 +61,24 @@ internal object GoalPart : Part<GoalAction>(GoalAction::class) {
         val steps = if (action.pace == Pace.SNEAK) 0 else content.moving(ActionCost(turns = 0, content.rules.fight.walkNoise), person).noise
         val way = Toward(state, content, action.what)
         if (way.fights) return ActionCost(turns = 0, noise = if (checkNotNull(way.leg(action.pace, action.guarded)).actions > 0) steps else 0)
-        val done = partFor(action.what).cost(action.what, checkNotNull(way.there), content)
+        val done = way.cost
         val turns = checkNotNull(way.turns(action.pace))
         // Whatever it takes only an action for ends within the last of these turns.
         val walks = (turns - done.turns).coerceAtLeast(1)
         return ActionCost(if (done.turns > 0) turns else turns - 1, walks * steps + done.noise)
     }
 
-    /** What is done in the end is paid for when it is done. */
-    override fun price(action: GoalAction, state: GameState, content: GameContent): Price =
-        if (action is GoalAction.GoFor && action.guarded && Toward(state, content, action.what).leg(action.pace, guarded = true)?.guards == true) priceOf(content.rules.fight.guardEnergy, state.people.getValue(action.who)) else Price(energy = 0, health = 0)
+    /** In a fight, what they are after is only paid for in the turn that it is done. */
+    override fun price(action: GoalAction, state: GameState, content: GameContent): Price {
+        val free = Price(energy = 0, health = 0)
+        if (action !is GoalAction.GoFor) return free
+        val way = Toward(state, content, action.what)
+        return when {
+            !way.fights -> if (action.what is FightAction.Walk) free else partFor(action.what).price(action.what, checkNotNull(way.there), content)
+            way.leg(action.pace, action.guarded)?.guards == true -> priceOf(content.rules.fight.guardEnergy, state.people.getValue(action.who))
+            else -> free
+        }
+    }
 
     override fun toll(action: GoalAction): Toll? = null
 
