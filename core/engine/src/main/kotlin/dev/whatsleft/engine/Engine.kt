@@ -42,6 +42,7 @@ import dev.whatsleft.engine.raid.featureOf
 import dev.whatsleft.engine.raid.nextHour
 import dev.whatsleft.engine.town.comeHome
 import dev.whatsleft.engine.town.lightLeft
+import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.Door
@@ -94,6 +95,12 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     /** Every place that [who] gets to, in this turn when it is a fight, and the actions it takes. */
     fun reach(state: GameState, who: SurvivorId, pace: Pace): Map<Place, Int> = Scene(state, content, content.groundOf(state.raid), who, isFight(state)).run { ways(pace).places.mapNotNull { place -> actionsTo(place, pace)?.let { place to it } }.toMap() }
+
+    /** The way that [walk] goes, without where it begins. Null when it isn't possible. */
+    fun pathOf(state: GameState, walk: FightAction.Walk): List<Place>? = if (!isLegal(state, walk)) null else Scene(state, content, content.groundOf(state.raid), walk.who, isFight(state)).ways(walk.pace).pathTo(walk.to)
+
+    /** The building as it is now, for everything about walking and looking. */
+    fun ground(state: GameState): Ground = content.groundOf(state.raid)
 
     /** What a strike or a shove does if it works. Null when it isn't possible. */
     fun blow(state: GameState, action: FightAction): Blow? = blow(action, state, content)

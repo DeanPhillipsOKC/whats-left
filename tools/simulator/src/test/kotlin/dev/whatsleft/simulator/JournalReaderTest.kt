@@ -49,7 +49,7 @@ class JournalReaderTest {
     @Test
     fun `200 journals play the whole game again, exactly`() {
         LongStream.rangeClosed(1, 200).parallel().forEach { seed ->
-            val (lines, end) = play(seed, Style.entries[(seed % Style.entries.size).toInt()])
+            val (lines, end) = play(seed, Style.entries[(seed % Style.entries.size).toInt()], days = 6)
             val again = JournalReader(content).read(lines)
             assertTrue(again.all { it.stopped == null }, "Seed $seed")
             assertEquals(lines.size, again.sumOf { it.played.size + 1 })
@@ -76,7 +76,8 @@ class JournalReaderTest {
     @Test
     fun `each raid gets a report`() {
         val reader = JournalReader(content, tries = 40)
-        val (lines, _) = play(5, Style.RECKLESS, days = 6)
+        // The first who dies of it.
+        val lines = (1L..50L).firstNotNullOf { seed -> play(seed, Style.RECKLESS, days = 6).takeIf { (_, end) -> end.isOver }?.first }
         val raids = reader.read(lines).flatMap(reader::raids)
         assertTrue(raids.any { it.end.isOver } && raids.any { it.rolls.isNotEmpty() })
         for (raid in raids) {

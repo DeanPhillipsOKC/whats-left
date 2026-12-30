@@ -4,31 +4,30 @@ import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.GameContent
-import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.Gas
-import dev.whatsleft.content.ItemHelp
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.NoiseRules
+import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.Product
-import dev.whatsleft.engine.combat.CombatAction
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.movement.isOpen
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.walking.waysFrom
+import dev.whatsleft.model.Dead
 import dev.whatsleft.model.Door
-import dev.whatsleft.model.DoorState
-import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
-import dev.whatsleft.model.Window
 
 /** What a bot does about a sleeper in a room it wants to search. Searching wakes it. */
 enum class Sleepers { LEAVE_ALONE, ATTACK, IGNORE }
@@ -119,6 +118,9 @@ class Bot(private val style: Style, private val content: GameContent, private va
     private var leaving = false
     private val leftAlone = mutableSetOf<RoomId>()
 
+    /** Doors that nothing here opens. */
+    private val givenUp = mutableSetOf<PassageId>()
+
     /** Health at the door of this building, or null before the first look at it. */
     private var cameInWith: Int? = null
 
@@ -127,27 +129,33 @@ class Bot(private val style: Style, private val content: GameContent, private va
         if (view.isHome) {
             leaving = false
             leftAlone.clear()
+            givenUp.clear()
             cameInWith = null
             return atHome(view)
         }
         cameInWith = cameInWith ?: view.survivor.health
+        val sleeping = view.deadSeen.filter { it.mood == Mood.ASLEEP || it.mood == Mood.IDLE }
+        if (style.sleepers == Sleepers.LEAVE_ALONE) leftAlone += sleeping.mapNotNull { view.ground.roomAt(it.at)?.id }
+        if (view.isFight) {
+            leaving = leaving || wantsOut(view)
+            return fight(view)
+        }
+        val here = view.here ?: return view.walkTo(view.raidRoom, style.pace) ?: getThrough(view)
         makeRoom(view)?.let { return it }
-        val awake = view.deadHere.filter { it.awake }
-        if (style.sleepers == Sleepers.LEAVE_ALONE && view.deadHere.any { !it.awake }) leftAlone += view.here
         if (!leaving) lieLow(view)?.let { return it }
-        leaving = leaving || wantsOut(view, awake.size)
+        leaving = leaving || wantsOut(view)
         if (!leaving) {
-            if (awake.isNotEmpty()) return fight(view, awake)
+            if (style.sleepers == Sleepers.ATTACK) sleeping.firstOrNull { view.ground.roomAt(it.at)?.id == here }?.let { attack(view, it) }?.let { return it }
             useFeature(view)?.let { return it }
             equip(view)?.let { return it }
             useItem(view)?.let { return it }
-            RaidAction.OpenPrize.takeIf { it in view.legal }?.let { return it }
-            if (style.goal == Goal.PRIZE) headForPrize(view)?.let { return it }
-            explore(view)?.let { return it }
+            view.legal.firstOrNull { it is IndoorAction.OpenPrize }?.let { return it }
+            if (style.goal == Goal.PRIZE) headForPrize(view, here)?.let { return it }
+            explore(view, here)?.let { return it }
             leaving = true
         }
-        if (awake.isEmpty() && view.feature is Alarm && RaidAction.UseFeature in view.legal) return RaidAction.UseFeature
-        return leave(view)
+        if (view.feature is Alarm) view.legal.firstOrNull { it is IndoorAction.UseFeature }?.let { return it }
+        return leave(view, here)
     }
 
     /** Learns and eats, leaves at home what is of no use outside, and goes out again while there is time and health for it. */
@@ -182,12 +190,12 @@ class Bot(private val style: Style, private val content: GameContent, private va
     private fun lieLow(view: View): GameAction? {
         val marks = content.rules.noise.run { listOf(wakeSleepers.at, drawRunner.at, drawGroup.at, swarm.at) }
         val close = marks.any { view.noise in it - NOISE_OF_A_FIGHT..<it } || (view.deadWithTheHour > 0 && view.turnsToHour <= SOON)
-        return RaidAction.LieLow.takeIf { style.guards && close && it in view.legal && view.hides }
+        return IndoorAction.LieLow.takeIf { style.guards && close && it in view.legal && view.hides }
     }
 
-    private fun wantsOut(view: View, awake: Int): Boolean {
+    private fun wantsOut(view: View): Boolean {
         val tooLoud = style.leavesAtNoise(content.rules.noise)?.let { view.noise >= it } ?: false
-        return tooLoud || isDone(view) || awake >= style.leavesAtAwake || isSpent(view)
+        return tooLoud || isDone(view) || view.deadSeen.count { it.mood == Mood.HUNTING } >= style.leavesAtAwake || isSpent(view)
     }
 
     private fun isDone(view: View) = when (style.goal) {
@@ -197,17 +205,14 @@ class Bot(private val style: Style, private val content: GameContent, private va
     }
 
     /** Searches what is on the way, and then takes the door nearest to where the prize is said to be. */
-    private fun headForPrize(view: View): GameAction? {
-        if (worthSearching(view, view.here)) return null
-        view.prizeRoom?.takeIf { it in view.distances }?.let { return go(view, view.firstStepTo(it), style.pace) }
-        val ways = view.passages.filter { it.to != null && !view.goesDown(it) }.mapNotNull { way ->
+    private fun headForPrize(view: View, here: RoomId): GameAction? {
+        if (worthSearching(view, here)) return null
+        view.prizeRoom?.let { view.walkTo(it, style.pace) }?.let { return it }
+        val ways = view.passages.filter { it.to != null && it.id !in givenUp && !view.goesDown(it) }.mapNotNull { way ->
             val (near, far) = listOf(way.from, way.to!!).let { if (it[0] in view.distances) it[0] to it[1] else it[1] to it[0] }
-            if (near !in view.distances || (view.isSeen(far) && far != view.prizeRoom)) return@mapNotNull null
-            val open = if (way.isOpen()) RaidAction.Move(way.id, style.pace) else (way as? Door)?.let { unlock(view, it) ?: force(view, it) }
-            open?.let { Triple(way, near, it) }
-        }
-        val (_, near, open) = ways.minWithOrNull(compareBy({ view.awayFromPrize(it.first) + view.distances.getValue(it.second) }, { it.first.id.value })) ?: return null
-        return if (near == view.here) open else go(view, view.firstStepTo(near), style.pace)
+            if (near !in view.distances || (view.isSeen(far) && far != view.prizeRoom)) null else Triple(way, near, far)
+        }.sortedWith(compareBy({ view.awayFromPrize(it.first) + view.distances.getValue(it.second) }, { it.first.id.value }))
+        return ways.firstNotNullOfOrNull { (way, near, far) -> if (way.isOpen()) view.walkTo(far, style.pace) else openFrom(view, here, way, near) }
     }
 
     /**
@@ -234,39 +239,42 @@ class Bot(private val style: Style, private val content: GameContent, private va
     /** A full pack with no food in it means starving, so whatever is worth the least is left here. Nothing in use goes, but a spare one does. */
     private fun makeRoom(view: View): GameAction? {
         if (!isFull(view) || hasFood(view)) return null
-        return view.legal.filterIsInstance<GearAction.DropItem>().filter { (it.item != view.survivor.inHand && it.item !in view.survivor.worn) || view.has(it.item, 2) }
+        return view.legal.filterIsInstance<IndoorAction.Drop>().filter { (it.item != view.survivor.inHand && it.item !in view.survivor.worn) || view.has(it.item, 2) }
             .minWithOrNull(compareBy({ content.items.getValue(it.item).let { item -> (item.use?.health ?: 0) + if (content.worksInARaid(item.id)) 1 else 0 } }, { it.item.value }))
     }
 
-    /** Heals, eats and drinks once nothing would go to waste, or before health has to pay for a shove. The same for every style. */
+    /** Heals, eats and drinks once nothing would go to waste, or before health has to pay. The same for every style. */
     private fun useItem(view: View): GameAction? {
-        val rules = content.rules
         val missing = view.limits.health - view.survivor.health
         val tired = view.limits.energy - view.survivor.energy
-        return view.legal.filterIsInstance<GearAction.UseItem>().firstOrNull {
-            val use = checkNotNull(content.items.getValue(it.item).use)
-            use.health in 1..missing || use.energy in 1..tired || (use.energy > 0 && view.survivor.energy < rules.energyCosts.shove)
+        return view.legal.firstOrNull { action ->
+            val use = action.used()?.let { content.items.getValue(it).use } ?: return@firstOrNull false
+            use.health in 1..missing || use.energy in 1..tired || (use.energy > 0 && view.survivor.energy < content.rules.fight.guardEnergy)
         }
     }
 
+    private fun GameAction.used(): ItemTypeId? = (this as? GearAction.UseItem)?.item ?: (this as? IndoorAction.Use)?.item
+
+    private fun GameAction.worn(): ItemTypeId? = (this as? GearAction.WearItem)?.item ?: (this as? IndoorAction.Wear)?.item
+
+    private fun GameAction.held(): ItemTypeId? = (this as? GearAction.HoldItem)?.item ?: (this as? IndoorAction.Hold)?.item
+
     /** What only this kind of building has, where it looks worth its noise. An alarm always is, once it rings. */
     private fun useFeature(view: View): GameAction? {
-        val use = RaidAction.UseFeature
         val feature = view.feature ?: return null
-        if (feature is Alarm) return use.takeIf { it in view.legal }
+        val use = view.legal.firstOrNull { it is IndoorAction.UseFeature }
+        if (feature is Alarm) return use
         if (!usesFeatures) return null
         fun quietEnough(noise: Int) = style.leavesAtNoise(content.rules.noise)?.let { view.noise + noise < it } ?: true
         return when (feature) {
-            is Bench -> use.takeIf { it in view.legal && style.goal == Goal.EVERYTHING && quietEnough(feature.use.noise) }
+            is Bench -> use?.takeIf { style.goal == Goal.EVERYTHING && quietEnough(feature.use.noise) }
             // Three more of the dead are a high price, so only where forcing the lock would be too loud.
-            is Lever -> use.takeIf { it in view.legal && !view.hasPrize && style.goal != Goal.TWO_ROOMS && !quietEnough(feature.forced.noise) }
+            is Lever -> use?.takeIf { !view.hasPrize && style.goal != Goal.TWO_ROOMS && !quietEnough(feature.forced.noise) }
             // Only to draw off somebody who is up already.
-            is Bell -> use.takeIf { it in view.legal && view.deadSeen.any { dead -> dead.awake } && quietEnough(feature.use.noise) }
+            is Bell -> use?.takeIf { view.deadSeen.any { dead -> dead.mood != Mood.ASLEEP } && quietEnough(feature.use.noise) }
             is Gas -> {
-                if (!view.canShootIn || view.deadSeen.count { it.room == view.featureRoom } < 2) return null
-                use.takeIf { it in view.legal } ?: view.legal.filterIsInstance<GearAction.HoldItem>().firstOrNull { hold ->
-                    content.items.getValue(hold.item).ammo.let { ammo -> ammo != null && view.has(ammo, 1) }
-                }
+                if (view.deadSeen.count { view.ground.roomAt(it.at)?.id == view.featureRoom } < 2) return null
+                use ?: view.legal.firstOrNull { hold -> hold.held()?.let { content.items.getValue(it).ammo }.let { ammo -> ammo != null && view.has(ammo, 1) } }
             }
             else -> null
         }
@@ -278,54 +286,81 @@ class Bot(private val style: Style, private val content: GameContent, private va
      */
     private fun equip(view: View): GameAction? {
         val armor = view.survivor.worn.maxOfOrNull { content.items.getValue(it).armor?.blocks ?: 0 } ?: 0
-        view.legal.firstOrNull { it is GearAction.WearItem && content.items.getValue(it.item).armor.let { new -> new == null || new.blocks > armor } }?.let { return it }
+        view.legal.firstOrNull { action -> action.worn()?.let { content.items.getValue(it).armor.let { new -> new == null || new.blocks > armor } } ?: false }?.let { return it }
         if (armor == 0) {
-            view.legal.firstOrNull { it is GearAction.Craft && (content.recipes.getValue(it.recipe).makes as? Product.Item)?.let { made -> content.items.getValue(made.item).armor } != null }?.let { return it }
+            view.legal.firstOrNull { it is IndoorAction.Make && (content.recipes.getValue(it.recipe).makes as? Product.Item)?.let { made -> content.items.getValue(made.item).armor } != null }?.let { return it }
         }
         val best = view.survivor.pack.map { content.items.getValue(it.item) }
             .filter { item -> item.attack != null && (item.ammo == null || view.survivor.pack.any { it.item == item.ammo }) }
             .maxWithOrNull(
-                compareBy({ (it.ammo == null) == style.guards }, { it.attack!!.run { chance * (damage.min + damage.max) } }, { it.id.value }),
+                compareBy({ (it.ammo == null) == style.guards }, { it.attack!!.run { chance * hits } }, { it.id.value }),
             )
-        return best?.let { GearAction.HoldItem(it.id) }?.takeIf { it in view.legal }
+        return best?.let { view.legal.firstOrNull { hold -> hold.held() == it.id } }
     }
 
-    private fun fight(view: View, awake: List<Enemy>): GameAction {
+    /** Two actions, and what the dead will do after them is known. */
+    private fun fight(view: View): GameAction {
+        if (view.actions == 0) return FightAction.EndTurn
+        if (leaving) view.legal.firstOrNull { it is IndoorAction.Leave }?.let { return it }
         // A screamer first, and whatever bursts last.
-        val target = awake.minWith(compareBy({ content.rules.enemies.screamer.screams == 0 || it.kind != EnemyKind.SCREAMER }, { it.kind == EnemyKind.BLOATER }, { it.health }, { it.id.value }))
-        val shot = CombatAction.Shoot(target.id).takeIf { it in view.legal && !(view.feature is Gas && view.featureRoom == view.here) }
-        val strike = CombatAction.Strike(target.id)
-        if (shot != null && target.kind in SHOT_AT_ONCE) return shot
-        // Bare hands do next to nothing to armor, and nobody low on health bursts a bloater.
-        if (view.mostDamage(strike) < 2) return leave(view)
-        if (target.kind == EnemyKind.BLOATER && view.survivor.health <= content.rules.enemies.bloater.bursts) return leave(view)
-        if (style.guards) {
-            val threat = view.aboutToHit.firstOrNull() ?: return strike
-            if (target.id == threat.id) sureKill(view, target)?.let { return it }
-            view.legal.firstOrNull { it is CombatAction.Shove && it.enemy == threat.id && view.price(it).health == 0 }?.let { return it }
+        val targets = view.deadSeen.sortedWith(compareBy({ it.kind != EnemyKind.SCREAMER }, { it.kind == EnemyKind.BLOATER }, { it.id !in view.bites }, { it.health }, { it.id.value }))
+        for (dead in targets) {
+            val shot = view.shot(dead)
+            if (shot != null && (!style.guards || dead.kind in SHOT_AT_ONCE) && !(view.feature is Gas && view.featureRoom == view.here)) return shot
         }
-        return shot ?: strike
+        val strikes = targets.mapNotNull { view.strike(it) }.filterNot { strike -> view.hit(strike).bursts >= view.survivor.health }
+        // The last action is for whoever is about to bite, unless that one is dead first.
+        if (style.guards && view.actions == 1 && view.bites.isNotEmpty()) {
+            view.bites.singleOrNull()?.let { biter -> strikes.firstOrNull { it.target == biter } }?.takeIf { view.hit(it).run { chance == SURE && healthLeft == 0 } }?.let { return it }
+            view.legal.firstOrNull { it is FightAction.Guard && view.price(it).health == 0 }?.let { return it }
+            view.legal.firstOrNull { it is FightAction.Shove && it.target in view.bites }?.let { return it }
+        }
+        if (leaving && view.bites.isEmpty()) runAway(view)?.let { return it }
+        strikes.firstOrNull()?.let { return it }
+        // Nothing gets through to it.
+        if (view.bites.isNotEmpty()) {
+            leaving = true
+            view.legal.firstOrNull { it is FightAction.Shove && it.target in view.bites }?.let { return it }
+        }
+        return FightAction.EndTurn
     }
 
-    /** Ends it before it hits, when an ordinary strike might not and there is energy to spare. */
-    private fun sureKill(view: View, target: Enemy): GameAction? = CombatAction.Strike(target.id, sure = true).takeIf {
-        it in view.legal && view.mostDamage(it) >= target.health && view.price(it).run { health == 0 && view.survivor.energy - energy >= content.rules.energyCosts.shove }
+    /** As near to the way out as they get in this turn. */
+    private fun runAway(view: View): GameAction? {
+        val room = view.nearestExit() ?: return null
+        val door = view.exits.first { it.from == room }
+        val spot = view.ground.doorsteps(door).first()
+        val left = view.ground.waysFrom(spot)
+        val now = left.lengthTo(view.at) ?: return null
+        val best = view.reach(Pace.WALK).keys.filter { it in left }.minWithOrNull(compareBy({ left.lengthTo(it) }, { it.x }, { it.y })) ?: return null
+        return if (left.lengthTo(best)!! < now) FightAction.Walk(view.you, best, Pace.WALK) else null
     }
+
+    /** Goes to one that hasn't noticed anything, and strikes it. */
+    private fun attack(view: View, dead: Dead): GameAction? =
+        view.strike(dead) ?: view.walkWhere(Pace.SNEAK) { view.ground.canTouch(it, dead.at) }
 
     /** Search here, or else head for the nearest room worth it, or else open a door. Null when nothing is left. */
-    private fun explore(view: View): GameAction? {
-        if (worthSearching(view, view.here)) {
-            val sleeper = view.deadHere.firstOrNull()
-            return if (sleeper != null && style.sleepers == Sleepers.ATTACK) {
-                CombatAction.Strike(sleeper.id)
-            } else {
-                RaidAction.Search(style.search)
-            }
-        }
-        nearest(view, view.distances.keys.filter { worthSearching(view, it) })?.let {
-            return go(view, view.firstStepTo(it), style.pace)
-        }
-        return openDoor(view, ::unlock) ?: openDoor(view, ::force)
+    private fun explore(view: View, here: RoomId): GameAction? {
+        if (worthSearching(view, here)) view.legal.filterIsInstance<IndoorAction.Search>().let { all -> all.firstOrNull { it.care == style.search } ?: all.firstOrNull() }?.let { return it }
+        byDistance(view, view.distances.keys.filter { it != here && worthSearching(view, it) }).firstNotNullOfOrNull { view.walkTo(it, style.pace) }?.let { return it }
+        val doors = view.passages.filterIsInstance<Door>().filter { !it.isOpen() && it.to != null && it.id !in givenUp }.mapNotNull { door ->
+            val side = listOf(door.from, door.to!!).firstOrNull { view.isSeen(it) && it in view.distances } ?: return@mapNotNull null
+            val other = if (side == door.from) door.to!! else door.from
+            if (view.isSeen(other)) null else door to side
+        }.sortedWith(compareBy({ view.distances.getValue(it.second) }, { it.second.value }, { it.first.id.value }))
+        return doors.firstNotNullOfOrNull { (door, side) -> openFrom(view, here, door, side) }
+    }
+
+    /** Opens the [door] from the room on this [side] of it, or goes there first. What can't be opened from there is given up. */
+    private fun openFrom(view: View, here: RoomId, door: Passage, side: RoomId): GameAction? {
+        if (side != here) return view.walkTo(side, style.pace)
+        val ways = view.legal.filterIsInstance<IndoorAction.AtDoor>().filter { it.door == door.id }
+        val open = ways.firstOrNull { it is IndoorAction.Open || it is IndoorAction.Unlock || it is IndoorAction.PickLock }
+            // A room is not worth blood.
+            ?: ways.firstOrNull { it is IndoorAction.Force && style.forcesDoors && view.price(it).health == 0 }
+        if (open == null) givenUp += door.id
+        return open
     }
 
     private fun worthSearching(view: View, room: RoomId): Boolean = room !in leftAlone && !isAvoided(view, room) && when (view.search(room)) {
@@ -336,50 +371,21 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
     /** One that leaves sleepers alone does not walk in on the dead it can see from here either. */
     private fun isAvoided(view: View, room: RoomId) =
-        style.sleepers == Sleepers.LEAVE_ALONE && room != view.here && view.deadSeen.any { it.room == room }
+        style.sleepers == Sleepers.LEAVE_ALONE && room != view.here && view.deadSeen.any { view.ground.roomAt(it.at)?.id == room }
 
-    /** Goes to the nearest door to an unseen room that [open] can deal with, and opens it. */
-    private fun openDoor(view: View, open: (View, Door) -> GameAction?): GameAction? {
-        val doors = view.passages.filterIsInstance<Door>().filter { !it.isOpen() }.mapNotNull { door ->
-            val to = door.to ?: return@mapNotNull null
-            val side = if (view.isSeen(door.from)) door.from else to
-            val other = if (side == door.from) to else door.from
-            val action = open(view, door)
-            if (view.isSeen(other) || side !in view.distances || action == null) null else side to action
-        }
-        val side = nearest(view, doors.map { it.first }) ?: return null
-        if (side != view.here) return go(view, view.firstStepTo(side), style.pace)
-        return doors.first { it.first == side }.second
+    /** By the nearest open exit. The way in never shuts, so there always is one, but somebody can stand in the way. */
+    private fun leave(view: View, here: RoomId): GameAction {
+        view.legal.firstOrNull { it is IndoorAction.Leave }?.let { return it }
+        if (style.breaksWindowsToLeave) view.legal.firstOrNull { it is IndoorAction.SmashWindow && view.exits.any { exit -> exit.id == it.door } }?.let { return it }
+        view.nearestExit()?.let { view.walkTo(it, Pace.WALK) }?.let { return it }
+        return view.legal.firstOrNull { it is IndoorAction.Open } ?: getThrough(view)
     }
 
-    private fun unlock(view: View, door: Door): GameAction? =
-        RaidAction.UnlockDoor(door.id).takeIf { door.state == DoorState.LOCKED && view.survivor.pack.any { it.item == door.key || content.items.getValue(it.item).help == ItemHelp.PICK_LOCK } }
+    /** Something stands in the only way. */
+    private fun getThrough(view: View): GameAction =
+        view.deadSeen.firstNotNullOfOrNull { attack(view, it) } ?: view.legal.firstOrNull { it is IndoorAction.TakeDownBoards } ?: IndoorAction.Wait
 
-    private fun force(view: View, door: Door): GameAction? = RaidAction.ForceDoor(door.id).takeIf {
-        // A room is not worth blood.
-        style.forcesDoors && door.boards == 0 && view.price(it).health == 0
-    }
-
-    /** By the nearest open exit. The way in never shuts, so there always is one. */
-    private fun leave(view: View): GameAction {
-        val exits = view.passages.filter { it.to == null }
-        exits.firstOrNull { it.from == view.here && it.isOpen() }?.let { return go(view, it.id, Pace.WALK) }
-        if (style.breaksWindowsToLeave) {
-            exits.filterIsInstance<Window>().map { RaidAction.BreakWindow(it.id) }.firstOrNull { it in view.legal }
-                ?.let { return it }
-        }
-        val room = checkNotNull(nearest(view, exits.filter(Passage::isOpen).map { it.from })) { "No way out is known" }
-        return go(view, view.firstStepTo(room), Pace.WALK)
-    }
-
-    private fun nearest(view: View, rooms: List<RoomId>): RoomId? =
-        rooms.filter { it in view.distances }.minWithOrNull(compareBy({ view.distances.getValue(it) }, { it.value }))
-
-    /** Slips or sprints past when something is in the way, because then nothing else is allowed. */
-    private fun go(view: View, through: PassageId, pace: Pace): GameAction =
-        listOf(RaidAction.Leave(through), RaidAction.Move(through, pace)).firstOrNull { it in view.legal }
-            ?: CombatAction.SprintPast(through).takeIf { it in view.legal && view.price(it).health == 0 && view.chance(CombatAction.SlipPast(through)) < RUNS_BELOW }
-            ?: CombatAction.SlipPast(through)
+    private fun byDistance(view: View, rooms: List<RoomId>): List<RoomId> = rooms.sortedWith(compareBy({ view.distances.getValue(it) }, { it.value }))
 
     private companion object {
         /** What a day at home is good for, the most useful first. */
@@ -400,7 +406,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
         /** What the game itself advises to shoot. */
         val SHOT_AT_ONCE = setOf(EnemyKind.RIOT_DEAD, EnemyKind.BLOATER)
 
-        /** Any lower chance of slipping past is worth the energy for a sprint. */
-        const val RUNS_BELOW = 65
+        /** In percent. */
+        const val SURE = 100
     }
 }

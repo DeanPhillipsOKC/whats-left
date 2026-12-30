@@ -5,8 +5,8 @@ import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Toll
-import dev.whatsleft.engine.combat.CombatEvent
-import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.fight.FightEvent
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.BuildingTypeId
@@ -77,7 +77,8 @@ class Simulator(private val content: GameContent) {
     private val generator = RaidGenerator(content)
 
     /** One run for each seed. */
-    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true, days: Int = MOST_DAYS, goesOut: Boolean = true): List<RunResult> = seeds.map { play(it, Bot(style, content, usesFeatures, goesOut), days) }
+    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true, days: Int = MOST_DAYS, goesOut: Boolean = true): List<RunResult> =
+        seeds.toList().parallelStream().map { play(it, Bot(style, content, usesFeatures, goesOut), days) }.toList()
 
     /** One life, from the first morning to the death or the end of the last of [days]. With [strangers] it goes on until the home is lost. */
     fun play(seed: Long, player: Player, days: Int = MOST_DAYS, strangers: Boolean = false): RunResult {
@@ -108,7 +109,7 @@ class Simulator(private val content: GameContent) {
         var ending: Ending? = null
         while (ending == null) {
             val view = View(state, engine)
-            couldMake += view.legal.filterIsInstance<GearAction.Craft>().map { content.recipes.getValue(it.recipe).name }
+            couldMake += view.legal.filterIsInstance<IndoorAction.Make>().map { content.recipes.getValue(it.recipe).name }
             ending = when {
                 state.isOver && (!strangers || view.legal.isEmpty()) -> Ending.DIED
                 state.home.day > days -> Ending.ALIVE
@@ -122,11 +123,12 @@ class Simulator(private val content: GameContent) {
                 val paid = step.events.filterIsInstance<SharedEvent.EnergySpent>()
                 spent += paid.sumOf { it.energy }
                 bled += paid.sumOf { it.health }
-                starved = step.events.lastOrNull() is RaidEvent.SurvivorDied && step.events.getOrNull(step.events.size - 2).let { it is SharedEvent.EnergySpent && it.toll == Toll.CLOCK }
+                starved = step.events.indexOfFirst { it is RaidEvent.SurvivorDied }.let { it > 0 && step.events.take(it).last { event -> event !is FightEvent.PersonFell }.let { last -> last is SharedEvent.EnergySpent && last.toll == Toll.CLOCK } }
                 restored += step.events.sumOf { (it as? SharedEvent.SurvivorRestored)?.energy ?: 0 }
-                for (hit in step.events.filterIsInstance<CombatEvent.SurvivorHurt>()) {
-                    damage += hit.damage
-                    blocked += hit.blocked
+                for (event in step.events) when (event) {
+                    is FightEvent.PersonBitten -> { damage += event.damage; blocked += event.blocked }
+                    is FightEvent.PersonHurt -> { damage += event.damage; blocked += event.blocked }
+                    else -> Unit
                 }
                 visitors += step.events.sumOf { (it as? HomeEvent.NightVisit)?.sides?.sumOf { side -> side.dead } ?: 0 }
                 val wasInside = !state.isAtHome && !state.isOver

@@ -1,23 +1,29 @@
 package dev.whatsleft.simulator
 
 import dev.whatsleft.content.FeatureType
-import dev.whatsleft.content.Gas
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Limits
 import dev.whatsleft.engine.Price
-import dev.whatsleft.engine.combat.EnemyMove
 import dev.whatsleft.engine.distancesFrom
+import dev.whatsleft.engine.fight.Blow
+import dev.whatsleft.engine.fight.DeadMove
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.town.TownAction
-import dev.whatsleft.model.Enemy
+import dev.whatsleft.engine.walking.Ground
+import dev.whatsleft.model.Dead
+import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
-import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.Place
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchState
+import dev.whatsleft.model.Stand
 import dev.whatsleft.model.Survivor
+import dev.whatsleft.model.SurvivorId
 import kotlin.math.hypot
 
 /**
@@ -27,11 +33,9 @@ import kotlin.math.hypot
 class View(private val state: GameState, private val engine: Engine) {
     val survivor: Survivor get() = state.survivor
     val noise: Int get() = state.raid.noise
-    val here: RoomId get() = state.raid.room
+    val you: SurvivorId get() = state.you
 
     val legal: List<GameAction> = engine.legalActions(state)
-
-    val deadHere: List<Enemy> = state.raid.enemies.filter { it.room == here && !it.isHidden }
 
     val isHome: Boolean = state.isAtHome
     val stash: List<ItemStack> get() = state.home.stash
@@ -41,30 +45,56 @@ class View(private val state: GameState, private val engine: Engine) {
     val places: Map<GameAction, Boolean> =
         if (isHome) state.home.places.associate { TownAction.GoOut(it.building.id) to it.risky }.filterKeys { it in legal } else emptyMap()
 
-    /** The dead who will land a hit on the next turn unless something is done about it. */
-    val aboutToHit: List<Enemy> = engine.nextMoves(state).let { moves ->
-        deadHere.filter { enemy -> (moves[enemy.id] as? EnemyMove.Hit)?.inTurns == 1 }
+    private val stand: Stand? = state.raid.crowd?.people?.get(you).takeIf { !isHome }
+    val ground: Ground by lazy { engine.ground(state) }
+    val at: Place get() = checkNotNull(stand).at
+    val actions: Int = stand?.actions ?: 0
+    val isFight: Boolean = stand != null && engine.isFight(state)
+
+    /** Null in a doorway. */
+    val here: RoomId? = stand?.let { ground.roomAt(it.at)?.id }
+
+    /** The last one that you were in. */
+    val raidRoom: RoomId get() = state.raid.room
+
+    /** All that a player sees of the dead. */
+    val deadSeen: List<Dead> = if (stand == null) emptyList() else engine.deadInView(state)
+
+    /** Those of them who bite you if the turn ends now, as their arrows say. */
+    val bites: Set<EnemyId> by lazy {
+        val moves = engine.deadMoves(state)
+        deadSeen.map { it.id }.filter { id -> moves[id].let { it is DeadMove.Bite && it.who == you } }.toSet()
     }
+
+    /** Every place to walk to, and the actions it takes. */
+    fun reach(pace: Pace): Map<Place, Int> = if (stand == null || state.isOver) emptyMap() else engine.reach(state, you, pace)
+
+    /** The nearest place that [isGood], when there is one that isn't right here. */
+    fun walkWhere(pace: Pace, isGood: (Place) -> Boolean): GameAction? =
+        reach(pace).entries.filter { it.key != at }.firstOrNull { isGood(it.key) }?.let { FightAction.Walk(you, it.key, pace) }
+
+    fun walkTo(room: RoomId, pace: Pace): GameAction? = walkWhere(pace) { ground.roomAt(it)?.id == room }
+
+    fun strike(dead: Dead): FightAction.Strike? = FightAction.Strike(you, dead.id).takeIf { it in legal }
+
+    fun shot(dead: Dead): FightAction.Shoot? = FightAction.Shoot(you, dead.id).takeIf { it in legal }
+
+    /** What a legal [strike] does, as its button shows it. */
+    fun hit(strike: FightAction.Strike): Blow.Hit = engine.blow(state, strike) as Blow.Hit
 
     /** The energy and health that a legal [action] takes, as its button shows them. */
     fun price(action: GameAction): Price = engine.price(state, action)
 
     val limits: Limits = engine.limits(state)
 
-    /** The odds of a legal [action], as its button shows them. */
-    fun chance(action: GameAction): Int = engine.chance(state, action) ?: 100
-
-    /** The most that a legal strike or shot can do, as its button shows it. */
-    fun mostDamage(action: GameAction): Int = checkNotNull(engine.damage(state, action)).max
-
     private val seenRooms = state.raid.building.rooms.filter { it.seen }.associateBy { it.id }
-
-    /** The dead in every room seen so far, as the map shows them. */
-    val deadSeen: List<Enemy> = state.raid.enemies.filter { it.room in seenRooms && !it.isHidden }
 
     /** Every door and window of the rooms seen so far. */
     val passages: List<Passage> =
         state.raid.building.passages.filter { it.from in seenRooms || it.to in seenRooms }.sortedBy { it.id.value }
+
+    /** The ways out of the building, shut or not. */
+    val exits: List<Passage> get() = passages.filter { it.to == null }
 
     /** How many rooms have been searched, well or badly. */
     val roomsSearched: Int = seenRooms.values.count { it.search != SearchState.UNTOUCHED }
@@ -94,9 +124,6 @@ class View(private val state: GameState, private val engine: Engine) {
     val feature: FeatureType? = engine.feature(state)?.takeIf { state.raid.building.feature?.room in seenRooms }
     val featureRoom: RoomId? = state.raid.building.feature?.room?.takeIf { feature != null }
 
-    /** The room full of gas is next to this one, with nothing shut in between. */
-    val canShootIn: Boolean = feature is Gas && engine.canShootIn(state)
-
     /** The hatch looks like nothing else, so nobody takes it for the way to the prize. */
     fun goesDown(way: Passage): Boolean = state.raid.building.rooms.first { it.id == way.to }.under != null
 
@@ -106,23 +133,11 @@ class View(private val state: GameState, private val engine: Engine) {
     fun search(room: RoomId): SearchState? = seenRooms[room]?.search
 
     /** Rooms to walk through from here to every room that can be reached through known, open ways. */
-    val distances: Map<RoomId, Int> = distancesTo(here)
-
-    private fun distancesTo(room: RoomId): Map<RoomId, Int> {
+    val distances: Map<RoomId, Int> by lazy {
         val known = passages.map { it.id }.toSet()
-        return distancesFrom(room, state.raid.building) { it.id in known && it.isOpen() }
+        distancesFrom(here ?: raidRoom, state.raid.building) { it.id in known && it.isOpen() }
     }
 
-    /** The first door on the shortest known way to [room], which has to be in [distances] and not here. */
-    fun firstStepTo(room: RoomId): PassageId {
-        val left = distancesTo(room)
-        return passages.first { passage ->
-            val next = when (here) {
-                passage.from -> passage.to
-                passage.to -> passage.from
-                else -> null
-            }
-            passage.isOpen() && next != null && left[next] == distances.getValue(room) - 1
-        }.id
-    }
+    /** The nearest room with an open way out. */
+    fun nearestExit(): RoomId? = exits.filter { it.isOpen() && it.from in distances }.minWithOrNull(compareBy({ distances.getValue(it.from) }, { it.from.value }))?.from
 }

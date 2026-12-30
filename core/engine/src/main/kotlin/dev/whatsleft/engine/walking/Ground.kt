@@ -7,6 +7,7 @@ import dev.whatsleft.model.Building
 import dev.whatsleft.model.FurnitureId
 import dev.whatsleft.model.POINTS_PER_SQUARE
 import dev.whatsleft.model.Passage
+import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.Room
 import dev.whatsleft.model.Side
@@ -166,12 +167,20 @@ class Ground(private val building: Building, high: (FurnitureId) -> Boolean, ope
             ?: building.passages.firstOrNull { !building.isHatch(it) && !place.below && it.spot.gap(GAP, 0).run { place.x in x..right && place.y in y..bottom } }
                 ?.let { way -> building.rooms.first { it.id == way.from } }
 
+    /** Asked for hundreds of places in a row, so each door is only looked at once. */
+    private class Doorway(val gap: Box?, val steps: List<Place>)
+
+    private val doorways = HashMap<PassageId, Doorway>()
+
+    private fun doorwayOf(passage: Passage) = doorways.getOrPut(passage.id) { Doorway(if (building.isHatch(passage)) null else passage.spot.gap(GAP - BODY, WALL + BODY - 1), stepsAt(passage)) }
+
     /** Whether somebody here is in the way when this door is shut. */
-    fun isInDoorway(place: Place, passage: Passage): Boolean =
-        !building.isHatch(passage) && !place.below && passage.spot.gap(GAP - BODY, WALL + BODY - 1).run { place.x in x..right && place.y in y..bottom }
+    fun isInDoorway(place: Place, passage: Passage): Boolean = !place.below && doorwayOf(passage).gap?.run { place.x in x..right && place.y in y..bottom } ?: false
 
     /** Right in front of it, on each side that is in the building. */
-    internal fun doorsteps(passage: Passage): List<Place> {
+    fun doorsteps(passage: Passage): List<Place> = doorwayOf(passage).steps
+
+    private fun stepsAt(passage: Passage): List<Place> {
         val spot = passage.spot
         if (building.isHatch(passage)) return spot.square().run { Place(x + width / 2, y + height / 2) }.let { listOf(it, it.copy(below = true)) }
         val step = spot.doorstep()
@@ -186,7 +195,7 @@ class Ground(private val building: Building, high: (FurnitureId) -> Boolean, ope
     }
 
     /** Whether somebody here can do something to this door or window. */
-    fun reachesDoor(place: Place, passage: Passage): Boolean = !isInDoorway(place, passage) && doorsteps(passage).any { canTouch(place, it) }
+    fun reachesDoor(place: Place, passage: Passage): Boolean = doorsteps(passage).any { canTouch(place, it) } && !isInDoorway(place, passage)
 
     /** Everywhere in this [room] that somebody can stand, but for the doorways. */
     internal fun placesIn(room: Room): List<Place> = room.area.box().run {

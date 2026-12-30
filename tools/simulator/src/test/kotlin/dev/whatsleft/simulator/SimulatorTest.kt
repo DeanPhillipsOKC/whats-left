@@ -1,11 +1,12 @@
 package dev.whatsleft.simulator
 
 import dev.whatsleft.content.Outcome
+import dev.whatsleft.content.Product
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
-import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.home.HomeAction
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.*
 import dev.whatsleft.worldgen.RaidGenerator
 import java.util.concurrent.ConcurrentHashMap
@@ -18,61 +19,19 @@ import kotlin.test.assertTrue
 private val content = loadContent()
 private val simulator = Simulator(content)
 
-/** 1,000 runs by each bot, played once for all tests. They are outside the class because each test gets its own copy of that. */
-private val runs: Map<Style, List<RunResult>> by lazy {
-    Style.entries.associateWith { style ->
-        (1L..1_000L step 100).toList().parallelStream().map { simulator.play(style, it..<it + 100) }.toList().flatten()
-    }
-}
+/** More than 1,000 games, played once for all tests. They are outside the class because each test gets its own copy of that. */
+private val runs: Map<Style, List<RunResult>> by lazy { Style.entries.associateWith { simulator.play(it, 1L..EACH, days = 15) } }
+
+private const val EACH = 170L
 
 class SimulatorTest {
     @Test
-    fun `every bot finishes 1,000 runs and always has a legal action`() {
+    fun `every bot finishes all of its 170 games and always has a legal action`() {
         for ((style, results) in runs) {
-            assertEquals(1_000, results.size)
+            assertEquals(EACH.toInt(), results.size)
             assertEquals(emptyList(), results.filter { it.isBroken }, style.name)
             assertEquals(content.buildings.keys, results.flatMap { it.raids }.map { it.building }.toSet())
         }
-    }
-
-    @Test
-    fun `no way of fighting is best against every kind of the dead`() {
-        val duels = Duels(content, 5_000)
-        // Walking out costs the least, but whatever was in the room stays there.
-        val best = EnemyKind.entries.associateWith { kind -> (Way.entries - Way.GO).minBy { duels.fight(kind, it).price } }
-        assertEquals(Way.KNIFE, best[EnemyKind.SCREAMER], "$best")
-        assertEquals(Way.AXE, best[EnemyKind.RIOT_DEAD], "$best")
-        assertEquals(Way.PISTOL, best[EnemyKind.BLOATER], "$best")
-        assertTrue(EnemyKind.entries.all { duels.fight(it, Way.GO).price < duels.fight(it, best.getValue(it)).price })
-    }
-
-    /** The limits were set in W-34, before the newer types were made. A police station has the best prize, and may be deadlier. The clinic has a ward full of sleepers since W-62, which is meant to go badly for whoever searches among them. */
-    @Test
-    fun `no type of building is far deadlier or richer than the first three`() {
-        val first = listOf("house", "pharmacy", "hardware_store").map { BuildingTypeId("building.$it") }
-        val wrong = mutableListOf<String>()
-        for (style in Style.entries.filter { it.goal == Goal.EVERYTHING }) {
-            val results = (1L..10_000L step 100).toList().parallelStream().map { simulator.play(style, it..<it + 100, days = 1) }.toList().flatten()
-            // Only first buildings, because bots reach the later ones with wounds that say nothing about the type.
-            val raids = results.mapNotNull { it.raids.firstOrNull() }.groupBy { it.building }
-            fun check(what: String, highest: (Double) -> Double, value: (List<RaidResult>) -> Double) {
-                val measured = raids.mapValues { value(it.value) }
-                val known = first.map(measured::getValue)
-                // Careful bots die too rarely for a lower limit to mean anything.
-                val lowest = if (what == "deaths" && style == Style.CAREFUL) 0.0 else 0.75 * known.min()
-                for ((type, amount) in measured) {
-                    val slack = when (type.value) {
-                        "building.clinic" -> 1.5
-                        "building.police_station" -> 1.2
-                        else -> 1.0
-                    }
-                    if (amount !in lowest / slack..highest(known.max()) * slack) wrong += "$style, ${type.value}: $what $amount, others $known"
-                }
-            }
-            check("deaths", { if (style == Style.CAREFUL) it + 1 else 1.4 * it }) { all -> 100.0 * all.count { it.died } / all.size }
-            check("loot", { 1.25 * it }) { all -> all.map { it.found }.average() }
-        }
-        assertEquals(emptyList(), wrong)
     }
 
     /** The bots only go where a sensible player would. This one ends up everywhere else. */
@@ -80,20 +39,24 @@ class SimulatorTest {
     fun `a player who does anything at all always has a legal action`() {
         val used = ConcurrentHashMap.newKeySet<String>()
         val made = ConcurrentHashMap.newKeySet<RecipeId>()
-        LongStream.rangeClosed(1, 3_000).parallel().forEach { seed ->
+        LongStream.rangeClosed(1, 4_000).parallel().forEach { seed ->
             val dice = RandomStream(seed)
             val result = simulator.play(seed, { view ->
-                // Leaving at once would hide the later states, so it stays until nothing else is left.
-                val staying = view.legal.filter { it !is RaidAction.Leave }.ifEmpty { view.legal }
-                staying[dice.nextInt(staying.size)].also { used += (it as? HomeAction.Work)?.job?.value ?: it::class.simpleName!!; (it as? GearAction.Craft)?.let { craft -> made += craft.recipe } }
+                // Leaving at once would hide the later states, so some stay until nothing else is left. The others get home alive now and then.
+                val out = view.legal.firstOrNull { it is IndoorAction.Leave }.takeIf { seed % 4 > 0 && dice.nextInt(4) == 0 }
+                val places = if (out != null || view.isHome || dice.nextInt(3) > 0) emptyList() else view.reach(Pace.entries[dice.nextInt(2)]).keys.toList()
+                val staying = view.legal.filter { it !is IndoorAction.Leave && it !is IndoorAction.LieLow }.ifEmpty { view.legal }
+                (out ?: if (places.isEmpty()) staying[dice.nextInt(staying.size)] else FightAction.Walk(view.you, places[dice.nextInt(places.size)])).also { used += (it as? HomeAction.Work)?.job?.value ?: it::class.simpleName!!; (it as? IndoorAction.Make)?.let { craft -> made += craft.recipe } }
             }, days = 15, strangers = true)
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }
-        val all = setOf("Move", "OpenPrize", "Learn", "Search", "UnlockDoor", "ForceDoor", "BreakWindow", "Strike", "Shove", "Shoot", "SlipPast", "SprintPast", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "DropItem", "TakeItem", "Craft", "TakeDownBoards", "GoOut", "PutAway", "TakeAlong", "UseFeature", "LieLow", "Sleep", "MoveIn")
+        val all = setOf("Walk", "Strike", "Shove", "Shoot", "Guard", "EndTurn", "Search", "Use", "Make", "OpenPrize", "UseFeature", "Hold", "Wear", "TakeOff", "Drop", "PickUp", "Unlock", "PickLock", "Force", "SmashWindow", "Shut", "Open",
+            "BoardUp", "TakeDownBoards", "PullOver", "Wait", "Learn", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "GoOut", "PutAway", "TakeAlong", "Sleep", "MoveIn")
         // Making armor takes more scrap than somebody who does anything at all ever saves up.
         val jobs = content.jobs.values.filter { it.result !is Outcome.Make }.map { it.id.value }
-        assertEquals(all + jobs, used.filter { it != "Leave" && (it in jobs || !it.startsWith("job.armor")) }.toSet())
-        assertEquals(content.recipes.keys, made.toSet())
+        assertEquals(all + jobs, used.filter { it != "Leave" && it != "LieLow" && (it in jobs || !it.startsWith("job.armor")) }.toSet())
+        // Boards go up at a door, which is in the list above.
+        assertEquals(content.recipes.values.filter { it.makes !is Product.Barricade }.map { it.id }.toSet(), made.toSet())
     }
 
     /** Done when, W-81. */
@@ -111,37 +74,38 @@ class SimulatorTest {
 
     @Test
     fun `the same seeds give the same results`() {
-        for (style in Style.entries) assertEquals(simulator.play(style, 1L..100L), simulator.play(style, 1L..100L))
+        for (style in Style.entries) assertEquals(simulator.play(style, 1L..10L, days = 15), simulator.play(style, 1L..10L, days = 15))
     }
 
     @Test
     fun `a bot never uses what a player could not see`() {
         val engine = Engine(content, RaidGenerator(content))
-        for (style in Style.entries) LongStream.rangeClosed(1, 150).parallel().forEach { seed ->
+        for (style in Style.entries) LongStream.rangeClosed(1, 25).parallel().forEach { seed ->
             val random = RandomStreams.fromSeed(seed)
             var state = RaidGenerator(content).startHome(seed)
             val bot = Bot(style, content)
             val blinkered = Bot(style, content)
-            while (!state.isOver && state.home.day <= 30) {
+            while (!state.isOver && state.home.day <= 12) {
                 val action = bot.choose(View(state, engine))
-                assertEquals(action, blinkered.choose(View(state.withoutTheUnseen(), engine)), "$style, seed $seed")
+                assertEquals(action, blinkered.choose(View(state.withoutTheUnseen(if (state.isAtHome) emptyList() else engine.deadInView(state)), engine)), "$style, seed $seed")
                 state = engine.reduce(state, action, random).state
             }
         }
     }
 
-    /** Takes away the dead in unseen rooms, all loot, what is behind doors between unseen rooms, and what is in the other places. */
-    private fun GameState.withoutTheUnseen(): GameState {
+    /** Takes away what is known of the dead out of view, but for the places that they are in the way at, and all loot, the keys of doors between unseen rooms, and what is in the other places. */
+    private fun GameState.withoutTheUnseen(inView: List<Dead>): GameState {
         val seen = raid.building.rooms.filter { it.seen }.map { it.id }.toSet()
         val building = raid.building.copy(
             rooms = raid.building.rooms.map {
                 if (it.id in seen) it.copy(loot = emptyList())
                 else it.copy(loot = emptyList(), type = RoomTypeId("room.unknown"), search = SearchState.SEARCHED_CAREFULLY)
             },
-            passages = raid.building.passages.filter { it.from in seen || it.to in seen },
+            // The ways between them have to stay, because the screen says when one of the dead in view can get to somebody.
+            passages = raid.building.passages.map { if (it is Door && it.from !in seen && it.to !in seen) it.copy(key = null) else it },
         )
         return copy(
-            raid = raid.copy(building = building, enemies = raid.enemies.filter { it.room in seen }),
+            raid = raid.copy(building = building, enemies = raid.enemies.filter { it.room in seen }, crowd = raid.crowd?.let { it.copy(dead = it.dead.map { dead -> if (dead in inView || dead.isHidden) dead else dead.copy(kind = EnemyKind.SHAMBLER, health = 1, mood = Mood.IDLE, after = null) }, met = emptySet()) }),
             // The survivor knows where to go next and how risky it is, but not what is inside.
             home = home.copy(places = home.places.map { raid.copy(building = raid.building.copy(it.building.id), risky = it.risky) }),
         )

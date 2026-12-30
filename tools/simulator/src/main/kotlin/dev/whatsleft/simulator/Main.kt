@@ -1,7 +1,6 @@
 package dev.whatsleft.simulator
 
 import dev.whatsleft.content.loadContent
-import dev.whatsleft.model.EnemyKind
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -20,12 +19,6 @@ fun main(args: Array<String>) {
     val simulator = Simulator(content)
     val results = Style.entries.associateWith { simulator.play(it, firstSeed..<firstSeed + runs, usesFeatures = !plain) }
     println(report(results) { content.buildings.getValue(it).name })
-    val duels = Duels(content, 2_000)
-    println("\nOne of the dead, one way to deal with it: health lost + noise made")
-    println("%-10s".format("") + Way.entries.joinToString("") { "%14s".format(it.name.lowercase()) })
-    for (kind in EnemyKind.entries) {
-        println("%-10s".format(kind.name.lowercase()) + Way.entries.joinToString("") { way -> duels.fight(kind, way).run { "%14s".format("%.1f + %.0f".format(health, noise)) } })
-    }
     if (results.values.flatten().any { it.isBroken }) exitProcess(1)
 }
 
