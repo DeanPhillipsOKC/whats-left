@@ -21,9 +21,9 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 3 | [W-101](items/W-101.md) Two actions, then the dead | build | Done | 5 | 5 |
 | 4 | [W-102](items/W-102.md) Time in a building, and being interrupted | build | Done | 5 | 5 |
 | 5 | [W-103](items/W-103.md) Everything that was there before | build | Done | 5 | 4 |
-| 6 | [W-104](items/W-104.md) The new fight on the screen | build | Todo | 5 | 5 |
-| 7 | [W-105](items/W-105.md) People who look like people | build | Todo, waits for W-104 | 3 | 4 |
-| 8 | [W-106](items/W-106.md) Fun alone | build | Todo, waits for W-104 | 5 | 5 |
+| 6 | [W-104](items/W-104.md) The new fight on the screen | build | Done | 5 | 5 |
+| 7 | [W-105](items/W-105.md) People who look like people | build | Todo | 3 | 4 |
+| 8 | [W-106](items/W-106.md) Fun alone | build | Todo | 5 | 5 |
 | 9 | [W-107](items/W-107.md) Somebody in the building | build | Todo, waits for W-105, W-106 | 4 | 4 |
 | 10 | [W-108](items/W-108.md) Bots that walk and fight | build | Todo, waits for W-107 | 3 | 3 |
 | 11 | [W-109](items/W-109.md) Is it fun, alone? | playtest | Todo, waits for W-108 | 1 | 5 |
@@ -39,4 +39,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-82 done, 15 dropped.
+83 done, 15 dropped.
