@@ -14,7 +14,32 @@ data class Crowd(
     val met: Set<EnemyId> = emptySet(),
     /** Where somebody waits who hasn't been talked to. The dead don't look for them. */
     val waiting: Place? = null,
+    /** What somebody did last in this turn that could be heard. It is over when the turn is. */
+    val lastNoise: Noise? = null,
 )
+
+/** Something that could be heard, and [who] did it, unless nobody did. */
+@Serializable
+data class Noise(val what: Sound, val who: SurvivorId? = null)
+
+@Serializable
+enum class Sound {
+    @SerialName("steps") STEPS,
+    @SerialName("blow") BLOW,
+    @SerialName("shove") SHOVE,
+    @SerialName("shot") SHOT,
+    @SerialName("call") CALL,
+    @SerialName("throw") THROW,
+    @SerialName("search") SEARCH,
+    @SerialName("door") DOOR,
+    @SerialName("glass") GLASS,
+    @SerialName("crash") CRASH,
+    @SerialName("bell") BELL,
+    @SerialName("work") WORK,
+    @SerialName("lure") LURE,
+    @SerialName("alarm") ALARM,
+    @SerialName("scream") SCREAM,
+}
 
 /** A direction, as so many points along each side. Only the angle counts, and not how long it is. */
 @Serializable

@@ -31,9 +31,11 @@ import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Noise
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.Sound
 import dev.whatsleft.model.Stats
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
@@ -144,7 +146,35 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
     val gotIn = step.events.filterIsInstance<IndoorEvent.DeadCameIn>().map { it.target }.filter { it in inView && it != told }
     val asleep = before.raid.crowd?.dead.orEmpty().filter { it.mood == Mood.ASLEEP }.map { it.id }
     val woke = step.events.filterIsInstance<IndoorEvent.DeadHeard>().map { it.target }.filter { it in asleep && it in inView && it != told }.distinct()
-    val swarmNews = "Every one of them heard that."
+    fun source(by: Noise): Pair<String, String> {
+        val whose = by.who?.let { who -> victim(who)?.let { "$it’s" } ?: "Your" } ?: "The"
+        return when (by.what) {
+            Sound.STEPS -> "$whose steps" to "were"
+            Sound.BLOW -> "$whose swing" to "was"
+            Sound.SHOVE -> "$whose shove" to "was"
+            Sound.SHOT -> "$whose shot" to "was"
+            Sound.CALL -> "$whose call" to "was"
+            Sound.THROW -> "$whose throw" to "was"
+            Sound.SEARCH -> "$whose search" to "was"
+            Sound.DOOR -> "$whose noise at the door" to "was"
+            Sound.GLASS -> "$whose broken glass" to "was"
+            Sound.CRASH -> "$whose crash" to "was"
+            Sound.BELL -> "$whose bell" to "was"
+            Sound.WORK -> "$whose work" to "was"
+            Sound.LURE -> "$whose nails" to "were"
+            Sound.ALARM -> "$whose alarm" to "was"
+            Sound.SCREAM -> "$whose scream" to "was"
+        }
+    }
+    val marks = step.events.filterIsInstance<RaidEvent.NoiseThresholdCrossed>()
+
+    /** What drew it is said once, however much came of it. */
+    fun drew(threshold: Int, what: String): String {
+        val mark = marks.firstOrNull { it.threshold == threshold }
+        val by = mark?.by ?: return what
+        return if (mark.threshold == marks.first().threshold) source(by).let { (it, was) -> "$it $was heard. $what" } else what
+    }
+    val swarmNews = drew(content.rules.noise.swarm.at, "A swarm$COMING")
     val found = step.events.filterIsInstance<RaidEvent.ItemFound>().map { content.nameOf(it.found) }
     val left = step.events.filterIsInstance<RaidEvent.ItemLeftBehind>().map { content.nameOf(it.left) }
     val hurt = step.events.filterIsInstance<FightEvent.DeadHurt>()
@@ -226,10 +256,10 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             is IndoorEvent.DeadHeard -> if (event.target == woke.firstOrNull()) counted(woke, { if (it == EnemyKind.CRAWLER.title.lowercase()) "It crawls out." else "The $it wakes." }, { "$it wake." }) else null
             is IndoorEvent.DeadCameIn -> if (event.target == gotIn.firstOrNull()) counted(gotIn, { "A $it gets in from the street." }, { "$it get in from the street." }) else null
             is RaidEvent.NoiseThresholdCrossed ->
-                if (event.threshold == content.rules.noise.wakeSleepers.at) "Loud enough to wake any sleepers nearby." else null
+                if (event.threshold == content.rules.noise.wakeSleepers.at) drew(event.threshold, "That wakes any sleepers nearby.") else null
             is RaidEvent.ArrivalExpected -> when (event.arrival.kind) {
-                ArrivalKind.GROUP -> "Something outside heard that."
-                ArrivalKind.RUNNER -> "A runner outside heard that."
+                ArrivalKind.GROUP -> drew(content.rules.noise.drawGroup.at, "A group$COMING")
+                ArrivalKind.RUNNER -> drew(content.rules.noise.drawRunner.at, "A runner$COMING")
                 ArrivalKind.WANDERER -> null
                 ArrivalKind.SWARM -> swarmNews
             }
@@ -293,3 +323,6 @@ private fun damageTaken(hits: List<Hit>, does: String, victim: String?, name: (E
         else -> "${victim?.let { "$it loses" } ?: "You lose"} ${hits.sumOf { it.damage }} health: ${hits.joinToString { "${name(it.by)} ${it.damage}" }}.$blocked"
     }
 }
+
+/** How a line ends that says what a noise has drawn. */
+internal const val COMING = " is coming."

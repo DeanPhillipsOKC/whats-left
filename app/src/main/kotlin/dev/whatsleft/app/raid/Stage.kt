@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Toll
 import dev.whatsleft.engine.fight.FightEvent
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.Area
@@ -24,6 +25,7 @@ internal const val AT_REST = Int.MAX_VALUE
 internal data class Pose(
     val at: Offset, val radius: Float, val angle: Float, val alpha: Float, val reach: Float = 0f, /** From 0 to 1 while they dig through something. */ val dig: Float = 0f,
     /** Which foot is in front, if any. */ val step: Int = 0, /** From 0 to 1 while they fall over. */ val lies: Float = 0f,
+    /** From 0 to 1 while they lie low. */ val low: Float = 0f,
 ) {
     /** Both hands are up. While they dig, now and then. */
     val busy: Boolean get() = reach > 0f || dig > 0f && (dig * 14).toInt() % 2 == 0
@@ -124,6 +126,7 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
     /** What they do with their hands, on top of where they are. */
     private fun acting(id: SurvivorId, pose: Pose, now: Int): Pose {
         if (motion == null || now >= motion.busy) return pose
+        if (motion.action is IndoorAction.LieLow) return pose.copy(low = ease(minOf(share(now, 0, FADE), share(motion.busy - now, 0, FADE))))
         if (id != who) return pose.copy(reach = beats.filter { it.event is FightEvent.BiteStopped && it.event.who == id }.sumOf { (5 * lunge(now, it.at)).toDouble() }.toFloat())
         motion.digs.firstOrNull { now >= it.start && now < it.start + it.length }?.let { return pose.copy(dig = share(now, it.start, it.length).coerceAtLeast(0.01f)) }
         var (at, reach, angle) = Triple(pose.at, 0f, pose.angle)

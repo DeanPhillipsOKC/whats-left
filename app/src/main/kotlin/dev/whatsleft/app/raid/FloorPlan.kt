@@ -405,7 +405,7 @@ private class Cast(
             val living = people.map { (person, pose) -> person.figure to if (still && (person.guards || person.holds)) pose.copy(reach = 1f) else pose } + listOfNotNull(waiting?.let { it.person.figure to it.pose })
             if (still && chosen == Pick.Somebody && waiting != null) ring(waiting.pose, Look.lamp, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
             for ((figure, pose) in (dead.map { (enemy, pose) -> enemy.figure to pose } + living).sortedWith(compareBy({ (_, pose) -> pose.lies < 0.5f }, { (_, pose) -> pose.at.y }))) {
-                person(gallery, figure, pose.at + Offset(0f, PlanLayout.FEET * layout.square), PlanLayout.TALL * layout.square, pose.angle, pose.step, pose.busy, pose.lies, pose.alpha)
+                person(gallery, figure, pose.at + Offset(0f, PlanLayout.FEET * layout.square), PlanLayout.TALL * layout.square, pose.angle, pose.step, pose.busy, pose.lies, pose.alpha, pose.low)
             }
             if (still) for ((person, pose) in people) if (person.guards) guard(pose)
             for ((enemy, pose) in dead) health(enemy, pose)

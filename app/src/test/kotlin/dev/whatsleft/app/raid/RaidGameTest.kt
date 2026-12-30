@@ -439,7 +439,7 @@ class RaidGameTest {
             if (after.view.status != RaidStatus.ACTIVE) return@playToTheEnd
             val came = after.motion!!.beats.any { it.event is IndoorEvent.DeadCameIn || it.event is FightEvent.PersonBitten || it.event is FightEvent.DeadWalked }
             if (!deed.warning) {
-                assertEquals("Until the hour. Nobody finds you", deed.line)
+                assertEquals(if (before.view.people.size > 1) "Both of you. Nobody finds you" else "Until the hour. Nobody finds you", deed.line)
                 assertTrue(!came && after.view.noise.value < content.rules.hour.hidesUnder && after.motion!!.beats.none { (it.event as? IndoorEvent.Stopped)?.turnsLeft.let { left -> left != null && left > 0 } }, "Seed $seed, turn ${before.view.turn}, noise ${before.view.noise.value} to ${after.view.noise.value}, $came: ${after.news} ${after.motion?.beats?.map { it.event }}")
             }
             lines += if (deed.warning) "Too loud" else deed.line
@@ -482,7 +482,13 @@ class RaidGameTest {
         val passed = RaidEvent.ArrivalPassed(Arrival(ArrivalKind.WANDERER, state.raid.building.frontDoor, 5))
         assertEquals(listOf("Something shuffles past. It doesn’t find you."), news(state, passed, passed.copy()))
         assertContains(news(state, RaidEvent.RoomSearched(state.raid.room, SearchCare.FAST)), "You find nothing.")
-        assertEquals(listOf("Loud enough to wake any sleepers nearby."), news(state, RaidEvent.NoiseThresholdCrossed(30)))
+        fun mark(at: Int, by: Noise) = RaidEvent.NoiseThresholdCrossed(at, by)
+        fun comes(kind: ArrivalKind) = RaidEvent.ArrivalExpected(Arrival(kind, state.raid.building.frontDoor, 5))
+        assertEquals(listOf("Your steps were heard. That wakes any sleepers nearby."), news(state, mark(30, Noise(Sound.STEPS, state.you))))
+        assertEquals(listOf("Your swing was heard. A group is coming."), news(state, mark(70, Noise(Sound.BLOW, state.you)), comes(ArrivalKind.GROUP)))
+        assertEquals(listOf("The alarm was heard. A runner is coming.", "A group is coming."), news(state, mark(45, Noise(Sound.ALARM)), comes(ArrivalKind.RUNNER), mark(70, Noise(Sound.ALARM)), comes(ArrivalKind.GROUP)))
+        val pair = state.copy(people = state.people + (SurvivorId(7) to state.survivor.copy(id = SurvivorId(7), name = "Mara")))
+        assertEquals(listOf("Mara’s swing was heard. A group is coming."), news(pair, mark(70, Noise(Sound.BLOW, SurvivorId(7))), comes(ArrivalKind.GROUP)))
         assertEquals(listOf("Out of energy, so it takes 2 health.", "You miss."), news(state, SharedEvent.EnergySpent(0, 2, Toll.DEED, state.you), SharedEvent.OddsRolled(FightAction.Strike(state.you, EnemyId(1)), 60, success = false)))
     }
 

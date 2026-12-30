@@ -347,7 +347,7 @@ internal class OfferMaker(
         val safe = isAllowed && engine.hides(state)
         val then = if (isAllowed) engine.noiseAhead(state, IndoorAction.LieLow).to else 0
         return untilTheHour(
-            IndoorAction.LieLow, "Lie low", if (safe) "Until the hour. Nobody finds you" else "Too loud: $then noise by the hour",
+            IndoorAction.LieLow, "Lie low", if (safe && raid.crowd!!.people.size > 1) "Both of you. Nobody finds you" else if (safe) "Until the hour. Nobody finds you" else "Too loud${if ((raid.crowd?.people?.size ?: 0) > 1) " for both" else ""}: $then noise by the hour",
             blocked = if (isAllowed) null else if (dead.isEmpty()) "Not from a doorway" else "One of them is up", warning = !safe,
         )
     }

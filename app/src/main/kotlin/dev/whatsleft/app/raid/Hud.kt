@@ -39,7 +39,9 @@ internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modif
     val damage by remember(motion) { derivedStateOf { motion?.damageTaken(show.now) ?: 0 } }
     val tired by remember(motion) { derivedStateOf { motion?.energySpent(show.now) ?: 0 } }
     val turns by remember(motion) { derivedStateOf { motion?.turnsOver(show.now) ?: 0 } }
+    val (loud, new) = remember(motion) { derivedStateOf { motion?.noise(show.now, before.noise.value, before.noiseNew) } }.value ?: (before.noise.value to before.noiseNew)
     val view = before.copy(
+        noise = before.noise.copy(value = loud), noiseNew = new,
         turn = before.turn + turns, hour = before.hour.copy(left = (before.hour.left - turns).coerceAtLeast(0)),
         energy = before.energy.copy(value = (before.energy.value - tired).coerceAtLeast(0)), health = before.health.copy(value = before.health.value - damage),
     )
@@ -53,7 +55,12 @@ internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modif
             Points("Health", Icons.heart, view.health, view.health.value <= LOW, Modifier.weight(1f), onPaper = false, risk = if (show.busy) 0 else view.risk)
             Energy(view.energy, Modifier.weight(1f))
         }
-        NoiseBar(view.noise, view.noiseMarks, view.drawn ?: view.noiseMarks.firstOrNull { view.noise.value < it.at }?.what ?: "${view.noiseMarks.last().what} here", isDanger = view.drawn != null, noiseAfter)
+        // What this turn sets off comes before what is on its way already.
+        val passes = view.noiseMarks.lastOrNull { it.at in view.noise.value + 1..view.noise.value + view.noiseNew }
+        NoiseBar(
+            "Noise in the building", view.noise, view.noiseMarks, passes?.what ?: view.drawn ?: view.noiseMarks.firstOrNull { view.noise.value < it.at }?.what ?: "${view.noiseMarks.last().what} here",
+            isDanger = passes != null || view.drawn != null, noiseAfter, view.noiseNew,
+        )
     }
 }
 
@@ -131,24 +138,31 @@ private fun Points(name: String, icon: Icon, meter: Meter, few: Boolean, modifie
     }
 }
 
-/** How loud it is, with a line at each of the [marks] where that has consequences. It [says] which ones, in red when they are here already. */
+/**
+ * How loud it is, with a line at each of the [marks] where that has consequences. It [says] which ones, in red when they are here already.
+ * [new] comes on top when the turn is over, and has another shade until then.
+ */
 @Composable
-internal fun NoiseBar(noise: Meter, marks: List<NoiseMark>, says: String, isDanger: Boolean, after: Int?) {
-    val color = if (marks.any { noise.value >= it.at }) Look.alarm else Look.paper
-    val words = "Noise ${noise.value} of ${noise.max}. " + marks.joinToString { "${it.at} ${it.what}" } + if (says.isEmpty()) "" else ". $says"
-    Row(
-        Modifier.clearAndSetSemantics { contentDescription = words },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Picture(Icons.sound, 18.dp, Look.paper)
-        Canvas(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp))) {
-            fun across(value: Int) = size.width * value / noise.max
+internal fun NoiseBar(title: String, noise: Meter, marks: List<NoiseMark>, says: String, isDanger: Boolean, after: Int?, new: Int = 0) {
+    val isLoud = marks.any { noise.value + new >= it.at }
+    val words = "$title: ${noise.value} of ${noise.max}. " + (if (new > 0) "$new more from this turn. " else "") + marks.joinToString { "${it.at} ${it.what}" } + if (says.isEmpty()) "" else ". $says"
+    Column(Modifier.clearAndSetSemantics { contentDescription = words }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Picture(Icons.sound, 16.dp, Look.paper)
+            Words(title, Modifier.weight(1f), size = 14, color = Look.paper, lines = 1, least = 10)
+            Words(says, Modifier.weight(0.8f), size = 14, bold = isDanger, color = if (isDanger) Look.alarm else Look.paper, lines = 1, least = 10, align = TextAlign.End)
+        }
+        Canvas(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))) {
+            fun across(value: Int) = size.width * value.coerceAtMost(noise.max) / noise.max
             drawRect(TRACK)
             if (after != null && after > noise.value) drawRect(Look.lamp, size = Size(across(after), size.height))
-            drawRoundRect(color, size = Size(across(noise.value), size.height), cornerRadius = CornerRadius(5.dp.toPx()))
+            if (new > 0) drawRect(if (isLoud) NEW_LOUD else NEW, size = Size(across(noise.value + new), size.height))
+            drawRoundRect(if (isLoud) Look.alarm else Look.paper, size = Size(across(noise.value), size.height), cornerRadius = CornerRadius(5.dp.toPx()))
             for (mark in marks) drawRect(Look.night, Offset(across(mark.at) - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
         }
-        Words(says, Modifier.width(110.dp), size = 14, bold = isDanger, color = if (isDanger) Look.alarm else Look.paper, lines = 1, least = 10, align = TextAlign.End)
     }
 }
+
+/** What this turn adds to the noise. */
+private val NEW = Color(0xFF9C978C)
+private val NEW_LOUD = Color(0xFFB9796B)

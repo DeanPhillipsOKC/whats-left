@@ -39,6 +39,7 @@ import dev.whatsleft.model.Place
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Room
+import dev.whatsleft.model.Sound
 import dev.whatsleft.model.SurvivorId
 
 /** What only one kind of building has, for whoever is in it with places. */
@@ -109,7 +110,7 @@ internal fun GameContent.gasAround(places: List<Place>, raid: Raid, ground: Grou
 
 internal fun Draft.shootIntoTheGas(who: SurvivorId, content: GameContent) {
     asSomebody(who) { takeOneFromPack(checkNotNull(content.loadedAmmo(state.survivor))) }
-    makeNoise(who, (content.featureOf(raid) as Gas).noise)
+    makeNoise(who, (content.featureOf(raid) as Gas).noise, Sound.SHOT)
     burn(content, content.groundOf(raid))
 }
 

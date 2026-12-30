@@ -57,7 +57,7 @@ internal const val LOW = 3
 private val BREAK = 10.dp
 
 /** What the status on top of the map takes, without the phone's own bar. */
-private val HUD = 114.dp
+private val HUD = 128.dp
 
 /** What the faces take under it, while two are inside. */
 private val FACES = 60.dp
@@ -281,13 +281,15 @@ private fun Modifier.flashes(show: Show): Modifier = drawWithContent {
     drawRect(Brush.horizontalGradient(colors, size.width, size.width - deep), Offset(size.width - deep, 0f), Size(deep, size.height), alpha)
 }
 
-/** What matters most comes first, and the rest is in the journal. */
-private fun List<String>.brief(): String = drop(1).fold(firstOrNull().orEmpty()) { line, more -> if (line.length + 1 + more.length <= ONE_LINE) "$line $more" else line }
+/** What matters most comes first, and the rest is in the journal. What a noise has drawn can't be seen yet, so it has a line of its own. */
+private fun List<String>.brief(): String = partition { it.endsWith(COMING) }.let { (drawn, rest) -> listOf(rest.line(), drawn.firstOrNull().orEmpty()).filter { it.isNotEmpty() }.joinToString("\n") }
 
-/** Under the map. A long text gets smaller letters, and in a fight there is only one line. */
+private fun List<String>.line(): String = drop(1).fold(firstOrNull().orEmpty()) { line, more -> if (line.length + 1 + more.length <= ONE_LINE) "$line $more" else line }
+
+/** Under the map. A long text gets smaller letters, and in a fight there are only one or two lines. */
 @Composable
 private fun News(news: String, isBrief: Boolean, modifier: Modifier) {
     Box(modifier.fillMaxWidth().height(NEWS.grown()).padding(horizontal = 14.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-        if (news.isNotEmpty()) Words(news, size = 17, color = Look.paper, lines = if (isBrief) 1 else 4, least = 11, align = TextAlign.Center, glow = true)
+        if (news.isNotEmpty()) Words(news, size = 17, color = Look.paper, lines = if (isBrief) 2 else 4, least = 11, align = TextAlign.Center, glow = true)
     }
 }

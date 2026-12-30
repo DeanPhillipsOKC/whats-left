@@ -106,7 +106,7 @@ import kotlin.math.atan2
 import kotlin.math.sin
 
 /** Room for the day and the meters on top of the picture, and for the news under it. */
-internal val HUD = 106.dp
+internal val HUD = 120.dp
 internal val NEWS = 66.dp
 private val TILE = 58.dp
 
@@ -285,7 +285,7 @@ private fun DayHud(view: HomeView, noiseAfter: Int?) = Column(
         Health(view.health, Modifier.weight(1f))
         Energy(view.energy, Modifier.weight(1f))
     }
-    NoiseBar(view.noise, view.noiseMarks, view.tonight, isDanger = view.visitors.isNotEmpty(), noiseAfter)
+    NoiseBar("Noise at home", view.noise, view.noiseMarks, view.tonight, isDanger = view.visitors.isNotEmpty(), noiseAfter)
 }
 
 /** One tile for each thing at home. They are all as wide. */

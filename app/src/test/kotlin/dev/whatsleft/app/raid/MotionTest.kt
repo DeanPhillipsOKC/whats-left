@@ -9,6 +9,7 @@ import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -196,6 +197,31 @@ class MotionTest {
             if (by != null && by in one.after.view.plan.enemies.map { it.id }) assertTrue(stage(one).rising(stop.at + 1).any { it.text == "!" }, "$motion")
         }
         assertTrue(stops > 50, "Only $stops")
+    }
+
+    /** Done when, W-113: the bar moves when somebody makes a noise, and by as much as they made. */
+    @Test
+    fun `the noise goes up with everything that makes it, and ends where the building is`() {
+        var steps = 0
+        for ((one, motion) in moving) {
+            if (one.after.view.status != RaidStatus.ACTIVE) continue
+            val (level, fresh) = one.before.view.run { noise.value to noiseNew }
+            for (beat in motion.beats) if (beat.event is RaidEvent.NoiseMade) {
+                val (heard, new) = motion.noise(beat.at, level, fresh)
+                assertTrue(new >= (beat.event as RaidEvent.NoiseMade).noise && heard <= 100, "$new at ${beat.at}: $motion")
+                steps++
+            }
+            assertEquals(one.after.view.run { noise.value to noiseNew }, motion.noise(motion.busy, level, fresh), "${one.action}: ${motion.beats}")
+        }
+        assertTrue(steps > 500, "Only $steps")
+    }
+
+    /** Done when, W-113: there is one noise, whoever is played. */
+    @Test
+    fun `the noise is the same whoever is played`() {
+        val together = played.map { it.after }.filter { game -> game.view.people.size > 1 && game.view.noiseNew > 0 }
+        for (game in together) for (person in game.view.people) assertEquals(game.view.run { listOf(noise, noiseNew, drawn, noiseMarks) }, game.turnTo(person.id).view.run { listOf(noise, noiseNew, drawn, noiseMarks) })
+        assertTrue(together.size > 5, "Only ${together.size}")
     }
 
     /** Done when, W-112: searching is something you see, and no turn of it takes longer than before. */

@@ -69,7 +69,7 @@ internal class Gallery {
  * Somebody who stands at [feet], [high] pixels tall, and looks toward [angle]. [lies] goes from 0 to 1 while they fall over. Whoever [lies] is
  * on their back, with the feet where they stood.
  */
-internal fun DrawScope.person(gallery: Gallery, figure: Figure, feet: Offset, high: Float, angle: Float, step: Int = 0, busy: Boolean = false, lies: Float = 0f, alpha: Float = 1f) {
+internal fun DrawScope.person(gallery: Gallery, figure: Figure, feet: Offset, high: Float, angle: Float, step: Int = 0, busy: Boolean = false, lies: Float = 0f, alpha: Float = 1f, low: Float = 0f) {
     if (alpha <= 0f) return
     val (facing, left) = if (lies > 0f) Facing.TOWARD to false else facing(angle)
     val print = gallery.picture(figure, Stance(facing, step, busy), ceil(high).toInt())
@@ -83,6 +83,8 @@ internal fun DrawScope.person(gallery: Gallery, figure: Figure, feet: Offset, hi
             translate(-figure.falls * high * 0.36f * lies, high * 0.1f * lies)
             rotate(figure.falls * 83f * lies, Offset.Zero)
         }
+        // Down on their heels.
+        if (low > 0f) scale(1f + 0.08f * low, 1f - 0.3f * low, Offset.Zero)
         if (left) scale(-1f, 1f, Offset.Zero)
         translate(print.corner.x - (50 + Gallery.LEFT) * unit, print.corner.y - (Gallery.TALL + Gallery.ABOVE) * unit)
     }) { drawImage(print.picture, dstOffset = IntOffset.Zero, dstSize = IntSize(print.picture.width, print.picture.height), alpha = alpha, filterQuality = if (lies > 0f) FilterQuality.Medium else FilterQuality.Low) }

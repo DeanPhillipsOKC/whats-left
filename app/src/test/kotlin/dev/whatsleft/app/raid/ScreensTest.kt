@@ -273,7 +273,7 @@ class ScreensTest : Drawn() {
         val size = map.fetchSemanticsNode().size
         val dp = compose.density.density
         val layout = PlanLayout(game.view.plan, size.width / Camera.ACROSS, dp)
-        val area = Rect(0f, (STATUS_BAR + 114 + if (game.view.people.isEmpty()) 0 else 60) * dp, size.width.toFloat(), size.height - 60 * dp)
+        val area = Rect(0f, (STATUS_BAR + 128 + if (game.view.people.isEmpty()) 0 else 60) * dp, size.width.toFloat(), size.height - 60 * dp)
         val corner = Camera(layout.size, area).corner(layout.middle(area), 1f)
         val screen = Rect(0f, area.top, size.width.toFloat(), area.bottom)
         for (dead in game.view.dead.filter { it.offer!!.left!!.choice != null }) {
@@ -605,7 +605,7 @@ class ScreensTest : Drawn() {
             val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
             // Without the status on top of it and the news.
             val dp = compose.density.density
-            val top = ((STATUS_BAR + 114) * dp).toInt() + 2
+            val top = ((STATUS_BAR + 128) * dp).toInt() + 2
             map.fetchSemanticsNode().boundsInRoot to map.captureToImage().asAndroidBitmap().let { Bitmap.createBitmap(it, 0, top, it.width, it.height - top - (66 * dp).toInt()) }
         }
         assertEquals(maps[0].first, maps[1].first)
@@ -651,7 +651,7 @@ class ScreensTest : Drawn() {
         val view = game.view
         show { Raid(game) }
         for (words in listOf(
-            "Health ${view.health.value} of 10", "Energy ${view.energy.value} of 10", "Noise ${view.noise.value} of 100", view.warning!!,
+            "Health ${view.health.value} of 10", "Energy ${view.energy.value} of 10", "Noise in the building: ${view.noise.value} of 100", view.warning!!,
             "Turn ${view.turn}", "The hour strikes in ${turns(view.hour.left)}: ${if (view.hour.dead > 0) "1 more dead and " else ""}takes 1 energy",
         )) {
             compose.onNodeWithContentDescription(words, substring = true).assertExists()
@@ -700,6 +700,15 @@ class ScreensTest : Drawn() {
         assertNull(differenceBetween(still, screen()))
     }
 
+    /** Done when, W-113: what this turn adds to the noise, and what the noise has drawn. */
+    @Test
+    fun `one noise`() {
+        val new = firstMoment { game -> game.view.fighting && game.view.people.size > 1 && game.view.noiseNew >= 7 && game.view.noise.value in 20..60 }
+        picture("noise-new") { Raid(new) }
+        val heard = firstMoment { game -> game.view.fighting && game.view.people.size > 1 && game.news.any { "was heard" in it && "is coming" in it } }
+        picture("noise-heard") { Raid(heard) }
+    }
+
     /** Done when, W-112 and W-110: a search and a long walk, each at a few moments. */
     @Test
     fun `a search and a walk on the way`() {
@@ -714,10 +723,11 @@ class ScreensTest : Drawn() {
                 val moment = (after.motion!!.busy * share).toInt()
                 compose.mainClock.advanceTimeBy((moment - passed).toLong())
                 passed = moment
-                check("$name-${index + 1}", screen())
+                check(if (shares.size == 1) name else "$name-${index + 1}", screen())
             }
         }
         film("searching", listOf(0.12f, 0.45f, 0.75f)) { after, motion -> motion.action is IndoorAction.Search && motion.strokes.size == 3 && motion.digs.size >= 5 && motion.loot.size > 1 && !after.view.fighting }
+        film("lying-low", listOf(0.5f)) { after, motion -> motion.action is IndoorAction.LieLow && motion.before.others.any { (it.at.squares() - motion.before.you.at.squares()).getDistance() in 0.8f..2f } && !after.isStopped }
         film("walking", listOf(0.2f, 0.5f, 0.8f)) { after, motion -> motion.action is FightAction.Walk && motion.strokes.size == 2 && !after.view.fighting && !after.isStopped }
     }
 

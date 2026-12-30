@@ -37,10 +37,12 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.Facing
 import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Noise
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.Sound
 import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.model.doorstep
 
@@ -59,6 +61,8 @@ internal fun Draft.passTurn(content: GameContent, random: RandomStream, before: 
     // Everything that was heard in this turn was done before the dead had theirs.
     val done = crowd.people.values.filter { it.noise > 0 }.map { it.at to it.noise }
     val loud = raid.lures.filter { it.from == turn && it.noise > 0 }.onEach { if (!it.isSudden) record(RaidEvent.LureWentOff(it.room)) }.sumOf { it.noise }
+    val last = crowd.lastNoise
+    changeCrowd { it.copy(lastNoise = null) }
     val quiet = crowd.people.filterValues { it.noise == 0 }.keys
     val hunted = crowd.dead.associate { it.id to (it.mood == Mood.HUNTING) }
     // Whoever gets up in this turn has no breath left for more.
@@ -66,10 +70,16 @@ internal fun Draft.passTurn(content: GameContent, random: RandomStream, before: 
     if (hide) restUp(content) else deadTurn(content, content.groundOf(raid))
     if (raid.status == RaidStatus.ACTIVE) feelTheHour(content)
     if (raid.status != RaidStatus.ACTIVE) return null
-    val heard = done + (if (hide) emptyList() else screams(upright, content)) + listOfNotNull(ring(content))
+    val screams = if (hide) emptyList() else screams(upright, content)
+    val alarm = ring(content)
+    val heard = done + screams + listOfNotNull(alarm)
+    // The last thing that somebody did, unless something else was louder than all of that. What they threw is a lure in the sums.
+    val thrown = raid.lures.filter { it.from == turn && it.isSudden }.sumOf { it.noise }
+    val others = listOf(Sound.LURE to loud - thrown, Sound.ALARM to (alarm?.second ?: 0), Sound.SCREAM to screams.sumOf { it.second })
+    val by = others.maxBy { it.second }.takeIf { it.second > done.sumOf { one -> one.second } + thrown }?.let { Noise(it.first) } ?: last
     val rules = content.rules.noise
     val falls = (if (turn % rules.fallsEveryTurns == 0) rules.fallsBy else 0) + hush
-    changeNoise((raid.noise - falls).coerceAtLeast(0) + heard.sumOf { it.second } + loud, content)
+    changeNoise((raid.noise - falls).coerceAtLeast(0) + heard.sumOf { it.second } + loud, by, content)
     listen(heard, content)
     for (arrival in raid.arrivals.filter { it.turn == turn }) if (hide) record(RaidEvent.ArrivalPassed(arrival)) else arrive(arrival, content, random)
     expectTheHour(content.rules)
@@ -123,13 +133,13 @@ private fun Draft.feelTheHour(content: GameContent) {
 }
 
 /** Sets off each mark that the noise rises past, the lowest first. */
-private fun Draft.changeNoise(level: Int, content: GameContent) {
+private fun Draft.changeNoise(level: Int, by: Noise?, content: GameContent) {
     val rules = content.rules.noise
     val (from, to) = raid.noise to level.coerceAtMost(rules.max)
     if (to == from) return
     changeRaid { it.copy(noise = to, loudest = maxOf(it.loudest, to)) }
     record(RaidEvent.NoiseChanged(from, to))
-    fun crossed(mark: Int) = (mark in from + 1..to).also { if (it) record(RaidEvent.NoiseThresholdCrossed(mark)) }
+    fun crossed(mark: Int) = (mark in from + 1..to).also { if (it) record(RaidEvent.NoiseThresholdCrossed(mark, by)) }
     if (crossed(rules.wakeSleepers.at)) {
         val ground = content.groundOf(raid)
         val distances = distancesFrom(raid.room, raid.building) { true }

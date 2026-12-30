@@ -15,6 +15,7 @@ import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.Sound
 import dev.whatsleft.model.SurvivorId
 
 /**
@@ -57,11 +58,11 @@ internal fun Draft.walk(who: SurvivorId, path: List<Place>, pace: Pace, actions:
     changeStand(who) {
         it.copy(at = path.last(), facing = before[before.size - 2].facingTo(path.last(), it.facing), actions = it.actions - actions, guards = false)
     }
-    record(FightEvent.PersonWalked(who, path, pace))
     if (pace == Pace.WALK && !crowd.people.getValue(who).hasWalked) {
-        makeNoise(who, content.moving(ActionCost(turns = 0, content.rules.fight.walkNoise), state.people.getValue(who)).noise)
+        makeNoise(who, content.moving(ActionCost(turns = 0, content.rules.fight.walkNoise), state.people.getValue(who)).noise, Sound.STEPS)
         changeStand(who) { it.copy(hasWalked = true) }
     }
+    record(FightEvent.PersonWalked(who, path, pace))
     lookAround(content)
 }
 

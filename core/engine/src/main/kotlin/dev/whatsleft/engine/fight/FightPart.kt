@@ -32,6 +32,7 @@ import dev.whatsleft.engine.gear.strikeOf
 import dev.whatsleft.engine.indoors.Look
 import dev.whatsleft.engine.indoors.isFight
 import dev.whatsleft.engine.indoors.makeNoise
+import dev.whatsleft.engine.indoors.tellNoise
 import dev.whatsleft.engine.indoors.passTurn
 import dev.whatsleft.engine.jsonFor
 import dev.whatsleft.engine.movement.isOpen
@@ -58,6 +59,7 @@ import dev.whatsleft.model.Passage
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.Sound
 import dev.whatsleft.model.SurvivorId
 
 /** Two actions for everybody, then the dead. */
@@ -179,7 +181,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
                 val called = Scene(state, content, ground, action.who, fights = true).called()
                 val at = crowd.people.getValue(action.who).at
                 changeStand(action.who) { it.copy(actions = it.actions - 1, guards = false) }
-                makeNoise(action.who, content.rules.fight.callNoise)
+                makeNoise(action.who, content.rules.fight.callNoise, Sound.CALL)
                 for (id in called) changeDead(id) { it.copy(after = action.who, isCalled = true, facing = it.at.facingTo(at, it.facing)) }
                 record(FightEvent.PersonCalled(action.who, called))
             }
@@ -207,7 +209,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
         asSomebody(who) { pay(price, Toll.DEED) }
         changeStand(who) { it.copy(actions = it.actions - (move?.actions ?: 1), facing = it.at.facingTo(dead.at, it.facing), guards = false) }
         val fumes = if (rounds > 0) content.gasAround(listOf(from, dead.at), raid, ground) else null
-        makeNoise(who, fumes?.noise ?: noise)
+        makeNoise(who, fumes?.noise ?: noise, if (rounds > 0) Sound.SHOT else if (action is FightAction.ThrowAt || move?.flies == true) Sound.THROW else if (action is FightAction.Shove) Sound.SHOVE else Sound.BLOW)
         asSomebody(who) { repeat(rounds) { takeOneFromPack(checkNotNull(content.loadedAmmo(state.survivor))) } }
         // Hit or miss, one spark is enough.
         if (fumes != null) return burn(content, ground)
@@ -272,6 +274,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
         changeStand(action.who) { it.copy(actions = it.actions - 1, facing = it.at.facingTo(action.to, it.facing), guards = false) }
         val from = state.turn + 1
         changeRaid { it.copy(lures = it.lures + Lure(checkNotNull(ground.roomAt(action.to)).id, throws.noise, from, from + throws.drawsTurns, action.to, isSudden = true)) }
+        tellNoise(action.who, throws.noise, Sound.THROW)
         record(FightEvent.Thrown(action.who, action.item, action.to))
     }
 }

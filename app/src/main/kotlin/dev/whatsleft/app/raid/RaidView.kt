@@ -81,6 +81,8 @@ data class RaidView(
     val learned: String?,
     val packSlots: Meter,
     val noise: Meter,
+    /** What everybody did in this turn, which the building hears when the turn is over. */
+    val noiseNew: Int,
     val noiseMarks: List<NoiseMark>,
     /** What noise or time has drawn here, in words for a screen reader, or null. The rest of the screen shows it as a picture. */
     val warning: String?,
@@ -406,6 +408,7 @@ private class RaidViewBuilder(
         learned = content.learned(state.survivor),
         packSlots = Meter(engine.slotsUsed(state), limits.packSlots),
         noise = Meter(raid.noise, rules.noise.max),
+        noiseNew = raid.crowd?.people?.values.orEmpty().sumOf { it.noise } + raid.lures.filter { it.isSudden && it.from == state.turn + 1 }.sumOf { it.noise },
         noiseMarks = listOf(
             NoiseMark(rules.noise.wakeSleepers.at, "wakes sleepers"),
             NoiseMark(rules.noise.drawRunner.at, "draws a runner"),

@@ -22,6 +22,7 @@ import dev.whatsleft.model.Pace
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.Sound
 import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.model.WallSpot
 
@@ -174,6 +175,29 @@ data class Motion(
 
     /** By whoever did it, as everything on top of the map is about them. */
     fun damageTaken(now: Int): Int = beats.filter { it.at <= now && it.event.victim() == before.you.id }.sumOf { it.event.wounds() }
+
+    /** How loud the building was, and what this turn adds to that, when it was [level] and [fresh] before. */
+    fun noise(now: Int, level: Int, fresh: Int): Pair<Int, Int> {
+        var (heard, new) = level to fresh
+        var turn: Int? = null
+        for (beat in beats.filter { it.at <= now }) {
+            // When nothing came of it in all, there is no event that says so.
+            if (beat.turn != turn && beats.none { it.turn == beat.turn && it.event is RaidEvent.NoiseChanged }) new = 0
+            turn = beat.turn
+            when (val event = beat.event) {
+                is RaidEvent.NoiseMade -> new += event.noise
+                is RaidEvent.NoiseChanged -> {
+                    heard = event.to
+                    new = 0
+                }
+                else -> Unit
+            }
+        }
+        // The last turns can be over without anything to see in them.
+        val over = strokes.indexOfLast { it.end <= now }
+        if (over > (turn ?: -1) && beats.none { it.turn == over && it.event is RaidEvent.NoiseChanged }) new = 0
+        return heard to new
+    }
 
     fun energySpent(now: Int): Int = beats.filter { it.at <= now && it.event.victim() == before.you.id }.sumOf { (it.event as? SharedEvent.EnergySpent)?.energy ?: 0 }
 }
@@ -336,8 +360,10 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             pass(part.take(done))
             settle()
             began = now
-            val rest = part.drop(done)
-            if (index < parts.lastIndex) work(rest)
+            val (loud, rest) = part.drop(done).partition { it is RaidEvent.NoiseMade && (works || action.isRound()) }
+            // It is heard from the start, and not only when it is done.
+            pass(loud)
+            if (index < parts.lastIndex || rest.any { it is IndoorEvent.SearchedAt }) work(rest)
             pass(rest)
         }
         if (action is IndoorAction.Hold || action is IndoorAction.Drop || action is IndoorAction.PickUp || action is IndoorAction.BringAlong || action is IndoorAction.LeaveBehind || action is FightAction.Guard) tail = maxOf(tail, now + Ms.HANDY)
@@ -353,7 +379,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
 
     /** The first thing that somebody alive did in a turn. */
     private fun GameEvent.isDone() = when (this) {
-        is FightEvent.PersonWalked, is IndoorEvent.SearchedAt, is RaidEvent.ItemFound, is RaidEvent.ItemLeftBehind, is RaidEvent.RoomSearched, is RaidEvent.PrizeOpened, is GearEvent, is SharedEvent.SurvivorRestored,
+        is RaidEvent.NoiseMade, is FightEvent.PersonWalked, is IndoorEvent.SearchedAt, is RaidEvent.ItemFound, is RaidEvent.ItemLeftBehind, is RaidEvent.RoomSearched, is RaidEvent.PrizeOpened, is GearEvent, is SharedEvent.SurvivorRestored,
         is IndoorEvent.BoardsPutUp, is RaidEvent.BoardsTakenDown, is RaidEvent.DoorShut, is IndoorEvent.PersonLeft, is IndoorEvent.PulledOver, is RaidEvent.FeatureUsed, is RaidEvent.RoomBurned, is SharedEvent.OddsRolled, is FightEvent.Thrown,
         is FightEvent.DeadHeld, is FightEvent.PersonCalled, is IndoorEvent.PersonJoined, is IndoorEvent.PersonLeftBehind,
         -> true
@@ -367,7 +393,6 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
         if (done.any { it is FightEvent.PersonWalked }) return
         val round = done.filterIsInstance<IndoorEvent.SearchedAt>().filter { it.who == you }
         if (round.isNotEmpty()) {
-            if (digs.isEmpty()) ripple(noise)
             val length = round.fold(stands to 0f) { (from, sum), stop -> (listOf(from) + stop.path.map { it.spot() }).let { it.last() to sum + it.length() } }.second
             val walks = minOf(length * Ms.SQUARE, (Ms.ROUND - round.size * Ms.GLANCE).toFloat())
             hurry = if (length > 0f) walks / length else 0f
@@ -375,13 +400,17 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             return
         }
         if (works) {
-            if (digs.isEmpty()) ripple(noise)
             digs += Dig(now, Ms.WORK)
             now += Ms.WORK
         } else if (action is IndoorAction.Wait || action is IndoorAction.LieLow) {
             now += Ms.WAIT
         }
     }
+
+    /** Null for whoever it is all about. */
+    private fun places(who: SurvivorId): Offset? = if (who == you) null else raid.crowd?.people?.get(who)?.at?.squares()
+
+    private fun GameAction.isRound() = this is IndoorAction.Search
 
     private fun ripple(noise: Int, from: Offset? = null) {
         if (noise > 1) ripples += Ripple(now, noise, from)
@@ -390,7 +419,30 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
     /** In order, but for those of the dead who walk, who do so together once every bite is over. */
     private fun pass(events: List<GameEvent>) {
         val (together, single) = events.partition { it is FightEvent.DeadWalked || it is FightEvent.DeadGotUp || it is FightEvent.DeadNoticed || it is IndoorEvent.DeadCameIn }
-        for (event in single) if (event !is RaidEvent.TurnPassed && event !is IndoorEvent.Stopped) happens(event)
+        // It is heard with the thing that makes it, which comes right after it. A blow has to land first, and steps are heard from the first one.
+        var loud: RaidEvent.NoiseMade? = null
+        fun hear() {
+            val made = loud ?: return
+            loud = null
+            // What flies is heard where it breaks.
+            if (made.what != Sound.THROW) ripple(made.noise, places(made.who))
+            beat(made)
+        }
+        for (event in single) {
+            if (event is RaidEvent.NoiseMade) {
+                hear()
+                loud = event
+                continue
+            }
+            if (event is RaidEvent.TurnPassed || event is IndoorEvent.Stopped) continue
+            if (event is FightEvent.PersonWalked) {
+                settle()
+                hear()
+            }
+            happens(event)
+            if (event !is SharedEvent.EnergySpent) hear()
+        }
+        hear()
         if (together.any { it.dead() in inView }) settle()
         for (event in together) {
             when (event) {
@@ -427,7 +479,6 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
         when (event) {
             is FightEvent.PersonWalked -> if (event.who == you) {
                 settle()
-                if (survivor.isEmpty()) ripple(if (action is FightAction.Walk && turns > 0) noise / turns.coerceAtLeast(1) else 0)
                 val all = listOf(stands) + event.path.map { it.spot() }
                 val slow = if (event.pace == Pace.SNEAK) 1.5f else 1f
                 val leg = Leg(now, Ms.SETS_OFF.takeIf { turns <= 1 }.let { (it ?: 0) + (all.length() * square * slow).toInt() }, all, eased = turns <= 1)
@@ -488,7 +539,6 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             is FightEvent.DeadHeld -> strike(true)
             is FightEvent.PersonCalled -> {
                 settle()
-                ripple(noise)
                 tail = now + Ms.CROSS
             }
             is FightEvent.PersonFell -> {
@@ -510,7 +560,6 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             is RaidEvent.DoorChanged, is RaidEvent.WindowBroken, is IndoorEvent.PulledOver -> {
                 settle()
                 now += Ms.SWING
-                if (!works) ripple(noise)
                 tail = now + Ms.SLAM
             }
             is RaidEvent.RoomBurned -> tail = maxOf(tail, now + Ms.BURN)
@@ -541,7 +590,6 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             settle()
             now += Ms.LUNGE
         }
-        ripple(noise)
         val others = if (action is FightAction.Special) events.filterIsInstance<FightEvent.DeadHurt>().map { it.target }.filter { it != target && it in inView } else emptyList()
         attack = Attack(now, target, lands, shove = action is FightAction.Shove || action is FightAction.Hold, shot = shoots, thrown, others)
         tail = now + Ms.HIT

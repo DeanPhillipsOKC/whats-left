@@ -1,10 +1,12 @@
 package dev.whatsleft.engine.indoors
 
 import dev.whatsleft.content.ActionCost
+import dev.whatsleft.content.Bell
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.ItemUse
 import dev.whatsleft.content.Product
+import dev.whatsleft.engine.raid.featureOf
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.Moment
 import dev.whatsleft.engine.Part
@@ -12,6 +14,7 @@ import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.Toll
 import dev.whatsleft.engine.Turn
 import dev.whatsleft.engine.fight.Scene
+import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.changeStand
 import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.goAllTheWay
@@ -53,6 +56,7 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Lure
 import dev.whatsleft.model.MOST_IN_A_TEAM
 import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Noise
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
@@ -61,6 +65,7 @@ import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Searching
+import dev.whatsleft.model.Sound
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.modules.SerializersModule
@@ -203,7 +208,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             }
             // Whoever leaves isn't here any more afterwards.
             if (action !is IndoorAction.Drop) changeStand(who) { it.copy(actions = it.actions - 1, guards = false) }
-            if (action !is IndoorAction.UseFeature) makeNoise(who, cost.noise)
+            if (action !is IndoorAction.UseFeature) makeNoise(who, cost.noise, soundOf(action, content))
             doQuickly(action, content)
             return endIfDone(content, random, before)
         }
@@ -216,9 +221,17 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             return work(cost.turns, who, content, random) { searchOn(here, who, content) }
         }
         work(cost.turns, who, content, random) { part ->
-            makeNoise(who, share(cost.noise, cost.turns, part))
+            makeNoise(who, share(cost.noise, cost.turns, part), soundOf(action, content))
             workOn(action, isLast = part == cost.turns - 1, content, random)
         }
+    }
+
+    private fun Draft.soundOf(action: IndoorAction.Deed, content: GameContent): Sound = when (action) {
+        is IndoorAction.SmashWindow -> Sound.GLASS
+        is IndoorAction.AtDoor, is IndoorAction.Leave -> Sound.DOOR
+        is IndoorAction.PullOver -> Sound.CRASH
+        is IndoorAction.UseFeature -> if (content.featureOf(raid) is Bell) Sound.BELL else Sound.WORK
+        else -> Sound.WORK
     }
 
     /** Whether they stand where it can be done, once they have walked there if they had to. */
@@ -352,7 +365,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
     private fun Draft.searchOn(here: RoomId, who: SurvivorId, content: GameContent) {
         val search = checkNotNull(raid.room(here).searching)
         val part = search.turns - search.finds.size
-        makeNoise(who, share(search.noise, search.turns, part))
+        makeNoise(who, share(search.noise, search.turns, part), Sound.SEARCH)
         val ground = content.groundOf(raid)
         // Nobody sleeps through that.
         hear(content) { it.mood == Mood.ASLEEP && ground.roomAt(it.at)?.id == here }
@@ -402,4 +415,14 @@ internal fun hides(state: GameState, content: GameContent): Boolean =
     state.raid.crowd != null && content.noiseAhead(state, ActionCost(state.nextHour(content.rules.hour) - state.turn, noise = 0), content.rules.noise.fallsLyingLow).to < content.rules.hour.hidesUnder
 
 /** It is heard when the turn is over. */
-internal fun Draft.makeNoise(who: SurvivorId, noise: Int) = changeStand(who) { it.copy(noise = it.noise + noise) }
+internal fun Draft.makeNoise(who: SurvivorId, noise: Int, what: Sound) {
+    changeStand(who) { it.copy(noise = it.noise + noise) }
+    tellNoise(who, noise, what)
+}
+
+/** For something that isn't heard where they stand. */
+internal fun Draft.tellNoise(who: SurvivorId, noise: Int, what: Sound) {
+    if (noise <= 0) return
+    changeCrowd { it.copy(lastNoise = Noise(what, who)) }
+    record(RaidEvent.NoiseMade(who, noise, what))
+}

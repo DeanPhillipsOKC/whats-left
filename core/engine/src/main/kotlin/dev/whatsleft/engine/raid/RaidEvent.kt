@@ -8,6 +8,8 @@ import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
+import dev.whatsleft.model.Noise
+import dev.whatsleft.model.Sound
 import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -81,14 +83,19 @@ sealed interface RaidEvent : GameEvent {
     @SerialName("window_broken")
     data class WindowBroken(val window: PassageId) : RaidEvent
 
+    /** Somebody did something that can be heard. The building hears it at the end of the turn. */
+    @Serializable
+    @SerialName("noise_made")
+    data class NoiseMade(val who: SurvivorId, val noise: Int, val what: Sound) : RaidEvent
+
     @Serializable
     @SerialName("noise_changed")
     data class NoiseChanged(val from: Int, val to: Int) : RaidEvent
 
-    /** Noise rose past one of the thresholds in the content files. */
+    /** Noise rose past one of the thresholds in the content files, and [by] is what was heard. */
     @Serializable
     @SerialName("noise_threshold_crossed")
-    data class NoiseThresholdCrossed(val threshold: Int) : RaidEvent
+    data class NoiseThresholdCrossed(val threshold: Int, val by: Noise? = null) : RaidEvent
 
     /** Noise or time has drawn the dead, who will reach an exit later. */
     @Serializable

@@ -88,7 +88,7 @@ class FightTest {
     fun `out of reach, a strike walks there first and takes both actions`() {
         val state = room(Place(4, 16), dead(1, 18, 16))
         val step = state.does(FightAction.Strike(YOU, EnemyId(1)), works = true)
-        assertIs<FightEvent.PersonWalked>(step.events.first())
+        assertIs<FightEvent.PersonWalked>(step.events.first { it !is RaidEvent.NoiseMade })
         assertEquals(1, step.events.count { it is RaidEvent.TurnPassed })
         assertEquals(state.dead(1).health - content.items.getValue(KNIFE).attack!!.hits, step.state.dead(1).health)
         val tired = state.does(FightAction.Walk(YOU, Place(4, 12))).state
