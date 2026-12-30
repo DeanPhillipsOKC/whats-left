@@ -3,7 +3,7 @@
 A turn-based zombie survival game for Android, tested on one phone, a Pixel 10 Pro XL. Native Kotlin, local data only, no backend, and no AI while people play. Dean wants to sell it, so build it to last.
 
 - **What is being built, and what is not: `docs/version-1.md`.** It wins over every older plan.
-- Examples that Dean has tried and liked: `docs/fight-walk`, `docs/figures`, `docs/faces`, `docs/people`, `docs/talk`. `docs/version-1.md` says how to work from them.
+- Examples that Dean has tried and liked: `docs/orders` (the fight), `docs/figures`, `docs/faces`, `docs/people`, `docs/talk`. `docs/version-1.md` says how to work from them.
 - Design and architecture: `docs/architecture.md`. Read the sections your item touches before you plan it.
 - Work items and phases: `docs/backlog/`, through the `backlog` skill
 - Decisions: `docs/adr/`

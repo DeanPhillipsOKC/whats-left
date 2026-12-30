@@ -25,7 +25,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. The bra
 - **Romance** with anybody, if you play your cards right or fit together. Children later.
 - **Some people are bad.** They come to steal, or worse. Whom can you trust?
 - **Talks with replies to pick,** which have consequences. Replies that need a skill, like in Fallout, sound fun. They must make sense, and not everybody is met in every game.
-- **Turn-based combat that is strategy, not quick hands.** More moves, such as grappling and defense, from the skill tree. **[Walk and fight](fight-walk/README.md) is the one.** Dean: "This is much better. Would be nice to have more options but as a POC it's really fun." Before it came [one with squares](fight/README.md) ("a lot of fun", but not sure about the squares) and [one with places](fight-places/README.md) (no way to go to a zombie, so it is out). Luck is fine.
+- **Turn-based combat that is strategy, not quick hands.** More moves, such as grappling and defense, from the skill tree. **[You and Mara](orders/README.md) is the one since 2026-12-30.** Before that it was [walk and fight](fight-walk/README.md): Dean: "This is much better. Would be nice to have more options but as a POC it's really fun." Before it came [one with squares](fight/README.md) ("a lot of fun", but not sure about the squares) and [one with places](fight-places/README.md) (no way to go to a zombie, so it is out). Luck is fine.
 - **No hints.** People work out the strategy themselves, even if that is a little frustrating sometimes.
 - **A journal for support.** Every move, what else was possible and what came of it, to send to Claude when something feels wrong. [How it works](fight-places/README.md#the-journal-for-support).
 - **A background for your character,** such as former cop or housewife. It decides the gear and the skills you start with.
@@ -33,7 +33,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. The bra
 - **Portraits made from parts,** so that nobody has to draw each person. The same parts could become the character screen. [An example](faces/README.md).
 - **You can tell women from men** at a glance, and the game says it in words, above all where romance is possible.
 - **Characters on the map look like their portrait.** Small bodies with the portrait's head, facing eight ways: [figures](figures/README.md).
-- **You control the people who go out,** on the map and in the raid, not only your own character. Everybody else has a job at home. (The game has one character in a raid today. This needs the "many people by id" step in [scaling.md](scaling.md).)
+- **Since 2026-12-30 you play only yourself, and the others have jobs** ([version 1](version-1.md#the-fight)). What he said before: you control the people who go out, on the map and in the raid, not only your own character. Everybody else has a job at home. (The game has one character in a raid today. This needs the "many people by id" step in [scaling.md](scaling.md).)
 - **More to do than gathering.** People learn, train, build and work on vehicles.
 - **You always see how long food and wood will last** against how long they have to.
 - **Vehicles:** a bicycle, and motor vehicles that need gas and parts.

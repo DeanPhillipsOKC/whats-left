@@ -4,20 +4,13 @@
 
 ## Waiting on Dean
 
-- **[W-115](items/W-115.md) Is it better than before?** (about 30 minutes.)
-  1. Install the newest build over the old app. Do not uninstall first.
-  2. Open it and tap Continue. Your old home should be there.
-  3. Play three raids. If you meet somebody, take them along at least once.
-  4. Tap Journal at the bottom, then Share, and add the file to the chat with Claude.
-  5. Answer: could you always say what you wanted to do?
-  6. Answer: did it ever get in your way? Where?
-  7. Answer: is a fight as much fun as in the example?
+Nothing right now.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
 ## Now: P13 Walk and fight
 
-**Goal:** The fight from [the example](../fight-walk/README.md), in every building: walk anywhere, tap a zombie, go and hit it. People look like [their portraits](../figures/README.md). It has to be fun alone, because you start alone. At the end, somebody you find in a building can come along until you are out.
+**Goal:** The fight from [the example](../orders/README.md), in every building: one choice a turn, slow and stupid dead in numbers, the whole room on the screen, and somebody who does what you shout. It has to be fun alone, because you start alone.
 
 **Exit question:** Is a fight as much fun as in the example, also alone?
 
@@ -40,7 +33,14 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 15 | [W-113](items/W-113.md) One noise, and you see who made it | build | Done | 2 | 4 |
 | 16 | [W-114](items/W-114.md) Faces that match their names | build | Done | 1 | 4 |
 | 17 | [W-116](items/W-116.md) What the pictures showed | build | Done | 3 | 5 |
-| 18 | [W-115](items/W-115.md) Is it better than before? | playtest | Needs Dean | 1 | 5 |
+| 18 | [W-115](items/W-115.md) Is it better than before? | playtest | Done | 1 | 5 |
+| 19 | [W-117](items/W-117.md) One choice a turn | build | Todo | 5 | 5 |
+| 20 | [W-118](items/W-118.md) Slow, stupid, and many | build | Todo, waits for W-117 | 3 | 5 |
+| 21 | [W-119](items/W-119.md) Noise that ends | build | Todo, waits for W-117 | 2 | 5 |
+| 22 | [W-120](items/W-120.md) You shout, they do it | build | Todo, waits for W-117 | 4 | 5 |
+| 23 | [W-121](items/W-121.md) The whole room on the screen | build | Todo, waits for W-117 | 4 | 5 |
+| 24 | [W-122](items/W-122.md) A technique for each weapon, and you learn it | build | Todo, waits for W-118, W-121 | 3 | 4 |
+| 25 | [W-123](items/W-123.md) Is it fun now? | playtest | Todo, waits for W-118, W-119, W-120, W-121, W-122 | 1 | 5 |
 
 ## Later
 
@@ -53,4 +53,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-94 done, 15 dropped.
+95 done, 15 dropped.

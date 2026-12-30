@@ -12,7 +12,7 @@ Size is a rough guess: 1 is small, 3 is big. It is not a number of days.
 
 | What | Size | Phase | Example |
 | --- | --- | --- | --- |
-| Walk and fight, with up to three people | 3 | P13 | [fight-walk](fight-walk/README.md), [figures](figures/README.md) |
+| The fight, with up to two people who do what you shout | 3 | P13 | [orders](orders/README.md), [figures](figures/README.md) |
 | Your face and your background, 4 to choose from | 1 | P14 | [faces](faces/README.md) |
 | A town with near and far, and a bicycle | 2 | P14 | |
 | Skills that give new moves and new work, from books and from doing | 2 | P14 | |
@@ -43,7 +43,7 @@ Dean: "You should start by yourself and meet NPCs through random encounters at h
 3. **Each of the six can be met in at least two of these places,** in a way that fits who they are. Each game draws who, when and where from its seed, so no two games start alike.
 4. **Chance, but never cruel.** With every day without a meeting, the next one gets more likely. The first comes by day 5 at the latest. There are never two within three days.
 5. **A meeting is a short talk with a choice:** help, trade, send away, or take along. Somebody who was sent away may turn up again, better or worse off. Not everybody is met in every game.
-6. **Whoever you find in a building can come along at once.** You control both until you are out. At home you decide whether they stay, and so do they.
+6. **Whoever you find in a building can come along at once.** They do what you shout until you are out. At home you decide whether they stay, and so do they.
 7. **You can get through the winter alone.** It is harder, and quieter.
 
 All numbers are first guesses, easy on purpose, and live in the content.
@@ -51,7 +51,7 @@ All numbers are first guesses, easy on purpose, and live in the content.
 ## A day
 
 - In the morning everybody has a job, and keeps the one from yesterday unless you change it.
-- **You control whoever goes out,** on the map and in the building, up to three. One outing a day is played. Anybody else who goes out comes back with a short report. The outing can go without you.
+- **You play one person.** Up to two more can go out with you. In a building they have jobs, and you shout what they should do. One outing a day is played. Anybody else who goes out comes back with a short report. The outing can go without you.
 - Work that keeps you alive (food, wood) pays for work that moves you on (learning, building).
 - In the evening there is at most one small decision, and it is about a person.
 - You always see how many days of winter the food and the wood will last.
@@ -68,27 +68,23 @@ All numbers are first guesses, easy on purpose, and live in the content.
 
 These are goals to check a playtest against, not reasons to take moves away. The minute is a first guess.
 
-The rules are in [the example](fight-walk/README.md). Three things that the example does not show:
+**The rules are in [the example](orders/README.md),** which Dean played on 2026-12-30: "It was fun unleashing an aoe attack." It is the fourth try. Two actions a turn, and playing two people at once, were "very boring and [...] frustrating and [...] clunky" in the game (W-115).
 
-**Alone.** Checked with the example's rules, one person against a few of the dead, 100 fights each:
+- **One choice a turn.** Walking there is part of it, never a choice of its own.
+- **The dead are slow and stupid, and there are many.** Dean: "Normally they're a problem in overwhelming numbers, but even one or two zombies can really put a beatdown on you in this."
+- **More of them come because of noise, never because time passes.** Noise ends when you are quiet.
+- **You play yourself.** Whoever is with you has a job, and you shout. Dean: "I keep control of my person, and they get a job like follow me and protect me, or move ahead and scavenge and meet back." It is plain game logic and works offline.
+- **There is no switch for sneaking.** Nobody sneaks while something is after them. One that hasn't noticed you dies from behind, with hardly a sound.
 
-| Against | Only swings, wins | Plays well, wins | How the good player does it |
-| --- | --- | --- | --- |
-| 1 | 100% | 100% | guard, then hit the one on the floor |
-| 2 | 58% | 100%, no hearts lost | the same |
-| 3 | 22% | 100%, 2 hearts lost | the same |
-| 4 | 0% | 100%, 2 hearts lost | the same, every turn |
+**Five buttons, and never more:** Strike, Shove, the technique of your weapon, Guard, and Tactics.
 
-So it can be won alone, but **guard and strike is always the answer, and that gets dull.** P13 has to give one person more than one good answer: guarding costs energy, so it can't be done every turn; doors can be shut between you and them; one that hasn't noticed you can be taken from behind; things can be thrown. A bot that only guards and strikes should do clearly worse than one that uses everything.
+- **Each weapon has one technique, and it has to be learned.** Dean: "It would be cool if abilities like home run were learned to make it more special." You learn it by using the weapon. Books and people who know it come in P14 and P15. Until then its button shows what it will be and how far you are.
+- **Tactics** opens what depends on the moment: throw something, pull a shelf over, shut a door, call them to you. Only what can be done right now is in it.
+- With a gun in hand, Strike is Shoot, and a blow with the gun is in Tactics.
 
-**More options come from what you have,** not from a longer list for everybody. Dean: "Would be nice to have more options."
+**Alone it has to be fun too.** Hitting alone should lose against a crowd. Stepping back, doorways, bottles, shoving them into each other and the technique should win.
 
-- **Skills** give moves: trip, throw, two swings, a takedown from behind.
-- **Each weapon** has one move of its own: a crowbar hooks a leg, an axe goes through two, a spear keeps one away.
-- **Things in the pack** can be thrown: a bottle for noise, a brick.
-- **Each kind of building** has one thing to use in its rooms. Eight of those rules exist already.
-
-Nobody has more than six buttons at a time.
+**Fun comes first, and how hard it is comes later.** Dean: "We can find ways to scale the difficulty but having fun should take precedence." More of the dead make it harder. New rules for that aren't needed.
 
 **Nobody is hurt in a turn that they didn't choose.** Anything that takes several turns stops when one of the dead comes into view, and the player chooses again. The rules are in [W-102](backlog/items/W-102.md).
 

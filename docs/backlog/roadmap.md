@@ -88,11 +88,12 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 ## P13 Walk and fight
 
 - **Status:** Current
-- **Goal:** The fight from [the example](../fight-walk/README.md), in every building: walk anywhere, tap a zombie, go and hit it. People look like [their portraits](../figures/README.md). It has to be fun alone, because you start alone. At the end, somebody you find in a building can come along until you are out.
+- **Goal:** The fight from [the example](../orders/README.md), in every building: one choice a turn, slow and stupid dead in numbers, the whole room on the screen, and somebody who does what you shout. It has to be fun alone, because you start alone.
 - **Exit question:** Is a fight as much fun as in the example, also alone?
 - **Interruptions:** nobody is hurt in a turn that they didn't choose. Decided on 2026-12-29 after Dean's journal, in [W-102](items/W-102.md). In his words: "You should keep what you found so far, and then the option after the fight becomes finish searching, and it'll be the number of turns that you had left."
 - **First answer:** No, 2026-12-30: "feels like a step backwards" (W-109). The moves are right, but he couldn't say what he wants when it is too far away, fights are hard to read, and searching looks dead. W-110 to W-114 repair that, and W-115 asks again. P14 waits for it.
-- **How it is built:** the new rules grow beside the old ones, and W-104 swaps them. Until then every build plays as today, and from then on every build plays the new way.
+- **Second answer:** No, 2026-12-30: "It's just not fun" (W-115). Two actions for two people were too much, the map was too close, one or two of the dead were too strong, and noise never ended. A new example followed the same day, and he liked it "a lot more". W-117 to W-122 build it, and W-123 asks a third time.
+- **What stays from the first two tries:** walking anywhere, choosing anything at any distance, searching from shelf to shelf, the faces and bodies, bites that are shown before, one noise with a ring, and somebody in the building.
 
 ## P14 A town and somebody to be
 
