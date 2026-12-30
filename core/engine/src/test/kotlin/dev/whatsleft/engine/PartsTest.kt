@@ -10,6 +10,8 @@ import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.gear.GearEvent
 import dev.whatsleft.engine.gear.take
+import dev.whatsleft.engine.goal.GoalAction
+import dev.whatsleft.engine.goal.GoalEvent
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.home.SideVisit
@@ -59,7 +61,7 @@ private object TunePart : Part<TuneAction>(TuneAction::class) {
 }
 
 /** Every kind of action there is. It stops when a part is missing. */
-internal val everyAction: Set<Class<*>> = listOf(FightAction::class, IndoorAction::class, HomeAction::class, TownAction::class, GearAction::class).also { check(it.size == PARTS.size) }
+internal val everyAction: Set<Class<*>> = listOf(FightAction::class, IndoorAction::class, GoalAction::class, HomeAction::class, TownAction::class, GearAction::class).also { check(it.size == PARTS.size) }
     .flatMap { it.java.kinds() }.toSet()
 
 /** Everything that is one of these, also through another list of them. */
@@ -132,6 +134,8 @@ class PartsTest : RaidTest() {
         IndoorAction.LeaveBehind(you),
         IndoorAction.LieLow,
         IndoorAction.Wait,
+        GoalAction.GoFor(you, FightAction.Strike(you, EnemyId(0)), Pace.SNEAK, guarded = true),
+        GoalAction.GiveUp(you),
         HomeAction.Sleep,
         GearAction.UseItem(bandage),
         GearAction.HoldItem(knife),
@@ -174,6 +178,7 @@ class PartsTest : RaidTest() {
         SharedEvent.SurvivorRestored(health = 2, energy = 0, SurvivorId(1)),
         FightEvent.PersonWalked(you, listOf(Place(12, 7), Place(12, 8)), Pace.WALK),
         FightEvent.PersonGuards(you),
+        GoalEvent.Dropped(you),
         FightEvent.DeadHeld(EnemyId(1), you),
         FightEvent.PersonCalled(you, listOf(EnemyId(1))),
         FightEvent.DeadHurt(EnemyId(1), 2, dies = false),
@@ -229,7 +234,7 @@ class PartsTest : RaidTest() {
         SharedEvent.EnergySpent(energy = 1, health = 2, Toll.CLOCK, SurvivorId(1)),
     )
 
-    private val news = listOf(RaidEvent::class, FightEvent::class, IndoorEvent::class, HomeEvent::class, TownEvent::class, GearEvent::class, SharedEvent::class)
+    private val news = listOf(RaidEvent::class, GoalEvent::class, FightEvent::class, IndoorEvent::class, HomeEvent::class, TownEvent::class, GearEvent::class, SharedEvent::class)
 
     @Test
     fun `every action and event survives JSON`() {

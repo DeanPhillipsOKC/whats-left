@@ -18,6 +18,7 @@ import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.fight.Blow
 import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.goal.GoalAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.raid.inSight
 import dev.whatsleft.model.Dead
@@ -33,6 +34,7 @@ import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
+import dev.whatsleft.model.Room
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.SearchCare
@@ -56,11 +58,14 @@ sealed interface Pick {
     /** Whoever waits here and hasn't been talked to. */
     data object Somebody : Pick
 
-    /** Something that can be pulled over. */
+    /** Something that stands in a room, to look through or to pull over. */
     data class Tall(val room: RoomId, val index: Int) : Pick
 
     /** In the pack, or on the floor of this room. */
     data class Thing(val item: ItemTypeId, val onFloor: Boolean) : Pick
+
+    /** A place on the floor. */
+    data class Spot(val at: Place) : Pick
 
     /** A line in the list of what can be built. */
     data class Plan(val number: Int) : Pick
@@ -99,6 +104,8 @@ data class Deed(
     val scrap: Int = 0,
     /** It does nothing yet, but asks for more on the map. Then [choice] is only one of all that it could lead to. */
     val aims: Pick? = null,
+    /** The health that bites take from everybody if this is the last thing done in this turn. When it can fail, it is the worse of both. */
+    val bites: Int = 0,
 )
 
 /** What can be done with whatever is chosen: a [head] with one [line], and the buttons. At home there are two of them, and in a building there can be [more]. */
@@ -112,10 +119,19 @@ data class Offer(
     val deeds get() = listOfNotNull(left, right) + more
 }
 
-private fun offer(head: String, line: String, vararg deeds: Deed?): Offer = deeds.filterNotNull().let { Offer(head, line, it.getOrNull(0), it.getOrNull(1), it.drop(2)) }
-
 /** Something to build, or boards to take down. [missing] says what it takes that isn't there. */
 data class BuildPlan(val offer: Offer, val picture: Int, val missing: String?)
+
+/** Whom it is meant for, or null for what is meant for nobody. */
+internal val FightAction.target: EnemyId? get() = when (this) {
+    is FightAction.Strike -> target
+    is FightAction.Shove -> target
+    is FightAction.Hold -> target
+    is FightAction.Shoot -> target
+    is FightAction.Special -> target
+    is FightAction.ThrowAt -> target
+    is FightAction.Walk, is FightAction.ThrowTo, is FightAction.Call, is FightAction.Guard, is FightAction.EndTurn -> null
+}
 
 /** Works out what the buttons offer. Only the engine knows what is allowed and what it costs. */
 internal class OfferMaker(
@@ -138,9 +154,53 @@ internal class OfferMaker(
     private val reach by lazy { engine.reach(state, you, Pace.WALK) }
     private val quietReach by lazy { engine.reach(state, you, Pace.SNEAK) }
     private val ground by lazy { engine.ground(state) }
+    private val ways by lazy { engine.ways(state, you) }
+
+    /** What they are on their way to do. */
+    private val goal: GameAction? = stand?.goal
+
+    /** What they are on their way to do comes first, so that going on is always the same button. */
+    private fun offer(head: String, line: String, vararg deeds: Deed?): Offer =
+        deeds.filterNotNull().sortedBy { goal == null || it.choice?.action?.let { action -> (action as? GoalAction.GoFor)?.takeIf { go -> !go.guarded }?.what ?: action } != goal }
+            .let { Offer(head, line, it.getOrNull(0), it.getOrNull(1), it.drop(2)) }
+
+    /** A search that begins somewhere isn't in the list of everything. */
+    private fun can(action: GameAction) = action in legal || action is IndoorAction.Search && action.room != null && engine.isLegal(state, action)
+
+    /** What keeps them from doing this at any distance. */
+    private fun whyNot(action: GameAction): String = when {
+        stand?.actions == 0 -> NOTHING_LEFT
+        engine.there(state, action) == null -> if (action is IndoorAction.AtDoor || action is IndoorAction.Deed) "There’s no way to it" else "Does nothing to it"
+        fighting && isOnYou -> "One of them is on you"
+        fighting -> "It takes a whole turn"
+        else -> "Something is in the way"
+    }
+
+    private val isOnYou by lazy { fighting && dead.any { it.mood == Mood.HUNTING && !it.isDown && it.heldBy == null && touches(it.id) } }
+
+    /**
+     * The same for something close by and for something far away: now if it can be done in this turn, or else on the way there. [all] says
+     * what they go on with when they are on their way already. [blocked] is only asked when there is no way to do it.
+     */
+    private fun reaching(action: GameAction, name: String, line: String, blocked: (GameAction) -> String = ::whyNot, all: String = name, go: String = name, weapon: ItemTypeId? = null, warning: Boolean = false): Deed {
+        val far = !can(action)
+        fun at(pace: Pace): Deed? {
+            val what = if (action is FightAction.Walk) action.copy(pace = pace) else action
+            val way = GoalAction.GoFor(you, what, pace)
+            if (!engine.isLegal(state, way) || engine.isThere(state, way) && what != goal) return null
+            val turns = turns(checkNotNull(engine.turnsFor(state, way)))
+            return if (what.isGoal()) deed(way, "Keep going", "$all, ${turns.replace(" ", " more ")}", weapon = weapon, allowed = true, odds = false) else deed(way, go, turns, weapon = weapon, allowed = true)
+        }
+        if (far) at(Pace.WALK)?.let { return it.copy(sneaking = at(Pace.SNEAK)) }
+        // After something broke it off, a walk across the room goes on in the same way.
+        if (!far && !fighting && action.isGoal()) return deed(action, "Keep going", all, weapon = weapon, allowed = true)
+        return deed(action, name, line, blocked = if (far) blocked(action) else null, weapon = weapon, allowed = !far, warning = warning)
+    }
+
+    private fun GameAction.isGoal() = this == goal || this is FightAction.Walk && goal is FightAction.Walk && goal.to == to
 
     private fun deed(
-        action: GameAction, name: String, line: String, blocked: String? = null, warning: Boolean = false, hold: Boolean = false, weapon: ItemTypeId? = null, allowed: Boolean = action in legal, price: Price? = null,
+        action: GameAction, name: String, line: String, blocked: String? = null, warning: Boolean = false, hold: Boolean = false, weapon: ItemTypeId? = null, allowed: Boolean = can(action), price: Price? = null, odds: Boolean = true,
     ): Deed {
         val choice = if (allowed && blocked == null) Choice(action, engine.chance(state, action)) else null
         if (choice == null) {
@@ -156,17 +216,23 @@ internal class OfferMaker(
         // What a blow does matters more, and its noise is red already.
         val saysMark = mark != null && choice.chance == null && action !is FightAction.ThrowTo && (action !is FightAction || engine.blow(state, action) == null)
         // In a fight there can be a walk before it, and nothing of the turn is left after that.
-        val both = fighting && action !is FightAction.Walk && action !is FightAction.EndTurn && stand?.actions == rules.fight.actions && (isLong(action) || engine.placeFor(state, action).let { it != null && it != stand.at })
-        val shown = listOfNotNull(choice.chance?.let { "$it%." }, line.ifEmpty { null }, "${rules.fight.actions} actions".takeIf { both }).fold("") { all, part -> if (all.isEmpty()) part else if (all.endsWith("%.")) "$all $part" else "$all, ${part.replaceFirstChar { it.lowercase() }}" }
+        val both = fighting && action !is GoalAction && action !is FightAction.Walk && action !is FightAction.EndTurn && stand?.actions == rules.fight.actions && (isLong(action) || engine.placeFor(state, action).let { it != null && it != stand.at })
+        val far = action is GoalAction.GoFor
+        val shown = listOfNotNull(choice.chance?.takeIf { odds }?.let { "$it%." }, line.ifEmpty { null }, "${rules.fight.actions} actions".takeIf { both }).fold("") { all, part -> if (all.isEmpty()) part else if (all.endsWith("%.")) "$all $part" else "$all, ${part.replaceFirstChar { it.lowercase() }}" }
+        // The turn is over when nobody has anything left to do. Its own button says all of it in words.
+        val bites = if (!fighting || action == FightAction.EndTurn) emptyMap() else engine.bitesAfter(state, action).values.groupBy { it.who }.mapValues { (_, all) -> all.sumOf { it.damage } }.filterValues { it > 0 }
+        val killed = bites.entries.firstOrNull { (who, damage) -> damage >= state.people.getValue(who).health - if (who == you) paid.health else 0 }?.key
+        val last = killed?.let { if (it == you) "The bites can kill you" else "The bites can kill ${state.people.getValue(it).name}" }
         return Deed(
-            name, if (saysMark && !warning && !hold) mark else shown, Art.of(action, weapon), cost.turns, cost.noise, paid, choice,
-            warning = warning || saysMark, hold = hold, noiseAfter = ahead.to, isLoud = mark != null,
+            name, last ?: if (saysMark && !warning && !hold && !far) mark else shown, Art.of((action as? GoalAction.GoFor)?.what ?: action, weapon), if (far) 0 else cost.turns, cost.noise, paid, choice,
+            warning = warning || saysMark || last != null, hold = hold || last != null, bites = bites.values.sum(), noiseAfter = ahead.to, isLoud = mark != null,
             words = listOfNotNull(
                 name, shown.ifEmpty { null }, mark,
                 if (cost.turns == 0) null else turns(cost.turns),
                 if (cost.noise > 0) "${cost.noise} noise" else "silent",
                 if (paid.energy > 0) "${paid.energy} energy" else null,
                 if (paid.health > 0) "costs ${paid.health} health" else null,
+                if (bites.isNotEmpty()) "bites take ${bites.values.sum()} health" else null,
             ).joinToString(),
         )
     }
@@ -214,14 +280,21 @@ internal class OfferMaker(
         return deed(FightAction.EndTurn, "End turn", line, warning = risk + theirs > 0, hold = kills, price = if (last) priceOfTheHour() else null)
     }
 
-    private fun guard() = if (!fighting) null else deed(
+    /** On the way to [what] when that is farther than this turn, or else on the spot. */
+    private fun guard(what: GameAction? = null): Deed? = if (!fighting) null else goGuarded(what) ?: deed(
         FightAction.Guard(you), "Guard", "Stops the next bite",
         blocked = if (FightAction.Guard(you) in legal) null else if (stand?.guards == true) "You are on guard" else if (stand?.actions == 0) NOTHING_LEFT else "You are too tired",
     )
 
+    private fun goGuarded(what: GameAction?): Deed? {
+        val way = GoalAction.GoFor(you, what?.takeIf { !can(it) } ?: return null, guarded = true)
+        if (!engine.isLegal(state, way)) return null
+        return deed(way, "Go guarded", if (engine.guards(state, way)) "Stops the next bite" else "Nobody gets to you there", allowed = true, odds = false).copy(picture = R.drawable.icon_guard)
+    }
+
     /** What only two can do. It takes the place of guarding, which can still be done with this room chosen. */
     private fun holdOrGuard(enemy: Dead, isHeavy: Boolean, out: String): Deed? {
-        if (other == null || !fighting) return guard()
+        if (other == null || !fighting) return null
         val action = FightAction.Hold(you, enemy.id)
         val reason = when {
             isHeavy -> "Too heavy"
@@ -231,7 +304,7 @@ internal class OfferMaker(
             enemy.mood == Mood.ASLEEP -> "It is asleep"
             else -> out
         }
-        return deed(action, if (action in legal && engine.placeFor(state, action) != stand?.at) "Go hold it" else "Hold it", "Can’t bite, easy to hit", blocked = if (action in legal) null else reason)
+        return reaching(action, if (action in legal && engine.placeFor(state, action) != stand?.at) "Go hold it" else "Hold it", "Can’t bite, easy to hit", { reason }, all = "Hold the ${enemy.kind.title.lowercase()}", go = "Go hold it")
     }
 
     private fun call(): Deed? = if (other == null || !fighting) null else FightAction.Call(you).let { action ->
@@ -241,8 +314,8 @@ internal class OfferMaker(
     /** Whoever was found here, and what they have to say. */
     fun somebody(meeting: Meeting): Offer {
         val name = meeting.person.name
-        fun talk(action: IndoorAction, name: String, line: String) = deed(action, name, line, blocked = if (action in legal) null else if (stand?.actions == 0) NOTHING_LEFT else if (fighting) "Too far for this turn" else "You can’t get there")
-        return offer(name, "“${meeting.line}”", talk(IndoorAction.BringAlong(you), "Take along", "You play both of you"), talk(IndoorAction.LeaveBehind(you), "Leave", "You won’t meet again"), guard())
+        fun talk(action: IndoorAction, name: String, line: String) = reaching(action, name, line)
+        return offer(name, "“${meeting.line}”", talk(IndoorAction.BringAlong(you), "Take along", "You play both of you"), talk(IndoorAction.LeaveBehind(you), "Leave", "You won’t meet again"), guard(IndoorAction.BringAlong(you)))
     }
 
     /** With a search that was broken off, the turns [left] of it. */
@@ -252,14 +325,20 @@ internal class OfferMaker(
             IndoorAction.Search(you, care), name, line,
             blocked = if (IndoorAction.Search(you, care) in legal) null else if (fighting) "It takes a whole turn" else "Not from a doorway",
         )
-        val more = search(SearchCare.CAREFUL, "Slow search", if (search == SearchState.UNTOUCHED) "Finds it all" else "Finds the rest")
-        val searches = when {
-            left != null -> listOf(search(rooms.getValue(raid.room).searching!!.care, "Finish searching", "${turns(left)} left").let { if (it.isLoud) it.copy(line = "${turns(left)} left. ${it.line}") else it })
-            search == SearchState.UNTOUCHED -> listOf(more, search(SearchCare.FAST, "Fast search", findsAbout(rules.actions.searchFast.findsPercent)))
-            search == SearchState.SEARCHED_FAST -> listOf(more)
+        val searches = searches(rooms.getValue(raid.room), ::search)
+        return offer(head, line, *searches.toTypedArray(), guard(), call(), if (search != SearchState.UNTOUCHED && !fighting) lieLow() else null)
+    }
+
+    /** The ways to look through this [room], or to go on with it. */
+    private fun searches(room: Room, search: (SearchCare, String, String) -> Deed): List<Deed> {
+        fun more() = search(SearchCare.CAREFUL, "Slow search", if (room.search == SearchState.UNTOUCHED) "Finds it all" else "Finds the rest")
+        val left = room.searching?.finds?.size
+        return when {
+            left != null -> listOf(search(room.searching!!.care, "Finish searching", "${turns(left)} left").let { if (it.isLoud) it.copy(line = "${turns(left)} left. ${it.line}") else it })
+            room.search == SearchState.UNTOUCHED -> listOf(more(), search(SearchCare.FAST, "Fast search", findsAbout(rules.actions.searchFast.findsPercent)))
+            room.search == SearchState.SEARCHED_FAST -> listOf(more())
             else -> emptyList()
         }
-        return offer(head, line, *searches.toTypedArray(), guard(), call(), if (search != SearchState.UNTOUCHED && !fighting) lieLow() else null)
     }
 
     /** The button promises that nobody comes, or says what is in the way of that. */
@@ -279,11 +358,11 @@ internal class OfferMaker(
         val action = IndoorAction.OpenPrize(you)
         return offer(
             head, if (here && engine.feature(state) is Alarm) "An alarm goes off" else if (here) "Teaches you something" else where,
-            deed(
+            reaching(
                 action, if (lever == null) "Open it" else "Force it", if (lever == null) "All of it is yours" else "Or pull the lever",
-                blocked = if (!here) "Not in this room" else if (action in legal) null else if (fighting) "It takes a whole turn" else "Not from a doorway",
+                { if (!here && !isSeen(raid.building.prize.room)) "Not in this room" else if (fighting && here) "It takes a whole turn" else if (here) "Not from a doorway" else whyNot(it) },
             ),
-            guard(),
+            guard(action),
         )
     }
 
@@ -291,10 +370,10 @@ internal class OfferMaker(
 
     fun feature(type: FeatureType): Offer {
         val held = state.survivor.inHand?.let(content.items::getValue)
+        val busy = if (canUseFeature) null else if (fighting) "It takes a whole turn" else "Not from here"
         fun roomName(id: RoomTypeId) = content.rooms.getValue(id).name.lowercase()
         fun use(name: String, line: String, blocked: String? = null, weapon: ItemTypeId? = null) =
-            deed(IndoorAction.UseFeature(you), name, line, blocked, weapon = weapon).copy(picture = checkNotNull(Art.of(type)))
-        val busy = if (canUseFeature) null else if (fighting) "It takes a whole turn" else "Not from here"
+            (if (canUseFeature || blocked != null && blocked != busy) deed(IndoorAction.UseFeature(you), name, line, blocked, weapon = weapon) else reaching(IndoorAction.UseFeature(you), name, line, { blocked ?: whyNot(it) }, weapon = weapon)).copy(picture = checkNotNull(Art.of(type)))
         return when (type) {
             is Bell -> offer(type.name, "Wakes all of the dead", use("Ring it", "All go to the ${roomName(type.to)}", busy))
             is Lever -> offer(type.name, "Opens the ${prizeName.lowercase()}", use("Pull it", "Opens ${type.cells} cells too", busy))
@@ -321,7 +400,7 @@ internal class OfferMaker(
 
     /** Whatever is possible at this door or window, and where it leads. */
     fun way(way: Passage, head: String, to: String): Offer {
-        val beyond = if (way.from == raid.room) way.to else way.from
+        val beyond = beyond(way)
         val line = when {
             way is Door && way.boards > 0 && way.shut -> "Shut, holds ${more(way.boards)}"
             way is Door && way.boards > 0 -> "Boarded up, holds ${more(way.boards)}"
@@ -342,26 +421,35 @@ internal class OfferMaker(
                 listOf(
                     if (way.state == DoorState.LOCKED) atDoor(unlock, "Unlock", "Keeps your key", blocked = if (way.key != null && state.survivor.pack.none { it.item == way.key }) "You have no key" else null) else null,
                     if (pick in legal) atDoor(pick, if (way.picked > 0) "Finish the lock" else "Pick the lock", if (way.picked > 0) "${turns(engine.cost(state, pick).turns)} left" else "Without its key") else null,
-                    atDoor(IndoorAction.Force(you, way.id), "Force it", "Breaks the door", blocked = if (IndoorAction.Force(you, way.id) in legal || fighting) null else "You can’t get there"),
+                    atDoor(IndoorAction.Force(you, way.id), "Force it", "Breaks the door", ),
                 )
             }
             else -> listOf(
                 if (beyond == null) atDoor(IndoorAction.Leave(you, way.id), if (you == yours) "Go home" else "Go out", if (other != null) "${other.name} is still inside" else if (you != yours) "The last one out" else if (raid.building.prize.opened) "With the prize" else "Without the prize") else through(way, beyond),
-                if (way is Door && way.state != DoorState.BROKEN) atDoor(IndoorAction.Shut(you, way.id), "Shut it", "Holds ${more(rules.fight.shutDoorHolds)}", blocked = if (IndoorAction.Shut(you, way.id) in legal || fighting) null else "Something is in the way") else null,
+                if (way is Door && way.state != DoorState.BROKEN) atDoor(IndoorAction.Shut(you, way.id), "Shut it", "Holds ${more(rules.fight.shutDoorHolds)}") else null,
                 if (way is Door) boardUp(way, "Board it up").takeIf { it.choice != null } else null,
             )
         }
-        return offer(head, line, *deeds.toTypedArray(), guard())
+        return offer(head, line, *deeds.toTypedArray(), guard(deeds.firstOrNull { it?.choice != null }?.choice?.action?.let { (it as? GoalAction.GoFor)?.what }))
     }
+
+    /** What is on the other side of it. For a way that isn't in this room, that is the side that is farther to walk. */
+    fun beyond(way: Passage): RoomId? = when {
+        way.to == null || way.to == raid.room -> if (way.to == null) null else way.from
+        way.from == raid.room -> way.to
+        else -> listOf(way.from, way.to).maxBy { room -> ground.doorsteps(way).filter { ground.roomAt(it)?.id == room }.mapNotNull(ways::lengthTo).minOrNull() ?: Int.MAX_VALUE }
+    }
+
+    private fun isSeen(room: RoomId) = rooms.getValue(room).seen
 
     private fun more(blows: Int) = if (blows == 1) "1 hit" else "$blows hits"
 
     private fun atDoor(action: IndoorAction.AtDoor, name: String, line: String, blocked: String? = null): Deed =
-        deed(action, name, line, blocked = blocked ?: if (action in legal) null else if (stand?.actions == 0) NOTHING_LEFT else if (fighting) "Too far for this turn" else "You can’t get there")
+        if (blocked != null) deed(action, name, line, blocked) else reaching(action, name, line, all = "$name, ${if (raid.building.passages.first { it.id == action.door } is Window) "the window" else "the door"}")
 
     private fun boardUp(way: Door, name: String): Deed {
         val recipe = content.recipes.values.first { it.makes is Product.Barricade }
-        return deed(IndoorAction.BoardUp(you, way.id), name, "Holds ${more((recipe.makes as Product.Barricade).holdsBlows)}")
+        return reaching(IndoorAction.BoardUp(you, way.id), name, "Holds ${more((recipe.makes as Product.Barricade).holdsBlows)}")
     }
 
     /** Into the next room, one step past the door. */
@@ -369,10 +457,53 @@ internal class OfferMaker(
         val inside = ground.doorsteps(way).filter { ground.roomAt(it)?.id == beyond }
         fun walk(pace: Pace, reach: Map<Place, Int>): Deed {
             val to = inside.filter { it in reach }.minWithOrNull(compareBy({ reach.getValue(it) }, { it.y }, { it.x }))
-            val walk = FightAction.Walk(you, to ?: inside.first(), pace)
-            return deed(walk, "Go through", if (pace == Pace.SNEAK) "Without a sound" else "", blocked = if (to != null) null else if (stand?.actions == 0) NOTHING_LEFT else if (fighting) "Too far for this turn" else "Something is in the way", allowed = to != null)
+            val far = inside.filter { it in ways }.minWithOrNull(compareBy({ ways.lengthTo(it) }, { it.y }, { it.x }))
+            return walkTo(to ?: far ?: inside.first(), pace, "Go through", all = "Go through the door", now = to != null)
         }
         return walk(Pace.WALK, reach).copy(sneaking = walk(Pace.SNEAK, quietReach))
+    }
+
+    /** To a place on the floor, however far it is. */
+    private fun walkTo(to: Place, pace: Pace, name: String, all: String, now: Boolean): Deed {
+        val walk = FightAction.Walk(you, to, pace)
+        val isGoal = goal is FightAction.Walk && goal.to == to
+        val line = if (pace == Pace.SNEAK) "Without a sound" else ""
+        if (now) return deed(walk, if (isGoal && !fighting) "Keep going" else name, if (isGoal && !fighting) all else line, allowed = true)
+        val way = GoalAction.GoFor(you, walk, pace)
+        if (!engine.isLegal(state, way)) return deed(walk, name, line, blocked = whyNot(walk).let { if (it == "Does nothing to it") "Something is in the way" else it }, allowed = false)
+        val turns = turns(checkNotNull(engine.turnsFor(state, way)))
+        return if (isGoal) deed(way, "Keep going", "$all, ${turns.replace(" ", " more ")}", allowed = true) else deed(way, name, turns, allowed = true)
+    }
+
+    /** Whatever isn't in this room. Null when nothing can be done about it. */
+    fun far(pick: Pick): Offer? = when (pick) {
+        is Pick.Spot -> spot(pick.at)
+        is Pick.Tall -> thing(pick)
+        is Pick.Way -> raid.building.passages.firstOrNull { way -> way.id == pick.id && listOfNotNull(way.from, way.to).any { isSeen(it) } }?.let { way ->
+            way(way, if (way.id == raid.building.frontDoor) "Front door" else way.look().title, beyond(way)?.let { if (isSeen(it)) content.rooms.getValue(rooms.getValue(it).type).name else UNSEEN } ?: "Street")
+        }
+        is Pick.Prize -> prize(prizeName, "In the ${content.rooms.getValue(rooms.getValue(raid.building.prize.room).type).name.lowercase()}").takeIf { isSeen(raid.building.prize.room) && !raid.building.prize.opened }
+        is Pick.Feature -> engine.feature(state)?.takeIf { it !is SleepingWard && it !is Cellar && raid.building.feature?.room?.let(::isSeen) == true && (it !is Alarm || raid.building.prize.opened) }?.let(::feature)
+        else -> null
+    }
+
+    /** A place on the floor that was tapped. */
+    fun spot(at: Place): Offer? {
+        if (at !in ways || at == stand?.at) return null
+        fun walk(pace: Pace, reach: Map<Place, Int>) = walkTo(at, pace, "Go there", all = "Walk there", now = at in reach)
+        return offer("Over there", "", walk(Pace.WALK, reach).copy(sneaking = walk(Pace.SNEAK, quietReach)), guard(FightAction.Walk(you, at).takeIf { at !in reach }))
+    }
+
+    /** Something that stands in a room that has been seen. */
+    fun thing(pick: Pick.Tall): Offer? {
+        val room = rooms.getValue(pick.room).takeIf { it.seen } ?: return null
+        val furniture = room.furniture.getOrNull(pick.index) ?: return null
+        val pull = IndoorAction.PullOver(you, pick.room, pick.index)
+        val pulls = if (pull in legal || engine.isLegal(state, GoalAction.GoFor(you, pull))) reaching(pull, "Pull it over", "Takes ${rules.fight.topple.damage} health") else null
+        fun search(care: SearchCare, name: String, line: String) = reaching(IndoorAction.Search(you, care, pick.room, pick.index), name, line, { if (fighting) "It takes a whole turn" else whyNot(it) }, all = name)
+        val searches = searches(room, ::search)
+        if (pulls == null && searches.isEmpty()) return null
+        return offer(content.furniture.getValue(furniture.type).name, if (pulls != null) "It falls on whoever is in front of it" else searchedWords(pick.room), *(if (fighting) listOf(pulls) + searches else searches + pulls).toTypedArray(), guard((if (pulls != null) pull else null) ?: searches.firstOrNull()?.choice?.action?.let { (it as? GoalAction.GoFor)?.what }))
     }
 
     private fun streetLine(): String {
@@ -390,25 +521,33 @@ internal class OfferMaker(
     fun touches(id: EnemyId): Boolean = FightAction.Strike(you, id).let { it in legal && engine.placeFor(state, it) == stand?.at }
 
     fun dead(enemy: Dead, head: String, next: String): Offer {
-        val out = if (stand?.actions == 0) NOTHING_LEFT else if (engine.reaches(state, you, enemy.id)) "Does nothing to it" else "Too far for this turn"
+        val near = engine.reaches(state, you, enemy.id)
+        val out = if (stand?.actions == 0) NOTHING_LEFT else if (near) "Does nothing to it" else if (isOnYou) "One of them is on you" else "There’s no way to it"
         fun blow(action: FightAction, name: String, weapon: ItemTypeId?, blocked: String): Deed {
             val blow = if (action in legal) engine.blow(state, action) else null
             val goes = blow != null && engine.placeFor(state, action) != stand?.at
+            // The same odds as from close by, and how long it takes.
+            if (blow == null && !near && stand?.actions != 0 && GoalAction.GoFor(you, action).let { engine.isLegal(state, it) && (action == goal || !engine.isThere(state, it)) }) {
+                return reaching(action, name, "", all = "$name the ${enemy.kind.title.lowercase()}", go = if (action is FightAction.Special) name else "Go ${name.lowercase()}", weapon = weapon)
+            }
             return deed(action, if (goes && action !is FightAction.Special) "Go ${name.lowercase()}" else name, blow?.words(enemy).orEmpty(), blocked = if (blow == null) blocked else null, weapon = weapon, warning = blow?.bursts(near = action !is FightAction.ThrowAt && (weapon != gun || touches(enemy.id))) == true)
         }
         val kind = rules.fight.kinds.getValue(enemy.kind)
         val strike = blow(FightAction.Strike(you, enemy.id), "Strike", weapon, out)
         val shove = blow(FightAction.Shove(you, enemy.id), "Shove", null, if (kind.isHeavy) "Too heavy" else if (enemy.isDown) "It is down already" else out)
         val special = engine.moves(state, you).firstOrNull()?.let { move -> FightAction.Special(you, move.id, enemy.id).let { blow(it, move.name, state.survivor.inHand, whyNot(move, out)) } }
-        val last = holdOrGuard(enemy, kind.isHeavy, if (stand?.actions == 0) NOTHING_LEFT else "Too far for this turn")
-        if (gun == null) return offer(head, "$next.", strike, shove, special, last)
+        val target = (goal as? FightAction)?.takeIf { it.target == enemy.id } ?: FightAction.Strike(you, enemy.id)
+        val last = holdOrGuard(enemy, kind.isHeavy, out) ?: guard(target)
+        val guarded = goGuarded(target).takeIf { fighting }
+        if (gun == null) return offer(head, "$next.", strike, shove, special, last, guarded.takeIf { last?.choice?.action != it?.choice?.action })
         val shoot = blow(FightAction.Shoot(you, enemy.id), "Shoot", gun, if (stand?.actions == 0) NOTHING_LEFT else if (rounds == 0) "Not loaded" else "Something is in the way")
+        val also = guarded.takeIf { last?.choice?.action != it?.choice?.action }
         // There are never more than four of them, so a gun leaves out what is worth the least against this one.
         val isOpen = (engine.blow(state, FightAction.Strike(you, enemy.id)) as? Blow.Hit)?.opening != null
         return when {
-            enemy.isDown || kind.isHeavy -> offer(head, "$next.", strike, special.takeIf { rounds > 0 } ?: shove, shoot, last)
-            isOpen || rounds == 0 -> offer(head, "$next.", strike, shove, shoot, last)
-            else -> offer(head, "$next.", special, shove, shoot, last)
+            enemy.isDown || kind.isHeavy -> offer(head, "$next.", strike, special.takeIf { rounds > 0 } ?: shove, shoot, last, also)
+            isOpen || rounds == 0 -> offer(head, "$next.", strike, shove, shoot, last, also)
+            else -> offer(head, "$next.", special, shove, shoot, last, also)
         }
     }
 
@@ -484,8 +623,6 @@ internal class OfferMaker(
 
     fun pulls(): List<IndoorAction.PullOver> = legal.filterIsInstance<IndoorAction.PullOver>().filter { it.who == you }
 
-    fun pull(pull: IndoorAction.PullOver, head: String) = offer(head, "It falls on whoever is in front of it", deed(pull, "Pull it over", "Takes ${rules.fight.topple.damage} health"), guard())
-
     fun packed(item: ItemTypeId, head: String, purpose: String): Offer {
         val type = content.items.getValue(item)
         fun quick(action: GameAction, name: String, line: String, not: String) = deed(action, name, line, blocked = if (action in legal) null else if (fighting) "Not in a fight" else not)
@@ -550,6 +687,8 @@ internal class OfferMaker(
  * searched, else the only way on. One that was chosen before stays so while it is still within reach.
  */
 internal fun RaidView.startPick(before: Pick?): Pick {
+    // Whoever is on their way goes on with that, unless somebody says otherwise.
+    if (goal != null) return goal
     val dead = subjects.filter { it.foe != null }
     if (fighting && dead.isNotEmpty()) {
         val near = dead.filter { it.foe!!.near }

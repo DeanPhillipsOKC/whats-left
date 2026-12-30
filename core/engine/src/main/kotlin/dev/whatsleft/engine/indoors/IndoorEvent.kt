@@ -92,4 +92,7 @@ enum class Interruption {
 
     /** There is no way there any more. */
     @SerialName("blocked") BLOCKED,
+
+    /** The way there has become a good deal longer. */
+    @SerialName("detour") DETOUR,
 }

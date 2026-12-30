@@ -20,15 +20,20 @@ import dev.whatsleft.model.Furniture
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.Room
 import dev.whatsleft.model.Side
+import dev.whatsleft.model.SurvivorId
 
 /** Where to stand to pull over what stands there. Null when that would hit none of the dead, or one of the living. */
-internal fun Scene.standToPull(room: Room, index: Int, crowd: Crowd, content: GameContent, ground: Ground): Place? {
-    val thing = room.furniture[index]
+internal fun Scene.standToPull(room: Room, index: Int, crowd: Crowd, content: GameContent, ground: Ground): Place? =
+    placesToPull(person.id, room, index, crowd, content, ground)?.let { standWhere(isGood = it) }
+
+/** Everywhere that somebody can pull it over from. Null when that would hit none of the dead, or one of the living. */
+internal fun placesToPull(who: SurvivorId, room: Room, index: Int, crowd: Crowd, content: GameContent, ground: Ground): ((Place) -> Boolean)? {
+    val thing = room.furniture.getOrNull(index) ?: return null
     if (thing.fallen || !content.furniture.getValue(thing.type).topples) return null
     val landing = thing.landing(content)
     fun isUnder(place: Place) = landing.has(place) && ground.roomAt(place)?.id == room.id
-    if (crowd.dead.none { !it.isHidden && isUnder(it.at) } || crowd.livingBut(person.id).any(::isUnder)) return null
-    return standWhere { ground.roomAt(it)?.id == room.id && thing.box.isBeside(it) && !isUnder(it) }
+    if (crowd.dead.none { !it.isHidden && isUnder(it.at) } || crowd.livingBut(who).any(::isUnder)) return null
+    return { ground.roomAt(it)?.id == room.id && thing.box.isBeside(it) && !isUnder(it) }
 }
 
 /** Everything that it covers when it lies on the floor. */
@@ -45,7 +50,7 @@ private fun Furniture.landing(content: GameContent): Box {
 private fun Box.has(place: Place) = place.x in x..right && place.y in y..bottom
 
 /** Close enough to get a hand on it. */
-private fun Box.isBeside(place: Place): Boolean {
+internal fun Box.isBeside(place: Place): Boolean {
     val dx = maxOf(x - place.x, 0, place.x - right)
     val dy = maxOf(y - place.y, 0, place.y - bottom)
     return dx * dx + dy * dy <= NEAR * NEAR

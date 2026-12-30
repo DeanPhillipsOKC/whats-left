@@ -19,6 +19,8 @@ import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.letGo
 import dev.whatsleft.engine.fight.walk
 import dev.whatsleft.engine.gear.GearEvent
+import dev.whatsleft.engine.goal.aimFor
+import dev.whatsleft.engine.goal.dropGoal
 import dev.whatsleft.engine.gear.canMake
 import dev.whatsleft.engine.gear.drop
 import dev.whatsleft.engine.gear.fillEmptyHands
@@ -88,6 +90,14 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             val isKnown = crowd.people.values.all { stand -> ground.roomAt(stand.at)?.search.let { it != null && it != SearchState.UNTOUCHED } }
             if (isKnown && crowd.inView(ground).none { it.mood != Mood.ASLEEP }) add(IndoorAction.LieLow)
         }
+    }
+
+    /** A search that begins somewhere is the same search. */
+    override fun allows(action: IndoorAction, moment: Moment, state: GameState, content: GameContent): Boolean {
+        if (action !is IndoorAction.Search || action.room == null) return super.allows(action, moment, state, content)
+        val stand = state.raid.crowd?.people?.get(action.who) ?: return false
+        val room = content.groundOf(state.raid).roomAt(stand.at)
+        return room?.id == action.room && (action.first == null || action.first in room.furniture.indices) && super.allows(IndoorAction.Search(action.who, action.care), moment, state, content)
     }
 
     /** Everything that takes whole turns where they stand. */
@@ -173,11 +183,15 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
         val before = Look(state, ground)
         loseSight(before)
         if (action !is IndoorAction.Deed) {
+            crowd.people.keys.forEach(::dropGoal)
             val turns = cost(action, state, content).turns
             return if (action is IndoorAction.LieLow) work(turns, who = null, content, random, hides(state, content), content.rules.noise.fallsLyingLow) {} else work(turns, who = null, content, random) {}
         }
         val who = action.who
-        if (action !is IndoorAction.Drop) letGo(who)
+        if (action !is IndoorAction.Drop) {
+            letGo(who)
+            dropGoal(who)
+        }
         if (!goThere(action, content, ground, random)) return
         val cost = cost(action, state, content)
         val isLong = cost.turns > 0
@@ -216,7 +230,10 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             else -> return true
         }
         if (to == null || to == scene.stand.at) return to != null
-        if (!fights) return goAllTheWay(action.who, to, Pace.WALK, content, random)
+        if (!fights) {
+            aimFor(action)
+            return goAllTheWay(action.who, Pace.WALK, content, random) { to }.also { if (it) dropGoal(action.who) }
+        }
         walk(action.who, scene.ways(Pace.WALK).pathTo(to), Pace.WALK, actions = 1, content)
         return true
     }

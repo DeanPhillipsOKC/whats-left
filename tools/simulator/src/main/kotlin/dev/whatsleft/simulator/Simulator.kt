@@ -5,7 +5,6 @@ import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Toll
-import dev.whatsleft.engine.fight.DeadMove
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.indoors.IndoorAction
@@ -186,11 +185,11 @@ class Simulator(private val content: GameContent) {
                 if (wasInside) {
                     moves.merge(action.title, 1, Int::plus)
                     if (action is IndoorAction.Search && state.raid.building.rooms.any { it.id == view.here && it.searching != null }) finished++
-                    val shown by lazy { engine.deadMoves(state) }
+                    val shown by lazy { engine.bitesAfter(state, action) }
                     for (event in step.events) when (event) {
                         is FightEvent.PersonBitten -> {
                             hurt.merge(kindOf(event.by, state, step.state), event.damage, Int::plus)
-                            if ((shown[event.by] as? DeadMove.Bite)?.who != event.who) unseen++
+                            if (shown[event.by]?.who != event.who) unseen++
                         }
                         is FightEvent.PersonHurt -> hurt.merge("Burst or fire", event.damage, Int::plus)
                         is SharedEvent.EnergySpent -> if (event.health > 0) hurt.merge(if (event.toll == Toll.CLOCK) "The hour" else "No energy", event.health, Int::plus)

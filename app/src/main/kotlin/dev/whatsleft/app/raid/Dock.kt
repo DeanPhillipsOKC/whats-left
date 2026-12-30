@@ -294,7 +294,7 @@ private fun Price(deed: Deed, small: Boolean = false) {
         if (deed.quiet) Amount(Icons.hush, "Quiet", Look.quiet, small = small)
         if (deed.noise > 0) Amount(Icons.sound, "+${deed.noise}", if (deed.isLoud) Look.danger else Look.ink, small = small)
         if (deed.price.energy > 0) Amount(Icons.bolt, "−${deed.price.energy}", small = small)
-        if (deed.price.health > 0) Amount(Icons.heart, "−${deed.price.health}", Look.danger, small = small)
+        if (deed.price.health + deed.bites > 0) Amount(Icons.heart, "−${deed.price.health + deed.bites}", Look.danger, small = small)
     }
 }
 

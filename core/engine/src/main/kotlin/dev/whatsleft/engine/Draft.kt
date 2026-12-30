@@ -14,7 +14,7 @@ import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.model.withPerson
 
 /** The next state while one action is being worked out. It never leaves `reduce`. */
-internal class Draft(state: GameState) {
+internal class Draft(state: GameState, /** Only to see what would come of something. */ val trial: Trial? = null) {
     var state: GameState = state
         private set
 
@@ -81,6 +81,16 @@ internal class Draft(state: GameState) {
         val passages = raid.building.passages.map { if (it.id == id) change(it) else it }
         raid.copy(building = raid.building.copy(passages = passages))
     }
+}
+
+/** Goes no further than the end of this turn, as if everything [works] or fails. */
+internal class Trial(val works: Boolean)
+
+/** The turn would be over now. Only ever thrown when it is a [Trial]. */
+internal object TurnEnds : RuntimeException() {
+    private fun readResolve(): Any = TurnEnds
+
+    override fun fillInStackTrace(): Throwable = this
 }
 
 internal fun Raid.room(id: RoomId): Room = building.rooms.first { it.id == id }

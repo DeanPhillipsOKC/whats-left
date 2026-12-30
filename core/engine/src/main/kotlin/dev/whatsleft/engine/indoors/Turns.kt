@@ -4,6 +4,7 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.Toll
+import dev.whatsleft.engine.TurnEnds
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.changeDead
@@ -51,6 +52,7 @@ import dev.whatsleft.model.doorstep
  * they have chosen again.
  */
 internal fun Draft.passTurn(content: GameContent, random: RandomStream, before: Look = Look(state, content.groundOf(raid)), hide: Boolean = false, hush: Int = 0): IndoorEvent.Stopped? {
+    if (trial != null) throw TurnEnds
     val turn = state.turn + 1
     setTurn(turn)
     record(RaidEvent.TurnPassed(turn))
@@ -202,9 +204,9 @@ internal fun Draft.loseSight(now: Look) {
     if (now.coming.isEmpty()) changeCrowd { it.copy(known = it.known intersect now.dead.keys) }
 }
 
-/** Once there is nobody to fight, a turn needs nobody to end it. */
+/** Once nobody has anything left to do, a turn needs nobody to end it. */
 internal fun Draft.endIfDone(content: GameContent, random: RandomStream, before: Look) {
-    if (raid.status == RaidStatus.ACTIVE && crowd.people.values.all { it.actions == 0 } && !isFight(state, content)) passTurn(content, random, before)?.let(::record)
+    if (raid.status == RaidStatus.ACTIVE && crowd.people.values.all { it.actions == 0 }) passTurn(content, random, before)?.let(::record)
 }
 
 /** Runners only join when it is loud. */

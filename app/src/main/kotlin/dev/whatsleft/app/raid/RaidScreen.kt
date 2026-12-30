@@ -42,9 +42,11 @@ import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.zIndex
 import dev.whatsleft.app.R
 import dev.whatsleft.engine.Price
+import dev.whatsleft.engine.goal.GoalAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.Pace
+import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.SurvivorId
 
@@ -73,7 +75,7 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
         val view = game.view
         // Sorting out the pack takes several taps, so it stays open for them. When a fight starts, the dead come first.
         val stays = panel == Panel.PACK && acted.sortsPack() && view.status == RaidStatus.ACTIVE && view.fighting == this.game.view.fighting
-        return if (stays) Seat(game, view.thing(pick), panel) else Seat(game, view.startPick(before), null)
+        return if (stays) Seat(game, view.thing(pick), panel) else Seat(game, view.startPick(before).takeIf { game.offerFor(it) != null } ?: Pick.Here, null)
     }
 
     /** The last action. */
@@ -110,6 +112,9 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
 /** The same thing if it is still there, or else the first one. */
 private fun RaidView.thing(pick: Pick?): Pick = pick?.takeIf { offerFor(it) != null } ?: (packItems + floorItems).firstOrNull()?.pick ?: Pick.Here
 
+/** Nobody taps the same point twice. */
+private fun Pick.Spot.isAt(place: Place) = at.below == place.below && (at.squares() - place.squares()).getDistance() < 0.75f
+
 /** Only moves things between the pack and the floor. */
 private fun GameAction?.sortsPack(): Boolean = this is IndoorAction.Drop || this is IndoorAction.PickUp || this is IndoorAction.TakeOff
 
@@ -140,6 +145,13 @@ fun RaidScreen(
         seat.acted = choice.action
         onChoose(choice)
     }
+    /** Chooses it, and does the first thing about it when it is chosen already. A tap on yourself lets go of everything. */
+    fun tap(pick: Pick) {
+        if (pick == Pick.Here) shown.givingUp()?.let { return act(Choice(it)) }
+        val offer = shown.offerFor(pick) ?: return
+        val first = offer.left?.let { if (sneaks) it.sneaking ?: it else it }
+        if (pick != seat.pick || pick == Pick.Here) seat.choose(pick) else if (first?.hold == false) first.choice?.let(::act)
+    }
     fun turn(who: SurvivorId) {
         if (!playing || !ready || aiming != null) return
         seat.acted = null
@@ -149,10 +161,11 @@ fun RaidScreen(
         // Loot falls from the map into the pack, in front of the dock.
         Box(Modifier.fillMaxWidth().weight(1f).zIndex(1f)) {
             val use = MapUse(
+                floor = { if (playing && aiming == null) shown.floor else emptySet() },
                 reach = { if (!playing) emptyMap() else if (aiming == null) shown.reach(pace) else if (shown.draws(aiming.item)) shown.throws(aiming.item) else emptyMap() },
-                // A second tap on what is chosen already lets go of it.
-                onPick = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(shown.aim(aiming, it)) else if (view.offerFor(it) != null) seat.choose(if (it == seat.pick) Pick.Here else it) },
-                onWalk = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(aiming.copy(to = it)) else act(Choice(shown.walk(it, pace))) },
+                onPick = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(shown.aim(aiming, it)) else tap(it) },
+                // Only what hurts has to be said first. Then a second tap means it.
+                onWalk = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(aiming.copy(to = it)) else shown.walk(it, pace).let { walk -> if (shown.isHarmless(walk)) act(Choice(walk)) else tap((seat.pick as? Pick.Spot)?.takeIf { spot -> spot.isAt(it) } ?: Pick.Spot(it)) } },
                 onTurn = ::turn,
                 spoken = if (playing) view.subjects.filter { aiming == null || it.foe != null }.map { subject -> (listOfNotNull(subject.title.takeIf { subject.pick != Pick.Here } ?: "This room", subject.label, subject.detail).joinToString()) to subject.pick } else emptyList(),
             )

@@ -56,10 +56,10 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
     fun middle(spot: WallSpot) = spot.opening().let { at(between(it.from, it.to, 0.5f)) }
 
     /**
-     * What a tap at this point means: one of the dead, something to use or to open, or a place to walk to. [reach] has all of those.
+     * What a tap at this point means: one of the dead, something to use or to open, or a place to walk to. [reach] has those of this turn and [floor] all of them.
      * [zoom] is how large the building is shown, because a finger covers more of it from far away.
      */
-    fun tapAt(at: Offset, reach: Set<Place>, zoom: Float = 1f): Tap? {
+    fun tapAt(at: Offset, reach: Set<Place>, zoom: Float = 1f, floor: Set<Place> = reach): Tap? {
         val squares = (at - corner) / square
         fun away(from: Offset) = (from - squares).getDistance()
         // A finger on the head means the one it belongs to. Whoever is in front counts first.
@@ -69,12 +69,13 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
         bodies.minByOrNull { (at, _) -> away(at.squares()) }?.takeIf { (at, _) -> away(at.squares()) < BODY }?.let { return it.second }
         val near = (letters.map { Pick.Way(it.way) to it.at } + marks.mapNotNull { spot -> spot.mark.pick?.let { it to spot.at } }).minByOrNull { (it.second - at).getDistance() }
         if (near != null && (near.second - at).getDistance() < minOf(FINGER * dp / zoom, LETTER * square)) return Tap.Choose(near.first)
-        val door = plan.ways.filter { it.label != null }.minByOrNull { (middle(it.spot) - at).getDistance() }
+        val door = plan.ways.minByOrNull { (middle(it.spot) - at).getDistance() }
         if (door != null && (middle(door.spot) - at).getDistance() < DOOR * square) return Tap.Choose(Pick.Way(door.id))
-        plan.tall.firstOrNull { Rect(it.corner, Size(it.width, it.height)).contains(squares) }?.let { return Tap.Choose(it.pick) }
+        (plan.tall + plan.things).firstOrNull { Rect(it.corner, Size(it.width, it.height)).contains(squares) }?.let { return Tap.Choose(it.pick) }
         if (away(plan.you.at.squares()) < YOU) return Tap.Choose(Pick.Here)
-        val seen = plan.rooms.any { it.area.holds(squares) }
-        if (seen) return reach.filter { it.below == plan.below }.minByOrNull { away(it.squares()) }?.takeIf { away(it.squares()) < FLOOR }?.let { Tap.Walk(it) }
+        // Nobody has to look for a place that somebody fits in. The nearest one in the same room is meant.
+        val room = plan.rooms.firstOrNull { it.area.holds(squares) }
+        if (room != null) return floor.filter { it.below == plan.below && room.area.holds(it.squares()) }.minByOrNull { away(it.squares()) }?.let { Tap.Walk(it) }
         return wayTo(squares)?.let { Tap.Choose(Pick.Way(it.id)) }
     }
 
@@ -156,7 +157,6 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
         private const val LETTER = 0.36f
         private const val DOOR = 0.3f
         private const val YOU = 0.3f
-        private const val FLOOR = 0.9f
 
         /** Half of a finger, in dp. */
         private const val FINGER = 24

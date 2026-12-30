@@ -7,7 +7,8 @@ import dev.whatsleft.director.StoryTeller
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
-import dev.whatsleft.engine.fight.doer
+import dev.whatsleft.engine.goal.GoalAction
+import dev.whatsleft.engine.goal.doneBy
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorEvent
@@ -24,13 +25,6 @@ import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.worldgen.RaidGenerator
-
-/** Whoever does it, or null when it is done by everybody together. */
-internal val GameAction.doer: SurvivorId? get() = when (this) {
-    is FightAction -> doer
-    is IndoorAction.Deed -> who
-    else -> null
-}
 
 /** One moment in a building, ready to show. Playing an action gives the next one. */
 class RaidGame private constructor(
@@ -77,7 +71,13 @@ class RaidGame private constructor(
         ?: (if (view.status == RaidStatus.ACTIVE) engine.reach(state, played, pace) else emptyMap()).also { reaches[pace.ordinal] = it }
 
     /** What the buttons do with this chosen. Null when it is not there any more. */
-    fun offerFor(pick: Pick): Offer? = if (pick is Pick.Throw) offers.throwing(pick) else view.offerFor(pick)
+    fun offerFor(pick: Pick): Offer? = if (pick is Pick.Throw) offers.throwing(pick) else view.offerFor(pick) ?: far.getOrPut(pick) { offers.far(pick) }
+
+    /** For what isn't in this room. It is only worked out when somebody asks for it. */
+    private val far = mutableMapOf<Pick, Offer?>()
+
+    /** Everywhere on the floor that can be walked to, however long it takes. */
+    val floor: Set<Place> by lazy { if (view.status == RaidStatus.ACTIVE) engine.ways(state, played).places.toSet() else emptySet() }
 
     private val offers by lazy { OfferMaker(state, engine, content, engine.legalActions(state).toSet(), view.fighting, engine.deadInView(state), snapshot.state.you) }
 
@@ -96,7 +96,7 @@ class RaidGame private constructor(
 
     /** Everything that can be done to one of the dead, with its odds. A gun and a full pack can do more than there are buttons for. */
     internal val blows: List<Pair<FightAction, Int?>> get() = if (view.status != RaidStatus.ACTIVE) emptyList() else
-        engine.legalActions(state).filter { it is FightAction && it.doer == played && engine.blow(state, it) != null }.map { it as FightAction to engine.chance(state, it) }
+        engine.legalActions(state).filter { it is FightAction && it.doneBy == played && engine.blow(state, it) != null }.map { it as FightAction to engine.chance(state, it) }
 
     internal fun nameOf(move: MoveId) = content.moves.getValue(move).name
     internal fun nameOf(item: ItemTypeId) = content.items.getValue(item).name.lowercase()
@@ -104,7 +104,14 @@ class RaidGame private constructor(
     /** It is thrown to a place, and not at somebody. */
     fun draws(item: ItemTypeId) = content.items.getValue(item).throws?.draws == true
 
-    fun walk(to: Place, pace: Pace): GameAction = FightAction.Walk(played, to, pace)
+    /** As far as they get in this turn when it is a fight, and else all the way. */
+    fun walk(to: Place, pace: Pace): GameAction = FightAction.Walk(played, to, pace).let { walk -> if (engine.isLegal(state, walk)) walk else GoalAction.GoFor(played, walk, pace) }
+
+    /** A tap on the floor is enough for this. When somebody would be bitten for it, the button has to say so first. */
+    fun isHarmless(action: GameAction) = engine.isLegal(state, action) && (!view.fighting || engine.bitesAfter(state, action).values.none { it.damage > 0 })
+
+    /** They don't want to go there any more. Null when they weren't on their way. */
+    fun givingUp(): GameAction? = GoalAction.GiveUp(played).takeIf { engine.isLegal(state, it) }
 
     /** The survivor got out, and there is only the way home. */
     val isOut: Boolean get() = snapshot.state.isAtHome
@@ -138,7 +145,7 @@ class RaidGame private constructor(
     }
 
     /** The same moment, with whoever does [action] played. A game that is played again from its actions only knows by them who that was. */
-    internal fun playing(action: GameAction): RaidGame = action.doer?.let(::turnTo) ?: this
+    internal fun playing(action: GameAction): RaidGame = action.doneBy?.let(::turnTo) ?: this
 
     /** The same moment for everybody who can be played, for the journal. */
     internal fun forEverybody(): List<RaidGame> = listOf(this) + view.people.filter { it.id != played }.map { turnTo(it.id) }
@@ -179,10 +186,17 @@ class RaidGame private constructor(
             // What stopped it comes before anything else that is new.
             news.take(1) + advice + news.drop(1) + listOfNotNull(line), met,
             traces.after(state, step, inView, view.plan.you),
-            motionOf(state, view.plan, next.plan, traces, action, engine.cost(state, action).noise, shoots = action is FightAction.Shoot || action is FightAction.Special && state.survivor.inHand?.let { content.items.getValue(it).ammo } != null, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
+            motionOf(state, view.plan, next.plan, traces, seenAs(action, real.state), engine.cost(state, action).noise, shoots = action is FightAction.Shoot || action is FightAction.Special && state.survivor.inHand?.let { content.items.getValue(it).ammo } != null, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
             brought = step.events.filterIsInstance<HomeEvent.ThingAdded>().map { it.item }, notes = notes(step), isStopped = step.events.any { it is IndoorEvent.Stopped },
             played = then, farewell = farewell(snapshot.state, real, content), notice = noticed,
         )
+    }
+
+    /** Whoever is still on the way has done nothing but walk. */
+    private fun seenAs(action: GameAction, after: GameState): GameAction {
+        if (action !is GoalAction.GoFor) return action
+        val stand = after.raid.crowd?.people?.get(action.who)
+        return if (stand != null && (stand.goal == action.what || view.fighting)) FightAction.Walk(action.who, stand.at, action.pace) else action.what
     }
 
     companion object {

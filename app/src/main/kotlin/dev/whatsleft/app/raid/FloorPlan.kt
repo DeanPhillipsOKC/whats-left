@@ -83,6 +83,8 @@ private fun PlanView.still(square: Float) = listOf(square, width, height, rooms.
 
 /** How the map is looked at, and what it answers to a finger. */
 internal class MapUse(
+    /** Everywhere on the floor that can be walked to, also when it takes longer. */
+    val floor: () -> Set<Place> = { emptySet() },
     /** Every place to walk to, with the actions it takes. Only asked for when it is needed. */
     val reach: () -> Map<Place, Int>,
     val onPick: (Pick) -> Unit,
@@ -123,7 +125,7 @@ internal fun FloorPlan(
     Spacer(
         modifier.pointerInput(Unit) {
             detectTapGestures { at ->
-                when (val tap = seen[0]?.tapAt(at, used.reach().keys)) {
+                when (val tap = seen[0]?.tapAt(at, used.reach().keys, used.floor())) {
                     is Tap.Choose -> used.onPick(tap.pick)
                     is Tap.Walk -> used.onWalk(tap.to)
                     is Tap.Turn -> used.onTurn(tap.to)
@@ -192,7 +194,7 @@ private val FAR = Look.lamp
 
 /** The picture as it is on the screen while nothing moves. */
 private class View(private val layout: PlanLayout, private val camera: Camera, private val survivor: () -> Offset, private val closeness: () -> Float) {
-    fun tapAt(at: Offset, reach: Set<Place>): Tap? = camera.zoom(closeness()).let { zoom -> layout.tapAt((at - camera.corner(survivor(), closeness())) / zoom, reach, zoom) }
+    fun tapAt(at: Offset, reach: Set<Place>, floor: Set<Place>): Tap? = camera.zoom(closeness()).let { zoom -> layout.tapAt((at - camera.corner(survivor(), closeness())) / zoom, reach, zoom, floor.ifEmpty { reach }) }
 }
 
 private class Pictures(val before: GraphicsLayer, val after: GraphicsLayer, val sky: GraphicsLayer, val dry: GraphicsLayer, val reach: GraphicsLayer, val hasReach: Boolean)
@@ -335,7 +337,8 @@ private class Cast(
             if (art.hasReach) reach(art.reach)
             scope.building { for (enemy in plan.enemies) if (enemy.walks.isNotEmpty()) walk(enemy) }
             layout.lures.forEach(::lure)
-            for (thing in plan.tall) tall(thing)
+            for (thing in plan.tall + plan.things.filter { it.pick == chosen && plan.tall.none { tall -> tall.pick == it.pick } }) tall(thing)
+            scope.building { for (goal in plan.goals) goal(goal) }
             for (letter in layout.letters) (chosen == Pick.Way(letter.way)).let { badge(letter.label, letter.at.shown(), layout.letterRadius * signs * if (it) 1.15f else 1f, if (it) Look.lamp else Look.paper, Look.ink) }
         }
         val people = stage.people(now)
@@ -388,6 +391,17 @@ private class Cast(
         for ((color, wide) in listOf(Color(0xFF17181D) to 5f, WALKS to 2.8f)) {
             drawPath(way, color, 0.85f, Stroke(wide * dp, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 7 * dp))))
             drawCircle(color, layout.square * 0.19f, path.last(), 0.85f, Stroke((wide - 0.8f) * dp))
+        }
+    }
+
+    /** From somebody to what they are on their way to do, by the way they will walk. */
+    private fun DrawScope.goal(goal: PlanGoal) {
+        val points = (goal.way + goal.to).map(layout::at)
+        val way = Path().apply { points.forEachIndexed { index, at -> if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y) } }
+        val size = Size(0.9f, 0.5f) * layout.square
+        for ((color, wide) in listOf(Color(0xFF17181D) to 5f, Look.lamp to 2.8f)) {
+            drawPath(way, color, 0.9f, Stroke(wide * dp, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(9 * dp, 8 * dp))))
+            drawOval(color, points.last() + Offset(0f, FEET * layout.square * 0.8f) - Offset(size.width, size.height) / 2f, size, 0.95f, Stroke(wide * dp))
         }
     }
 

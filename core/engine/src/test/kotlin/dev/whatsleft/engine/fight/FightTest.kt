@@ -5,6 +5,7 @@ import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Step
+import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.*
 import dev.whatsleft.worldgen.RaidGenerator
@@ -60,21 +61,23 @@ class FightTest {
     fun `a walk of three steps takes one action, and six take both`() {
         val state = room(Place(4, 4), dead(1, 28, 28))
         assertEquals(1, state.does(FightAction.Walk(YOU, Place(16, 4))).state.crowd().people.getValue(YOU).actions)
-        val far = state.does(FightAction.Walk(YOU, Place(28, 4))).state
-        assertEquals(Stand(Place(28, 4), Facing(1, 0), actions = 0, noise = rules.walkNoise, hasWalked = true), far.crowd().people.getValue(YOU))
-        assertFalse(state.can(FightAction.Walk(YOU, Place(29, 4))) || state.can(FightAction.Walk(YOU, Place(4, 4))) || far.can(FightAction.Walk(YOU, Place(27, 4))))
+        val far = state.does(FightAction.Walk(YOU, Place(28, 4)))
+        // Nothing is left of this turn, so it is over, and the next one begins with all actions again.
+        assertEquals(1, far.events.count { it is RaidEvent.TurnPassed })
+        assertEquals(Stand(Place(28, 4), Facing(1, 0), rules.actions), far.state.crowd().people.getValue(YOU))
+        assertEquals(rules.walkNoise, far.state.raid.noise)
+        assertFalse(state.can(FightAction.Walk(YOU, Place(29, 4))) || state.can(FightAction.Walk(YOU, Place(4, 4))))
         // Sneaking is a third as fast, and quiet.
         assertFalse(state.can(FightAction.Walk(YOU, Place(13, 4), Pace.SNEAK)))
-        assertTrue(state.does(FightAction.Walk(YOU, Place(12, 4), Pace.SNEAK)).state.crowd().people.getValue(YOU).let { it.noise == 0 && it.actions == 0 })
-        // The next turn begins with all actions again.
-        assertEquals(rules.actions, far.does(end).state.crowd().people.getValue(YOU).actions)
+        val quiet = state.does(FightAction.Walk(YOU, Place(12, 4), Pace.SNEAK))
+        assertEquals(1 to 0, quiet.events.count { it is RaidEvent.TurnPassed } to quiet.state.raid.noise)
     }
 
     @Test
     fun `whoever has one on them needs a whole turn to get away`() {
         val state = room(Place(8, 16), dead(1, 12, 16))
         val away = state.does(FightAction.Walk(YOU, Place(4, 16)))
-        assertEquals(0, away.state.crowd().people.getValue(YOU).actions)
+        assertEquals(1, away.events.count { it is RaidEvent.TurnPassed })
         assertFalse(state.does(FightAction.Shove(YOU, EnemyId(1)), works = false).state.can(FightAction.Walk(YOU, Place(4, 16))))
         // On the floor it holds nobody.
         val down = state.copy(raid = state.raid.copy(crowd = state.crowd().copy(dead = listOf(state.dead(1).copy(isDown = true)))))
@@ -86,7 +89,7 @@ class FightTest {
         val state = room(Place(4, 16), dead(1, 18, 16))
         val step = state.does(FightAction.Strike(YOU, EnemyId(1)), works = true)
         assertIs<FightEvent.PersonWalked>(step.events.first())
-        assertEquals(0, step.state.crowd().people.getValue(YOU).actions)
+        assertEquals(1, step.events.count { it is RaidEvent.TurnPassed })
         assertEquals(state.dead(1).health - content.items.getValue(KNIFE).attack!!.hits, step.state.dead(1).health)
         val tired = state.does(FightAction.Walk(YOU, Place(4, 12))).state
         assertFalse(tired.can(FightAction.Strike(YOU, EnemyId(1))) || room(Place(4, 16), dead(1, 28, 16)).can(FightAction.Shove(YOU, EnemyId(1))))
@@ -269,6 +272,7 @@ class FightTest {
                     engine.reach(state, walker, pace).keys.toList().let { if (it.isEmpty()) FightAction.EndTurn else FightAction.Walk(walker, it[random.nextInt(it.size)], pace) }
                 } else can[random.nextInt(can.size)]
                 val shown = engine.deadMoves(state)
+                val ahead = engine.bitesAfter(state, action)
                 val step = engine.reduce(state, action, streams)
                 if (action == FightAction.EndTurn) {
                     // Everything that happened was shown, and everything that was shown happened.
@@ -285,8 +289,8 @@ class FightTest {
                     bites += expected.size
                     walks += shown.values.count { it is DeadMove.Walk }
                 } else if (engine.isFight(state)) {
-                    // Only the dead hurt anybody, and only in their own turn.
-                    assertTrue(step.events.none { it is FightEvent.PersonBitten })
+                    // The turn can be over with it. Then the button has said who bites.
+                    for (bite in step.events.filterIsInstance<FightEvent.PersonBitten>()) assertEquals(bite.who, ahead[bite.by]?.who, "Seed $seed, move $move: $action")
                 }
                 state = step.state
                 val everybody = state.crowd().run { dead.filter { !it.isHidden }.map { it.at } + people.values.map { it.at } }

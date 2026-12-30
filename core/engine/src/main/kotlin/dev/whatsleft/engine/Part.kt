@@ -6,6 +6,7 @@ import dev.whatsleft.content.ItemCount
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.fight.FightPart
 import dev.whatsleft.engine.gear.GearPart
+import dev.whatsleft.engine.goal.GoalPart
 import dev.whatsleft.engine.home.HomePart
 import dev.whatsleft.engine.indoors.IndoorPart
 import dev.whatsleft.engine.town.TownPart
@@ -70,7 +71,7 @@ internal abstract class Part<A : GameAction>(private val type: KClass<A>) {
 }
 
 /** All parts of the game, in the order in which they offer their actions. */
-internal val PARTS: List<Part<*>> = listOf(FightPart, IndoorPart, HomePart, TownPart, GearPart)
+internal val PARTS: List<Part<*>> = listOf(FightPart, IndoorPart, GoalPart, HomePart, TownPart, GearPart)
 
 /** The one JSON format for a game that goes on, its actions and its events. An unknown or missing field is an error, not a guess. */
 val GameJson: Json = jsonOf(PARTS)

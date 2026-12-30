@@ -18,6 +18,7 @@ import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.RoughSpot
 import dev.whatsleft.engine.fight.DeadMove
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.raid.inSight
 import dev.whatsleft.engine.raid.outOfSight
@@ -109,6 +110,8 @@ data class RaidView(
     val end: Deed?,
     /** Everybody who can be played. Empty while there is only you. */
     val people: List<PersonView> = emptyList(),
+    /** What the one who is played is on their way to do. */
+    val goal: Pick? = null,
 ) {
     val pack get() = PackView(health, energy, packItems, packSlots, floorItems, "On the floor", stats, learned)
 }
@@ -180,6 +183,10 @@ data class PlanView(
     val marks: List<PlanMark> = emptyList(),
     /** What can be pulled over now. */
     val tall: List<PlanTall> = emptyList(),
+    /** Everything else that stands somewhere and that something can be done with. */
+    val things: List<PlanTall> = emptyList(),
+    /** What everybody is on their way to. */
+    val goals: List<PlanGoal> = emptyList(),
     /** The survivor is in the cellar, which is drawn in place of the room above it. */
     val below: Boolean = false,
     /** Whoever else can be played, on the floor that is drawn. */
@@ -204,7 +211,10 @@ data class PlanMark(
     val pick: Pick?, val name: String, val picture: Int, val room: Area?, val near: Offset, val where: String,
 )
 
-/** Something tall that covers this [area], in squares from its [corner]. */
+/** The [way] that somebody still has before them, in squares, and where it leads: to what they want. */
+data class PlanGoal(val who: SurvivorId, val way: List<Offset>, val to: Offset)
+
+/** Something that covers this [area], in squares from its [corner]. */
 data class PlanTall(val pick: Pick, val corner: Offset, val width: Float, val height: Float)
 
 /** Where the survivor is. Once out they are not drawn, and once dead they lie in the dark. */
@@ -418,6 +428,7 @@ private class RaidViewBuilder(
         plans = if (isOn) offers.plans(wayLabels) else emptyList(),
         end = if (isOn) offers.end(risks) else null,
         people = people(),
+        goal = stand?.goal?.let(::pickOf),
     )
 
     private fun people(): List<PersonView> {
@@ -534,6 +545,8 @@ private class RaidViewBuilder(
             fate = if (isOn) Fate.INSIDE else if (fell || last == null && raid.status == RaidStatus.DIED) Fate.DEAD else Fate.OUT,
             marks = marks(width, height),
             tall = tall(),
+            things = things(),
+            goals = if (isOn) raid.crowd?.people.orEmpty().filterValues { it.goal != null && it.at.below == below }.mapNotNull { (who, stand) -> goal(who, checkNotNull(stand.goal)) } else emptyList(),
             dusk = 1 - engine.lightLeft(state) / rules.day.light.toFloat(),
             below = below,
             dread = when {
@@ -554,7 +567,7 @@ private class RaidViewBuilder(
         feature()?.let(::add)
         if (!raid.building.prize.opened && raid.building.prize.room == raid.room) add(prize())
         addAll(waysHere(raid).map(::wayOut))
-        for (pull in offers.pulls()) add(Subject(null, nameOf(pull), "Tall enough to pull over", pick = Pick.Tall(pull.room, pull.index), offer = offers.pull(pull, nameOf(pull))))
+        for (pull in offers.pulls()) Pick.Tall(pull.room, pull.index).let { add(Subject(null, nameOf(pull), "Tall enough to pull over", pick = it, offer = offers.thing(it))) }
     }
 
     private fun somebody(): Subject? {
@@ -571,9 +584,36 @@ private class RaidViewBuilder(
     private fun thing(pull: IndoorAction.PullOver) = rooms.getValue(pull.room).furniture[pull.index]
     private fun nameOf(pull: IndoorAction.PullOver) = content.furniture.getValue(thing(pull).type).name
 
-    private fun tall() = offers.pulls().map { pull ->
-        val box = thing(pull).box
-        PlanTall(Pick.Tall(pull.room, pull.index), Place(box.x, box.y).squares(), box.width / POINTS_PER_SQUARE.toFloat(), box.height / POINTS_PER_SQUARE.toFloat())
+    private fun tall() = offers.pulls().map { pull -> planOf(Pick.Tall(pull.room, pull.index), thing(pull)) }
+
+    private fun planOf(pick: Pick, thing: Furniture) = thing.box.let { box -> PlanTall(pick, Place(box.x, box.y).squares(), box.width / POINTS_PER_SQUARE.toFloat(), box.height / POINTS_PER_SQUARE.toFloat()) }
+
+    /** In every room that has been seen, as long as there is still something to find in it. */
+    private fun things(): List<PlanTall> = if (!isOn) emptyList() else rooms.values.filter { it.id in inSight && it.seen && it.search != SearchState.SEARCHED_CAREFULLY }.flatMap { room ->
+        room.furniture.mapIndexed { index, thing -> if (thing.fallen) null else planOf(Pick.Tall(room.id, index), thing) }.filterNotNull()
+    }
+
+    private fun pickOf(goal: GameAction): Pick? = when (goal) {
+        is FightAction.Walk -> raid.building.passages.firstOrNull { way -> way.to != null && goal.to in engine.ground(state).doorsteps(way) }?.let { Pick.Way(it.id) } ?: Pick.Spot(goal.to)
+        is FightAction -> goal.target?.let(Pick::Dead)
+        is IndoorAction.AtDoor -> Pick.Way(goal.door)
+        is IndoorAction.Search -> goal.room?.let { room -> goal.first?.let { Pick.Tall(room, it) } }
+        is IndoorAction.PullOver -> Pick.Tall(goal.room, goal.index)
+        is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> Pick.Somebody
+        is IndoorAction.OpenPrize -> Pick.Prize
+        is IndoorAction.UseFeature -> Pick.Feature
+        else -> null
+    }
+
+    private fun goal(who: SurvivorId, goal: GameAction): PlanGoal? {
+        val way = engine.wayTo(state, goal).ifEmpty { listOf(raid.crowd!!.people.getValue(who).at) }.map { it.squares() }
+        val to = when (val pick = pickOf(goal)) {
+            is Pick.Dead -> raid.crowd!!.dead.firstOrNull { it.id == pick.id }?.at?.squares()
+            is Pick.Way -> raid.building.passages.first { it.id == pick.id }.spot.run { Offset(x + 0.5f, y + 0.5f) }
+            is Pick.Tall -> rooms.getValue(pick.room).furniture.getOrNull(pick.index)?.box?.let { Offset(it.x + it.width / 2f, it.y + it.height / 2f) / POINTS_PER_SQUARE.toFloat() }
+            else -> way.last()
+        } ?: return null
+        return PlanGoal(who, way, to)
     }
 
     /** It was made by the survivor, so they always know where it is. */
@@ -742,7 +782,7 @@ internal fun Engine.statsOf(state: GameState): List<StatView> {
     return listOf(stat("Strength", Stats::strength), stat("Aim", Stats::aim), stat("Stealth", Stats::stealth)) + StatView("Armor", armor(state), raised = false)
 }
 
-private fun Passage.look(): WayLook = when (this) {
+internal fun Passage.look(): WayLook = when (this) {
     is Door -> if (shut) WayLook.SHUT_DOOR else if (boards > 0) WayLook.BOARDED_DOOR else when (state) {
         DoorState.UNLOCKED -> WayLook.OPEN_DOOR
         DoorState.LOCKED -> WayLook.LOCKED_DOOR

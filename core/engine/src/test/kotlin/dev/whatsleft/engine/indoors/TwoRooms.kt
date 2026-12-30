@@ -8,6 +8,7 @@ import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.fight.FightPart
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.goal.GoalPart
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.*
 import dev.whatsleft.worldgen.RaidGenerator
@@ -25,7 +26,7 @@ abstract class TwoRooms {
     internal val content: GameContent = loadContent()
     internal val rules = content.rules.fight
     internal val generator = RaidGenerator(content)
-    internal val engine = Engine(content, generator, listOf(FightPart, IndoorPart))
+    internal val engine = Engine(content, generator, listOf(FightPart, IndoorPart, GoalPart))
     internal val built = generator.start(1, BuildingTypeId("building.house")).state
     internal val careful = IndoorAction.Search(YOU, SearchCare.CAREFUL)
     internal val way = Door(PassageId(0), RoomId(0), RoomId(1), DoorState.UNLOCKED, key = null, WallSpot(3, 1, Side.RIGHT))

@@ -280,7 +280,7 @@ class IndoorTest : TwoRooms() {
                     val pace = Pace.entries[random.nextInt(2)]
                     engine.reach(state, YOU, pace).keys.toList().let { if (it.isEmpty()) can.random(random) else FightAction.Walk(YOU, it[random.nextInt(it.size)], pace) }
                 } else can.random(random)
-                val shown = engine.deadMoves(state).filterValues { it is DeadMove.Bite && it.damage > 0 }
+                val shown = engine.bitesAfter(state, action).filterValues { it.damage > 0 }
                 val fights = engine.isFight(state)
                 val ground = content.groundOf(state.raid)
                 val seen = state.crowd().inView(ground).map { it.id }
@@ -290,7 +290,7 @@ class IndoorTest : TwoRooms() {
                 used += action::class.simpleName!!
                 val name = "Seed $seed, move $move: $action"
                 for (bite in step.bites()) {
-                    val before = shown[bite.by] as? DeadMove.Bite
+                    val before = shown[bite.by]
                     assertTrue(before != null && before.who == bite.who && bite.damage <= before.damage, name)
                     // Only the last health is less than was shown.
                     if (bite.damage < before.damage) assertEquals(0, step.state.people.getValue(bite.who).health, name)

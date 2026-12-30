@@ -2,6 +2,7 @@ package dev.whatsleft.engine.fight
 
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.Blocks
+import dev.whatsleft.content.FightRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Move
 import dev.whatsleft.content.Reach
@@ -18,6 +19,8 @@ import dev.whatsleft.engine.gear.attackWith
 import dev.whatsleft.engine.gear.fillEmptyHands
 import dev.whatsleft.engine.gear.takeOneFromPack
 import dev.whatsleft.engine.gear.takeOut
+import dev.whatsleft.engine.goal.aimFor
+import dev.whatsleft.engine.goal.dropGoal
 import dev.whatsleft.engine.indoors.burn
 import dev.whatsleft.engine.indoors.endIfDone
 import dev.whatsleft.engine.indoors.gasAround
@@ -48,6 +51,7 @@ import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Mood
+import dev.whatsleft.model.POINTS_PER_STEP
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.Passage
@@ -138,13 +142,17 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
         val price = price(action, state, content)
         val before = Look(state, ground)
         loseSight(before)
-        action.doer?.let(::letGo)
+        action.doer?.let {
+            letGo(it)
+            dropGoal(it)
+        }
         when (action) {
             is FightAction.Walk -> if (isFight(state, content)) {
                 val scene = Scene(state, content, ground, action.who, fights = true)
                 walk(action.who, scene.ways(action.pace).pathTo(action.to), action.pace, checkNotNull(scene.actionsTo(action.to, action.pace)), content)
             } else {
-                goAllTheWay(action.who, action.to, action.pace, content, turn.random.combat)
+                aimFor(action)
+                if (goAllTheWay(action.who, action.pace, content, turn.random.combat) { action.to }) dropGoal(action.who)
                 return
             }
             is FightAction.Strike -> hit(action, action.who, action.target, price, content, ground, turn.random.combat)
@@ -208,7 +216,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
         // Hit or not, it is awake now and turns around. It has noticed them once it has had its turn.
         wake(dead, from)
         if (blow.chance < SURE) {
-            val works = random.nextInt(100) < blow.chance
+            val works = trial?.works ?: (random.nextInt(100) < blow.chance)
             record(SharedEvent.OddsRolled(action, blow.chance, works))
             if (!works) return
         }
@@ -299,6 +307,9 @@ internal fun blow(action: FightAction, state: GameState, content: GameContent): 
 /** The building as it is now, for everybody who walks and looks. */
 internal fun GameContent.groundOf(raid: Raid, open: (Passage) -> Boolean = { it.isOpen() }) = Ground(raid.building, { furniture.getValue(it).blocks == Blocks.VIEW }, open)
 
+/** Not farther than anybody can throw. */
+internal fun FightRules.isInThrow(from: Place, to: Place): Boolean = from.squaredTo(to) <= (throwSteps * POINTS_PER_STEP).let { it * it }
+
 /** What [who] can do from where they are. Unless somebody [fights], they can walk as far as they like. */
 internal class Scene(state: GameState, private val content: GameContent, private val ground: Ground, private val who: SurvivorId, val fights: Boolean) {
     private val rules = content.rules.fight
@@ -307,7 +318,7 @@ internal class Scene(state: GameState, private val content: GameContent, private
     val stand = crowd.people.getValue(who)
 
     /** Whoever has one of the dead on them needs a whole turn to get away, unless they are slippery. */
-    private val isCaught = fights && content.skill(person) { slipPast } == 0 && crowd.bitersOf(who, ground).isNotEmpty()
+    val isCaught = fights && content.skill(person) { slipPast } == 0 && crowd.bitersOf(who, ground).isNotEmpty()
 
     private val walks by lazy { waysAt(rules.walkSteps) }
     private val sneaks by lazy { waysAt(rules.sneakSteps) }
@@ -370,7 +381,7 @@ internal class Scene(state: GameState, private val content: GameContent, private
     fun canThrow(item: ItemTypeId, to: Place): Boolean =
         stand.actions >= 1 && person.pack.any { it.item == item } && content.items.getValue(item).throws?.draws == true && ground.fits(to) && isInThrow(to) && ground.canSee(stand.at, to)
 
-    private fun isInThrow(place: Place) = stand.at.squaredTo(place) <= steps(rules.throwSteps).let { it * it }
+    private fun isInThrow(place: Place) = rules.isInThrow(stand.at, place)
 
     private fun canHit(dead: Dead) = ground.canSee(stand.at, dead.at) && ground.isLineFree(stand.at, dead.at, crowd.others(who) - dead.at)
 

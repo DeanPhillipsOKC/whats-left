@@ -116,6 +116,7 @@ private fun Interruption.words(who: String?, walked: Boolean, whom: String): Str
     // The bite itself says it.
     Interruption.HURT, Interruption.FIGHT -> null
     Interruption.BLOCKED -> "Something is in the way."
+    Interruption.DETOUR -> "The way there is much longer now."
 }
 
 /**
@@ -269,6 +270,7 @@ internal fun notes(step: Step): List<String> = step.events.filterIsInstance<Indo
         Interruption.HURT -> "it hurt"
         Interruption.FIGHT -> "it is a fight"
         Interruption.BLOCKED -> "the way was blocked"
+        Interruption.DETOUR -> "the way became much longer"
     }
     if (stop.turnsLeft == 0) "It was just done when it stopped: $why." else "It stopped with ${turns(stop.turnsLeft)} left: $why."
 }

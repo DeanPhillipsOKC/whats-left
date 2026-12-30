@@ -33,6 +33,8 @@ data class Stand(
     val noise: Int = 0,
     /** Steps are only counted once a turn, however many there are. */
     val hasWalked: Boolean = false,
+    /** What they are on their way to do. It is over when it is done, when it is gone, or when they do something else. */
+    val goal: GameAction? = null,
 )
 
 /** One of the dead. */

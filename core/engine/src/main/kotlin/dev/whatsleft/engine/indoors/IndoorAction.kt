@@ -25,10 +25,13 @@ sealed interface IndoorAction : GameAction {
         val door: PassageId
     }
 
-    /** The room that [who] is in. When a search of it was broken off, this goes on with it. */
+    /**
+     * The room that [who] is in, or one that they have to walk to first. When a search of it was broken off, this goes on with it. It begins with
+     * whatever stands at the [first] index of the furniture.
+     */
     @Serializable
     @SerialName("search_room")
-    data class Search(override val who: SurvivorId, val care: SearchCare) : Deed
+    data class Search(override val who: SurvivorId, val care: SearchCare, val room: RoomId? = null, val first: Int? = null) : Deed
 
     /** Eats, drinks or applies one from their pack. */
     @Serializable

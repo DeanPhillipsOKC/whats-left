@@ -18,11 +18,15 @@ import dev.whatsleft.engine.fight.blow
 import dev.whatsleft.engine.fight.deadMoves
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.movesOf
+import dev.whatsleft.engine.fight.others
 import dev.whatsleft.engine.gear.armorOf
 import dev.whatsleft.engine.gear.attackWith
 import dev.whatsleft.engine.gear.slotsUsed
 import dev.whatsleft.engine.gear.statsOf
 import dev.whatsleft.engine.gear.weaponFor
+import dev.whatsleft.engine.goal.GoalAction
+import dev.whatsleft.engine.goal.Toward
+import dev.whatsleft.engine.goal.forgetGoals
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.boardsAdded
 import dev.whatsleft.engine.home.canImprove
@@ -51,6 +55,8 @@ import dev.whatsleft.engine.raid.nextHour
 import dev.whatsleft.engine.town.comeHome
 import dev.whatsleft.engine.town.lightLeft
 import dev.whatsleft.engine.walking.Ground
+import dev.whatsleft.engine.walking.Ways
+import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.Dead
@@ -112,6 +118,41 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     /** The building as it is now, for everything about walking and looking. */
     fun ground(state: GameState): Ground = content.groundOf(state.raid)
+
+    /**
+     * How it will be when whoever does [action] is where it can be done, with a whole turn before them. What it costs there, and how likely it is to
+     * work, is the same as for anything close by. Null when it is no use going there.
+     */
+    fun there(state: GameState, action: GameAction): GameState? = Toward(state, content, action).there
+
+    /** The turns until it is done, this one included, if nothing moves. */
+    fun turnsFor(state: GameState, action: GoalAction.GoFor): Int? = Toward(state, content, action.what).turns(action.pace)
+
+    /** They stand where it can be done already, and only need a whole turn for it. */
+    fun isThere(state: GameState, action: GoalAction.GoFor): Boolean = Toward(state, content, action.what).place == state.raid.crowd?.people?.get(action.who)?.at
+
+    /** The way that they would walk to it, with where they stand first. Empty when somebody is in the way. */
+    fun wayTo(state: GameState, action: GameAction): List<Place> = Toward(state, content, action).run { place?.let { ways.pathTo(it) }?.let { listOf(ways.from) + it } }.orEmpty()
+
+    /** Whether they would be on guard at the end of this turn. */
+    fun guards(state: GameState, action: GoalAction.GoFor): Boolean = Toward(state, content, action.what).leg(action.pace, action.guarded)?.guards == true
+
+    /** Everywhere that [who] can walk to, however long it takes. */
+    fun ways(state: GameState, who: SurvivorId): Ways = checkNotNull(state.raid.crowd).let { crowd -> content.groundOf(state.raid).waysFrom(crowd.people.getValue(who).at, crowd.others(who)) }
+
+    /**
+     * Who bites whom when this turn is over right after [action], and what it takes from them. Empty while somebody still has something to do, because
+     * they are asked again before that. What is uncertain can end in two ways, and this has the bites of both.
+     */
+    fun bitesAfter(state: GameState, action: GameAction): Map<EnemyId, DeadMove.Bite> = listOf(true, false).map { works ->
+        val draft = Draft(state, Trial(works))
+        try {
+            with(partOf(action)) { draft.perform(action, Turn(content, neighborhood, RandomStreams.fromSeed(0), before = state)) }
+            emptyMap()
+        } catch (_: TurnEnds) {
+            deadMoves(draft.state).mapNotNull { (id, move) -> (move as? DeadMove.Bite)?.let { id to it } }.toMap()
+        }
+    }.reduce { one, other -> one + other }
 
     /** What a strike or a shove does if it works. Null when it isn't possible. */
     fun blow(state: GameState, action: FightAction): Blow? = blow(action, state, content)
@@ -285,6 +326,7 @@ class Engine internal constructor(private val content: GameContent, private val 
             draft.passHours(effort.hours)
             draft.changeHomeNoise(effort.noise, content)
         }
+        if (draft.raid.status == RaidStatus.ACTIVE) draft.forgetGoals(content)
         draft.lightUp(content)
         if (!state.isAtHome && draft.state.isAtHome) draft.comeHome(content, neighborhood)
         return Step(draft.state, draft.events)

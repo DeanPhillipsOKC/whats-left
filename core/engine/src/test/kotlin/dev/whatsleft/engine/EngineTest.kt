@@ -3,6 +3,7 @@ package dev.whatsleft.engine
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.goal.GoalAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.raid.RaidEvent
@@ -366,9 +367,12 @@ class EngineTest : RaidTest() {
                 val who = if (state.isOver || state.isAtHome) null else state.raid.crowd?.people?.keys?.let { it.singleOrNull() ?: it.random(bot) }
                 val walks = if (who == null) emptyList() else engine.reach(state, who, Pace.entries.random(bot)).keys.toList()
                 val action = if (walks.isNotEmpty() && bot.nextInt(3) == 0) walks.random(bot).let { to -> if (bot.nextInt(8) == 0) FightAction.ThrowTo(who!!, gear.last().item, to) else FightAction.Walk(who!!, to) }.takeIf { engine.isLegal(state, it) } else null
+                // Something that is too far away for now, or not wanted any more.
+                val dead = if (who == null || state.isAtHome) emptyList() else engine.deadInView(state).map { FightAction.Strike(who, it.id) }
+                val goal = if (who != null && bot.nextInt(5) == 0) (dead.map { GoalAction.GoFor(who, it) } + GoalAction.GiveUp(who)).filter { engine.isLegal(state, it) }.randomOrNull(bot) else null
                 // At home there is so much else to do that nobody would ever eat or dress.
                 val gears = if (state.isAtHome && bot.nextInt(3) == 0) engine.legalActions(state).filterIsInstance<GearAction>().randomOrNull(bot) else null
-                (gears ?: action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
+                (gears ?: goal ?: action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
             }
             actions.mapTo(kinds) { it.javaClass }
 
