@@ -491,7 +491,7 @@ private class RaidViewBuilder(
 
     /** The nearest of the dead come first, and those that bite before all others. */
     private fun subjects(): List<Subject> = buildList {
-        addAll(enemies.map(::enemy).sortedWith(compareBy({ it.foe!!.bites == null }, { it.foe!!.away })))
+        addAll(enemies.map { it.mood to enemy(it) }.sortedWith(compareBy({ (_, enemy) -> enemy.foe!!.bites == null }, { (mood, _) -> mood != Mood.HUNTING }, { (_, enemy) -> enemy.foe!!.away })).map { it.second })
         add(room())
         feature()?.let(::add)
         if (!raid.building.prize.opened && raid.building.prize.room == raid.room) add(prize())
@@ -562,7 +562,8 @@ private class RaidViewBuilder(
         val offer = when (type) {
             is Bell, is Lever, is Bench -> here
             is Alarm -> raid.building.prize.opened && here
-            is Gas -> offers.canUseFeature
+            // It can be tapped on the map from anywhere, and says what it takes.
+            is Gas -> featureRoom in inSight && !here
             is SleepingWard, is Cellar -> false
         }
         if (!offer) return null

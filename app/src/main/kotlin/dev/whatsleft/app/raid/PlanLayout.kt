@@ -149,7 +149,7 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
  * What of the building is on the screen: all of it, or close by and around the survivor. [area] is the part of the screen that nothing covers.
  * It never shows more of the outside than it has to.
  */
-internal class Camera(private val building: Size, private val area: Rect) {
+internal class Camera(private val building: Size, val area: Rect) {
     /** How large the whole building is, against how large it is from close by. */
     val far = minOf(area.width / building.width, area.height / building.height, 1f)
 

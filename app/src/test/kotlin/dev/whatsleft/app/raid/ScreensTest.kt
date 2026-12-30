@@ -354,7 +354,7 @@ class ScreensTest : Drawn() {
     /** Nothing left: hearts on the buttons, red bolts, and a dot on the pack with food in it. */
     @Test
     fun hungry() {
-        val game = firstMoment { it.view.energy.value == 0 && it.view.health.value > 2 && it.view.hasFood && it.view.plan.enemies.isEmpty() }
+        val game = firstMoment { it.view.status == RaidStatus.ACTIVE && it.view.energy.value == 0 && it.view.health.value > 2 && it.view.hasFood && it.view.plan.enemies.isEmpty() }
         picture("hungry") { Raid(game) }
         compose.onNodeWithContentDescription("Time to eat", substring = true, useUnmergedTree = true).assertExists()
     }
@@ -537,7 +537,8 @@ class ScreensTest : Drawn() {
         }
         choose(view.subjects.first { it.pick == Pick.Here })
         val deed = view.offerFor(Pick.Here)!!.deeds.first { it.choice != null }
-        compose.onNodeWithContentDescription(turns(deed.turns), substring = true).assertExists()
+        button(deed.words).assertExists()
+        assertTrue(turns(deed.turns) in deed.words)
     }
 
     /** A walk into a new room while one of the dead can be seen there. */
@@ -632,7 +633,7 @@ class ScreensTest : Drawn() {
 
     /** Somebody hits the survivor. */
     private val hurt: Pair<RaidGame, RaidGame> by lazy {
-        (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.motion?.beats.orEmpty().any { it.event is FightEvent.PersonBitten && it.event.wounds() > 0 && it.at > 100 } }
+        (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.motion?.beats.orEmpty().any { it.event is FightEvent.PersonBitten && it.event.wounds() > 0 && it.at > 500 } }
     }
 
     private val vibrator get() = compose.activity.getSystemService(VibratorManager::class.java).defaultVibrator

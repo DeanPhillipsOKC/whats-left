@@ -213,7 +213,7 @@ private fun ColumnScope.Quiet(game: RaidGame, ready: Boolean, onGoIn: () -> Unit
         else -> view.building to (view.prize?.let { "${it.title}: ${it.detail}" } ?: "")
     }
     Head(name, line)
-    if (game.opening != null) Box(Modifier.fillMaxWidth().padding(vertical = BREAK).height(50.dp.grown()), Alignment.CenterStart) { Words(view.rule, size = 17, lines = 2, least = 11) } else Spacer(Modifier.height(BREAK))
+    if (game.opening != null) Box(Modifier.fillMaxWidth().padding(top = BREAK, bottom = BREAK + 1.dp).height(68.dp.grown()), Alignment.CenterStart) { Words(view.rule, size = 17, lines = 2, least = 11) } else Spacer(Modifier.height(BREAK))
     val deed = when {
         game.isOut -> plainDeed("Go home", "", R.drawable.icon_walk)
         else -> plainDeed("Go in", "Quietly", R.drawable.icon_walk)

@@ -230,10 +230,10 @@ internal fun SmallButton(deed: Deed, modifier: Modifier, ready: Boolean, show: S
                 .padding(horizontal = 8.dp, vertical = 5.dp),
             Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
         ) {
-            Painted(deed.picture, Modifier.size(36.dp.grown()))
+            Painted(deed.picture, Modifier.size(36.dp))
             Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                    Words(deed.name, Modifier.weight(1f), size = 17, bold = true, lines = 1, least = 10)
+                    Words(deed.name, Modifier.weight(1f), size = 17, bold = true, lines = 1, least = 8)
                     if (enabled) Price(deed, small = true)
                 }
                 Words(deed.line, size = 14, color = if (deed.warning) Look.danger else Look.soft, bold = deed.warning, lines = 1, least = 8)

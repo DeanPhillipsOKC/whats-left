@@ -129,7 +129,9 @@ internal class OfferMaker(
         val cost = engine.cost(state, action)
         val paid = price ?: engine.price(state, action)
         val ahead = engine.noiseAhead(state, action)
-        val mark = if (action is IndoorAction.Leave) null else ahead.passes?.let(::markWords)
+        // What was loud before in this turn is only heard when it ends, so nothing else that is silent warns of it.
+        val isHeard = cost.noise > 0 || cost.turns > 0 || action == FightAction.EndTurn
+        val mark = if (action is IndoorAction.Leave || !isHeard) null else ahead.passes?.let(::markWords)
         // In a fight there can be a walk before it, and nothing of the turn is left after that.
         val both = fighting && action !is FightAction.Walk && action !is FightAction.EndTurn && stand?.actions == rules.fight.actions && engine.placeFor(state, action).let { it != null && it != stand.at }
         val shown = listOfNotNull(choice.chance?.let { "$it%." }, line.ifEmpty { null }, "Both actions".takeIf { both }).fold("") { all, part -> if (all.isEmpty()) part else if (all.endsWith("%.")) "$all $part" else "$all, ${part.replaceFirstChar { it.lowercase() }}" }
@@ -248,7 +250,7 @@ internal class OfferMaker(
                     },
                 ),
             )
-            is Gas -> offer(type.name, "Fills the ${roomName(type.room)}", use("Shoot in", "Burns all in there", busy, weapon = held?.id?.takeIf { held.ammo != null }))
+            is Gas -> offer(type.name, "Fills the ${roomName(type.room)}", use("Shoot in", "Burns all in there", if (held?.ammo == null || state.survivor.pack.none { it.item == held.ammo }) "Needs a loaded gun" else busy, weapon = held?.id?.takeIf { held.ammo != null }))
             is SleepingWard, is Cellar -> error("There is nothing to use")
         }
     }

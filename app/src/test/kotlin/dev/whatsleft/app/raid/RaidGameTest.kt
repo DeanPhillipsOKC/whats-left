@@ -295,13 +295,15 @@ class RaidGameTest {
         val state = raidWith(dead(EnemyKind.RUNNER), dead(EnemyKind.SLEEPER), dead())
         fun stop(why: Interruption, by: Int?) = IndoorEvent.Stopped(why, by?.let(::EnemyId), 1)
         fun bite(by: Int, damage: Int, blocked: Int = 0) = FightEvent.PersonBitten(state.you, EnemyId(by), damage, blocked)
-        assertEquals(listOf("A runner comes in."), news(state, stop(Interruption.CAME_INTO_VIEW, 1)))
+        assertEquals(listOf("You see a runner."), news(state, stop(Interruption.CAME_INTO_VIEW, 1)))
+        val walks = FightEvent.DeadWalked(EnemyId(1), listOf(Place(4, 4)))
+        assertEquals(listOf("A runner comes in."), news(state, walks, stop(Interruption.CAME_INTO_VIEW, 1)))
         assertEquals(listOf("The sleeper wakes."), news(state, stop(Interruption.WOKE, 2)))
         assertEquals(listOf("The shambler comes for you."), news(state, stop(Interruption.COMES, 3)))
         assertEquals(listOf("The runner bites you for 2."), news(state, bite(1, 2), stop(Interruption.HURT, 1)))
         assertEquals(listOf("The runner bites you for 1. Armor stopped 2."), news(state, bite(1, 1, 2)))
         assertEquals("You lose 4 health: runner 2, shambler 2.", news(state, bite(1, 2), bite(3, 2)).first())
-        assertEquals(listOf("A runner comes in.", "The shambler bites you for 2."), news(state, bite(3, 2), stop(Interruption.CAME_INTO_VIEW, 1)))
+        assertEquals(listOf("A runner comes in.", "The shambler bites you for 2."), news(state, walks, bite(3, 2), stop(Interruption.CAME_INTO_VIEW, 1)))
         // Nobody sees it, so nobody is told.
         assertEquals(emptyList(), news(state, IndoorEvent.DeadCameIn(EnemyId(9), EnemyKind.RUNNER, Place(4, 4), state.raid.building.frontDoor)))
         assertEquals(listOf("A runner gets in from the street."), news(state, IndoorEvent.DeadCameIn(EnemyId(1), EnemyKind.RUNNER, Place(4, 4), state.raid.building.frontDoor)))
@@ -324,7 +326,7 @@ class RaidGameTest {
             val stop = now.motion!!.beats.mapNotNull { it.event as? IndoorEvent.Stopped }.last()
             assertEquals(1, now.notes.size)
             if (stop.why in setOf(Interruption.CAME_INTO_VIEW, Interruption.WOKE, Interruption.COMES)) {
-                assertTrue(Regex("(A [a-z ]+ comes in|The [a-z ]+ wakes|It crawls out|The [a-z ]+ comes for you)\\.").matches(now.news.first()), "$stop: ${now.news}")
+                assertTrue(Regex("(A [a-z ]+ comes in|You see a [a-z ]+|The [a-z ]+ wakes|It crawls out|The [a-z ]+ comes for you)\\.").matches(now.news.first()), "$stop: ${now.news}")
             }
             lines[stop.why] = now.news.first()
         }
@@ -391,6 +393,36 @@ class RaidGameTest {
         assertTrue(lure.offer.left!!.choice!!.action is IndoorAction.Make)
         assertContains(plans("duct_tape").first { it.offer.head == "Rig a lure" }.missing.orEmpty(), "nails")
         assertTrue(plans("boards", "duct_tape").filter { "Board up" in it.offer.head }.all { it.missing != null })
+    }
+
+    /** Done when, W-104: no tap takes longer than 100 ms in the biggest building. It is timed from the tap to all that the new picture is made of. */
+    @Test
+    fun `no tap takes longer than 100 ms in the biggest building`() {
+        fun RaidGame.size() = snapshot.state.raid.building.rooms.sumOf { it.area.width * it.area.height }
+        val games = (1L..80L).flatMap { seed -> (0..2).map { place -> dev.whatsleft.app.home.HomeGame.start(content, seed).out(content, place) } }.sortedByDescending { it.size() }.take(12)
+        val times = games.flatMapIndexed { index, start ->
+            val dice = RandomStream(index.toLong())
+            var game = start.goIn()
+            buildList {
+                while (game.view.status == RaidStatus.ACTIVE && size < 120) {
+                    val action = game.tap(dice, leaves = false) ?: break
+                    fun once() = kotlin.time.measureTimedValue {
+                        val next = game.after(action)
+                        val layout = PlanLayout(next.view.plan, SQUARE, 1f)
+                        layout.tapAt(layout.at(next.view.plan.you.at.squares()), next.reach(Pace.WALK).keys)
+                        beam(next.view.plan.you.at.squares(), Shade(next.view.plan)) { 1f }
+                        next
+                    }
+                    // Three times, because other tests run at the same time.
+                    val tries = List(3) { once() }
+                    add(tries.minOf { it.duration } to action)
+                    game = tries.first().value
+                }
+            }
+        }.drop(40)
+        val slowest = times.maxBy { it.first }
+        println("${games.first().size()} squares, ${times.size} taps, half of them under ${times.map { it.first }.sorted()[times.size / 2]}, the slowest $slowest")
+        assertTrue(times.size > 100 && slowest.first.inWholeMilliseconds < 100, "$slowest")
     }
 
     /** Whoever has a hand on a door sees what it leads to and what it takes. */

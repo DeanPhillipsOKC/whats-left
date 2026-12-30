@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -163,7 +164,9 @@ internal fun FloorPlan(
             val near = if (fights && plan.fate == Fate.INSIDE) use.reach().filterKeys { it.below == plan.below } else emptyMap()
             floor.paint(near to square, pixels) {
                 val least = near.values.minOrNull()
-                for ((at, actions) in near) drawCircle(if (least == 1 && actions == 1) NEAR else FAR, square * 0.33f, layout.at(at.squares()))
+                // Nobody knows the floor of a room that they haven't seen.
+                val rooms = Path().apply { for (room in plan.rooms) addRect(layout.screen(room.area)) }
+                clipPath(rooms) { for ((at, actions) in near) drawCircle(if (least == 1 && actions == 1) NEAR else FAR, square * 0.36f, layout.at(at.squares())) }
             }
             val stage = Stage(old, plan, motion, Scale(layout.corner, square, density))
             val light = Light(layout, shade(old, stills[0]), shade(plan, stills[1]), motion?.opened, stage)
@@ -176,6 +179,7 @@ internal fun FloorPlan(
     )
 }
 
+private val VEIL = Color(0xB80B0D13)
 private val NEAR = Color(0xFFE9E4D8)
 private val FAR = Look.lamp
 
@@ -275,11 +279,23 @@ private class Cast(
     fun draw(art: Pictures, motion: Motion?, now: Int, pack: Offset?) {
         val survivor = stage.survivor(now)
         corner = camera.corner(survivor.at, closeness)
-        // The dark reaches past the edge, so that shaking never shows what is behind it.
-        scope.drawLayer(art.sky)
-        val shaken = stage.shake(now)
-        scope.translate(shaken.x, shaken.y) { drawAll(art, survivor, motion, now) }
+        // The building goes on past the edge of the map, and only loot may leave it.
+        scope.clipRect {
+            // The dark reaches past the edge, so that shaking never shows what is behind it.
+            drawLayer(art.sky)
+            val shaken = stage.shake(now)
+            translate(shaken.x, shaken.y) { drawAll(art, survivor, motion, now) }
+            veils()
+        }
         stage.loot(now)?.let { (loot, up, away) -> loot(loot, survivor.at.shown(), up, away, pack) }
+    }
+
+    /** What is written over the map can be read, however bright it is under it. */
+    private fun veils() = with(scope) {
+        val high = camera.area.top
+        drawRect(Brush.verticalGradient(0f to VEIL, 0.85f to VEIL, 1f to Color.Transparent, startY = 0f, endY = high), Offset.Zero, Size(size.width, high))
+        val low = size.height - (size.height - camera.area.bottom) * 1.35f
+        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.4f to VEIL, 1f to VEIL, startY = low, endY = size.height), Offset(0f, low), Size(size.width, size.height - low))
     }
 
     private fun drawAll(art: Pictures, survivor: Pose, motion: Motion?, now: Int) {

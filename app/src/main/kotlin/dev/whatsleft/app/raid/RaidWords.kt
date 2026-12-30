@@ -106,8 +106,9 @@ internal fun FightRules.about(kind: EnemyKind): String? = kinds.getValue(kind).l
 }
 
 /** What stopped something that takes longer than a turn. It never says what to do about it. */
-private fun Interruption.words(who: String?): String? = when (this) {
-    Interruption.CAME_INTO_VIEW -> "A ${who ?: return null} comes in."
+private fun Interruption.words(who: String?, walked: Boolean): String? = when (this) {
+    // It may have been there all along.
+    Interruption.CAME_INTO_VIEW -> if (walked) "A ${who ?: return null} comes in." else "You see a ${who ?: return null}."
     Interruption.WOKE -> if (who == "crawler") "It crawls out." else "The ${who ?: return null} wakes."
     Interruption.COMES -> "The ${who ?: return null} comes for you."
     // The bite itself says it.
@@ -131,7 +132,8 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             .joinToString(" ")
 
     val stopped = step.events.filterIsInstance<IndoorEvent.Stopped>().lastOrNull()
-    val stop = stopped?.let { stop -> stop.why.words(stop.by?.takeIf { it in inView }?.let(::name)) }
+    val arrived = step.events.mapNotNull { (it as? IndoorEvent.DeadCameIn)?.target ?: (it as? FightEvent.DeadWalked)?.target }.toSet()
+    val stop = stopped?.let { stop -> stop.why.words(stop.by?.takeIf { it in inView }?.let(::name), walked = stop.by in arrived) }
     val told = stopped?.by.takeIf { stop != null }
     val gotIn = step.events.filterIsInstance<IndoorEvent.DeadCameIn>().map { it.target }.filter { it in inView && it != told }
     val asleep = before.raid.crowd?.dead.orEmpty().filter { it.mood == Mood.ASLEEP }.map { it.id }

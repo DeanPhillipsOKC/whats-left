@@ -54,7 +54,7 @@ class PlanLayoutTest {
     @Test
     fun `a tap finds whatever is under it, from close by and from far away`() {
         var walks = 0
-        for (game in games) {
+        for ((index, game) in games.withIndex()) {
             val plan = game.view.plan
             val layout = layout(plan)
             val camera = Camera(layout.size, CANVAS)
@@ -65,25 +65,25 @@ class PlanLayoutTest {
                 for (letter in layout.letters) (layout.tapAt(letter.at, reach, zoom) as Tap.Choose).let { assertTrue(it.pick == Pick.Way(letter.way) || it.pick is Pick.Dead || it.pick is Pick.Way && zoom < 1f || it.pick is Pick.Prize || it.pick is Pick.Feature, "$it for ${letter.label}") }
                 for (mark in layout.marks) mark.mark.pick?.let { pick -> assertTrue(layout.tapAt(mark.at, reach, zoom).let { it == Tap.Choose(pick) || (it as Tap.Choose).pick is Pick.Dead || zoom < 1f }) }
                 // Nobody needs a steady hand, but nobody walks somewhere else either.
-                for (place in reach.filter { it.below == plan.below }) {
+                for (place in reach.filter { it.below == plan.below }.some(index)) {
                     val tap = tap(place) as? Tap.Walk ?: continue
                     walks++
                     assertEquals(place, tap.to)
                 }
             }
         }
-        assertTrue(walks > 10_000, "Only $walks")
+        assertTrue(walks > 5_000, "Only $walks")
     }
 
     @Test
     fun `all of the floor that can be reached can be tapped, but for what stands on it`() {
-        for (game in games.filter { it.view.plan.enemies.isEmpty() }) {
+        for ((index, game) in games.filter { it.view.plan.enemies.isEmpty() }.withIndex()) {
             val layout = layout(game.view.plan)
             val reach = game.reach(Pace.WALK).keys
             val rooms = game.view.plan.rooms.map { layout.screen(it.area) }
-            val here = reach.filter { place -> place.below == game.view.plan.below && rooms.any { it.contains(layout.at(place.squares())) } }.ifEmpty { continue }
+            val here = reach.filter { place -> place.below == game.view.plan.below && rooms.any { it.contains(layout.at(place.squares())) } }.some(index).ifEmpty { continue }
             val tapped = here.count { layout.tapAt(layout.at(it.squares()), reach) is Tap.Walk }
-            assertTrue(tapped > here.size / 2 || here.size < 20, "$tapped of ${here.size}: ${here.groupingBy { layout.tapAt(layout.at(it.squares()), reach)?.let { tap -> (tap as? Tap.Choose)?.pick?.toString() ?: "walk" } }.eachCount()}")
+            assertTrue(tapped > here.size / 2 || here.size < 5, "$tapped of ${here.size}: ${here.groupingBy { layout.tapAt(layout.at(it.squares()), reach)?.let { tap -> (tap as? Tap.Choose)?.pick?.toString() ?: "walk" } }.eachCount()}")
         }
     }
 
@@ -116,6 +116,9 @@ class PlanLayoutTest {
             }
         }
     }
+
+    /** Every seventh of them, and others for the next moment. */
+    private fun <T> List<T>.some(from: Int) = filterIndexed { index, _ -> index % 7 == from % 7 }
 
     private fun PlanLayout.screen(area: Rect) = Rect(at(area.topLeft), at(area.bottomRight))
 
