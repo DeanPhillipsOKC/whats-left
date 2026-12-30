@@ -43,7 +43,7 @@ internal class Scale(val corner: Offset, val square: Float, val dp: Float) {
 
     private companion object {
         /** Two bodies that stand as close as they can still have a little floor between them. */
-        const val BODY = 0.215f
+        const val BODY = 0.145f
     }
 }
 
@@ -100,11 +100,12 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
     /** Everybody who is still to be seen. */
     fun people(now: Int): List<PersonPose> = people.values.map { PersonPose(it.person, it.at(now)) }.filter { it.pose.alpha > 0f }
 
-    /** What the map is around. It glides to whoever is played next. */
-    fun focus(now: Int): Offset {
-        val to = people.getValue(next).track.at(now).at
-        if (motion == null || who == next || now >= motion.busy + Ms.GLIDE) return to
-        return between(people.getValue(who).track.at(now).at, to, ease(share(now, motion.busy, Ms.GLIDE)))
+    /** What the map is around, on its way [from] one middle [to] the next. It goes along with whoever walks, and glides to whoever is played next. */
+    fun focus(now: Int, from: Offset, to: Offset): Offset {
+        if (motion == null || now >= motion.busy + (if (who == next) 0 else Ms.GLIDE)) return to
+        val left = people.getValue(who).track.at(now).at + from - scale.at(before.you.at.squares())
+        val reached = people.getValue(next).track.at(now).at + to - scale.at(after.you.at.squares())
+        return between(left, reached, ease(if (who == next) share(now, 0, motion.busy) else share(now, motion.busy, Ms.GLIDE)))
     }
 
     /** Whoever hasn't been talked to, and how much of them is still there. */

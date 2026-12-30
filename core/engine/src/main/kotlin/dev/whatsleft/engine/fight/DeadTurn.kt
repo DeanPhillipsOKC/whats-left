@@ -11,6 +11,8 @@ import dev.whatsleft.engine.plusStack
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.room
 import dev.whatsleft.engine.walking.Ground
+import dev.whatsleft.engine.walking.Ways
+import dev.whatsleft.engine.walking.squaredTo
 import dev.whatsleft.engine.walking.steps
 import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.engine.walking.waysToTouch
@@ -24,6 +26,7 @@ import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.Stand
 import dev.whatsleft.model.SurvivorId
+import kotlin.math.abs
 
 /** What one of the dead does if the turn ends now. */
 sealed interface DeadMove {
@@ -179,13 +182,31 @@ private fun Draft.comeCloser(dead: Dead, goal: Place, content: GameContent, grou
     val to = around.nearest { ground.canTouch(it, goal) }
         ?: ground.waysToTouch(goal, dead.at).run { nearest { ground.canTouch(it, goal) }?.let { near -> pathTo(near).lastOrNull { it in around } ?: dead.at } }
         ?: return false
-    val end = around.along(to, length)
-    if (end == dead.at) return true
-    val path = around.pathTo(end)
+    val near = around.along(to, length)
+    if (near == dead.at) return true
+    val (end, path) = if (ground.canTouch(near, goal)) roomiest(dead, goal, ground.waysFrom(dead.at, crowd.others(dead), atMost = length), ground) else near to around.pathTo(near)
     changeDead(dead.id) { it.copy(at = end, facing = end.facingTo(goal, it.facing)) }
     record(FightEvent.DeadWalked(dead.id, path))
     return true
 }
+
+/** Of everywhere that it can touch [goal] from in this turn, where the others are farthest away. So those who come from one side still stand around somebody. */
+private fun Draft.roomiest(dead: Dead, goal: Place, ways: Ways, ground: Ground): Pair<Place, List<Place>> {
+    val others = crowd.dead.filter { it.id != dead.id && !it.isHidden }.map { it.at }
+    val around = (-TOUCH..TOUCH).flatMap { y -> (-TOUCH..TOUCH).map { x -> goal.copy(x = goal.x + x, y = goal.y + y) } }.filter { it in ways && ground.canTouch(it, goal) }
+    val end = around.maxWith(compareBy({ place -> others.minOfOrNull { it.squaredTo(place) }?.coerceAtMost(ROOMY) ?: ROOMY }, { it.squaredTo(goal).coerceAtMost(STEP_AWAY) }, { abs(it.x - goal.x).coerceAtMost(BESIDE) }, { -ways.lengthTo(it)!! }))
+    return end to ways.pathTo(end)
+}
+
+/** Nobody touches anything from farther away than this along one side, in points. */
+private const val TOUCH = 5
+
+/** A step and a half, and one step. From there on, more room makes no difference. Both are squares of the distance in points. */
+private const val ROOMY = 36
+private const val STEP_AWAY = 16
+
+/** Beside somebody it hides less of them than in front of them or behind them. In points. */
+private const val BESIDE = 3
 
 /** Only boards or a shut door are between it and [goal], so it goes there and strikes at them. */
 private fun Draft.breakThrough(dead: Dead, goal: Place, content: GameContent, ground: Ground) {

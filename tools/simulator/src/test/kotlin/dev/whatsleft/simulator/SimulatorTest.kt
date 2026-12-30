@@ -88,7 +88,7 @@ class SimulatorTest {
                 val places = if (out != null || view.isHome || dice.nextInt(3) > 0) emptyList() else (view.others + view).let { it[dice.nextInt(it.size)] }.also { walker = it.you }.reach(Pace.entries[dice.nextInt(2)]).keys.toList()
                 val staying = view.all.filter { it !is IndoorAction.Leave && it !is IndoorAction.LieLow }.ifEmpty { view.all }
                 // A locked door and a screwdriver seldom come together, and neither do a bench and a weapon that can still be improved. So those chances are always taken.
-                val rare = view.all.firstOrNull { it is IndoorAction.PickLock || it is HomeAction.Work && content.jobs.getValue(it.job).let { job -> job.result is Outcome.Improve && job.noise == 0 } }
+                val rare = view.all.filter { it is IndoorAction.PickLock || it is HomeAction.Work && content.jobs.getValue(it.job).result is Outcome.Improve }.let { if (it.isEmpty()) null else it[dice.nextInt(it.size)] }
                 (rare ?: out ?: if (places.isEmpty()) staying[dice.nextInt(staying.size)] else FightAction.Walk(walker, places[dice.nextInt(places.size)])).also { used += (it as? HomeAction.Work)?.job?.value ?: it::class.simpleName!!; (it as? IndoorAction.Make)?.let { craft -> made += craft.recipe } }
             }, days = 15, strangers = true)
             assertEquals(0, result.raids.sumOf { it.tally.unseenBites }, "Seed $seed")

@@ -94,6 +94,22 @@ class PlanLayoutTest {
         }
     }
 
+    /** Done when, W-111: an arrow for a bite never covers a face, and a letter or a mark never covers anybody. */
+    @Test
+    fun `nothing is drawn over a face`() {
+        var bites = 0
+        for (plan in plans) {
+            val layout = layout(plan)
+            for (at in layout.letters.map { it.at } + layout.marks.map { it.at }) assertTrue(layout.bodies.none { it.contains(at) }, "$at: $plan")
+            for ((_, _, middle) in layout.bites) {
+                bites++
+                val feet = plan.people.map { it.at } + plan.enemies.filter { !it.isDown }.map { it.at }
+                assertTrue(feet.none { (layout.at(it.squares() - Offset(0f, 0.5f)) - middle).getDistance() < 0.15f * SQUARE }, "$middle: $plan")
+            }
+        }
+        assertTrue(bites > 100, "Only $bites")
+    }
+
     /** Done when, W-104: the camera follows, and the whole building can be seen. */
     @Test
     fun `the camera keeps the survivor in view, and from far away it shows everything`() {
@@ -101,7 +117,10 @@ class PlanLayoutTest {
             val layout = layout(plan)
             val camera = Camera(layout.size, CANVAS)
             val you = layout.at(plan.you.at.squares())
-            assertTrue(CANVAS.contains(camera.corner(you, 1f) + you))
+            // Everybody it is around is all on the map, also at the edge of a building.
+            val near = camera.corner(layout.middle(CANVAS), 1f)
+            assertTrue(CANVAS.contains(near + you + Offset(0f, 0.1f * SQUARE)) && CANVAS.contains(near + you - Offset(0f, 0.7f * SQUARE)))
+            assertEquals(CANVAS.center.y, (near + layout.middle(CANVAS)).y, 0.1f)
             val corner = camera.corner(you, 0f)
             assertTrue(CANVAS.inflate(0.1f).run { contains(corner) && contains(corner + Offset(layout.size.width, layout.size.height) * camera.far) })
             // A square is large enough for a finger.

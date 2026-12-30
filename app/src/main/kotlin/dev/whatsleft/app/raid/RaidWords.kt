@@ -154,7 +154,8 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
     fun roomName(id: RoomId) = content.rooms.getValue(after.building.rooms.first { it.id == id }.type).name.lowercase()
     fun wasShut(door: PassageId) = listOf(before.raid, after).any { raid -> (raid.building.passages.first { it.id == door } as? Door)?.shut == true }
 
-    val lines = step.events.mapNotNull { event ->
+    // Whoever is gone comes before anything else.
+    val lines = step.events.sortedBy { it !is FightEvent.PersonFell && it !is IndoorEvent.PersonLeft }.mapNotNull { event ->
         when (event) {
             is RaidEvent.PrizeOpened -> "${content.prizeName(before.raid.building)}: open."
             is RaidEvent.RoomSearched -> if (found.isEmpty() && left.isEmpty()) "You find nothing${if (before.raid.building.rooms.first { it.id == event.room }.searching != null) " more" else ""}." else null

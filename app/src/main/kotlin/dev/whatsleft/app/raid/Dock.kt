@@ -25,6 +25,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,6 +48,7 @@ import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationExceptio
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -56,6 +58,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.whatsleft.app.R
 import kotlinx.coroutines.delay
@@ -231,7 +234,7 @@ internal fun SmallButton(deed: Deed, modifier: Modifier, ready: Boolean, show: S
             Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
         ) {
             // With a long price the name needs the room more than the picture does.
-            val parts = listOf(deed.turns > 0, deed.noise > 0, deed.price.energy > 0, deed.price.health + deed.bites > 0).count { it }
+            val parts = deed.parts
             if (parts < 4) Painted(deed.picture, Modifier.size(if (parts > 2) 22.dp else 36.dp))
             Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
@@ -288,6 +291,15 @@ internal fun EndRow(end: Deed?, sneaks: Boolean, steps: String, onPace: () -> Un
 /** A dot for each turn, or their number when there are many, the noise, the energy, and in red the health that pays for missing energy. Noise that draws somebody is red too. */
 @Composable
 private fun Price(deed: Deed, small: Boolean = false) {
+    if (deed.parts < if (small) 3 else 4) return Parts(deed, small)
+    // A long price doesn't grow with the letters of the phone, or there would be no room for the rest.
+    CompositionLocalProvider(LocalDensity provides LocalDensity.current.run { Density(density, minOf(fontScale, 1f)) }) { Parts(deed, small = true) }
+}
+
+private val Deed.parts get() = listOf(turns > 0, noise > 0, price.energy > 0, price.health + bites > 0).count { it }
+
+@Composable
+private fun Parts(deed: Deed, small: Boolean) {
     Row((if (small) Modifier else Modifier.padding(start = 3.dp)).height(20.dp.grown()), Arrangement.spacedBy(if (small) 5.dp else if (deed.price.energy > 0 && deed.price.health > 0) 9.dp else 13.dp), Alignment.CenterVertically) {
         if (deed.turns > MOST_DOTS) Words(turns(deed.turns), bold = true, lines = 1, least = 11)
         if (deed.turns in 1..MOST_DOTS) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(deed.turns) { Spacer(Modifier.size(8.dp).background(Look.ink, CircleShape)) } }
@@ -304,7 +316,7 @@ private fun Price(deed: Deed, small: Boolean = false) {
 private fun Amount(icon: Icon, amount: String, color: Color = Look.ink, small: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (small) 2.dp else 4.dp)) {
         Picture(icon, if (small) 13.dp else 17.dp, color)
-        Words(amount, size = if (small) 13 else 15, color = color, bold = true, lines = 1, least = 11)
+        Words(amount, size = if (small) 13 else 15, color = color, bold = true, lines = 1, least = if (small) 8 else 11)
     }
 }
 

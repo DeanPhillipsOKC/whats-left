@@ -289,7 +289,7 @@ internal class OfferMaker(
     private fun goGuarded(what: GameAction?): Deed? {
         val way = GoalAction.GoFor(you, what?.takeIf { !can(it) } ?: return null, guarded = true)
         if (!engine.isLegal(state, way)) return null
-        return deed(way, "Go guarded", if (engine.guards(state, way)) "Stops the next bite" else "Nobody gets to you there", allowed = true, odds = false).copy(picture = R.drawable.icon_guard)
+        return deed(way, "Go guarded", if (engine.guards(state, way)) "Stops the next bite" else "No bites there", allowed = true, odds = false).copy(picture = R.drawable.icon_guard)
     }
 
     /** What only two can do. It takes the place of guarding, which can still be done with this room chosen. */

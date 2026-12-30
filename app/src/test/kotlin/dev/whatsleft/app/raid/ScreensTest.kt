@@ -43,6 +43,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,7 @@ import java.io.File
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -121,6 +123,15 @@ class ScreensTest : Drawn() {
     fun company() {
         val game = firstMoment { !it.view.fighting && it.view.plan.others.size == 1 && it.view.plan.rooms.size >= 4 && it.view.plan.enemies.isEmpty() && it.view.plan.run { others.single().at.squares() - you.at.squares() }.run { x in 1f..2.5f && y in -1f..1.5f } }
         picture("company") { Raid(game) }
+    }
+
+    /** Done when, W-111: as easy to read as the example, which is in `three-close-example`. */
+    @Test
+    fun threeClose() {
+        val game = firstMoment { game ->
+            game.view.fighting && game.view.goal == null && game.view.plan.run { others.isEmpty() && enemies.size == 3 && enemies.all { !it.isDown && it.mood == Mood.HUNTING && (it.at.squares() - you.at.squares()).getDistance() < 0.9f } && enemies.any { it.at.x < you.at.x - 2 } && enemies.any { it.at.x > you.at.x + 2 } && enemies.any { it.bites != null } }
+        }
+        picture("three-close") { Raid(game.still()) }
     }
 
     /** Done when, W-110: on the way to one that is far away, and asked again. */
@@ -262,8 +273,8 @@ class ScreensTest : Drawn() {
         val size = map.fetchSemanticsNode().size
         val dp = compose.density.density
         val layout = PlanLayout(game.view.plan, size.width / Camera.ACROSS, dp)
-        val area = Rect(0f, (STATUS_BAR + 104) * dp, size.width.toFloat(), size.height - 66 * dp)
-        val corner = Camera(layout.size, area).corner(layout.at(game.view.plan.you.at.squares()), 1f)
+        val area = Rect(0f, (STATUS_BAR + 114 + if (game.view.people.isEmpty()) 0 else 60) * dp, size.width.toFloat(), size.height - 60 * dp)
+        val corner = Camera(layout.size, area).corner(layout.middle(area), 1f)
         val screen = Rect(0f, area.top, size.width.toFloat(), area.bottom)
         for (dead in game.view.dead.filter { it.offer!!.left!!.choice != null }) {
             val at = corner + layout.at(game.view.plan.enemies.first { it.id == dead.foe!!.id }.at.squares())
@@ -593,11 +604,29 @@ class ScreensTest : Drawn() {
             val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
             // Without the status on top of it and the news.
             val dp = compose.density.density
-            val top = ((STATUS_BAR + 104) * dp).toInt()
+            val top = ((STATUS_BAR + 114) * dp).toInt() + 2
             map.fetchSemanticsNode().boundsInRoot to map.captureToImage().asAndroidBitmap().let { Bitmap.createBitmap(it, 0, top, it.width, it.height - top - (66 * dp).toInt()) }
         }
         assertEquals(maps[0].first, maps[1].first)
         assertNull(differenceBetween(maps[0].second, maps[1].second))
+    }
+
+    /** Done when, W-111: a finger drags the map, and the next choice brings it back. */
+    @Test
+    fun `a finger drags the map, and the next choice brings it back`() {
+        val game = firstMoment { it.view.fighting && it.view.subjects.size >= 3 && it.view.plan.enemies.none { dead -> dead.bites != null } }.still()
+        val other = game.view.subjects.first { it.pick != game.view.startPick(null) && it.pick != Pick.Here }
+        val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
+        fun drawn() = compose.waitForIdle().let { compose.onRoot().captureToImage().asAndroidBitmap() }
+        show { Raid(game) }
+        val first = drawn()
+        map.performTouchInput { swipe(center, center + Offset(300f, 200f), 300) }
+        assertNotNull(differenceBetween(first, drawn()))
+        choose(other)
+        val back = drawn()
+        show { Raid(game.still()) }
+        choose(other)
+        assertNull(differenceBetween(drawn(), back))
     }
 
     @Test

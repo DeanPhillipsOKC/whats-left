@@ -11,11 +11,12 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,10 +57,16 @@ internal const val LOW = 3
 private val BREAK = 10.dp
 
 /** What the status on top of the map takes, without the phone's own bar. */
-private val HUD = 104.dp
+private val HUD = 114.dp
 
-/** Room for the news at the bottom of the map. */
-private val NEWS = 66.dp
+/** What the faces take under it, while two are inside. */
+private val FACES = 60.dp
+
+/** Room for the news under the map. */
+private val NEWS = 60.dp
+
+/** So many letters of news fit on one line. */
+private const val ONE_LINE = 50
 
 /** How long a tap is ignored after a motion, after something broke off what was going on, and after a new screen came up under the finger. */
 private const val AFTER_MOTION = 250L
@@ -175,15 +182,14 @@ fun RaidScreen(
             )
             FloorPlan(
                 game.view.plan, game.traces, game.motion, show::now, use, Modifier.fillMaxSize().onGloballyPositioned { map = it },
-                top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown(),
+                top = HUD.grown() + (if (view.people.isEmpty()) 0.dp else FACES) + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown(),
                 chosen = seat.pick.takeIf { playing && !show.busy }, fights = playing && !show.busy && (view.fighting || aiming != null), whole = whole,
                 pack = { map?.takeIf { it.isAttached }?.let { from -> pack?.takeIf { it.isAttached }?.let { from.localPositionOf(it, it.size.center.toOffset()) } } },
             )
-            if (playing && panel == null) Whole(whole, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown(), end = 10.dp)) { whole = !whole }
             val covered = panel != null || (!playing && shown.opening == null)
-            if (!covered) Hud(view, show, touched?.noiseAfter, Modifier.statusBarsPadding())
-            if (playing && panel == null && view.people.isNotEmpty()) Party(view.people, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = HUD.grown(), start = 10.dp), ::turn)
-            if (!covered) News(if (shown.opening != null) shown.opening else if (!show.busy && playing) game.news.joinToString(" ") else "", Modifier.align(Alignment.BottomCenter))
+            if (!covered) Hud(view, show, touched?.noiseAfter, Modifier.statusBarsPadding()) { if (playing) Whole(whole) { whole = !whole } }
+            if (playing && panel == null && view.people.isNotEmpty()) Party(view.people, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = HUD.grown(), start = 14.dp), ::turn)
+            if (!covered) News(if (shown.opening != null) shown.opening else if (!show.busy && playing) (if (view.fighting) game.news.brief() else game.news.joinToString(" ")) else "", view.fighting, Modifier.align(Alignment.BottomCenter))
             when {
                 panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose)
                 panel == Panel.BUILD -> BuildSheet(view.plans, seat.pick, seat::choose) { view.lures.forEach { Words("${it.title}. ${it.detail}.", color = Look.soft) } }
@@ -224,16 +230,16 @@ fun RaidScreen(
 
 /** Shows all of the building at once, or goes back to where the survivor is. */
 @Composable
-private fun Whole(on: Boolean, modifier: Modifier, onTurn: () -> Unit) {
+private fun Whole(on: Boolean, onTurn: () -> Unit) {
     Box(
-        modifier.size(48.dp).clickable(onClick = onTurn, role = Role.Switch).clearAndSetSemantics {
+        Modifier.width(40.dp).requiredSize(48.dp).clickable(onClick = onTurn, role = Role.Switch).clearAndSetSemantics {
             contentDescription = if (on) "See the room up close" else "See the whole building"
             role = Role.Switch
             onClick { onTurn(); true }
         },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(40.dp).background(if (on) Look.lamp else Look.night.copy(alpha = 0.8f), CircleShape), contentAlignment = Alignment.Center) { Picture(if (on) Icons.near else Icons.far, 24.dp, if (on) Look.ink else Look.paper) }
+        Box(Modifier.size(36.dp).background(if (on) Look.lamp else Look.paper.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) { Picture(if (on) Icons.near else Icons.far, 24.dp, if (on) Look.ink else Look.paper) }
     }
 }
 
@@ -275,10 +281,13 @@ private fun Modifier.flashes(show: Show): Modifier = drawWithContent {
     drawRect(Brush.horizontalGradient(colors, size.width, size.width - deep), Offset(size.width - deep, 0f), Size(deep, size.height), alpha)
 }
 
-/** Over the bottom of the map. A long text gets smaller letters. */
+/** What matters most comes first, and the rest is in the journal. */
+private fun List<String>.brief(): String = drop(1).fold(firstOrNull().orEmpty()) { line, more -> if (line.length + 1 + more.length <= ONE_LINE) "$line $more" else line }
+
+/** Under the map. A long text gets smaller letters, and in a fight there is only one line. */
 @Composable
-private fun News(news: String, modifier: Modifier) {
-    Box(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).heightIn(max = 78.dp.grown()), contentAlignment = Alignment.BottomCenter) {
-        if (news.isNotEmpty()) Words(news, size = 17, color = Look.paper, lines = 4, least = 11, align = TextAlign.Center, glow = true)
+private fun News(news: String, isBrief: Boolean, modifier: Modifier) {
+    Box(modifier.fillMaxWidth().height(NEWS.grown()).padding(horizontal = 14.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+        if (news.isNotEmpty()) Words(news, size = 17, color = Look.paper, lines = if (isBrief) 1 else 4, least = 11, align = TextAlign.Center, glow = true)
     }
 }

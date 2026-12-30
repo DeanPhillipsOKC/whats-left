@@ -33,7 +33,7 @@ import dev.whatsleft.model.RaidStatus
 
 /** On top of the map: where you are, and how you are doing. [noiseAfter] is where the noise would go with the button under the finger. */
 @Composable
-internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modifier = Modifier) {
+internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modifier = Modifier, end: @Composable () -> Unit = {}) {
     // These only change a few times during a motion, and not on every frame.
     val motion = show.motion.takeIf { show.busy }
     val damage by remember(motion) { derivedStateOf { motion?.damageTaken(show.now) ?: 0 } }
@@ -44,9 +44,10 @@ internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modif
         energy = before.energy.copy(value = (before.energy.value - tired).coerceAtLeast(0)), health = before.health.copy(value = before.health.value - damage),
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Words(view.building, Modifier.weight(1f), size = 21, bold = true, color = Look.paper, lines = 1, least = 15)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Words(view.building, Modifier.weight(1f), size = 21, bold = true, color = Look.paper, lines = 1, least = 11)
             if (view.status == RaidStatus.ACTIVE) Hour(view)
+            end()
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
             Points("Health", Icons.heart, view.health, view.health.value <= LOW, Modifier.weight(1f), onPaper = false, risk = if (show.busy) 0 else view.risk)

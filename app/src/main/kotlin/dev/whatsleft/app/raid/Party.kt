@@ -31,7 +31,7 @@ import dev.whatsleft.model.SurvivorId
 
 /** Everybody inside, with the one who is played marked. A tap plays somebody else. */
 @Composable
-internal fun Party(people: List<PersonView>, modifier: Modifier, onTurn: (SurvivorId) -> Unit) = Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+internal fun Party(people: List<PersonView>, modifier: Modifier, onTurn: (SurvivorId) -> Unit) = Row(modifier, Arrangement.spacedBy(8.dp)) {
     for (person in people) Member(person) { onTurn(person.id) }
 }
 
@@ -51,7 +51,7 @@ private fun Member(person: PersonView, onTurn: () -> Unit) {
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {
         Portrait(person.figure, Modifier.size(44.dp))
-        Column(Modifier.width(62.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.width(72.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Words(person.name, size = 15, bold = person.isPlayed, color = Look.paper, lines = 1, least = 10)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val low = person.health.value - person.risk <= LOW

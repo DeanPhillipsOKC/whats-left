@@ -268,7 +268,8 @@ class RaidGameTest {
     @Test
     fun `the last one inside goes on, and how it ended is told`() {
         val told = mutableSetOf<String>()
-        for (seed in 1L..200L) playToTheEnd(seed) { before, now ->
+        // Few of them get home alive together.
+        for (seed in (1L..1_000L).asSequence().takeWhile { told.size < 5 }) playToTheEnd(seed) { before, now ->
             if (before.isTogether() && now.view.status == RaidStatus.ACTIVE && now.snapshot.state.raid.crowd!!.people.size == 1) {
                 val left = now.snapshot.state.raid.crowd!!.people.keys.single()
                 assertEquals(left, now.view.plan.you.id)
