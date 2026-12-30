@@ -59,6 +59,15 @@ All numbers are first guesses, easy on purpose, and live in the content.
 
 ## The fight
 
+**Where it is headed (Dean, 2026-12-30):** "Something with some complexity and tactics that's also fun and fast-paced." He loves the mechanics of Baldur's Gate 3, but its fights were so slow that he zoned out. So: **a lot to choose from, and little to wait for.**
+
+- Depth comes from the choices: moves, places, doors, furniture, somebody beside you. Never from more to read.
+- The dead all move at once. Their whole turn is over in about 1.5 seconds.
+- A fight with one to three of them takes about a minute. One that takes longer has a reason, such as a swarm.
+- When something new makes a fight slower, it has to make it clearly more fun too. If not, it stays out.
+
+These are goals to check a playtest against, not reasons to take moves away. The minute is a first guess.
+
 The rules are in [the example](fight-walk/README.md). Three things that the example does not show:
 
 **Alone.** Checked with the example's rules, one person against a few of the dead, 100 fights each:
