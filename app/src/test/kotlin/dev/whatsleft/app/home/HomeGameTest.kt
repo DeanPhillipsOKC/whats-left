@@ -3,14 +3,16 @@ package dev.whatsleft.app.home
 import dev.whatsleft.app.raid.Deed
 import dev.whatsleft.app.raid.HomeEnd
 import dev.whatsleft.app.raid.RaidGame
+import dev.whatsleft.app.raid.choices
 import dev.whatsleft.app.raid.lineAfter
 import dev.whatsleft.app.raid.resume
+import dev.whatsleft.app.raid.tap
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.home.HomeAction
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
@@ -59,10 +61,9 @@ class HomeGameTest {
             var raid = assertNotNull(home.goOut(action))
             val lines = mutableListOf(raid.lineAfter(null))
             while (!raid.isOut && raid.summary == null) {
-                val choices = (raid.view.subjects + raid.view.ways + raid.view.packItems).flatMap { it.choices }
                 // Somebody who tries everything, but goes when they can and it hurts.
-                val leave = choices.firstOrNull { it.action is RaidAction.Leave }?.takeIf { raid.view.health.value < 9 || raid.view.turn % 3 == 0 }
-                val next = (leave ?: choices[dice.nextInt(choices.size)]).action
+                val leave = raid.view.choices().firstOrNull { it.action is IndoorAction.Leave }?.takeIf { seed % 4 != 0L && (raid.view.health.value < 9 || raid.view.turn % 3 == 0) }
+                val next = leave?.action ?: checkNotNull(raid.tap(dice, leaves = seed % 4 != 0L))
                 raid = raid.after(next)
                 lines += raid.lineAfter(next)
             }

@@ -4,14 +4,17 @@ import android.content.res.Resources
 import android.graphics.BitmapFactory
 import dev.whatsleft.app.R
 import dev.whatsleft.content.loadContent
-import dev.whatsleft.engine.combat.CombatAction
-import dev.whatsleft.engine.gear.GearAction
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.Place
+import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
+import dev.whatsleft.model.SurvivorId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -36,11 +39,15 @@ class ArtTest {
     private val foe = EnemyId(1)
     private val knife = ItemTypeId("item.kitchen_knife")
 
-    private val actions = Pace.entries.map { RaidAction.Move(door, it) } + SearchCare.entries.map { RaidAction.Search(it) } +
+    private val you = SurvivorId(0)
+    private val here = Place(4, 4)
+
+    private val actions: List<GameAction> = Pace.entries.map { FightAction.Walk(you, here, it) } + SearchCare.entries.map { IndoorAction.Search(you, it) } +
         listOf(
-            RaidAction.UnlockDoor(door), RaidAction.ForceDoor(door), RaidAction.BreakWindow(door), RaidAction.Leave(door),
-            RaidAction.LieLow, CombatAction.Shove(foe), CombatAction.SlipPast(door), CombatAction.SprintPast(door), GearAction.DropItem(knife), RaidAction.TakeDownBoards(door),
-        ) + content.recipes.keys.map { GearAction.Craft(it, null) }
+            FightAction.Shove(you, foe), FightAction.Guard(you), FightAction.EndTurn, IndoorAction.Unlock(you, door), IndoorAction.PickLock(you, door), IndoorAction.Force(you, door), IndoorAction.SmashWindow(you, door),
+            IndoorAction.Shut(you, door), IndoorAction.Open(you, door), IndoorAction.BoardUp(you, door), IndoorAction.TakeDownBoards(you, door), IndoorAction.Leave(you, door), IndoorAction.PullOver(you, RoomId(0), 0),
+            IndoorAction.LieLow, IndoorAction.Wait, IndoorAction.Drop(you, knife), IndoorAction.Hold(you, knife), IndoorAction.PickUp(you, knife),
+        ) + content.recipes.keys.map { IndoorAction.Make(you, it) }
 
     @Test
     fun `every item and every action has its own picture`() {
@@ -50,10 +57,10 @@ class ArtTest {
 
     @Test
     fun `a strike shows what it is made with`() {
-        assertEquals(R.drawable.icon_shove, Art.of(CombatAction.Strike(foe)))
-        assertEquals(R.drawable.icon_strike, Art.of(CombatAction.Strike(foe), knife))
-        assertEquals(R.drawable.icon_shotgun, Art.of(CombatAction.Shoot(foe), ItemTypeId("item.shotgun")))
-        assertEquals(Art.of(ItemTypeId("item.bandage")), Art.of(GearAction.UseItem(ItemTypeId("item.bandage"))))
+        assertEquals(R.drawable.icon_shove, Art.of(FightAction.Strike(you, foe)))
+        assertEquals(R.drawable.icon_strike, Art.of(FightAction.Strike(you, foe), knife))
+        assertEquals(R.drawable.icon_shotgun, Art.of(FightAction.Shoot(you, foe), ItemTypeId("item.shotgun")))
+        assertEquals(Art.of(ItemTypeId("item.bandage")), Art.of(IndoorAction.Use(you, ItemTypeId("item.bandage"))))
     }
 
     @Test

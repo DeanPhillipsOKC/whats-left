@@ -4,6 +4,9 @@ import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.GameJson
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.RandomStream
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -15,9 +18,6 @@ import kotlin.test.assertTrue
 class SavedRunTest {
     private val content = loadContent()
 
-    private fun RaidGame.choices() =
-        (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices }
-
     private fun reopen(lines: List<String>) = assertNotNull(resume(lines, content))
 
     /** A whole run with the lines that were in the file at each moment, written as the app does it. */
@@ -28,7 +28,7 @@ class SavedRunTest {
         var lines = listOf(game.lineAfter(null))
         moments += game to lines
         while (game.summary == null && moments.size < 400) {
-            val action = if (game.opening != null || game.isOut) null else game.choices().let { it[dice.nextInt(it.size)].action }
+            val action = if (game.opening != null || game.isOut) null else game.tap(dice)
             game = if (game.isOut) game.onward(content) else if (action == null) game.goIn() else game.after(action)
             lines = if (game.door != null) listOf(game.lineAfter(action)) else lines + game.lineAfter(action)
             moments += game to lines
@@ -42,8 +42,7 @@ class SavedRunTest {
         assertEquals(expected.news to expected.opening, actual.news to actual.opening)
         assertEquals(expected.record, actual.record)
         assertEquals(expected.summary, actual.summary)
-        assertEquals(expected.traces.cameBy, actual.traces.cameBy)
-        assertEquals(expected.traces.stains.map { it.seed to it.size }, actual.traces.stains.map { it.seed to it.size })
+        assertEquals(expected.traces, actual.traces)
     }
 
     @Test
@@ -55,7 +54,7 @@ class SavedRunTest {
                 val again = reopen(lines)
                 assertSame(game, again)
                 assertNull(again.motion)
-                for (choice in game.choices().take(2)) if (game.opening == null) assertSame(game.after(choice.action), again.after(choice.action))
+                for (choice in game.view.choices().take(2)) if (game.opening == null) assertSame(game.after(choice.action), again.after(choice.action))
                 if (index > 0 && game.door != null) assertEquals(1, lines.size)
             }
         }
@@ -100,15 +99,28 @@ class SavedRunTest {
         assertTrue(each < 20, "$each ms for each of ${longest.second.size}")
     }
 
-    /** Recorded with the last version that had one survivor and a herd. */
+    /** Recorded with the last version that had one survivor and a herd, and with the last one in which rooms had no places. */
     @Test
-    fun `a raid that was left open before there were people goes on where it was`() {
-        val lines = File("src/test/resources/raids/before-people.txt").readLines()
-        val raid = reopen(lines)
-        assertEquals(GameJson.decodeFromString<Done>(lines.last()).mark, raid.mark)
-        assertNull(raid.door)
-        val state = raid.snapshot.state
-        assertEquals(listOf(state.you), state.raid.team)
+    fun `a raid that was left open under the old rules starts again at its door with all that was carried`() {
+        for ((file, pack) in listOf("before-people" to 0, "before-walking" to 2)) {
+            val lines = File("src/test/resources/raids/$file.txt").readLines()
+            val old = GameJson.parseToJsonElement(lines.first()).jsonObject.getValue("snapshot").jsonObject.getValue("state").jsonObject
+            val raid = reopen(lines)
+            assertContains(raid.news.first(), "back at the door")
+            assertTrue(lines.size > 3)
+            assertNotNull(raid.door)
+            val state = raid.snapshot.state
+            assertNotNull(state.raid.crowd)
+            assertEquals(listOf(state.you), state.raid.team)
+            assertEquals(old.getValue("turn").jsonPrimitive.int, state.turn)
+            assertTrue(state.survivor.pack.size >= pack, "$state")
+            val carried = Regex("\"pack\":(\\[[^\\]]*\\])").find(lines.first())!!.groupValues[1]
+            assertEquals(carried, GameJson.encodeToString(state.survivor.pack))
+            // It goes on from there as any other, also after the app was closed again.
+            val next = raid.goIn().after(raid.goIn().view.choices().first().action)
+            assertSame(next, reopen(listOf(raid.lineAfter(null), next.lineAfter(raid.goIn().view.choices().first().action))))
+        }
+        val state = reopen(File("src/test/resources/raids/before-people.txt").readLines()).snapshot.state
         assertEquals(listOf("Mara", 3, listOf(Life("Jonas", 2)), 42L), listOf(state.survivor.name, state.survivor.movedIn, state.home.former, state.home.seed))
     }
 }

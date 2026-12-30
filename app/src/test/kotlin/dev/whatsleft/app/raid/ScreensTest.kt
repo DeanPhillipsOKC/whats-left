@@ -33,7 +33,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -48,16 +47,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.whatsleft.app.journal.Told
 import dev.whatsleft.app.journal.scene
-import dev.whatsleft.engine.SharedEvent
-import dev.whatsleft.engine.combat.CombatAction
-import dev.whatsleft.engine.combat.CombatEvent
-import dev.whatsleft.engine.gear.GearAction
-import dev.whatsleft.engine.raid.RaidAction
-import dev.whatsleft.engine.raid.RaidEvent
-import dev.whatsleft.model.Area
-import dev.whatsleft.model.EnemyId
+import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.fight.FightEvent
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import java.io.File
@@ -79,40 +75,66 @@ class ScreensTest : Drawn() {
 
     @Test
     fun exploring() {
-        val game = firstMoment { it.view.plan.enemies.isEmpty() && it.view.plan.rooms.size >= 4 && it.view.packItems.size >= 3 && it.view.ways.size >= 3 }
+        val game = firstMoment { it.view.plan.enemies.isEmpty() && it.view.plan.rooms.size >= 4 && it.view.packItems.size >= 3 && it.view.ways.size >= 3 && it.view.hour.left > 5 }
         picture("exploring") { Raid(game) }
     }
 
+    private val RaidView.ways get() = subjects.filter { it.pick is Pick.Way }
+    private val RaidView.dead get() = subjects.filter { it.foe != null }
+
+    /** Two of them on the survivor, one that bites and one that comes, and all that can be done about it. */
     @Test
     fun fight() {
-        val game = firstMoment { game ->
-            val here = game.view.plan.rooms.first { it.here }.area
-            game.view.fighting && game.view.plan.enemies.count { it.room == here } == 4
-        }
+        val game = firstMoment { it.view.fighting && it.view.risk > 0 && it.view.actions.value == 2 && it.view.plan.enemies.any { enemy -> enemy.walks.size > 2 } && it.view.dead.first().foe!!.near }
         picture("fight") { Raid(game) }
     }
 
-    /** The most that has to fit: four of the dead within reach, and six ways out to slip or sprint through. */
-    private val crowd by lazy { firstMoment { it.view.within.size == 4 && it.view.ways.size == 6 } }
-
-    /** The dead who can be hit. */
-    private val RaidView.within get() = subjects.filter { it.foe != null && it.choices.isNotEmpty() }
-
-    private fun Subject.said() = if (pick == Pick.Here) "This room, " else listOfNotNull(title, label).joinToString(postfix = ", ")
+    private val crowd by lazy { firstMoment { it.view.fighting && it.view.plan.enemies.size >= 4 && it.view.actions.value == 2 && it.view.dead.count { dead -> dead.foe!!.near } >= 2 } }
 
     @Test
     fun fightFull() = picture("fight-full") { Raid(crowd) }
 
+    /** The whole building at once, with the same fight in it. */
     @Test
-    fun `four of the dead and every way out can be reached, and every target is big enough`() {
+    fun wholeBuilding() = picture("whole-building", before = { compose.onNodeWithContentDescription("See the whole building").performClick() }) { Raid(crowd) }
+
+    /** Something came in, and the picture stopped on it. What is left of the search is on the button. */
+    @Test
+    fun stopped() {
+        val game = firstMoment { it.isStopped && it.view.status == RaidStatus.ACTIVE && Regex("A [a-z ]+ comes in.").matches(it.news.first()) && it.view.plan.rooms.size >= 3 && it.view.fighting }
+        picture("stopped") { Raid(game) }
+    }
+
+    @Test
+    fun finishSearching() {
+        val game = firstMoment { !it.view.fighting && it.view.status == RaidStatus.ACTIVE && it.view.offerFor(Pick.Here)!!.left?.let { deed -> deed.name == "Finish searching" && deed.choice != null } == true && it.view.plan.rooms.size >= 3 }
+        picture("finish-searching", before = { choose(game.view.subjects.first { it.pick == Pick.Here }) }) { Raid(game) }
+    }
+
+    /** Somebody who sneaks sees where that gets them. */
+    @Test
+    fun sneak() {
+        val game = firstMoment { !it.view.fighting && it.view.plan.enemies.any { enemy -> enemy.mood == Mood.IDLE } && it.view.plan.enemies.none { enemy -> enemy.mood == Mood.HUNTING } }
+        picture("sneak", before = { compose.onNodeWithContentDescription("Pace: ", substring = true).performClick() }) { Raid(game) }
+    }
+
+    /** Shelves that can be pulled over onto somebody. */
+    @Test
+    fun shelves() {
+        val game = firstMoment { it.view.fighting && it.view.plan.tall.isNotEmpty() }
+        picture("shelves", before = { choose(game.view.subjects.first { it.pick is Pick.Tall }) }) { Raid(game) }
+    }
+
+    @Test
+    fun `every button can be reached, and every target is big enough`() {
         show { Raid(crowd) }
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val least = 48 * compose.density.density
-        for (chip in crowd.view.chips) {
-            val node = chip(chip.said())
-            node.assertIsDisplayed().performClick()
-            val offer = chip.offer!!
-            for (deed in offer.deeds.filter { it.choice != null && (it == offer.left || it == offer.right) }) button(deed.words).assertIsDisplayed()
+        for (subject in crowd.view.subjects) {
+            if (subject.pick != Pick.Here || crowd.view.startPick(null) != Pick.Here) choose(subject)
+            val names = subject.offer!!.deeds.map { it.words }
+            if (compose.onAllNodes(hasContentDescription(names.first()) and hasTestTag("big")).fetchSemanticsNodes().isEmpty()) choose(subject)
+            for (name in names) button(name).assertIsDisplayed()
             for (target in compose.onAllNodes(hasClickAction() and !isSelectable()).fetchSemanticsNodes()) {
                 assertTrue("${target.config}", target.boundsInRoot.height >= least - 1 && target.boundsInRoot.width >= least)
                 assertTrue(target.boundsInRoot.bottom <= screen.bottom)
@@ -120,63 +142,72 @@ class ScreensTest : Drawn() {
         }
     }
 
+    /** Done when, W-104: tap one of the dead to choose it, and the floor to walk. */
     @Test
-    fun `a chip only chooses, and the button acts on the one chosen`() {
-        val game = firstMoment { it.view.fighting && it.view.within.size == 3 }
+    fun `a tap on the map chooses, a tap on the floor walks, and the button acts on the one chosen`() {
+        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.count { dead -> dead.offer!!.left!!.choice != null } >= 2 && it.reach(Pace.WALK).size > 5 }
         val chosen = mutableListOf<GameAction>()
         show { RaidScreen(game, onGoIn = {}, onChoose = { chosen += it.action }, onGoHome = {}, onOpenJournal = {}, onOpenMore = {}) }
-        val urgent = game.view.within.minBy { it.foe!!.wait }
-        val other = game.view.within.first { it != urgent }
-        button("Strike").performClick()
-        chip("${other.title}, ${other.label}").performClick()
-        assertEquals(1, chosen.size)
-        button("Strike").performClick()
-        assertEquals(listOf(urgent, other).map { CombatAction.Strike(it.foe!!.id) }, chosen)
-    }
-
-    @Test
-    fun `a tap on the map chooses a room, a way or one of the dead, and never takes a turn`() {
-        val game = firstMoment { it.view.fighting && it.view.within.size == 2 && it.view.ways.size >= 2 }
-        var acted = 0
-        show { RaidScreen(game, onGoIn = {}, onChoose = { acted++ }, onGoHome = {}, onOpenJournal = {}, onOpenMore = {}) }
-        // The first tap would only end the motion, and a tap is looked up in what was drawn last.
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(5_000)
         compose.onRoot().captureToImage()
         val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
         val size = map.fetchSemanticsNode().size
         val dp = compose.density.density
-        val layout = PlanLayout(game.view.plan, Rect(0f, (STATUS_BAR + 104) * dp, size.width.toFloat(), size.height - 66 * dp), dp) { name, letters ->
-            androidx.compose.ui.geometry.Size(name.length * letters * 1.1f, letters * 2.4f)
+        val layout = PlanLayout(game.view.plan, size.width / Camera.ACROSS, dp)
+        val area = Rect(0f, (STATUS_BAR + 104) * dp, size.width.toFloat(), size.height - 66 * dp)
+        val corner = Camera(layout.size, area).corner(layout.at(game.view.plan.you.at.squares()), 1f)
+        val screen = Rect(0f, area.top, size.width.toFloat(), area.bottom)
+        for (dead in game.view.dead.filter { it.offer!!.left!!.choice != null }) {
+            val at = corner + layout.at(game.view.plan.enemies.first { it.id == dead.foe!!.id }.at.squares())
+            if (!screen.contains(at) || game.view.startPick(null) == dead.pick) continue
+            map.performTouchInput { click(at) }
+            button(dead.offer!!.left!!.name).performClick()
+            assertEquals((chosen.removeLast() as FightAction.Strike).target, dead.foe!!.id)
         }
-        for (letter in layout.letters.filter { letter -> game.view.ways.any { it.label == letter.label } }) {
-            map.performTouchInput { click(letter.at) }
-            compose.onNode(isSelected() and hasContentDescription(", ${letter.label}, ", substring = true)).assertExists()
-        }
-        for (dead in layout.dead.filter { it.enemy.room == layout.here }) {
-            map.performTouchInput { click(dead.at) }
-            compose.onNode(isSelected() and hasContentDescription(", ${dead.enemy.label}, ", substring = true)).assertExists()
-        }
-        assertEquals(0, acted)
+        assertEquals(emptyList<GameAction>(), chosen)
+        val reach = game.reach(Pace.WALK).keys
+        val floor = reach.first { layout.tapAt(layout.at(it.squares()), reach) == Tap.Walk(it) && screen.contains(corner + layout.at(it.squares())) }
+        map.performTouchInput { click(corner + layout.at(floor.squares())) }
+        assertEquals(listOf(FightAction.Walk(game.snapshot.state.you, floor, Pace.WALK)), chosen)
+    }
+
+    /** Done when, W-104: a quick thumb doesn't choose by accident. */
+    @Test
+    fun `a tap in the first half second after something stopped you does nothing`() {
+        val (before, after) = (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.isStopped && after.view.fighting }
+        var game by mutableStateOf(before)
+        var taps = 0
+        show { Raid(game, onChoose = { taps++ }) }
+        swap { game = after }
+        compose.mainClock.advanceTimeBy(after.motion!!.busy + 400L)
+        button("End turn").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(50)
+        assertEquals(0, taps)
+        compose.mainClock.advanceTimeBy(300)
+        button("End turn").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(50)
+        assertEquals(1, taps)
     }
 
     @Test
-    fun `the big buttons always have the same place and size`() {
-        val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 0 } }
+    fun `the big buttons always have the same place`() {
+        val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 0 } }.filter { it.view.status == RaidStatus.ACTIVE }
         var game by mutableStateOf(moments.first())
         show { Raid(game) }
         val places = moments.flatMap {
             compose.runOnUiThread { game = it.still() }
-            compose.onAllNodes(hasTestTag("big")).fetchSemanticsNodes().also { assertTrue(it.size <= 2) }.map { node -> node.boundsInRoot }
+            // One more for the end of the turn.
+            compose.onAllNodes(hasTestTag("big")).fetchSemanticsNodes().also { assertTrue(it.size <= 5) }.map { node -> node.boundsInRoot }
         }
-        assertEquals(1, places.map { it.top to it.bottom }.distinct().size)
-        // Two halves, and the one as wide as both.
+        // Large ones, two rows of small ones, and the end of the turn.
+        assertTrue("${places.distinct()}", places.map { it.top to it.bottom }.distinct().size <= 4)
         assertTrue("${places.distinct()}", places.map { it.left to it.right }.distinct().size <= 3)
     }
 
     @Test
     fun `no text is cut off, also in large letters`() {
-        val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 4 } }
+        val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 4 } }.filter { it.view.status == RaidStatus.ACTIVE }
         for (scale in listOf(1f, 1.3f)) {
             val cut = mutableSetOf<String>()
             var game by mutableStateOf(moments.first())
@@ -186,9 +217,7 @@ class ScreensTest : Drawn() {
             for (moment in moments) {
                 compose.runOnUiThread { game = moment.still() }
                 compose.waitForIdle()
-                for (chip in moment.view.chips) if (moment.view.status == RaidStatus.ACTIVE) {
-                    chip(chip.said()).performClick()
-                }
+                for (subject in moment.view.subjects) choose(subject)
             }
             compose.waitForIdle()
             assertEquals("At $scale", emptySet<String>(), cut)
@@ -196,95 +225,43 @@ class ScreensTest : Drawn() {
     }
 
     @Test
-    fun `with a loaded gun a switch changes the strike to a shot`() {
-        val game = firstMoment { it.view.fighting && it.view.within.any { dead -> dead.offer?.lefts.orEmpty().any { it.kind == Swap.Kind.SHOOT } } }
-        var chosen: GameAction? = null
-        show { RaidScreen(game, onGoIn = {}, onChoose = { chosen = it.action }, onGoHome = {}, onOpenJournal = {}, onOpenMore = {}) }
-        compose.onNodeWithContentDescription("Shoot instead").performClick()
-        button("Shoot").performClick()
-        assertTrue(chosen is CombatAction.Shoot)
-    }
-
-    @Test
-    fun `a switch changes the strike to a sure one, and only for one strike`() {
-        val start = firstMoment { it.view.fighting && it.view.energy.value > 5 && it.view.within.first().offer?.lefts.orEmpty().size == 2 }
-        var game by mutableStateOf(start)
-        show { Raid(game, onChoose = { game = game.after(it.action) }) }
-        compose.onNodeWithContentDescription("Sure strike instead").performClick()
-        button("Sure strike").performClick()
-        assertEquals(true, (game.motion?.action as? CombatAction.Strike)?.sure)
-        compose.onNodeWithContentDescription("Strike instead").assertDoesNotExist()
-    }
-
-    @Test
-    fun `the shove names its door, and a switch goes to the next one`() {
-        val game = firstMoment { it.view.fighting && it.view.within.first().offer?.rights.orEmpty().run { size >= 2 && all { "by door" in it.deed.line } } }
-        var chosen: GameAction? = null
-        picture("shove", { compose.onNodeWithContentDescription("Out by door", substring = true).performClick() }) { Raid(game, onChoose = { chosen = it.action }) }
-        button("Shove").performClick()
-        val doors = game.view.within.first().offer!!.rights
-        assertEquals(doors[1].deed.choice!!.action, chosen)
-        assertTrue(doors[1].deed.line.endsWith("by door ${doors[1].letter}"))
-    }
-
-    @Test
-    fun crafting() {
-        val game = firstMoment { game ->
-            val view = game.view
-            view.ways.any { way -> way.choices.any { it.action is GearAction.Craft } } && view.ways.size >= 3 &&
-                view.subjects.any { it.choices.size == 3 && it.choices.any { choice -> choice.action is GearAction.Craft } }
-        }
-        picture("crafting") { Raid(game) }
-    }
-
-    /** One of the dead is within reach and does not know it, or can be surprised next door. */
-    @Test
-    fun sneak() {
-        val game = firstMoment { game -> !game.view.fighting && game.view.ways.any { way -> way.choices.any { it.effect.orEmpty().endsWith("to surprise") } } && game.view.subjects.any { it.foe != null && it.choices.isNotEmpty() } }
-        picture("sneak") { Raid(game) }
-    }
-
-    @Test
     fun boarded() {
-        val game = firstMoment { game ->
-            val doors = game.view.plan.ways.filter { it.look == WayLook.BOARDED_DOOR && it.label != null }.map { it.spot }
-            !game.view.fighting && game.view.plan.enemies.any { it.heading in doors }
-        }
-        picture("boarded") { Raid(game) }
+        val game = firstMoment { game -> game.view.plan.enemies.isEmpty() && game.view.ways.any { it.offer!!.deeds.any { deed -> deed.choice?.action is IndoorAction.TakeDownBoards } } }
+        picture("boarded", before = { choose(game.view.ways.first { it.offer!!.deeds.any { deed -> deed.choice?.action is IndoorAction.TakeDownBoards } }) }) { Raid(game) }
     }
 
     @Test
     fun lockedDoor() {
-        val game = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.ways.any { way -> way.offer?.deeds?.count { deed -> deed.choice?.action is RaidAction.UnlockDoor || deed.choice?.action is RaidAction.ForceDoor } ?: 0 > 0 } }
-        val way = game.view.ways.first { way -> way.offer!!.deeds.any { it.choice?.action is RaidAction.UnlockDoor || it.choice?.action is RaidAction.ForceDoor } }
-        picture("locked-door", before = { chip("${way.title}, ${way.label}").performClick() }) { Raid(game) }
+        fun Subject.isLocked() = offer!!.deeds.any { it.choice?.action is IndoorAction.Unlock || it.choice?.action is IndoorAction.Force }
+        val game = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.ways.any { way -> way.isLocked() } }
+        picture("locked-door", before = { choose(game.view.ways.first { it.isLocked() }) }) { Raid(game) }
     }
 
     /** The room is searched and the building is loud, so waiting pays. */
     @Test
     fun lieLow() {
-        val game = firstMoment { !it.view.fighting && it.view.noise.value in 25..60 && it.view.plan.rooms.size >= 4 && it.view.offerFor(Pick.Here)?.right?.let { deed -> deed.name == "Lie low" && deed.choice != null } == true }
-        picture("lie-low", before = { chip("This room, ").performClick() }) { Raid(game) }
+        val game = firstMoment { !it.view.fighting && it.view.noise.value in 25..60 && it.view.plan.rooms.size >= 4 && it.view.offerFor(Pick.Here)?.deeds.orEmpty().any { deed -> deed.name == "Lie low" && deed.choice != null } }
+        picture("lie-low", before = { choose(game.view.subjects.first { it.pick == Pick.Here }) }) { Raid(game) }
     }
 
     /** The clock is red, and says what the hour brings. */
     @Test
     fun hour() {
-        val game = firstMoment { !it.view.fighting && it.view.hour.left == 2 && it.view.hour.dead > 0 && it.view.plan.rooms.size >= 4 && it.view.plan.alarms.isNotEmpty() && it.view.offerFor(Pick.Here)?.right?.let { deed -> deed.name == "Lie low" && !deed.warning && deed.choice != null } == true }
-        picture("hour", before = { chip("This room, ").performClick() }) { Raid(game) }
+        val game = firstMoment { !it.view.fighting && it.view.hour.left == 2 && it.view.hour.dead > 0 && it.view.plan.rooms.size >= 4 && it.view.plan.alarms.isNotEmpty() && it.view.plan.enemies.isEmpty() }
+        picture("hour") { Raid(game) }
     }
 
     @Test
     fun wayOutInAFight() {
-        val game = firstMoment { it.view.fighting && it.view.ways.any { way -> way.offer?.left?.choice != null && way.offer?.right?.choice != null } }
-        val way = game.view.ways.first { it.offer?.left?.choice != null && it.offer?.right?.choice != null }
-        picture("way-out-in-a-fight", before = { chip("${way.title}, ${way.label}").performClick() }) { Raid(game) }
+        fun Subject.isWay() = pick is Pick.Way && offer!!.deeds.count { it.choice != null } >= 3
+        val game = firstMoment { it.view.fighting && it.view.subjects.any { way -> way.isWay() } }
+        picture("way-out-in-a-fight", before = { choose(game.view.subjects.first { it.isWay() }) }) { Raid(game) }
     }
 
     private fun one(draw: DrawScope.(Pose) -> Unit) = draw
 
     private val everybody = Outfit.entries.map { outfit -> one { survivorFigure(it, outfit) } } +
-        (EnemyKind.entries.map { it to true } + (EnemyKind.SLEEPER to false)).map { (kind, awake) -> one { deadFigure(it, PlanEnemy(EnemyId(1), "1", Area(0, 0, 1, 1), awake, null, kind)) } }
+        (EnemyKind.entries.map { it to false } + (EnemyKind.SLEEPER to true)).map { (kind, lies) -> one { deadFigure(it, kind, 1, lies) } }
 
     /** Everybody there is, large and as small as they get. */
     @Test
@@ -324,10 +301,10 @@ class ScreensTest : Drawn() {
 
     @Test
     fun armor() {
-        val game = firstMoment { game -> game.view.status == RaidStatus.ACTIVE && game.view.packItems.any { item -> item.choices.any { it.action is GearAction.TakeOffItem } } }
+        val game = firstMoment { game -> game.view.status == RaidStatus.ACTIVE && game.view.packItems.any { item -> item.offer!!.deeds.any { it.choice?.action is IndoorAction.TakeOff } } }
         picture("armor", before = {
             openPack()
-            val armor = game.view.packItems.first { item -> item.choices.any { it.action is GearAction.TakeOffItem } }
+            val armor = game.view.packItems.first { item -> item.offer!!.deeds.any { it.choice?.action is IndoorAction.TakeOff } }
             chip(armor.title).performClick()
         }) { Raid(game) }
     }
@@ -351,8 +328,8 @@ class ScreensTest : Drawn() {
 
     @Test
     fun `the pack stays open while it is sorted out, and closes for anything else`() {
-        val start = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 2 && it.view.plan.enemies.isEmpty() && it.view.hour.left > 5 && it.view.floorItems.isEmpty() && it.view.packItems.any { item -> item.choices.any { c -> c.action is GearAction.WearItem } } && it.view.packItems.all { item -> item.tag == null && item.count == 1 } &&
-            it.view.packItems.first().pick.let { pick -> pick is Pick.Thing && !it.after(GearAction.DropItem(pick.item)).after(GearAction.TakeItem(pick.item)).view.fighting } }
+        fun Subject.canBeWorn() = offer!!.left?.choice?.action is IndoorAction.Wear
+        val start = firstMoment { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.packItems.size >= 2 && it.view.plan.enemies.isEmpty() && it.view.hour.left > 5 && it.view.floorItems.isEmpty() && it.view.packItems.any { item -> item.canBeWorn() } && it.view.packItems.all { item -> item.tag == null && item.count == 1 && item.offer!!.right!!.choice != null } }
         var game by mutableStateOf(start)
         show { RaidScreen(game, onGoIn = {}, onChoose = { game = game.after(it.action) }, onGoHome = {}, onOpenJournal = {}, onOpenMore = {}) }
         openPack()
@@ -362,7 +339,7 @@ class ScreensTest : Drawn() {
         chip(game.view.floorItems.first().title).performClick()
         press("Take")
         compose.onNodeWithText("Your pack").assertExists()
-        chip(game.view.packItems.first { item -> item.choices.any { it.action is GearAction.WearItem } }.title).performClick()
+        chip(game.view.packItems.first { item -> item.canBeWorn() }.title).performClick()
         press("Wear")
         compose.onNodeWithText("Your pack").assertDoesNotExist()
     }
@@ -377,16 +354,15 @@ class ScreensTest : Drawn() {
     /** Nothing left: hearts on the buttons, red bolts, and a dot on the pack with food in it. */
     @Test
     fun hungry() {
-        val game = firstMoment { it.view.energy.value == 0 && it.view.health.value > 2 && it.view.hasFood && it.view.fighting }
+        val game = firstMoment { it.view.energy.value == 0 && it.view.health.value > 2 && it.view.hasFood && it.view.plan.enemies.isEmpty() }
         picture("hungry") { Raid(game) }
         compose.onNodeWithContentDescription("Time to eat", substring = true, useUnmergedTree = true).assertExists()
-        compose.onNodeWithContentDescription("Shove", substring = true).assertExists()
     }
 
     /** The prize is in this room, and the big button opens it. */
     @Test
     fun prize() {
-        val game = firstMoment { it.view.prize?.choices?.isNotEmpty() == true && !it.view.fighting && it.view.plan.rooms.size >= 4 && it.view.hour.left > 5 }
+        val game = firstMoment { it.view.offerFor(Pick.Prize)?.left?.choice != null && !it.view.fighting && it.view.plan.rooms.size >= 4 && it.view.hour.left > 5 }
         picture("prize") { Raid(game) }
     }
 
@@ -394,11 +370,8 @@ class ScreensTest : Drawn() {
     @Test
     fun newKinds() {
         for (kind in listOf(EnemyKind.SCREAMER, EnemyKind.RIOT_DEAD, EnemyKind.BLOATER, EnemyKind.CRAWLER)) {
-            val advice = content.rules.enemies.advice(kind)!!
-            val game = firstMoment { game ->
-                val here = game.view.plan.rooms.first { it.here }.area
-                advice in game.news && game.view.fighting && game.view.plan.enemies.any { it.kind == kind && it.room == here }
-            }
+            val line = content.rules.fight.about(kind)!!
+            val game = firstMoment { game -> line in game.news && game.view.fighting && game.view.plan.enemies.any { it.kind == kind } }
             picture(kind.name.lowercase().replace('_', '-')) { Raid(game) }
         }
     }
@@ -408,10 +381,10 @@ class ScreensTest : Drawn() {
     fun features() {
         for ((building, name) in listOf("Church" to "bell", "Police station" to "lever", "Pharmacy" to "alarm", "Hardware store" to "workbench", "Diner" to "gas")) {
             val game = firstMoment { game ->
-                game.view.building == building && game.view.plan.rooms.size >= 3 && game.view.subjects.any { it.pick == Pick.Feature && (it.choices.isNotEmpty() || name == "gas") }
+                game.view.building == building && game.view.plan.rooms.size >= 3 && game.view.subjects.any { it.pick == Pick.Feature && (it.offer!!.left!!.choice != null || name == "gas") }
             }
             val feature = game.view.subjects.first { it.pick == Pick.Feature }
-            picture(name, before = { chip(feature.title).performClick() }) { Raid(game) }
+            picture(name, before = { choose(feature) }) { Raid(game) }
         }
     }
 
@@ -421,12 +394,12 @@ class ScreensTest : Drawn() {
         picture("cellar") { Raid(down) }
         val hatch = firstMoment { game -> game.view.plan.ways.any { it.hatch && it.label != null } && !game.view.plan.below && game.view.plan.enemies.isEmpty() && game.view.plan.rooms.first { it.here }.area.run { width >= 3 && height >= 3 } }
         val way = hatch.view.ways.first { it.detail == "Hatch" }
-        picture("hatch", before = { chip("${way.title}, ${way.label}").performClick() }) { Raid(hatch) }
+        picture("hatch", before = { choose(way) }) { Raid(hatch) }
     }
 
     @Test
     fun ward() {
-        val game = firstMoment { game -> game.view.building == "Clinic" && game.view.plan.enemies.count { !it.awake } >= 3 && !game.view.fighting }
+        val game = firstMoment { game -> game.view.building == "Clinic" && game.view.plan.enemies.count { it.mood == Mood.ASLEEP } >= 3 && !game.view.fighting }
         picture("ward") { Raid(game) }
     }
 
@@ -451,9 +424,9 @@ class ScreensTest : Drawn() {
         val moves = (0..13).mapNotNull { index ->
             val before = game
             val dice = RandomStream(index.toLong())
-            val action = (game.view.subjects + game.view.ways).flatMap { it.choices }.ifEmpty { return@mapNotNull null }.let { it[dice.nextInt(it.size)].action }
+            val action = game.view.choices().ifEmpty { return@mapNotNull null }.let { it[dice.nextInt(it.size)].action }
             game = game.after(action)
-            before.scene().options.getValue(action).let { Told("2026-01-0${if (index < 8) 3 else 4}T20:${30 + index}:00", if (index < 8) 1 else 2, it.name, it.odds, game.news) }
+            before.scene().options[action]?.let { Told("2026-01-0${if (index < 8) 3 else 4}T20:${30 + index}:00", if (index < 8) 1 else 2, it.name, it.odds, game.news) }
         }
         picture("journal") { JournalScreen(moves.asReversed(), runs.take(4), onShare = {}, onClose = {}) }
     }
@@ -522,7 +495,7 @@ class ScreensTest : Drawn() {
     @Test
     fun `the map looks the same and stays in place when only the rest changes`() {
         val (before, after) = (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (before, after) ->
-            before.view.plan == after.view.plan && before.view.noise != after.view.noise && before.view.stats != after.view.stats
+            before.view.plan == after.view.plan && !before.view.fighting && before.view.noise != after.view.noise && before.view.stats != after.view.stats
         }
         val maps = listOf(before, after).map { game ->
             show { Raid(game) }
@@ -562,16 +535,15 @@ class ScreensTest : Drawn() {
         )) {
             compose.onNodeWithContentDescription(words, substring = true).assertExists()
         }
-        val way = view.ways.first { it.offer?.right?.choice != null }
-        chip("${way.title}, ${way.label}").performClick()
-        val choice = way.offer!!.right!!.choice!!
-        compose.onNodeWithContentDescription("${turns(choice.turns)}, ${choice.noise} noise", substring = true).assertExists()
+        choose(view.subjects.first { it.pick == Pick.Here })
+        val deed = view.offerFor(Pick.Here)!!.deeds.first { it.choice != null }
+        compose.onNodeWithContentDescription(turns(deed.turns), substring = true).assertExists()
     }
 
     /** A walk into a new room while one of the dead can be seen there. */
     private val walk: Pair<RaidGame, RaidGame> by lazy {
         (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) ->
-            after.motion?.opened != null && after.view.plan.enemies.any { it.room == after.view.plan.rooms.first { room -> room.here }.area }
+            after.motion?.opened != null && after.view.plan.enemies.isNotEmpty() && !after.isStopped
         }
     }
 
@@ -623,22 +595,19 @@ class ScreensTest : Drawn() {
                 screen().save(File(folder, "$name-$moment.png"))
             }
         }
-        look("search", listOf(200, 800, 1250, 1750, 2700)) { _, motion ->
-            motion.digs.size == 3 && motion.loot.size > 1 && motion.beats.any { it.event is RaidEvent.ItemFound }
-        }
-        fun Motion.rolled(success: Boolean, action: (GameAction) -> Boolean) =
-            beats.any { beat -> (beat.event as? SharedEvent.OddsRolled)?.let { it.success == success && action(it.action) } == true }
-        look("hits", listOf(410, 700)) { after, motion -> after.view.health.value in 1..3 && motion.beats.count { it.event is CombatEvent.SurvivorHurt } == 2 }
-        look("strike", listOf(80, 150)) { _, motion -> motion.rolled(true) { it is CombatAction.Strike } && motion.beats.none { it.event is CombatEvent.EnemyDied } }
-        look("kill", listOf(250, 5_000)) { _, motion -> motion.beats.any { it.event is CombatEvent.EnemyDied } }
-        look("miss", listOf(170)) { _, motion -> motion.rolled(false) { it is CombatAction.Strike } }
-        look("missed", listOf(330, 400, 460)) { _, motion -> motion.action is CombatAction.Strike && motion.beats.any { it.event is CombatEvent.EnemyMissed } }
-        look("shove", listOf(290)) { _, motion -> motion.rolled(true) { it is CombatAction.Shove } }
-        look("force", listOf(520, 5_000)) { after, motion -> motion.action is RaidAction.ForceDoor && after.view.plan.dread == Dread.GROUP }
-        look("loot", listOf(500, 1_500)) { _, motion -> motion.loot.isNotEmpty() && motion.action is RaidAction.Search && motion.digs.isEmpty() }
-        look("leave", listOf(250, 480, 5_000)) { after, motion -> after.view.plan.fate == Fate.OUT && motion.action is RaidAction.Leave }
+        look("search", listOf(200, 800, 1250, 1750, 2700)) { _, motion -> motion.digs.size == 3 && motion.loot.size > 1 }
+        look("bites", listOf(200, 410, 700)) { _, motion -> motion.beats.count { it.event is FightEvent.PersonBitten } == 2 }
+        look("strike", listOf(80, 150)) { _, motion -> motion.attack?.lands == true && motion.action is FightAction.Strike && motion.beats.none { (it.event as? FightEvent.DeadHurt)?.dies == true } }
+        look("kill", listOf(250, 5_000)) { _, motion -> motion.beats.any { (it.event as? FightEvent.DeadHurt)?.dies == true } }
+        look("miss", listOf(170)) { _, motion -> motion.attack?.lands == false && motion.action is FightAction.Strike }
+        look("shove", listOf(200, 500)) { _, motion -> motion.action is FightAction.Shove && motion.beats.any { it.event is FightEvent.DeadFell } }
+        look("walk-far", listOf(200, 600, 1_000)) { _, motion -> motion.action is FightAction.Walk && motion.strokes.size >= 4 }
+        look("shut", listOf(80, 160, 400)) { _, motion -> motion.action is IndoorAction.Shut && motion.survivor.isEmpty() }
+        look("force", listOf(520, 5_000)) { _, motion -> motion.action is IndoorAction.Force }
+        look("pull", listOf(150, 400, 5_000)) { _, motion -> motion.action is IndoorAction.PullOver }
+        look("stopped", listOf(300, 5_000)) { after, _ -> after.isStopped && after.view.fighting }
+        look("leave", listOf(250, 480, 5_000)) { after, _ -> after.view.plan.fate == Fate.OUT }
         look("die", listOf(800, 1_100, 5_000)) { after, _ -> after.view.plan.fate == Fate.DEAD }
-        look("swarm", listOf(5_000)) { after, _ -> after.view.plan.dread == Dread.SWARM && after.view.plan.alarms.isNotEmpty() }
     }
 
     @Test
@@ -663,7 +632,7 @@ class ScreensTest : Drawn() {
 
     /** Somebody hits the survivor. */
     private val hurt: Pair<RaidGame, RaidGame> by lazy {
-        (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.motion?.beats.orEmpty().any { it.event is CombatEvent.SurvivorHurt && it.at > 500 } }
+        (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.motion?.beats.orEmpty().any { it.event is FightEvent.PersonBitten && it.event.wounds() > 0 && it.at > 100 } }
     }
 
     private val vibrator get() = compose.activity.getSystemService(VibratorManager::class.java).defaultVibrator
@@ -674,7 +643,7 @@ class ScreensTest : Drawn() {
         var game by mutableStateOf(before)
         show { Raid(game) }
         swap { game = after }
-        val lands = after.motion!!.beats.first { it.event is CombatEvent.SurvivorHurt }.at
+        val lands = after.motion!!.beats.first { it.event is FightEvent.PersonBitten && it.event.wounds() > 0 }.at
         compose.mainClock.advanceTimeBy(lands - 100L)
         assertTrue(shadowOf(vibrator).milliseconds < 60)
         compose.mainClock.advanceTimeBy(150)
@@ -727,7 +696,7 @@ class ScreensTest : Drawn() {
         show { Raid(game, speaker) }
         val start = compose.mainClock.currentTime
         swap { game = after }
-        compose.mainClock.advanceTimeBy(after.motion!!.busy + 500L)
+        compose.mainClock.advanceTimeBy(after.motion.busy + 500L)
         assertEquals(cues, speaker.heard.map { it.first })
         // The first frames go to starting, so the times are counted from the first sound.
         val first = speaker.heard.first().second - cues.first().at

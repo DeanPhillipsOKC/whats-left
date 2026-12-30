@@ -362,15 +362,8 @@ private fun GameContent.searchCost(care: SearchCare, person: Survivor): ActionCo
 internal fun share(noise: Int, turns: Int, part: Int): Int = noise * (part + 1) / turns - noise * part / turns
 
 /** Whether the noise is low enough by the time the hour strikes. What will go off until then is counted in. */
-internal fun hides(state: GameState, content: GameContent): Boolean {
-    val rules = content.rules.noise
-    val alarm = content.ringing(state.raid)?.noise ?: 0
-    val level = (state.turn + 1..state.nextHour(content.rules.hour)).fold(state.raid.noise) { level, turn ->
-        val falls = rules.fallsLyingLow + if (turn % rules.fallsEveryTurns == 0) rules.fallsBy else 0
-        (level - falls).coerceAtLeast(0) + alarm + state.raid.lures.filter { it.from == turn }.sumOf { it.noise }
-    }
-    return level < content.rules.hour.hidesUnder
-}
+internal fun hides(state: GameState, content: GameContent): Boolean =
+    content.noiseAhead(state, ActionCost(state.nextHour(content.rules.hour) - state.turn, noise = 0), content.rules.noise.fallsLyingLow).to < content.rules.hour.hidesUnder
 
 /** It is heard when the turn is over. */
 internal fun Draft.makeNoise(who: SurvivorId, noise: Int) = changeStand(who) { it.copy(noise = it.noise + noise) }

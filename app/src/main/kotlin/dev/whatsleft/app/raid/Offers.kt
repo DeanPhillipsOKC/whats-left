@@ -168,12 +168,14 @@ internal class OfferMaker(
         if (!fighting) return untilTheHour(IndoorAction.Wait, "Wait", "Until something happens, or the hour")
         val left = stand?.actions ?: 0
         val last = engine.nextHour(state) - state.turn == 1
+        val kills = risk >= state.survivor.health
         val line = when {
+            kills -> "The bites kill you"
             risk > 0 -> "You lose $risk"
             left > 0 -> "$left ${if (left == 1) "action" else "actions"} left"
             else -> "Nobody gets bitten"
         }
-        return deed(FightAction.EndTurn, "End turn", line, warning = risk > 0, price = if (last) priceOfTheHour() else null)
+        return deed(FightAction.EndTurn, "End turn", line, warning = risk > 0, hold = kills, price = if (last) priceOfTheHour() else null)
     }
 
     private fun guard() = if (!fighting) null else deed(
@@ -190,12 +192,12 @@ internal class OfferMaker(
         )
         val more = search(SearchCare.CAREFUL, "Slow search", if (search == SearchState.UNTOUCHED) "Finds it all" else "Finds the rest")
         val searches = when {
-            left != null -> listOf(search(rooms.getValue(raid.room).searching!!.care, "Finish searching", "${turns(left)} left"))
+            left != null -> listOf(search(rooms.getValue(raid.room).searching!!.care, "Finish searching", "${turns(left)} left").let { if (it.isLoud) it.copy(line = "${turns(left)} left. ${it.line}") else it })
             search == SearchState.UNTOUCHED -> listOf(more, search(SearchCare.FAST, "Fast search", findsAbout(rules.actions.searchFast.findsPercent)))
             search == SearchState.SEARCHED_FAST -> listOf(more)
             else -> emptyList()
         }
-        return offer(head, line, *searches.toTypedArray(), guard(), if (left == null && search != SearchState.UNTOUCHED && !fighting) lieLow() else null)
+        return offer(head, line, *searches.toTypedArray(), guard(), if (search != SearchState.UNTOUCHED && !fighting) lieLow() else null)
     }
 
     /** The button promises that nobody comes, or says what is in the way of that. */

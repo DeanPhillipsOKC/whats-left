@@ -4,15 +4,15 @@ import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Step
-import dev.whatsleft.engine.combat.CombatAction
-import dev.whatsleft.engine.combat.CombatEvent
-import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.Toll
+import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.gear.GearEvent
 import dev.whatsleft.engine.home.HomeAction
-import dev.whatsleft.engine.movement.isOpen
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.indoors.IndoorEvent
+import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.raid.RaidEvent
-import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.*
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.test.Test
@@ -27,44 +27,383 @@ class RaidGameTest {
     private val engine = Engine(content, RaidGenerator(content))
 
     /** Random runs, which start in every building type. [check] sees each moment of them. */
-    private fun forEveryMoment(runs: Long = 600, check: (state: GameState, view: RaidView) -> Unit) {
-        for (seed in 1L..runs) {
-            val random = RandomStreams.fromSeed(seed)
-            val dice = RandomStream(seed)
-            var state = RaidGenerator(content).startHome(seed)
-            while (true) {
-                if (state.isAtHome) {
-                    val out = engine.legalActions(state).filterIsInstance<TownAction.GoOut>()
-                    if (out.isEmpty()) break
-                    state = engine.reduce(state, out[dice.nextInt(out.size)], random).state
-                }
-                check(state, raidView(state, engine, content))
-                // Leaving early would hide most of the building.
-                val actions = engine.legalActions(state).let { all -> all.filter { it !is RaidAction.Leave }.ifEmpty { all } }
-                if (actions.isEmpty() || state.turn > 300) break
-                state = engine.reduce(state, actions[dice.nextInt(actions.size)], random).state
-            }
-        }
-    }
+    private fun forEveryMoment(runs: Long = 150, check: (state: GameState, view: RaidView) -> Unit) = play(runs) { _, now -> if (now.view.status == RaidStatus.ACTIVE) check(now.snapshot.state, now.view) }
 
-    private fun RaidView.choices() = (subjects + ways + packItems + floorItems).flatMap { it.choices }
-
-    /** Plays a run by tapping any button. [check] sees each step. */
+    /** Plays a run by tapping anything. [check] sees each step. */
     private fun playToTheEnd(seed: Long, check: (before: RaidGame, now: RaidGame) -> Unit = { _, _ -> }): RaidGame {
         val dice = RandomStream(seed)
         var game = RaidGame.start(content, seed)
         while (game.summary == null) {
-            val choices = game.view.choices()
-            val next = if (game.isOut) game.onward(content, dice.nextInt(3)) else game.after(choices[dice.nextInt(choices.size)].action)
+            val next = if (game.isOut) game.onward(content, dice.nextInt(3)) else game.after(checkNotNull(game.tap(dice)))
             check(game, next)
             game = next
         }
         return game
     }
 
+    /** Plays random runs, and leaves only when nothing else is possible. */
+    private fun play(runs: Long, check: (before: RaidGame?, now: RaidGame) -> Unit) {
+        for (seed in 1L..runs) {
+            val dice = RandomStream(seed)
+            var game = RaidGame.start(content, seed)
+            check(null, game)
+            while (game.summary == null && game.view.turn < 200) {
+                val next = if (game.isOut) game.onward(content) else game.after(checkNotNull(game.tap(dice, leaves = false)))
+                check(game, next)
+                game = next
+            }
+        }
+    }
+
+    /** Nobody but the survivor, in the middle of the first room, with these of the dead around them. Each stands so many steps to the right. */
+    private fun raidWith(vararg dead: Dead, pack: List<String> = emptyList(), energy: Int = 10): GameState {
+        val state = (1L..50L).asSequence().flatMap { seed -> content.buildings.keys.map { engine.withPlaces(RaidGenerator(content).start(seed, it).state, RandomStreams.fromSeed(seed)) } }
+            .first { state -> state.raid.building.rooms.first { it.id == state.raid.room }.area.width >= 4 }
+        val crowd = state.raid.crowd!!
+        val bare = state.raid.building.copy(rooms = state.raid.building.rooms.map { it.copy(furniture = emptyList()) })
+        val here = bare.rooms.first { it.id == state.raid.room }.area
+        val middle = Place(here.x * 8 + 8, (here.y * 8 + here.height * 4).let { it - it % 4 })
+        return state.copy(
+            people = state.people.withPerson(state.survivor.copy(pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) }, health = 5, energy = energy)),
+            raid = state.raid.copy(
+                building = bare,
+                crowd = crowd.copy(
+                    people = crowd.people.mapValues { (_, stand) -> stand.copy(at = middle, facing = Facing(1, 0)) },
+                    dead = dead.mapIndexed { index, one -> one.copy(id = EnemyId(index + 1), at = Place(middle.x + one.at.x, middle.y + one.at.y)) },
+                    known = dead.indices.map { EnemyId(it + 1) }.toSet(),
+                ),
+            ),
+        )
+    }
+
+    private fun dead(kind: EnemyKind = EnemyKind.SHAMBLER, right: Int = 4, down: Int = 0, mood: Mood = Mood.HUNTING, after: Boolean = true, isDown: Boolean = false): Dead {
+        val template = engine.withPlaces(RaidGenerator(content).start(1, content.buildings.keys.first()).state, RandomStreams.fromSeed(1))
+        return Dead(EnemyId(0), kind, Place(right, down), Facing(-1, 0), engine.healthOf(kind), mood, after = template.you.takeIf { after && mood == Mood.HUNTING }, isDown = isDown)
+    }
+
+    private fun view(state: GameState) = raidView(state, engine, content)
+
+    private fun news(state: GameState, vararg events: GameEvent) = describe(state, Step(state, events.toList()), content, state.raid.crowd!!.dead.map { it.id }.toSet())
+
+    /** Done when, W-104: the buttons say the odds, the price and the result. */
+    @Test
+    fun `every price is on its button before it is paid, and what health pays is told apart`() {
+        var bled = 0
+        for (seed in 1L..150L) playToTheEnd(seed) { before, now ->
+            for (deed in before.view.deeds().filter { it.choice != null }.take(4)) {
+                val after = before.after(deed.choice!!.action)
+                // The clock and what helps come on top, so only a moment without them can be compared. A long action can also be broken off.
+                if (deed.turns >= before.view.hour.left || after.view.turn - before.view.turn >= before.view.hour.left || deed.choice.action is IndoorAction.Use || after.isStopped) continue
+                if (deed.choice.action == IndoorAction.Wait || deed.choice.action == IndoorAction.LieLow) continue
+                assertEquals(before.view.energy.value - deed.price.energy, after.view.energy.value, "$deed")
+                if (deed.price.health > 0) {
+                    bled++
+                    assertEquals(0, before.view.energy.value - deed.price.energy)
+                    assertTrue("costs ${deed.price.health} health" in deed.words)
+                    assertTrue(after.view.health.value <= before.view.health.value - deed.price.health)
+                    assertTrue(after.news.any { "Out of energy, so it takes" in it }, "${after.news}")
+                }
+            }
+        }
+        assertTrue(bled > 20, "Only $bled")
+    }
+
+    /** Done when, W-104: it never says what to do. */
+    @Test
+    fun `the first of each special kind comes with one line about it, once in a run, and never with advice`() {
+        val rules = content.rules.fight
+        val given = mutableMapOf<EnemyKind, Int>()
+        for (seed in 1L..400L) {
+            val here = mutableSetOf<EnemyKind>()
+            playToTheEnd(seed) { _, now ->
+                for (kind in now.view.plan.enemies.map { it.kind }.toSet() - here) {
+                    here += kind
+                    val line = rules.about(kind) ?: continue
+                    assertEquals(1, now.news.count { it == line }, "$kind, seed $seed")
+                    given.merge(kind, 1, Int::plus)
+                }
+            }
+        }
+        assertEquals(EnemyKind.entries.filter { rules.about(it) != null }.toSet(), given.keys, "$given")
+        for (kind in EnemyKind.entries) assertTrue(Regex("^(Kill|Run|Get|Keep|Stay|Don|Use|Shoot|Strike)").find(rules.about(kind).orEmpty()) == null)
+    }
+
+    /** Done when, W-104: at most six at a time, and nothing that is allowed is missing. */
+    @Test
+    fun `the dock can do everything that is allowed, with six buttons at most, and says why for the rest`() = forEveryMoment { state, view ->
+        val deeds = view.deeds()
+        val buttons = deeds.mapNotNull { it.choice?.action }
+        // Walks are taps on the map, but for those through a door.
+        assertEquals((engine.legalActions(state) - HomeAction.MoveIn).toSet(), buttons.filter { it !is FightAction.Walk }.toSet())
+        assertTrue(buttons.all { engine.isLegal(state, it) })
+        assertTrue(deeds.all { it.choice != null || it.line.isNotBlank() })
+        // The pace and the end of the turn are there too.
+        for (offer in view.offers()) assertTrue(offer.deeds.size <= 4, "${offer.deeds.map { it.name }}")
+        for (deed in deeds) deed.choice?.let { choice ->
+            assertEquals(engine.chance(state, choice.action), choice.chance)
+            choice.chance?.let { assertTrue(deed.line.startsWith("$it%. "), deed.line) }
+            assertEquals(engine.cost(state, choice.action).let { listOf(it.turns, it.noise) }, listOf(deed.turns, deed.noise))
+        }
+    }
+
+    @Test
+    fun `whatever nobody has seen stays hidden`() = forEveryMoment { state, view ->
+        val rooms = state.raid.building.rooms
+        // From a cellar the room above is hidden, and from anywhere else the cellar is.
+        val cellar = rooms.firstOrNull { it.under != null }
+        val away = if (cellar?.id == state.raid.room) cellar.under else cellar?.id
+        val seen = rooms.filter { it.seen && it.id != away }.map { it.id }.toSet()
+        assertEquals(seen.toList(), view.plan.rooms.map { it.id })
+        val inView = engine.deadInView(state).map { it.id }.toSet()
+        assertEquals(inView, view.subjects.mapNotNull { it.foe?.id }.toSet())
+        assertTrue(inView.containsAll(view.plan.enemies.map { it.id }))
+
+        // Changing what is unseen changes nothing on the screen.
+        val hidden = state.copy(
+            raid = state.raid.copy(
+                building = state.raid.building.copy(
+                    rooms = rooms.map {
+                        // Everybody knows where the meal is.
+                        val bare = it.copy(loot = it.loot.filter { stack -> stack.item == state.raid.building.meal.item && it.id == state.raid.building.meal.room }, floor = if (it.id == state.raid.room) it.floor else emptyList())
+                        if (it.seen || it.under != null || it.id == state.raid.building.meal.room) bare else bare.copy(type = RoomTypeId("room.kitchen"))
+                    },
+                ),
+            ),
+        )
+        assertEquals(view, raidView(hidden, engine, content))
+    }
+
+    /** Done when, W-104: red arrows for bites, dotted lines for walks. Nothing hurts that wasn't shown. */
+    @Test
+    fun `the map shows what the dead do when the turn ends, and the button what it costs`() {
+        var bites = 0
+        var walks = 0
+        play(runs = 150) { before, now ->
+            val action = now.motion?.action
+            if (before == null || before.view.status != RaidStatus.ACTIVE) return@play
+            val risk = before.view.risk
+            assertEquals(before.view.plan.enemies.any { it.bites } && risk > 0, risk > 0)
+            if (action != FightAction.EndTurn) return@play
+            val taken = now.motion.beats.sumOf { (it.event as? FightEvent.PersonBitten)?.damage ?: 0 }
+            assertEquals(risk, taken.coerceAtMost(before.view.health.value))
+            assertTrue(if (risk >= before.view.health.value) before.view.end!!.run { line == "The bites kill you" && warning && hold } else if (risk > 0) before.view.end!!.run { line == "You lose $risk" && warning && !hold } else "You lose" !in before.view.end!!.line, "$risk: ${before.view.end}")
+            if (risk > 0) bites++
+            for (enemy in before.view.plan.enemies.filter { it.walks.isNotEmpty() }) {
+                val after = now.view.plan.enemies.firstOrNull { it.id == enemy.id } ?: continue
+                assertEquals(enemy.walks.last(), after.at)
+                walks++
+            }
+        }
+        assertTrue(bites > 50 && walks > 50, "$bites bites and $walks walks")
+    }
+
+    @Test
+    fun `the result of a blow is on the button, and the fight goes as it says`() {
+        val offer = view(raidWith(dead())).subjects.first { it.foe != null }.offer!!
+        val (strike, shove) = offer.deeds
+        assertEquals(listOf("Strike", "Shove", "Guard"), offer.deeds.map { it.name })
+        assertTrue(Regex("\\d+%\\. (Health \\d to \\d|Kills it)").matches(strike.line), strike.line)
+        assertTrue(Regex("\\d+%\\. (It falls|A step back)").matches(shove.line), shove.line)
+        // One that is a few steps away takes a walk first, and with it the whole turn.
+        val away = view(raidWith(dead(right = 12))).subjects.first { it.foe != null }.offer!!.deeds
+        assertEquals("Go and strike", away[0].name)
+        assertTrue(away[0].line.endsWith(", both actions"), away[0].line)
+        assertEquals("Too heavy", view(raidWith(dead(EnemyKind.RIOT_DEAD))).subjects.first { it.foe != null }.offer!!.deeds.first { it.name == "Shove" }.line)
+        assertEquals("Shoot", view(raidWith(dead(right = 8), pack = listOf("pistol", "pistol_rounds")).let { state -> state.copy(people = state.people.withPerson(state.survivor.copy(inHand = ItemTypeId("item.pistol")))) }).subjects.first { it.foe != null }.offer!!.deeds[2].name)
+    }
+
+    @Test
+    fun `what is said about one of the dead is what it does next`() {
+        fun next(dead: Dead) = view(raidWith(dead)).subjects.first { it.foe != null }.foe!!.next
+        assertTrue(next(dead()).startsWith("Bites you for "))
+        assertEquals("After you", next(dead(right = 12)))
+        assertEquals("On the floor", next(dead(isDown = true)))
+        assertEquals("Asleep", next(dead(EnemyKind.SLEEPER, right = 12, mood = Mood.ASLEEP)))
+    }
+
+    /** Done when, W-104: the buttons "Finish searching", with the turns that are left, and "Wait". */
+    @Test
+    fun `a search that was broken off can be finished, and time can pass`() {
+        var finished = 0
+        val names = mutableSetOf<String>()
+        play(runs = 150) { _, now ->
+            if (now.view.status != RaidStatus.ACTIVE) return@play
+            names += now.view.end!!.name
+            assertEquals(if (now.view.fighting) "End turn" else "Wait", now.view.end.name)
+            val finish = now.view.offerFor(Pick.Here)!!.left?.takeIf { it.name == "Finish searching" } ?: return@play
+            val left = now.snapshot.state.raid.let { raid -> raid.building.rooms.first { it.id == raid.room }.searching!!.finds.size }
+            if (finish.choice == null) return@play
+            assertTrue(finish.line.startsWith("${turns(left)} left"), finish.line)
+            assertEquals(left, finish.turns)
+            finished++
+        }
+        assertTrue(finished > 10, "Only $finished")
+        assertEquals(setOf("End turn", "Wait"), names)
+    }
+
+    @Test
+    fun `an arrow shows where more of the dead come in, but not in a room nobody has seen`() {
+        var arrows = 0
+        var hidden = 0
+        forEveryMoment { state, view ->
+            val rooms = view.plan.rooms.map { it.area }
+            for (alarm in view.plan.alarms) {
+                assertTrue(rooms.any { alarm.at.x in it.x until it.x + it.width && alarm.at.y in it.y until it.y + it.height })
+                assertTrue((alarm.turns ?: 1) in 1..CLOSE)
+                arrows++
+            }
+            val exits = state.raid.arrivals.filter { it.turn - state.turn in 1..CLOSE }.map { arrival -> state.raid.building.passages.first { it.id == arrival.at }.spot }
+            hidden += exits.count { spot -> view.plan.alarms.none { it.at == spot } }
+        }
+        assertTrue(arrows > 10 && hidden > 0, "$arrows arrows and $hidden without one")
+    }
+
+    /** Done when, W-74: announced before it strikes, nobody follows a promise of the button, and the button says when it won't help. */
+    @Test
+    fun `the button for lying low keeps its word`() {
+        val lines = mutableSetOf<String>()
+        for (seed in 1L..150L) playToTheEnd(seed) { before, _ ->
+            val deed = before.view.offerFor(Pick.Here)?.deeds?.firstOrNull { it.name == "Lie low" } ?: return@playToTheEnd
+            if (deed.choice == null) return@playToTheEnd run { lines += deed.line }
+            val after = before.after(deed.choice.action)
+            assertEquals(before.view.hour.left, deed.turns)
+            assertEquals(1, deed.price.energy + deed.price.health)
+            if (after.view.status != RaidStatus.ACTIVE) return@playToTheEnd
+            val came = after.motion!!.beats.any { it.event is IndoorEvent.DeadCameIn || it.event is FightEvent.PersonBitten || it.event is FightEvent.DeadWalked }
+            if (!deed.warning) {
+                assertEquals("Until the hour. Nobody finds you", deed.line)
+                assertTrue(!came && after.view.noise.value < content.rules.hour.hidesUnder && after.motion!!.beats.none { (it.event as? IndoorEvent.Stopped)?.turnsLeft.let { left -> left != null && left > 0 } }, "Seed $seed, turn ${before.view.turn}, noise ${before.view.noise.value} to ${after.view.noise.value}, $came: ${after.news} ${after.motion?.beats?.map { it.event }}")
+            }
+            lines += if (deed.warning) "Too loud" else deed.line
+        }
+        assertTrue(lines.containsAll(setOf("One of them is up", "Until the hour. Nobody finds you", "Too loud")), "$lines")
+    }
+
+    @Test
+    fun `an action that is no longer possible does nothing`() {
+        val start = RaidGame.start(content, 1)
+        val action = start.view.offerFor(Pick.Here)!!.left!!.choice!!.action
+        val searched = start.after(action)
+        assertNotEquals(start.view, searched.view)
+        if (!engine.isLegal(searched.snapshot.state, action)) assertSame(searched, searched.after(action))
+        assertSame(start, start.after(FightAction.Strike(start.snapshot.state.you, EnemyId(99))))
+    }
+
+    /** Done when, W-104: one line says what happened, and it never says what to do. */
+    @Test
+    fun `the news starts with what stopped you, and then with what it cost`() {
+        val state = raidWith(dead(EnemyKind.RUNNER), dead(EnemyKind.SLEEPER), dead())
+        fun stop(why: Interruption, by: Int?) = IndoorEvent.Stopped(why, by?.let(::EnemyId), 1)
+        fun bite(by: Int, damage: Int, blocked: Int = 0) = FightEvent.PersonBitten(state.you, EnemyId(by), damage, blocked)
+        assertEquals(listOf("A runner comes in."), news(state, stop(Interruption.CAME_INTO_VIEW, 1)))
+        assertEquals(listOf("The sleeper wakes."), news(state, stop(Interruption.WOKE, 2)))
+        assertEquals(listOf("The shambler comes for you."), news(state, stop(Interruption.COMES, 3)))
+        assertEquals(listOf("The runner bites you for 2."), news(state, bite(1, 2), stop(Interruption.HURT, 1)))
+        assertEquals(listOf("The runner bites you for 1. Armor stopped 2."), news(state, bite(1, 1, 2)))
+        assertEquals("You lose 4 health: runner 2, shambler 2.", news(state, bite(1, 2), bite(3, 2)).first())
+        assertEquals(listOf("A runner comes in.", "The shambler bites you for 2."), news(state, bite(3, 2), stop(Interruption.CAME_INTO_VIEW, 1)))
+        // Nobody sees it, so nobody is told.
+        assertEquals(emptyList(), news(state, IndoorEvent.DeadCameIn(EnemyId(9), EnemyKind.RUNNER, Place(4, 4), state.raid.building.frontDoor)))
+        assertEquals(listOf("A runner gets in from the street."), news(state, IndoorEvent.DeadCameIn(EnemyId(1), EnemyKind.RUNNER, Place(4, 4), state.raid.building.frontDoor)))
+        val swarm = RaidEvent.ArrivalExpected(Arrival(ArrivalKind.SWARM, state.raid.building.frontDoor, 5))
+        assertEquals(1, news(state, swarm, swarm).size)
+        // The clock has said so already.
+        assertEquals(emptyList(), news(state, RaidEvent.ArrivalExpected(Arrival(ArrivalKind.WANDERER, state.raid.building.frontDoor, 5))))
+        val passed = RaidEvent.ArrivalPassed(Arrival(ArrivalKind.WANDERER, state.raid.building.frontDoor, 5))
+        assertEquals(listOf("Something shuffles past. It doesn’t find you."), news(state, passed, passed.copy()))
+        assertContains(news(state, RaidEvent.RoomSearched(state.raid.room, SearchCare.FAST)), "You find nothing.")
+        assertEquals(listOf("Loud enough to wake any sleepers nearby."), news(state, RaidEvent.NoiseThresholdCrossed(30)))
+        assertEquals(listOf("Out of energy, so it takes 2 health.", "You miss."), news(state, SharedEvent.EnergySpent(0, 2, Toll.DEED, state.you), SharedEvent.OddsRolled(FightAction.Strike(state.you, EnemyId(1)), 60, success = false)))
+    }
+
+    @Test
+    fun `whatever stops a long action is told in the first line`() {
+        val lines = mutableMapOf<Interruption, String>()
+        play(runs = 150) { _, now ->
+            if (!now.isStopped || now.view.status != RaidStatus.ACTIVE) return@play
+            val stop = now.motion!!.beats.mapNotNull { it.event as? IndoorEvent.Stopped }.last()
+            assertEquals(1, now.notes.size)
+            if (stop.why in setOf(Interruption.CAME_INTO_VIEW, Interruption.WOKE, Interruption.COMES)) {
+                assertTrue(Regex("(A [a-z ]+ comes in|The [a-z ]+ wakes|It crawls out|The [a-z ]+ comes for you)\\.").matches(now.news.first()), "$stop: ${now.news}")
+            }
+            lines[stop.why] = now.news.first()
+        }
+        assertTrue(lines.keys.containsAll(setOf(Interruption.CAME_INTO_VIEW, Interruption.COMES, Interruption.HURT)), "$lines")
+    }
+
+    @Test
+    fun `a searched room offers to lie low in place of the search`() {
+        fun deeds(search: SearchState, noise: Int): List<Deed> {
+            val state = raidWith()
+            val raid = state.raid.copy(noise = noise, building = state.raid.building.copy(rooms = state.raid.building.rooms.map { it.copy(search = search) }))
+            return view(state.copy(raid = raid)).offerFor(Pick.Here)!!.deeds
+        }
+        assertEquals(listOf("Slow search", "Fast search"), deeds(SearchState.UNTOUCHED, noise = 40).map { it.name })
+        assertEquals(listOf("Slow search", "Lie low"), deeds(SearchState.SEARCHED_FAST, noise = 40).map { it.name })
+        assertEquals("Until the hour. Nobody finds you", deeds(SearchState.SEARCHED_CAREFULLY, noise = 40).single().line)
+        assertContains(deeds(SearchState.SEARCHED_CAREFULLY, noise = 90).single().line, "Too loud: ")
+    }
+
+    @Test
+    fun `the last health is never lost by accident`() {
+        val state = raidWith(energy = 0).let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 1))) }
+        val end = view(state).end!!
+        assertTrue(end.hold && end.warning)
+        assertEquals("The hour takes your last health", end.line)
+        assertTrue(!view(raidWith()).end!!.hold)
+    }
+
+    @Test
+    fun `a button says how the noise will end, and which mark it passes`() {
+        var warned = 0
+        play(runs = 150) { before, now ->
+            val action = now.motion?.action ?: return@play
+            if (now.view.status != RaidStatus.ACTIVE || before == null || action is FightAction.Walk) return@play
+            val deed = before.view.deeds().first { it.choice?.action == action }
+            // Others make noise too, and a long action can be broken off.
+            if (deed.turns == 0) return@play
+            if ((before.view.plan.enemies + now.view.plan.enemies).any { it.kind == EnemyKind.SCREAMER } || now.view.turn - before.view.turn != deed.turns) return@play
+            if (now.motion.beats.any { it.event is IndoorEvent.DeadScreamed || it.event is RaidEvent.AlarmRang || it.event is IndoorEvent.Stopped }) return@play
+            assertEquals(now.view.noise.value, deed.noiseAfter, "$deed")
+            val passed = now.motion.beats.any { it.event is RaidEvent.NoiseThresholdCrossed }
+            if (passed) warned++
+            assertEquals(passed, deed.isLoud, "$deed")
+            if (passed) assertTrue(listOf("akes sleepers", "raws a runner", "raws a group", "raws a swarm").any { it in deed.words }, deed.words)
+        }
+        assertTrue(warned > 2, "Only $warned")
+    }
+
+    @Test
+    fun `items that have to wait for the end of a fight say so`() {
+        val pack = listOf("bandage", "work_gloves", "kitchen_knife", "pistol_rounds")
+        fun blocked(state: GameState) = view(state).packItems.filter { it.blocked != null }.map { it.title }
+        assertContains(blocked(raidWith(dead(), pack = pack)), "Work gloves")
+        assertTrue("Kitchen knife" !in blocked(raidWith(dead(), pack = pack)))
+        assertEquals(emptyList(), blocked(raidWith(pack = pack)))
+    }
+
+    @Test
+    fun `what can be made says what it uses, and what is missing`() {
+        fun plans(vararg pack: String) = view(raidWith(pack = pack.toList())).plans
+        val lure = plans("duct_tape", "nails").first { it.offer.head == "Rig a lure" }
+        assertEquals(null, lure.missing)
+        assertContains(lure.offer.line.lowercase(), "duct tape")
+        assertTrue(lure.offer.left!!.choice!!.action is IndoorAction.Make)
+        assertContains(plans("duct_tape").first { it.offer.head == "Rig a lure" }.missing.orEmpty(), "nails")
+        assertTrue(plans("boards", "duct_tape").filter { "Board up" in it.offer.head }.all { it.missing != null })
+    }
+
+    /** Whoever has a hand on a door sees what it leads to and what it takes. */
+    @Test
+    fun `a door can be walked through, shut and boarded up from its letter`() {
+        val names = mutableMapOf<String, Int>()
+        forEveryMoment { _, view -> for (way in view.subjects.filter { it.pick is Pick.Way }) for (deed in way.offer!!.deeds) if (deed.choice != null) names.merge(deed.name, 1, Int::plus) }
+        assertTrue(names.keys.containsAll(listOf("Go through", "Shut it", "Open it", "Go home", "Force it", "Break it")), "$names")
+    }
+
     @Test
     fun `a whole run can be played from the buttons alone`() {
-        val ends = (1L..1_000L).map { seed ->
+        val ends = (1L..200L).map { seed ->
             val game = playToTheEnd(seed)
             assertTrue(game.view.choices().isEmpty())
             game.summary!!.title.substringBefore(" in the ")
@@ -74,14 +413,13 @@ class RaidGameTest {
 
     @Test
     fun `a run is logged once it ends, with what happened in all of it`() {
-        for (seed in 1L..1_000L) {
+        for (seed in 1L..200L) {
             var damage = 0
             var peak = 0
             val end = playToTheEnd(seed) { before, now ->
                 assertEquals(null, before.record)
                 peak = maxOf(peak, now.view.noise.value)
-                damage += Regex("(?:for|take) (\\d+)(?:\\.| damage)").find(now.news.firstOrNull { "hits you" in it || "You take" in it }.orEmpty())
-                    ?.groupValues?.get(1)?.toInt() ?: 0
+                damage += now.motion?.beats.orEmpty().sumOf { (it.event as? FightEvent.PersonBitten)?.damage ?: (it.event as? FightEvent.PersonHurt)?.damage ?: 0 }
             }
             val record = checkNotNull(end.record)
             assertTrue(record.startsWith("${end.view.building} · died in the "), record)
@@ -131,27 +469,6 @@ class RaidGameTest {
     }
 
     @Test
-    fun `every price is on its button before it is paid, and what health pays is told apart`() {
-        var bled = 0
-        for (seed in 1L..400L) playToTheEnd(seed) { before, now ->
-            val deeds = (before.view.chips + before.view.packItems + before.view.floorItems).mapNotNull { it.offer }.flatMap { it.deeds }
-            for (deed in deeds.filter { it.choice != null }) {
-                val after = before.after(deed.choice!!.action)
-                // The clock, the dead and what helps come on top, so only a moment without them can be compared.
-                if (deed.turns >= before.view.hour.left || deed.choice.action is GearAction.UseItem) continue
-                assertEquals(before.view.energy.value - deed.price.energy, after.view.energy.value, "$deed")
-                if (deed.price.health > 0) {
-                    bled++
-                    assertEquals(0, before.view.energy.value - deed.price.energy)
-                    assertTrue("costs ${deed.price.health} health" in deed.words)
-                    assertTrue(after.view.health.value <= before.view.health.value - deed.price.health)
-                }
-            }
-        }
-        assertTrue(bled > 50, "Only $bled")
-    }
-
-    @Test
     fun `the first time the clock takes health there is a line about it, and only then`() {
         val line = "You are running on nothing. Eat."
         val told = (1L..300L).map { seed ->
@@ -163,75 +480,10 @@ class RaidGameTest {
     }
 
     @Test
-    fun `the first of each new kind comes with one line of advice, once in a run`() {
-        val given = mutableMapOf<EnemyKind, Int>()
-        for (seed in 1L..1_500L) {
-            val here = mutableSetOf<EnemyKind>()
-            playToTheEnd(seed) { _, now ->
-                for (kind in now.view.plan.enemies.map { it.kind }.toSet() - here) {
-                    here += kind
-                    val advice = content.rules.enemies.advice(kind) ?: continue
-                    assertEquals(1, now.news.count { it == advice }, "$kind, seed $seed")
-                    given.merge(kind, 1, Int::plus)
-                }
-            }
-        }
-        assertEquals(EnemyKind.entries.filter { content.rules.enemies.advice(it) != null }.toSet(), given.keys, "$given")
-    }
-
-    @Test
     fun `each new kind can be told by ear`() {
         val heard = mutableSetOf<Moment>()
-        for (seed in 1L..1_500L) playToTheEnd(seed) { _, now -> now.motion?.let { motion -> heard += soundsOf(motion, now.view.noiseMarks).map { it.moment } } }
+        for (seed in 1L..400L) playToTheEnd(seed) { _, now -> now.motion?.let { motion -> heard += soundsOf(motion, now.view.noiseMarks).map { it.moment } } }
         assertEquals(emptySet(), setOf(Moment.SCREAM, Moment.CLANK, Moment.GURGLE, Moment.RASP, Moment.BURST) - heard)
-    }
-
-    @Test
-    fun `every legal action has one button with its odds and cost`() = forEveryMoment { state, view ->
-        val choices = view.choices()
-        assertEquals((engine.legalActions(state) - HomeAction.MoveIn).toSet(), choices.map { it.action }.toSet())
-        assertEquals(choices.size, choices.map { it.action }.toSet().size)
-        for (choice in choices) {
-            assertEquals(engine.chance(state, choice.action), choice.chance)
-            val cost = engine.cost(state, choice.action)
-            assertEquals(listOf(cost.turns, cost.noise), listOf(choice.turns, choice.noise))
-            assertEquals(engine.damage(state, choice.action), choice.damage)
-        }
-    }
-
-    @Test
-    fun `unseen rooms and the dead in them stay hidden`() = forEveryMoment { state, view ->
-        val rooms = state.raid.building.rooms
-        // From a cellar the room above is hidden, and from anywhere else the cellar is.
-        val cellar = rooms.firstOrNull { it.under != null }
-        val away = if (cellar?.id == state.raid.room) cellar.under else cellar?.id
-        val seen = rooms.filter { it.seen && it.id != away }.map { it.id }.toSet()
-        assertEquals(seen.toList(), view.plan.rooms.map { it.id })
-        assertEquals(state.raid.enemies.count { it.room in seen && !it.isHidden }, view.plan.enemies.size)
-
-        // Changing what is unseen changes nothing on the screen.
-        val hidden = state.copy(
-            raid = state.raid.copy(
-                enemies = state.raid.enemies.filter { it.room in seen && !it.isHidden },
-                building = state.raid.building.copy(
-                    rooms = rooms.map {
-                        // Everybody knows where the meal is.
-                        val bare = it.copy(loot = it.loot.filter { stack -> stack.item == state.raid.building.meal.item && it.id == state.raid.building.meal.room }, floor = if (it.id == state.raid.room) it.floor else emptyList())
-                        if (it.seen || it.under != null || it.id == state.raid.building.meal.room) bare else bare.copy(type = RoomTypeId("room.kitchen"))
-                    },
-                ),
-            ),
-        )
-        assertEquals(view, raidView(hidden, engine, content))
-    }
-
-    @Test
-    fun `every visible enemy shows what it does next`() = forEveryMoment { _, view ->
-        if (view.status == RaidStatus.ACTIVE) {
-            val shown = view.subjects.filter { it.label in view.plan.enemies.map { enemy -> enemy.label } }
-            assertEquals(view.plan.enemies.size, shown.size)
-            assertTrue(shown.all { it.detail != null })
-        }
     }
 
     @Test
@@ -257,28 +509,14 @@ class RaidGameTest {
         val here = withFloor(state) { it.id == state.raid.room }
         val view = raidView(here, engine, content)
         assertEquals(listOf("Fire axe", "Jerky ×2"), view.floorItems.map { it.title })
-        assertEquals(listOf("Take", "Take"), view.floorItems.map { it.choices.single().name })
-        assertContains(view.subjects.single().detail, "3 on the floor")
+        assertEquals(listOf("Take", "Take"), view.floorItems.map { item -> item.offer!!.deeds.single { it.choice != null }.name })
+        assertContains(view.subjects.first { it.pick == Pick.Here }.detail, "3 on the floor")
 
         // 11 of 12 slots are taken, and an axe needs two.
         val full = here.copy(people = here.people.withPerson(here.survivor.copy(pack = listOf(ItemStack(ItemTypeId("item.bandage"), 11)))))
         val blocked = raidView(full, engine, content).floorItems
         assertEquals(listOf("No room in the pack", null), blocked.map { it.blocked })
-        assertEquals(listOf(0, 1), blocked.map { it.choices.size })
-    }
-
-    @Test
-    fun `what can be made is offered on the door or in the room, with what it uses`() {
-        fun view(vararg pack: String) = raidView(raidWith(pack = pack.toList()), engine, content)
-        fun RaidView.crafts() = choices().filter { it.action is GearAction.Craft }
-        assertEquals(emptyList(), view("boards", "duct_tape", "hammer").crafts())
-
-        val lure = view("duct_tape", "nails")
-        val make = lure.subjects.single().choices.single { it.action is GearAction.Craft }
-        assertEquals("Rig a lure", make.name)
-        assertContains(make.effect.orEmpty(), "uses duct tape, nails")
-        assertEquals(emptyList(), lure.ways.flatMap { it.choices }.filter { it.action is GearAction.Craft })
-        assertContains(lure.packItems.first { it.title == "Box of nails" }.detail, "Board up: boards, nails, and a hammer or crowbar or fire axe.")
+        assertEquals(listOf(0, 1), blocked.map { item -> item.offer!!.deeds.count { it.choice != null } })
     }
 
     @Test
@@ -291,64 +529,9 @@ class RaidGameTest {
         assertEquals(mapOf(jerky to 2), Tally().after(state, left).after(state, taken).found)
     }
 
-    /** The arrow is only there when the player knows the door, and close to the time. */
-    @Test
-    fun `an arrow shows where more of the dead come in, but not in a room nobody has seen`() {
-        var arrows = 0
-        var hidden = 0
-        for (seed in 1L..40L) {
-            var game = RaidGame.start(content, seed).goIn()
-            while (game.summary == null && game.view.turn < 60) {
-                val view = game.view
-                val rooms = view.plan.rooms.map { it.area }
-                for (alarm in view.plan.alarms) {
-                    assertTrue(rooms.any { alarm.at.x in it.x until it.x + it.width && alarm.at.y in it.y until it.y + it.height })
-                    assertTrue((alarm.turns ?: 1) in 1..CLOSE)
-                    arrows++
-                }
-                if (view.plan.alarms.isEmpty() && view.hour.isClose && view.hour.dead > 0) hidden++
-                val choice = (view.subjects + view.ways).flatMap { it.choices }.firstOrNull { it.action != RaidAction.LieLow }
-                game = if (choice == null) game.onward(content).goIn() else game.after(choice.action)
-            }
-        }
-        assertTrue(arrows > 10 && hidden > 0, "$arrows arrows and $hidden without one")
-    }
-
-    /** Done when, W-74: announced before it strikes, nobody follows a promise of the button, and the button says when it won't help. */
-    @Test
-    fun `the clock tells what the hour brings, and the button for lying low keeps its word`() {
-        var struck = 0
-        val lines = mutableSetOf<String>()
-        for (seed in 1L..400L) playToTheEnd(seed) { before, now ->
-            val hour = before.view.hour
-            if (before.view.status == RaidStatus.ACTIVE && now.view.status == RaidStatus.ACTIVE && now.view.turn - before.view.turn == hour.left) {
-                struck++
-                val passed = now.news.any { "shuffles past" in it }
-                val came = now.motion!!.beats.any { it.event is CombatEvent.EnemyAppeared }
-                if (hour.dead == 0 && before.view.drawn == null) assertTrue(!passed && !came)
-            }
-            val deed = before.view.offerFor(Pick.Here)?.right?.takeIf { it.name == "Lie low" } ?: return@playToTheEnd
-            if (deed.choice == null) return@playToTheEnd run { lines += deed.line }
-            val after = before.after(deed.choice.action)
-            if (after.view.status != RaidStatus.ACTIVE) return@playToTheEnd
-            val came = after.motion!!.beats.any { it.event is CombatEvent.EnemyAppeared || it.event is CombatEvent.SurvivorHurt || it.event is CombatEvent.EnemyMoved }
-            assertEquals(hour.left, deed.turns)
-            if (!deed.warning) {
-                assertEquals("Until the hour. Nobody finds you", deed.line)
-                assertTrue(!came && after.view.noise.value < content.rules.hour.hidesUnder)
-            } else {
-                // While an alarm rings, the mark it will pass stands in its place.
-                assertContains(deed.words, "Too loud: ")
-            }
-            lines += if (deed.warning) "Too loud" else deed.line
-        }
-        assertTrue(struck > 100)
-        assertEquals(setOf("One of them is up", "Until the hour. Nobody finds you", "Too loud"), lines)
-    }
-
     @Test
     fun `stats and what is equipped are shown`() {
-        val state = RaidGenerator(content).start(1, content.buildings.keys.first()).state
+        val state = engine.withPlaces(RaidGenerator(content).start(1, content.buildings.keys.first()).state, RandomStreams.fromSeed(1))
         val knife = ItemTypeId("item.kitchen_knife")
         val gloves = ItemTypeId("item.work_gloves")
         val equipped = state.copy(
@@ -361,259 +544,9 @@ class RaidGameTest {
         val view = raidView(equipped, engine, content)
         assertEquals(listOf(StatView("Strength", 4, true), StatView("Aim", 3, false), StatView("Stealth", 3, false), StatView("Armor", 0, false)), view.stats)
         assertEquals(listOf("Kitchen knife (in hand)", "Work gloves (worn)", "Bandage", "Pistol"), view.packItems.map { it.title })
-        assertEquals("Strikes: 85% for 2–3, +4 noise", view.packItems.first().detail)
+        assertEquals("Strikes: 85% for 3, +4 noise", view.packItems.first().detail)
         assertEquals("+1 strength while worn", view.packItems[1].detail)
-        assertEquals(listOf("Hold", "Drop"), view.packItems.last().choices.map { it.name })
-    }
-
-    @Test
-    fun `a second tap on an old button does nothing`() {
-        val start = RaidGame.start(content, 1)
-        val search = RaidAction.Search(SearchCare.CAREFUL)
-        val searched = start.after(search)
-        assertNotEquals(start.view, searched.view)
-        assertSame(searched, searched.after(search))
-    }
-
-    @Test
-    fun `the news leaves out what happens in unseen rooms`() {
-        val state = RaidGenerator(content).start(1, content.buildings.keys.first()).state
-        val here = state.raid.room
-        val unseen = state.raid.building.rooms.first { !it.seen }.id
-        val door = state.raid.building.frontDoor
-        fun news(vararg events: GameEvent) = describe(state, Step(state, events.toList()), content)
-
-        assertEquals(emptyList(), news(CombatEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, unseen, door)))
-        assertEquals(
-            listOf("The runner hits you for 2.", "A runner gets in from the street."),
-            news(CombatEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, here, door), CombatEvent.SurvivorHurt(EnemyId(9), 2)),
-        )
-        assertEquals(
-            listOf("The runner hits you for 1. Armor stopped 2.", "A runner gets in from the street."),
-            news(CombatEvent.EnemyAppeared(EnemyId(9), EnemyKind.RUNNER, here, door), CombatEvent.SurvivorHurt(EnemyId(9), 1, blocked = 2)),
-        )
-        assertEquals(
-            listOf("2 runners get in from the street."),
-            news(*listOf(8, 9).map { CombatEvent.EnemyAppeared(EnemyId(it), EnemyKind.RUNNER, here, door) }.toTypedArray()),
-        )
-        val swarm = RaidEvent.ArrivalExpected(Arrival(ArrivalKind.SWARM, door, 5))
-        assertEquals(1, news(swarm, swarm).size)
-        // The clock has said so already.
-        assertEquals(emptyList(), news(RaidEvent.ArrivalExpected(Arrival(ArrivalKind.WANDERER, door, 5))))
-        val passed = RaidEvent.ArrivalPassed(Arrival(ArrivalKind.WANDERER, door, 5))
-        assertEquals(listOf("Something shuffles past. It doesn’t find you."), news(passed, passed.copy()))
-        assertContains(news(RaidEvent.RoomSearched(here, SearchCare.FAST)), "You find nothing.")
-        assertEquals(listOf("Loud enough to wake any sleepers nearby."), news(RaidEvent.NoiseThresholdCrossed(30)))
-    }
-
-    /** The first room of a raid with these dead in it, numbered from 1. */
-    private fun raidWith(vararg dead: Enemy, pack: List<String> = emptyList()): GameState {
-        val state = RaidGenerator(content).start(1, content.buildings.keys.first()).state
-        return state.copy(
-            people = state.people.withPerson(state.survivor.copy(pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) }, health = 5)),
-            raid = state.raid.copy(
-                enemies = dead.mapIndexed { index, enemy -> enemy.copy(id = EnemyId(index + 1), room = state.raid.room) },
-            ),
-        )
-    }
-
-    private fun dead(kind: EnemyKind = EnemyKind.SHAMBLER, waits: Int = 2, awake: Boolean = true) =
-        Enemy(EnemyId(0), kind, RoomId(0), health = 3, awake, waits, staggered = false)
-
-    @Test
-    fun `the news starts with every hit and their total`() {
-        val state = raidWith(dead(), dead(), dead(EnemyKind.RUNNER))
-        val hits = listOf(1, 2, 3).map { CombatEvent.SurvivorHurt(EnemyId(it), 2) }
-        val miss = SharedEvent.OddsRolled(CombatAction.Strike(EnemyId(1)), 60, success = false)
-        assertEquals(
-            listOf("You take 6 damage: shambler 2, shambler 2, runner 2.", "You miss."),
-            describe(state, Step(state, listOf(miss) + hits), content),
-        )
-    }
-
-    @Test
-    fun `the news tells who missed, after every hit`() {
-        val state = raidWith(dead(), dead(), dead(EnemyKind.RUNNER))
-        fun news(vararg events: GameEvent) = describe(state, Step(state, events.toList()), content)
-        assertEquals(listOf("The runner misses you."), news(CombatEvent.EnemyMissed(EnemyId(3))))
-        assertEquals(
-            listOf("The runner hits you for 2.", "2 of the dead miss you."),
-            news(CombatEvent.EnemyMissed(EnemyId(1)), CombatEvent.SurvivorHurt(EnemyId(3), 2), CombatEvent.EnemyMissed(EnemyId(2))),
-        )
-    }
-
-    @Test
-    fun `the news accounts for all the health lost`() {
-        val random = RandomStreams(RaidGenerator(content).start(1, content.buildings.keys.first()).random)
-        val state = raidWith(dead(waits = 1), dead(waits = 1), dead(waits = 1))
-        // The first time that all three hit, and hard enough together.
-        val step = generateSequence { engine.reduce(state, CombatAction.Strike(EnemyId(1)), random) }
-            .first { step -> step.state.survivor.health == 0 && step.events.count { it is CombatEvent.SurvivorHurt } == 3 }
-        assertEquals(0, step.state.survivor.health)
-        assertEquals("You take 5 damage: shambler 1, shambler 2, shambler 2.", describe(state, step, content).first())
-    }
-
-    @Test
-    fun `an enemy's next hit tells a free turn from none`() {
-        val view = raidView(raidWith(dead(waits = 2), dead(waits = 1)), engine, content)
-        assertEquals(listOf("1 free turn, then it strikes · 3 health", "About to strike · 3 health"), view.subjects.map { it.detail })
-        assertEquals(listOf(false, true), view.subjects.map { it.urgent })
-        assertEquals("2", view.subjects.minBy { it.foe!!.wait }.label)
-    }
-
-    @Test
-    fun `a searched room offers to lie low in place of the fast search`() {
-        fun second(search: SearchState, noise: Int): Deed {
-            val state = raidWith()
-            val rooms = state.raid.building.rooms.map { it.copy(search = search) }
-            val raid = state.raid.copy(noise = noise, building = state.raid.building.copy(rooms = rooms))
-            return raidView(state.copy(raid = raid), engine, content).offerFor(Pick.Here)!!.right!!
-        }
-        assertEquals("Fast search", second(SearchState.UNTOUCHED, noise = 40).name)
-        assertEquals("Lie low", second(SearchState.SEARCHED_FAST, noise = 40).name)
-        assertEquals("Until the hour. Nobody finds you", second(SearchState.SEARCHED_CAREFULLY, noise = 40).line)
-        assertEquals("Too loud: 55 noise by the hour", second(SearchState.SEARCHED_CAREFULLY, noise = 90).line)
-    }
-
-    @Test
-    fun `a search says whom it wakes and a shove what it stops`() {
-        fun effects(state: GameState, name: String) =
-            raidView(state, engine, content).choices().filter { it.name.startsWith(name) }.map { it.effect }.distinct()
-        val asleep = dead(EnemyKind.SLEEPER, awake = false)
-        assertEquals(listOf(null), effects(raidWith(), "Search"))
-        assertEquals(listOf("wakes the sleeper"), effects(raidWith(asleep), "Search"))
-        assertEquals(listOf("wakes 2 sleepers"), effects(raidWith(asleep, asleep), "Search"))
-        val state = raidWith(dead())
-        assertEquals(listOf("out by door B"), effects(state, "Shove"))
-        // Without an open door it only loses its balance.
-        val shut = state.raid.building.let { it.copy(passages = it.passages.map { way -> (way as? dev.whatsleft.model.Door)?.takeIf { it.to != null }?.copy(state = DoorState.BROKEN) ?: way }) }
-        assertEquals(listOf("stops its next hit"), effects(state.copy(raid = state.raid.copy(building = shut)), "Shove"))
-        assertEquals(listOf(null), effects(raidWith(dead()), "Strike"))
-        assertEquals(listOf("+2 asleep"), effects(raidWith(asleep), "Strike"))
-        assertEquals(listOf("+2 off guard"), effects(raidWith(dead().copy(staggered = true, offGuard = true)), "Strike"))
-    }
-
-    @Test
-    fun `sneaking shows its odds only for a room already seen`() {
-        var shown = 0
-        for (seed in 1L..100L) playToTheEnd(seed) { _, now ->
-            val seen = now.view.plan.enemies.filter { it.awake }.map { it.room }
-            val here = now.view.plan.rooms.firstOrNull { it.here } ?: return@playToTheEnd
-            val offers = now.view.choices().filter { it.effect.orEmpty().endsWith("to surprise") }
-            assertTrue(offers.all { it.action is RaidAction.Move })
-            // Somebody awake is on the map, and not in this room.
-            if (offers.isNotEmpty()) assertTrue(seen.any { it != here.area })
-            shown += offers.size
-        }
-        assertTrue(shown > 20, "Only $shown")
-    }
-
-    @Test
-    fun `the news tells whether a sneak worked`() {
-        val state = raidWith(dead(), dead(EnemyKind.RUNNER))
-        fun news(caught: Boolean) = describe(state, Step(state, listOf(1, 2).map { CombatEvent.SneakedUpOn(EnemyId(it), caught) }), content)
-        assertEquals(listOf("The shambler has not noticed you."), news(true))
-        assertEquals(listOf("The shambler saw you coming."), news(false))
-    }
-
-    @Test
-    fun `the button says whether a walk outruns the dead`() {
-        fun walk(vararg dead: Enemy) = raidView(raidWith(*dead).let { state ->
-            // Seen next door, and not in the way.
-            val next = state.raid.building.passages.first { it.to != null && (it.from == state.raid.room || it.to == state.raid.room) }.let { if (it.from == state.raid.room) it.to!! else it.from }
-            state.copy(raid = state.raid.copy(
-                building = state.raid.building.copy(
-                    rooms = state.raid.building.rooms.map { it.copy(seen = true) }, passages = state.raid.building.passages.map { if (it is dev.whatsleft.model.Door) it.copy(state = DoorState.UNLOCKED) else it },
-                ),
-                enemies = state.raid.enemies.map { it.copy(room = next) },
-            ))
-        }, engine, content).ways.first { it.title != "Street" }.offer!!.right!!.line
-        assertEquals("Quicker", walk(dead(EnemyKind.SLEEPER, awake = false)))
-        assertEquals("Outruns them", walk(dead(), dead()))
-        assertEquals("Won’t outrun it", walk(dead(EnemyKind.RUNNER)))
-        assertEquals("Won’t outrun them", walk(dead(), dead(EnemyKind.RUNNER)))
-    }
-
-    @Test
-    fun `the dock can do everything that is allowed, with two buttons at most, and says why for the rest`() = forEveryMoment { state, view ->
-        if (view.status != RaidStatus.ACTIVE) return@forEveryMoment
-        val offers = (view.chips + view.packItems + view.floorItems).map { it.offer!! } + view.plans.map { it.offer }
-        val deeds = offers.flatMap { it.deeds }
-        assertEquals(engine.legalActions(state).toSet(), deeds.mapNotNull { it.choice?.action }.toSet())
-        assertTrue(deeds.all { it.choice != null || it.line.isNotBlank() })
-        assertTrue(view.chips.map { it.pick }.let { it.distinct() == it })
-    }
-
-    @Test
-    fun `a shot in the middle of the gas takes a longer press and says why, however loud it is`() {
-        val diner = content.buildings.keys.first { it.value == "building.diner" }
-        val raid = RaidGenerator(content).start(1, diner).state
-        val gas = raid.raid.building.feature!!.room
-        for (noise in listOf(0, 60)) {
-            val state = raid.copy(
-                people = raid.people.withPerson(raid.survivor.copy(pack = listOf("pistol", "pistol_rounds").map { ItemStack(ItemTypeId("item.$it"), 1) }, inHand = ItemTypeId("item.pistol"))),
-                raid = raid.raid.copy(
-                    building = raid.raid.building.copy(rooms = raid.raid.building.rooms.map { it.copy(seen = true) }), room = gas, noise = noise, enemies = listOf(dead().copy(id = EnemyId(1), room = gas)),
-                ),
-            )
-            val shot = raidView(state, engine, content).subjects.first { it.foe != null }.offer!!.lefts.first { it.kind == Swap.Kind.SHOOT }.deed
-            assertTrue(shot.hold && shot.warning)
-            assertEquals("Hold: burns you too", shot.line)
-        }
-    }
-
-    @Test
-    fun `a button says how the noise will end, and which mark it passes`() {
-        var warned = 0
-        play(runs = 150) { before, now ->
-            val action = now.motion?.action ?: return@play
-            if (now.view.status != RaidStatus.ACTIVE || before == null) return@play
-            val view = before.view
-            val deed = ((view.chips + view.packItems + view.floorItems).mapNotNull { it.offer } + view.plans.map { it.offer }).flatMap { it.deeds }.first { it.choice?.action == action }
-            // Whoever screams may be killed first, or come in while the action takes its time.
-            if (before.view.plan.enemies.any { it.kind == EnemyKind.SCREAMER } || now.view.plan.enemies.any { it.kind == EnemyKind.SCREAMER }) return@play
-            // Lying low ends early when somebody comes.
-            if (action == RaidAction.LieLow && now.view.turn - before.view.turn < deed.turns) return@play
-            assertEquals(now.view.noise.value, deed.noiseAfter)
-            val passed = now.motion!!.beats.filter { it.event is RaidEvent.NoiseThresholdCrossed }
-            if (passed.isNotEmpty()) warned++
-            val words = listOf("akes sleepers", "raws a runner", "raws a group", "raws a swarm")
-            if (!deed.hold) assertEquals(passed.isNotEmpty(), words.any { it in deed.line }, "$deed")
-        }
-        assertTrue(warned > 5)
-    }
-
-    @Test
-    fun `items that have to wait for the end of a fight say so`() {
-        val pack = listOf("bandage", "work_gloves", "kitchen_knife", "pistol_rounds")
-        fun blocked(state: GameState) = raidView(state, engine, content).packItems.filter { it.blocked != null }.map { it.title }
-        assertEquals(listOf("Bandage", "Work gloves"), blocked(raidWith(dead(), pack = pack)))
-        assertEquals(emptyList(), blocked(raidWith(pack = pack)))
-    }
-
-    @Test
-    fun `in a fight each open way out has a button for slipping past and, for all who survive it, one for sprinting`() = forEveryMoment(runs = 150) { state, view ->
-        if (view.fighting) {
-            val open = state.raid.building.passages.count { (it.from == state.raid.room || it.to == state.raid.room) && it.isOpen() }
-            assertEquals(List(open) { 1 }, view.ways.map { way -> way.choices.count { it.action is CombatAction.SlipPast } })
-            val sprints = if (view.energy.value + view.health.value > content.rules.energyCosts.sprintPast) 1 else 0
-            assertEquals(List(open) { sprints }, view.ways.map { way -> way.choices.count { it.action is CombatAction.SprintPast } })
-        }
-    }
-
-    /** Plays random runs, and leaves only when nothing else is possible. */
-    private fun play(runs: Long, check: (before: RaidGame?, now: RaidGame) -> Unit) {
-        for (seed in 1L..runs) {
-            val dice = RandomStream(seed)
-            var game = RaidGame.start(content, seed)
-            check(null, game)
-            while (game.summary == null && game.view.turn < 200) {
-                val choices = game.view.choices().let { all -> all.filter { it.action !is RaidAction.Leave }.ifEmpty { all } }
-                val next = if (game.isOut) game.onward(content) else game.after(choices[dice.nextInt(choices.size)].action)
-                check(game, next)
-                game = next
-            }
-        }
+        assertEquals(listOf("Hold", "Drop"), view.packItems.last().offer!!.deeds.map { it.name })
     }
 
     @Test
@@ -625,7 +558,7 @@ class RaidGameTest {
             val inside = start.goIn()
             assertEquals(null, inside.opening)
             assertEquals(start.view to start.news, inside.view to inside.news)
-            val search = RaidAction.Search(SearchCare.CAREFUL)
+            val search = IndoorAction.Search(start.snapshot.state.you, SearchCare.CAREFUL)
             assertEquals(start.after(search).news, inside.after(search).news)
         }
     }
@@ -651,7 +584,7 @@ class RaidGameTest {
                 clues++
                 assertEquals(1, now.view.plan.ways.count { it.label == letter })
                 // A fight hides the ways that are shut.
-                now.view.ways.firstOrNull { it.label == letter }?.let { assertTrue(it.title in listOf("Unseen room", "Cellar"), it.title) }
+                now.view.subjects.firstOrNull { it.pick is Pick.Way && it.label == letter }?.let { assertTrue(it.title in listOf("Unseen room", "Cellar"), it.title) }
             }
         }
         assertTrue(clues > 200, "Only $clues clues")

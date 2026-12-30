@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.core.content.FileProvider
 import dev.whatsleft.app.raid.RaidViewModel
+import dev.whatsleft.app.raid.choices
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
 import org.junit.Test
@@ -50,7 +51,7 @@ class PhoneTest {
         while (first.home.view.lessons.isNotEmpty()) first.choose(first.home.view.lessons.first().learn.choice!!.action)
         first.goOut(first.home.view.places.first().go.choice!!.action as TownAction.GoOut)
         first.goIn()
-        first.choose(assertNotNull(first.raid).view.let { it.subjects + it.ways }.flatMap { it.choices }.first().action)
+        first.choose(assertNotNull(first.raid).view.choices().first().action)
         val room = first.raid!!.view
 
         // The app is closed in the building, and opened again.
@@ -65,17 +66,20 @@ class PhoneTest {
     }
 
     @Test
-    fun `a raid and a home that can't be read are kept aside, and a raid from before P12 goes on`() {
+    fun `a raid and a home that can't be read are kept aside, and a raid from before P12 starts at its door`() {
         File(app.filesDir, "home.txt").writeText(File("src/test/resources/homes/version-4.json").readText())
         val run = File(app.filesDir, "run.txt")
         run.writeText(File("src/test/resources/raids/before-people.txt").readText())
         assertEquals("Mara", assertNotNull(RaidViewModel(app).raid).snapshot.state.survivor.name)
 
+        // What it was before is kept, though nothing of it is missed.
+        assertEquals(File("src/test/resources/raids/before-people.txt").readText(), File(app.filesDir, "run.txt.unread-1").readText())
+
         run.writeText("{\"what\":1}\n")
         val home = RaidViewModel(app)
         assertNull(home.raid)
         assertContains(home.home.news.single(), "kept on the phone")
-        assertEquals("{\"what\":1}\n", File(app.filesDir, "run.txt.unread-1").readText())
+        assertEquals("{\"what\":1}\n", File(app.filesDir, "run.txt.unread-2").readText())
 
         File(app.filesDir, "home.txt").writeText("half a ho")
         assertContains(RaidViewModel(app).home.news.single(), "could not be opened")

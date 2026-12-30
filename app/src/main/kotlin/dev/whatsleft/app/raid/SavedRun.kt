@@ -3,6 +3,7 @@ package dev.whatsleft.app.raid
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.GameJson
+import dev.whatsleft.engine.SaveJson
 import dev.whatsleft.model.Door as BuildingDoor
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RandomStreams
@@ -43,7 +44,8 @@ internal fun resume(lines: List<String>, content: GameContent): RaidGame? {
     val first = lines.firstOrNull() ?: return null
     var isOld = false
     val door = unlessChanged {
-        val written = GameJson.decodeFromJsonElement<Door>(withPeople(GameJson.parseToJsonElement(first).jsonObject)).also { it.requireKnown(content) }
+        // What an older raid says about the dead that is no longer kept is left out.
+        val written = SaveJson.decodeFromJsonElement<Door>(withPeople(GameJson.parseToJsonElement(first).jsonObject)).also { it.requireKnown(content) }
         isOld = written.snapshot.state.raid.crowd == null
         RaidGame.at(if (isOld) written.withPlaces(content) else written, content)
     } ?: return null

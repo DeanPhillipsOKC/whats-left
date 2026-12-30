@@ -5,6 +5,7 @@ import dev.whatsleft.app.home.openHome
 import dev.whatsleft.app.home.saved
 import dev.whatsleft.app.raid.RaidGame
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.journal.Begin
@@ -14,6 +15,7 @@ import dev.whatsleft.journal.entryOf
 import dev.whatsleft.journal.markOf
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.JobId
+import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.storage.JournalFiles
@@ -67,12 +69,14 @@ class JournalTest {
                 raid = null
             } else {
                 val legal = (inside?.goIn()?.scene() ?: home.scene()).options.keys.toList().ifEmpty { return moment }
+                // Not everything is a button.
+                val walk = inside?.goIn()?.reach(Pace.WALK)?.keys?.toList()?.takeIf { it.isNotEmpty() && dice.nextInt(5) == 0 }?.let { inside.walk(it[dice.nextInt(it.size)], Pace.WALK) }
                 // More of a life than chance would give.
                 val outings = legal.filter { it is TownAction.GoOut }
                 val action = if (outings.isNotEmpty() && dice.nextInt(3) == 0) outings.first() else legal[dice.nextInt(legal.size)]
                 if (inside != null) {
-                    val next = inside.goIn().after(action)
-                    journal.add(inside::scene, action, next::snapshot, next.news)
+                    val next = inside.goIn().after(walk ?: action)
+                    journal.add(inside::scene, walk ?: action, next::snapshot, next.news + next.notes)
                     raid = next
                 } else if (action is TownAction.GoOut) {
                     val next = assertNotNull(home.goOut(action))
@@ -118,15 +122,26 @@ class JournalTest {
             val legal = rerun.engine.legalActions(moment.state)
             // The stove takes the first meal there is, because each is as good.
             unnamed += (legal - scene.options.keys).filter { (it as? HomeAction.Work)?.job != JobId("job.cook") }.map { "$it" }
-            assertEquals(emptySet(), scene.options.keys - legal.toSet(), scene.saw)
+            // The way through a door is a walk, and walks are not listed.
+            assertEquals(emptySet(), scene.options.keys.filter { it !is FightAction.Walk }.toSet() - legal.toSet(), scene.saw)
             for (action in legal) assertEquals(rerun.engine.chance(moment.state, action), scene.options[action]?.odds)
             assertTrue(scene.saw.endsWith("."), scene.saw)
         }
         assertEquals(emptySet(), unnamed)
         val moves = lines().mapNotNull(::entryOf).filterIsInstance<Move>()
-        assertEquals(emptyList(), moves.filter { it.saw.isEmpty() || it.name.isBlank() || it.name == it.action::class.simpleName }.map { it.name })
+        assertEquals(emptyList(), moves.filter { it.saw.isEmpty() || it.name.isBlank() || it.name == it.action::class.simpleName && it.name !in listOf("Walk", "Wait") }.map { it.name })
         assertEquals(setOf(5), moves.map { it.seconds }.toSet())
         assertTrue(moves.any { it.odds != null } && moves.any { it.others.any { other -> other.endsWith("%") } })
+    }
+
+    /** Done when, W-104. */
+    @Test
+    fun `it says what stopped a move, what was left of it, and when health paid`() {
+        for (seed in 1L..25L) play(journal(), seed, 200)
+        val moves = lines().mapNotNull(::entryOf).filterIsInstance<Move>()
+        assertTrue(moves.any { it.action is FightAction.Walk && it.name in listOf("Walk", "Sneak") })
+        assertTrue(moves.any { move -> move.came.any { "turns left: " in it } })
+        assertTrue(moves.any { move -> move.came.any { "Out of energy, so it takes" in it } })
     }
 
     @Test

@@ -10,20 +10,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import dev.whatsleft.app.MainActivity
 import dev.whatsleft.content.loadContent
-import dev.whatsleft.engine.gear.GearAction
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.RandomStream
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -64,6 +65,14 @@ abstract class Drawn {
     /** Scrolls to it if it is in a list that scrolls. */
     protected fun chip(words: String) = compose.onNode(hasContentDescription(words, substring = true) and isSelectable()).also { runCatching { it.performScrollTo() } }
 
+    /** Chooses something on the map, as a screen reader does it. */
+    protected fun choose(subject: Subject) = compose.waitForIdle().also {
+        val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
+        val words = listOfNotNull(subject.title.takeIf { subject.pick != Pick.Here } ?: "This room", subject.label, subject.detail).joinToString()
+        compose.runOnUiThread { map.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == words }.action() }
+        compose.waitForIdle()
+    }
+
     protected fun openPack() = tab("Pack ")
 
     protected fun tab(name: String) = compose.onNode(hasText(name, substring = true) and isSelectable()).performClick()
@@ -73,9 +82,10 @@ abstract class Drawn {
         val dice = RandomStream(seed)
         return generateSequence(RaidGame.start(content, seed).goIn()) { game ->
             val view = game.view
-            val choices = (view.subjects + view.ways + view.packItems + view.floorItems).flatMap { it.choices }.filter { drops || it.action !is GearAction.DropItem }
-            val wise = if (!careful) emptyList() else choices.filter { it.action is RaidAction.OpenPrize }.ifEmpty { choices.filter { it.price.health == 0 } }
-            if (game.isOut) game.onward(content).goIn() else if (choices.isEmpty()) null else game.after(wise.ifEmpty { choices }.let { it[dice.nextInt(it.size)] }.action)
+            if (game.isOut) return@generateSequence game.onward(content).goIn()
+            val choices = view.choices().filter { drops || it.action !is IndoorAction.Drop }
+            val wise = if (!careful) null else choices.firstOrNull { it.action is IndoorAction.OpenPrize } ?: choices.filter { choice -> view.deeds().first { it.choice == choice }.price.health == 0 }.let { if (it.isEmpty()) null else it[dice.nextInt(it.size)] }
+            (wise?.action ?: game.tap(dice)?.takeIf { drops || it !is IndoorAction.Drop } ?: choices.firstOrNull()?.action)?.let(game::after)
         }
     }
 

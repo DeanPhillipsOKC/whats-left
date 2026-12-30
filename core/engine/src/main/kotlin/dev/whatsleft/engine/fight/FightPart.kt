@@ -64,7 +64,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
                     if (scene.blow(FightAction.Shove(who, dead.id)) != null) add(FightAction.Shove(who, dead.id))
                     if (scene.blow(FightAction.Shoot(who, dead.id)) != null) add(FightAction.Shoot(who, dead.id))
                 }
-                if (!scene.stand.guards && canPay(content.rules.fight.guardEnergy, scene.person)) add(FightAction.Guard(who))
+                if (scene.fights && !scene.stand.guards && canPay(content.rules.fight.guardEnergy, scene.person)) add(FightAction.Guard(who))
             }
         } + listOfNotNull(FightAction.EndTurn.takeIf { moment == Moment.FIGHT })
     }
@@ -201,7 +201,7 @@ internal fun blow(action: FightAction, state: GameState, content: GameContent): 
 internal fun GameContent.groundOf(raid: Raid, open: (Passage) -> Boolean = { it.isOpen() }) = Ground(raid.building, { furniture.getValue(it).blocks == Blocks.VIEW }, open)
 
 /** What [who] can do from where they are. Unless somebody [fights], they can walk as far as they like. */
-internal class Scene(state: GameState, private val content: GameContent, private val ground: Ground, private val who: SurvivorId, private val fights: Boolean) {
+internal class Scene(state: GameState, private val content: GameContent, private val ground: Ground, private val who: SurvivorId, val fights: Boolean) {
     private val rules = content.rules.fight
     private val crowd: Crowd = checkNotNull(state.raid.crowd)
     val person = state.people.getValue(who)

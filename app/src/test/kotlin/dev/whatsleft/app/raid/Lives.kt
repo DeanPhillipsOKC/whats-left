@@ -5,7 +5,11 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.town.TownAction
+import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.Pace
+import dev.whatsleft.model.RandomStream
 
 /** At the door of the first building on the first day. */
 internal fun RaidGame.Companion.start(content: GameContent, seed: Long): RaidGame = HomeGame.start(content, seed).out(content)
@@ -25,3 +29,21 @@ internal fun HomeGame.out(content: GameContent, place: Int = 0): RaidGame {
 
 /** At the next door for whoever got out, and the same game for everybody else. */
 internal fun RaidGame.onward(content: GameContent, place: Int = 0): RaidGame = if (isOut) HomeGame.back(this, content).out(content, place) else this
+
+/** Everything that a button does now, whatever is chosen. Buttons on two things can do the same. */
+internal fun RaidView.choices(): List<Choice> = deeds().mapNotNull { it.choice }.distinctBy { it.action }
+
+internal fun RaidView.offers(): List<Offer> = (subjects + packItems + floorItems).mapNotNull { it.offer } + plans.map { it.offer }
+
+internal fun RaidView.deeds(): List<Deed> = offers().flatMap { it.deeds }.flatMap { listOfNotNull(it, it.sneaking) } + listOfNotNull(end)
+
+/** What somebody does who taps anywhere: mostly a button, and now and then a place on the floor. One who never leaves sees more. */
+internal fun RaidGame.tap(dice: RandomStream, leaves: Boolean = true): GameAction? {
+    // Nobody plays on without a thought for their health, and whoever never hits back sees little of the later days.
+    if (view.fighting && dice.nextInt(3) != 0) view.offerFor(view.startPick(null))?.left?.choice?.let { return it.action }
+    if (leaves && view.health.value <= 4) view.deeds().firstOrNull { it.choice?.action is IndoorAction.Leave }?.let { return it.choice!!.action }
+    val all = view.choices().map { it.action }
+    val actions = if (leaves) all else all.filter { it !is IndoorAction.Leave }.ifEmpty { all }
+    if (dice.nextInt(6) == 0) reach(Pace.WALK).keys.toList().let { if (it.isNotEmpty()) return walk(it[dice.nextInt(it.size)], Pace.WALK) }
+    return if (actions.isEmpty()) null else actions[dice.nextInt(actions.size)]
+}
