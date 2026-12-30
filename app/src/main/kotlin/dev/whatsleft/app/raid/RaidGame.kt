@@ -11,6 +11,7 @@ import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.MoveId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.Raid
@@ -54,6 +55,34 @@ class RaidGame private constructor(
     /** Every place to walk to at this [pace], and the actions it takes. */
     fun reach(pace: Pace): Map<Place, Int> = reaches[pace.ordinal]
         ?: (if (view.status == RaidStatus.ACTIVE) engine.reach(snapshot.state, snapshot.state.you, pace) else emptyMap()).also { reaches[pace.ordinal] = it }
+
+    /** What the buttons do with this chosen. Null when it is not there any more. */
+    fun offerFor(pick: Pick): Offer? = if (pick is Pick.Throw) offers.throwing(pick) else view.offerFor(pick)
+
+    private val offers by lazy { snapshot.state.let { OfferMaker(it, engine, content, engine.legalActions(it).toSet(), view.fighting, engine.deadInView(it)) } }
+
+    /** Every place where this can be made to break. */
+    fun throws(item: ItemTypeId): Map<Place, Int> = thrown.getOrPut(item) { engine.throwsTo(snapshot.state, snapshot.state.you, item).associateWith { 1 } }
+
+    private val thrown = mutableMapOf<ItemTypeId, Map<Place, Int>>()
+
+    /** Aims at whatever was tapped, as far as it can be hit. */
+    fun aim(from: Pick.Throw, at: Pick): Pick.Throw {
+        val id = (at as? Pick.Dead)?.id ?: return from
+        if (content.items.getValue(from.item).throws?.draws != true) return if (id in offers.targets(from.item)) from.copy(target = id) else from
+        val place = snapshot.state.raid.crowd?.dead?.firstOrNull { it.id == id }?.at ?: return from
+        return if (engine.isLegal(snapshot.state, FightAction.ThrowTo(snapshot.state.you, from.item, place))) from.copy(to = place) else from
+    }
+
+    /** Everything that can be done to one of the dead, with its odds. A gun and a full pack can do more than there are buttons for. */
+    internal val blows: List<Pair<FightAction, Int?>> get() = if (view.status != RaidStatus.ACTIVE) emptyList() else
+        engine.legalActions(snapshot.state).filter { it is FightAction && engine.blow(snapshot.state, it) != null }.map { it as FightAction to engine.chance(snapshot.state, it) }
+
+    internal fun nameOf(move: MoveId) = content.moves.getValue(move).name
+    internal fun nameOf(item: ItemTypeId) = content.items.getValue(item).name.lowercase()
+
+    /** It is thrown to a place, and not at somebody. */
+    fun draws(item: ItemTypeId) = content.items.getValue(item).throws?.draws == true
 
     fun walk(to: Place, pace: Pace): GameAction = FightAction.Walk(snapshot.state.you, to, pace)
 
@@ -103,7 +132,7 @@ class RaidGame private constructor(
             // What stopped it comes before anything else that is new.
             news.take(1) + advice + news.drop(1) + listOfNotNull(line), met,
             traces.after(state, step, inView, view.plan.you),
-            motionOf(state, view.plan, next.plan, traces, action, engine.cost(state, action).noise, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
+            motionOf(state, view.plan, next.plan, traces, action, engine.cost(state, action).noise, shoots = action is FightAction.Shoot || action is FightAction.Special && state.survivor.inHand?.let { content.items.getValue(it).ammo } != null, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
             brought = step.events.filterIsInstance<HomeEvent.ThingAdded>().map { it.item }, notes = notes(step), isStopped = step.events.any { it is IndoorEvent.Stopped },
         )
     }

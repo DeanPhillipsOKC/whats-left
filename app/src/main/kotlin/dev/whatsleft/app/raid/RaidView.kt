@@ -261,6 +261,8 @@ data class Subject(
     val count: Int = 1,
     /** In hand or worn. */
     val tag: String? = null,
+    /** What else it is good for in a fight. */
+    val note: String? = null,
 )
 
 /** One of the dead. [next] is what it does next. */
@@ -375,6 +377,7 @@ private class RaidViewBuilder(
                 tag = if (stack.item == state.survivor.inHand) "In hand" else if (stack.item in state.survivor.worn) "Worn" else null,
                 pick = Pick.Thing(stack.item, onFloor = false),
                 offer = offer,
+                note = content.noteOf(stack.item),
             )
         },
         floorItems = if (isOn) floorItems() else emptyList(),
@@ -397,6 +400,7 @@ private class RaidViewBuilder(
             heavy = content.items.getValue(stack.item).heavy, count = stack.count,
             pick = Pick.Thing(stack.item, onFloor = true),
             offer = offer,
+            note = content.noteOf(stack.item),
         )
     }
 
@@ -526,7 +530,8 @@ private class RaidViewBuilder(
         val bites = bite(dead)
         val next = when {
             bites == 0 -> "Your guard stops it"
-            bites != null -> "Bites you for $bites"
+            bites != null -> if (dead.isSurprised) "Caught off guard, then bites for $bites" else "Bites you for $bites"
+            dead.isSurprised -> "Caught off guard"
             move is DeadMove.StrikeDoor -> "At the door"
             dead.isDown -> "On the floor"
             dead.mood == Mood.ASLEEP -> "Asleep"
@@ -629,6 +634,11 @@ internal fun GameContent.prizeName(building: Building): String = forHome(buildin
 /** What the prize of this [building] has for the home. */
 internal fun GameContent.forHome(building: Building): ItemTypeId? = building.prize.holds.firstOrNull { ItemTag.HOME in items.getValue(it.item).tags }?.item
 
+/** The move that a weapon has of its own, and what comes of throwing something that has another use. */
+internal fun GameContent.noteOf(id: ItemTypeId): String? = items.getValue(id).run {
+    move?.let(moves::getValue)?.let { "${it.name}: ${it.line}" } ?: throws?.takeIf { use != null }?.let { "Thrown, it makes one of them fall." }
+}
+
 /** What an item is good for, in a few words. */
 internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameContent): String {
     val item = content.items.getValue(id)
@@ -644,6 +654,7 @@ internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameCon
         item.armor != null -> item.armor!!.let { "Bites do ${it.blocks} less, moving is +${it.moreNoise} noise" }
         item.ammo != null -> "Shoots ${content.items.getValue(item.ammo!!).name.lowercase()}: $hits"
         hits != null -> "Strikes: $hits"
+        item.throws != null -> item.throws!!.let { if (it.draws) "Breaks where it lands, for ${it.noise} noise" else "To throw. Whoever it hits falls" }
         id == content.rules.home.scrap.item -> "To build with at home. ${item.perSlot} fit in one place"
         content.jobs.values.any { it.easier?.with == id } -> "For home. Puts up boards in no time"
         item.cooks != null -> if (item.cooks == 0) "For home. Cooks without a sound" else "For home. Cooks with little smoke"

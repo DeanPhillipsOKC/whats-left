@@ -113,7 +113,9 @@ class RaidGameTest {
     fun `the first of each special kind comes with one line about it, once in a run, and never with advice`() {
         val rules = content.rules.fight
         val given = mutableMapOf<EnemyKind, Int>()
-        for (seed in 1L..400L) {
+        for (seed in 1L..4_000L) {
+            // A crawler is rare, because it hides until somebody hears it or searches there.
+            if (seed > 400 && EnemyKind.entries.none { rules.about(it) != null && it !in given }) break
             val here = mutableSetOf<EnemyKind>()
             playToTheEnd(seed) { _, now ->
                 for (kind in now.view.plan.enemies.map { it.kind }.toSet() - here) {
@@ -134,12 +136,19 @@ class RaidGameTest {
         val deeds = view.deeds()
         val buttons = deeds.mapNotNull { it.choice?.action }
         // Walks are taps on the map, but for those through a door.
-        assertEquals((engine.legalActions(state) - HomeAction.MoveIn).toSet(), buttons.filter { it !is FightAction.Walk }.toSet())
+        val (throws, rest) = engine.legalActions(state).filter { it != HomeAction.MoveIn }.partition { it is FightAction.ThrowAt }
+        val (thrown, shown) = buttons.filter { it !is FightAction.Walk && it !is FightAction.ThrowTo }.partition { it is FightAction.ThrowAt }
+        // The pack asks for who it is, so there is one button for each thing.
+        assertEquals(throws.map { (it as FightAction.ThrowAt).item }.toSet(), thrown.map { (it as FightAction.ThrowAt).item }.toSet())
+        // With a gun there is more to do than buttons, but never without four of them, or three when nobody has to guard.
+        val left = rest.toSet() - shown.toSet()
+        assertEquals(emptySet(), shown.toSet() - rest.toSet())
+        assertTrue(left.isEmpty() || state.survivor.inHand?.let { content.items.getValue(it).ammo } != null && left.all { it is FightAction.Strike || it is FightAction.Special || it is FightAction.Shove }, "$left")
         assertTrue(buttons.all { engine.isLegal(state, it) })
         assertTrue(deeds.all { it.choice != null || it.line.isNotBlank() })
         // The pace and the end of the turn are there too.
         for (offer in view.offers()) assertTrue(offer.deeds.size <= 4, "${offer.deeds.map { it.name }}")
-        for (deed in deeds) deed.choice?.let { choice ->
+        for (deed in deeds) if (deed.aims == null) deed.choice?.let { choice ->
             assertEquals(engine.chance(state, choice.action), choice.chance)
             choice.chance?.let { assertTrue(deed.line.startsWith("$it%. "), deed.line) }
             assertEquals(engine.cost(state, choice.action).let { listOf(it.turns, it.noise) }, listOf(deed.turns, deed.noise))
@@ -202,6 +211,7 @@ class RaidGameTest {
         val offer = view(raidWith(dead())).subjects.first { it.foe != null }.offer!!
         val (strike, shove) = offer.deeds
         assertEquals(listOf("Strike", "Shove", "Guard"), offer.deeds.map { it.name })
+        assertEquals(listOf("Strike", "Shove", "Hook a leg", "Guard"), armed("crowbar").map { it.name })
         assertTrue(Regex("\\d+%\\. (Health \\d to \\d|Kills it)").matches(strike.line), strike.line)
         assertTrue(Regex("\\d+%\\. (It falls|A step back)").matches(shove.line), shove.line)
         // One that is a few steps away takes a walk first, and with it the whole turn.
@@ -209,7 +219,36 @@ class RaidGameTest {
         assertEquals("Go and strike", away[0].name)
         assertTrue(away[0].line.endsWith(", both actions"), away[0].line)
         assertEquals("Too heavy", view(raidWith(dead(EnemyKind.RIOT_DEAD))).subjects.first { it.foe != null }.offer!!.deeds.first { it.name == "Shove" }.line)
-        assertEquals("Shoot", view(raidWith(dead(right = 8), pack = listOf("pistol", "pistol_rounds")).let { state -> state.copy(people = state.people.withPerson(state.survivor.copy(inHand = ItemTypeId("item.pistol")))) }).subjects.first { it.foe != null }.offer!!.deeds[2].name)
+        // A gun could do more than there are buttons, so it depends on who is chosen.
+        assertEquals(listOf("Take aim", "Shove", "Shoot", "Guard"), armed("pistol", "pistol_rounds").map { it.name })
+        assertEquals(listOf("Strike", "Take aim", "Shoot", "Guard"), armed("pistol", "pistol_rounds", enemy = dead(isDown = true)).map { it.name })
+        assertEquals("Not loaded", armed("pistol").first { it.name == "Shoot" }.line)
+        assertEquals("Needs 2 rounds", armed("shotgun", "shotgun_shells").first { it.name == "Both barrels" }.line)
+    }
+
+    /** The buttons for one of the dead, with the first of these in hand. */
+    private fun armed(vararg pack: String, enemy: Dead = dead()) = raidWith(enemy, pack = pack.toList()).let { state -> state.copy(people = state.people.withPerson(state.survivor.copy(inHand = ItemTypeId("item.${pack[0]}")))) }
+        .let { view(it) }.subjects.first { it.foe != null }.offer!!.deeds
+
+    @Test
+    fun `the move of a weapon says what comes of it`() {
+        fun line(weapon: String, vararg more: String, enemy: Dead = dead()) = armed(weapon, *more, enemy = enemy).let { deeds -> content.moves.getValue(content.items.getValue(ItemTypeId("item.$weapon")).move!!).let { move -> deeds.first { it.name == move.name }.line } }
+        assertEquals("95%. It falls", line("crowbar"))
+        assertEquals("80%. Health 3 to 2, it flies back", line("baseball_bat"))
+        assertEquals("75%. Health 5 to 2", line("hammer", enemy = dead(EnemyKind.RIOT_DEAD)))
+        assertTrue(line("pistol", "pistol_rounds").endsWith("both actions"))
+        assertEquals("Does nothing to it", line("baseball_bat", enemy = dead(EnemyKind.RIOT_DEAD)))
+        assertTrue("bursts for" in line("fire_axe", enemy = dead(EnemyKind.BLOATER)))
+    }
+
+    @Test
+    fun `what can be thrown asks for a target first, and one that is caught off guard is named`() {
+        fun throws(item: String, vararg enemies: Dead) = view(raidWith(*enemies, pack = listOf(item))).packItems.first().offer!!.deeds.first { it.name == "Throw" }
+        assertEquals(Pick.Throw(ItemTypeId("item.brick"), EnemyId(2)), throws("brick", dead(right = 12), dead(right = 0, down = 8)).aims)
+        assertEquals("Nobody in reach", throws("brick").line)
+        assertEquals(Pick.Throw(ItemTypeId("item.glass_bottle")), throws("glass_bottle").aims)
+        assertEquals("Throw", throws("canned_beans", dead()).name)
+        assertEquals("Caught off guard, then bites for 2", view(raidWith(dead().copy(isSurprised = true))).subjects.first { it.foe != null }.foe!!.next)
     }
 
     @Test
@@ -514,8 +553,9 @@ class RaidGameTest {
     @Test
     fun `each new kind can be told by ear`() {
         val heard = mutableSetOf<Moment>()
-        for (seed in 1L..400L) playToTheEnd(seed) { _, now -> now.motion?.let { motion -> heard += soundsOf(motion, now.view.noiseMarks).map { it.moment } } }
-        assertEquals(emptySet(), setOf(Moment.SCREAM, Moment.CLANK, Moment.GURGLE, Moment.RASP, Moment.BURST) - heard)
+        val wanted = setOf(Moment.SCREAM, Moment.CLANK, Moment.GURGLE, Moment.RASP, Moment.BURST)
+        for (seed in 1L..4_000L) if (!heard.containsAll(wanted)) playToTheEnd(seed) { _, now -> now.motion?.let { motion -> heard += soundsOf(motion, now.view.noiseMarks).map { it.moment } } }
+        assertEquals(emptySet(), wanted - heard)
     }
 
     @Test

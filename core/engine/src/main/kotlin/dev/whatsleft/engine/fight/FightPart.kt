@@ -3,6 +3,8 @@ package dev.whatsleft.engine.fight
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.Blocks
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Move
+import dev.whatsleft.content.Reach
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.Moment
 import dev.whatsleft.engine.Part
@@ -13,7 +15,9 @@ import dev.whatsleft.engine.Turn
 import dev.whatsleft.engine.canPay
 import dev.whatsleft.engine.gear.loadedAmmo
 import dev.whatsleft.engine.gear.attackWith
+import dev.whatsleft.engine.gear.fillEmptyHands
 import dev.whatsleft.engine.gear.takeOneFromPack
+import dev.whatsleft.engine.gear.takeOut
 import dev.whatsleft.engine.indoors.burn
 import dev.whatsleft.engine.indoors.endIfDone
 import dev.whatsleft.engine.indoors.gasAround
@@ -29,15 +33,20 @@ import dev.whatsleft.engine.indoors.passTurn
 import dev.whatsleft.engine.jsonFor
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.pay
+import dev.whatsleft.engine.plusStack
 import dev.whatsleft.engine.priceOf
 import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.engine.walking.Ways
+import dev.whatsleft.engine.walking.squaredTo
 import dev.whatsleft.engine.walking.steps
 import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.Crowd
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
@@ -51,7 +60,7 @@ import dev.whatsleft.model.SurvivorId
 internal object FightPart : Part<FightAction>(FightAction::class) {
     override val written = jsonFor<FightAction, FightEvent>()
 
-    /** Without the walks, because there are hundreds of places to go to. [allows] knows them. */
+    /** Without the walks and whatever is thrown to a place, because there are hundreds of places. [allows] knows them. */
     override fun offers(moment: Moment, state: GameState, content: GameContent): List<FightAction> {
         val crowd = state.raid.crowd ?: return emptyList()
         if (moment != Moment.RAID && moment != Moment.FIGHT) return emptyList()
@@ -63,6 +72,8 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
                     if (scene.blow(FightAction.Strike(who, dead.id)) != null) add(FightAction.Strike(who, dead.id))
                     if (scene.blow(FightAction.Shove(who, dead.id)) != null) add(FightAction.Shove(who, dead.id))
                     if (scene.blow(FightAction.Shoot(who, dead.id)) != null) add(FightAction.Shoot(who, dead.id))
+                    for (move in content.movesOf(scene.person)) FightAction.Special(who, move.id, dead.id).let { if (scene.blow(it) != null) add(it) }
+                    for (stack in scene.person.pack) FightAction.ThrowAt(who, stack.item, dead.id).let { if (scene.blow(it) != null) add(it) }
                 }
                 if (scene.fights && !scene.stand.guards && canPay(content.rules.fight.guardEnergy, scene.person)) add(FightAction.Guard(who))
             }
@@ -74,6 +85,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
         return when {
             crowd == null || moment != Moment.RAID && moment != Moment.FIGHT -> false
             action is FightAction.Walk -> action.who in crowd.people && Scene(state, content, content.groundOf(state.raid), action.who, moment == Moment.FIGHT).actionsTo(action.to, action.pace) != null
+            action is FightAction.ThrowTo -> action.who in crowd.people && Scene(state, content, content.groundOf(state.raid), action.who, moment == Moment.FIGHT).canThrow(action.item, action.to)
             // Out of a fight it is only never offered, because there is "Wait".
             action is FightAction.EndTurn -> true
             else -> super.allows(action, moment, state, content)
@@ -95,6 +107,9 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
                 is FightAction.Strike -> content.strikeOf(state.people.getValue(action.who)).noise
                 is FightAction.Shove -> content.quietened(rules.actions.shove, state.people.getValue(action.who)).noise
                 is FightAction.Shoot -> state.people.getValue(action.who).let { content.attackWith(it.inHand, it).noise }
+                is FightAction.Special -> content.asDoneBy(state.people.getValue(action.who), content.moves.getValue(action.move)).noise
+                is FightAction.ThrowAt -> checkNotNull(content.items.getValue(action.item).throws).noise
+                is FightAction.ThrowTo -> checkNotNull(content.items.getValue(action.item).throws).noise
                 is FightAction.Walk, is FightAction.Guard, is FightAction.EndTurn -> 0
             },
         )
@@ -103,7 +118,8 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
     override fun price(action: FightAction, state: GameState, content: GameContent): Price = when (action) {
         is FightAction.Strike -> state.people.getValue(action.who).let { priceOf(content.strikeOf(it).energy, it) }
         is FightAction.Guard -> priceOf(content.rules.fight.guardEnergy, state.people.getValue(action.who))
-        is FightAction.Walk, is FightAction.Shove, is FightAction.Shoot, is FightAction.EndTurn -> Price(energy = 0, health = 0)
+        is FightAction.Special -> priceOf(content.moves.getValue(action.move).energy, state.people.getValue(action.who))
+        is FightAction.Walk, is FightAction.Shove, is FightAction.Shoot, is FightAction.ThrowAt, is FightAction.ThrowTo, is FightAction.EndTurn -> Price(energy = 0, health = 0)
     }
 
     /** Whoever does it pays for it, and that isn't always you. */
@@ -128,6 +144,9 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
             is FightAction.Strike -> hit(action, action.who, action.target, price, content, ground, turn.random.combat)
             is FightAction.Shove -> hit(action, action.who, action.target, price, content, ground, turn.random.combat)
             is FightAction.Shoot -> hit(action, action.who, action.target, price, content, ground, turn.random.combat)
+            is FightAction.Special -> hit(action, action.who, action.target, price, content, ground, turn.random.combat)
+            is FightAction.ThrowAt -> hit(action, action.who, action.target, price, content, ground, turn.random.combat)
+            is FightAction.ThrowTo -> throwTo(action, content, ground)
             is FightAction.Guard -> {
                 asSomebody(action.who) { pay(price, Toll.DEED) }
                 changeStand(action.who) { it.copy(actions = it.actions - 1, guards = true) }
@@ -143,58 +162,100 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
 
     private fun Draft.hit(action: FightAction, who: SurvivorId, target: EnemyId, price: Price, content: GameContent, ground: Ground, random: RandomStream) {
         val scene = Scene(state, content, ground, who, fights = true)
-        val from = if (action is FightAction.Shoot) scene.stand.at else checkNotNull(scene.standTo(target))
+        val person = scene.person
+        val move = (action as? FightAction.Special)?.let { content.moves.getValue(it.move) }
+        val gun = person.inHand?.takeIf { content.items.getValue(it).ammo != null }
+        // Something flies there, and they stay where they are.
+        val isFar = action is FightAction.Shoot || action is FightAction.ThrowAt || move?.reach == Reach.SIGHT
+        val rounds = if (action is FightAction.Shoot) 1 else if (move != null && gun != null) move.rounds else 0
+        val from = if (isFar) scene.stand.at else checkNotNull(scene.standTo(target))
         val blow = checkNotNull(scene.blow(action))
+        val noise = cost(action, state, content).noise
         if (from != scene.stand.at) walk(who, scene.ways(Pace.WALK).pathTo(from), Pace.WALK, actions = 1, content)
         val dead = crowd.dead.first { it.id == target }
         asSomebody(who) { pay(price, Toll.DEED) }
-        changeStand(who) { it.copy(actions = it.actions - 1, facing = it.at.facingTo(dead.at, it.facing), guards = false) }
-        val fumes = if (action is FightAction.Shoot) content.gasAround(listOf(from, dead.at), raid, ground) else null
-        makeNoise(
-            who,
-            when {
-                fumes != null -> fumes.noise
-                action is FightAction.Shoot -> content.attackWith(scene.person.inHand, scene.person).noise
-                blow is Blow.Hit -> content.strikeOf(scene.person).noise
-                else -> content.quietened(content.rules.actions.shove, scene.person).noise
-            },
-        )
-        if (action is FightAction.Shoot) asSomebody(who) { takeOneFromPack(checkNotNull(content.loadedAmmo(state.survivor))) }
+        changeStand(who) { it.copy(actions = it.actions - (move?.actions ?: 1), facing = it.at.facingTo(dead.at, it.facing), guards = false) }
+        val fumes = if (rounds > 0) content.gasAround(listOf(from, dead.at), raid, ground) else null
+        makeNoise(who, fumes?.noise ?: noise)
+        asSomebody(who) { repeat(rounds) { takeOneFromPack(checkNotNull(content.loadedAmmo(state.survivor))) } }
         // Hit or miss, one spark is enough.
         if (fumes != null) return burn(content, ground)
+        val flies = (action as? FightAction.ThrowAt)?.item ?: person.inHand.takeIf { move?.flies == true }
+        if (flies != null) throwAway(who, flies, dead, content, ground)
         // Hit or not, it is awake now and turns around. It has noticed them once it has had its turn.
-        changeDead(target) { it.copy(mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood, facing = if (it.mood == Mood.HUNTING) it.facing else it.at.facingTo(from, it.facing)) }
+        wake(dead, from)
         if (blow.chance < SURE) {
             val works = random.nextInt(100) < blow.chance
             record(SharedEvent.OddsRolled(action, blow.chance, works))
             if (!works) return
         }
         when (blow) {
-            is Blow.Hit -> {
-                record(FightEvent.DeadHurt(target, blow.damage, dies = blow.healthLeft == 0))
-                if (blow.healthLeft > 0) return changeDead(target) { it.copy(health = blow.healthLeft) }
-                changeCrowd { crowd -> crowd.copy(dead = crowd.dead.filter { it.id != target }) }
-                if (blow.bursts == 0) return
-                record(FightEvent.DeadBurst(target))
-                for (near in crowd.people.filterValues { ground.canTouch(it.at, dead.at) }.keys) hurt(near, blow.bursts, content) { damage, blocked -> FightEvent.PersonHurt(near, target, damage, blocked) }
-            }
+            is Blow.Hit -> wound(dead, blow.damage, blow.healthLeft, blow.bursts, content, ground)
             is Blow.Push -> {
-                if (blow.to != dead.at) {
-                    changeDead(target) { it.copy(at = blow.to) }
-                    record(FightEvent.DeadPushed(target, blow.to))
-                }
+                push(dead, blow.to)
                 blow.falls.forEach { fall(it) }
+            }
+            is Blow.Many -> for (done in blow.done) {
+                val one = crowd.dead.firstOrNull { it.id == done.target } ?: continue
+                wake(one, from)
+                if (done.damage > 0) wound(one, done.damage, done.healthLeft, done.bursts, content, ground)
+                done.to?.let { push(one, it) }
+                if (done.falls) fall(one.id)
             }
         }
     }
+
+    private fun Draft.wake(dead: Dead, from: Place) =
+        changeDead(dead.id) { it.copy(mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood, facing = if (it.mood == Mood.HUNTING) it.facing else it.at.facingTo(from, it.facing)) }
+
+    private fun Draft.push(dead: Dead, to: Place) {
+        if (to == dead.at) return
+        changeDead(dead.id) { it.copy(at = to) }
+        record(FightEvent.DeadPushed(dead.id, to))
+    }
+
+    /** What is left of it when it dies can hurt whoever stands next to it. */
+    private fun Draft.wound(dead: Dead, damage: Int, healthLeft: Int, bursts: Int, content: GameContent, ground: Ground) {
+        record(FightEvent.DeadHurt(dead.id, damage, dies = healthLeft == 0))
+        if (healthLeft > 0) return changeDead(dead.id) { it.copy(health = healthLeft) }
+        changeCrowd { crowd -> crowd.copy(dead = crowd.dead.filter { it.id != dead.id }) }
+        if (bursts == 0) return
+        record(FightEvent.DeadBurst(dead.id))
+        for (near in crowd.people.filterValues { ground.canTouch(it.at, dead.at) }.keys) hurt(near, bursts, content) { lost, blocked -> FightEvent.PersonHurt(near, dead.id, lost, blocked) }
+    }
+
+    /** Out of the pack and onto the floor under the one it was meant for. Whoever has nothing in hand then takes the next best thing. */
+    private fun Draft.throwAway(who: SurvivorId, item: ItemTypeId, dead: Dead, content: GameContent, ground: Ground) {
+        asSomebody(who) {
+            takeOut(item)
+            fillEmptyHands(content)
+        }
+        ground.roomAt(dead.at)?.let { room -> changeRoom(room.id) { it.copy(floor = it.floor.plusStack(ItemStack(item, 1))) } }
+        record(FightEvent.Thrown(who, item, dead.at, dead.id))
+    }
+
+    /** It breaks, and draws them there in their next turn. The noise is that of the glass, so nobody hears where it came from. */
+    private fun Draft.throwTo(action: FightAction.ThrowTo, content: GameContent, ground: Ground) {
+        val throws = checkNotNull(content.items.getValue(action.item).throws)
+        asSomebody(action.who) { takeOut(action.item) }
+        changeStand(action.who) { it.copy(actions = it.actions - 1, facing = it.at.facingTo(action.to, it.facing), guards = false) }
+        val from = state.turn + 1
+        changeRaid { it.copy(lures = it.lures + Lure(checkNotNull(ground.roomAt(action.to)).id, throws.noise, from, from + throws.drawsTurns, action.to, isSudden = true)) }
+        record(FightEvent.Thrown(action.who, action.item, action.to))
+    }
 }
 
-/** What a strike, a shot or a shove does if it works. Null for anything else, and when it isn't possible. */
-internal fun blow(action: FightAction, state: GameState, content: GameContent): Blow? = when (action) {
-    is FightAction.Strike -> Scene(state, content, content.groundOf(state.raid), action.who, fights = true).blow(action)
-    is FightAction.Shoot -> Scene(state, content, content.groundOf(state.raid), action.who, fights = true).blow(action)
-    is FightAction.Shove -> Scene(state, content, content.groundOf(state.raid), action.who, fights = true).blow(action)
-    else -> null
+/** What a blow of any kind does if it works. Null for anything else, and when it isn't possible. */
+internal fun blow(action: FightAction, state: GameState, content: GameContent): Blow? {
+    val who = when (action) {
+        is FightAction.Strike -> action.who
+        is FightAction.Shove -> action.who
+        is FightAction.Shoot -> action.who
+        is FightAction.Special -> action.who
+        is FightAction.ThrowAt -> action.who
+        is FightAction.Walk, is FightAction.ThrowTo, is FightAction.Guard, is FightAction.EndTurn -> return null
+    }
+    return Scene(state, content, content.groundOf(state.raid), who, fights = true).blow(action)
 }
 
 /** The building as it is now, for everybody who walks and looks. */
@@ -247,8 +308,23 @@ internal class Scene(state: GameState, private val content: GameContent, private
         is FightAction.Strike -> blowAt(action.target) { from, dead -> content.hit(person, from, dead).takeIf { it.damage > 0 && canPay(content.strikeOf(person).energy, person) } }
         is FightAction.Shove -> blowAt(action.target) { from, dead -> rules.push(who, from, dead, crowd, ground) }
         is FightAction.Shoot -> if (stand.actions < 1 || content.loadedAmmo(person) == null) null else crowd.dead.firstOrNull { it.id == action.target && !it.isHidden && canHit(it) }?.let { content.shot(person, stand.at, it) }?.takeIf { it.damage > 0 }
+        is FightAction.Special -> content.movesOf(person).firstOrNull { it.id == action.move && stand.actions >= it.actions && canPay(it.energy, person) }?.let { move -> special(move, action.target) }
+        is FightAction.ThrowAt -> content.items.getValue(action.item).throws?.takeIf { !it.draws && stand.actions >= 1 && person.pack.any { stack -> stack.item == action.item } }
+            ?.let { throws -> crowd.dead.firstOrNull { it.id == action.target && !it.isHidden && isInThrow(it.at) && canHit(it) }?.let { content.thrown(throws, person, stand.at, it) } }
         else -> null
     }
+
+    private fun special(move: Move, target: EnemyId): Blow.Many? {
+        if (move.reach == Reach.HAND) return blowAt(target) { from, dead -> content.special(move, person, from, dead, crowd, ground) }
+        if (content.items.getValue(checkNotNull(person.inHand)).ammo != null && content.loadedAmmo(person, move.rounds) == null) return null
+        return crowd.dead.firstOrNull { it.id == target && !it.isHidden && canHit(it) && (!move.flies || isInThrow(it.at)) }?.let { content.special(move, person, stand.at, it, crowd, ground) }
+    }
+
+    /** Whether they can throw this [item] to a place where it breaks. */
+    fun canThrow(item: ItemTypeId, to: Place): Boolean =
+        stand.actions >= 1 && person.pack.any { it.item == item } && content.items.getValue(item).throws?.draws == true && ground.fits(to) && isInThrow(to) && ground.canSee(stand.at, to)
+
+    private fun isInThrow(place: Place) = stand.at.squaredTo(place) <= steps(rules.throwSteps).let { it * it }
 
     private fun canHit(dead: Dead) = ground.canSee(stand.at, dead.at) && ground.isLineFree(stand.at, dead.at, crowd.others(who) - dead.at)
 

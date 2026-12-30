@@ -60,6 +60,7 @@ import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
@@ -134,6 +135,52 @@ class ScreensTest : Drawn() {
         picture("shelves", before = { choose(game.view.subjects.first { it.pick is Pick.Tall }) }) { Raid(game) }
     }
 
+    /** What only this weapon can do has a button of its own. */
+    @Test
+    fun ownMove() {
+        fun RaidGame.move() = view.dead.firstOrNull()?.offer?.deeds?.firstOrNull { it.choice?.action is FightAction.Special }
+        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.first().foe!!.near && it.move()?.let { deed -> ", " in deed.line } == true && it.view.offerFor(it.view.startPick(null))!!.deeds.size == 4 }
+        picture("own-move") { Raid(game) }
+    }
+
+    /** From the pack to the map: tap one of them, and throw. */
+    @Test
+    fun aiming() {
+        val brick = ItemTypeId("item.brick")
+        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.packItems.any { item -> item.item == brick && item.offer!!.deeds.any { deed -> deed.choice?.action is FightAction.ThrowAt } } }
+        var thrown: GameAction? = null
+        picture("aiming", before = {
+            openPack()
+            chip("Brick").performClick()
+            press("Throw")
+        }) { Raid(game, onChoose = { thrown = it.action }) }
+        press("Throw")
+        assertEquals(brick, (thrown as FightAction.ThrowAt).item)
+    }
+
+    /** A bottle goes to a place on the floor. Changing your mind costs nothing. */
+    @Test
+    fun aimingBottle() {
+        val bottle = ItemTypeId("item.glass_bottle")
+        val game = firstMoment { it.view.plan.enemies.size >= 2 && it.view.fighting && it.view.packItems.any { item -> item.item == bottle && item.offer!!.deeds.any { deed -> deed.name == "Throw" && deed.choice != null } } && it.throws(bottle).size > 40 }
+        val chosen = mutableListOf<GameAction>()
+        fun aim() {
+            openPack()
+            chip("Glass bottle").performClick()
+            press("Throw")
+        }
+        show { Raid(game, onChoose = { chosen += it.action }) }
+        aim()
+        press("Not now")
+        assertEquals(emptyList<GameAction>(), chosen)
+        picture("aiming-bottle", before = {
+            aim()
+            choose(game.view.dead.last())
+        }) { Raid(game, onChoose = { chosen += it.action }) }
+        press("Throw")
+        assertEquals(bottle, (chosen.single() as FightAction.ThrowTo).item)
+    }
+
     @Test
     fun `every button can be reached, and every target is big enough`() {
         show { Raid(crowd) }
@@ -154,7 +201,7 @@ class ScreensTest : Drawn() {
     /** Done when, W-104: tap one of the dead to choose it, and the floor to walk. */
     @Test
     fun `a tap on the map chooses, a tap on the floor walks, and the button acts on the one chosen`() {
-        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.count { dead -> dead.offer!!.left!!.choice != null } >= 2 && it.reach(Pace.WALK).size > 5 }
+        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.count { dead -> dead.offer!!.left!!.choice?.action is FightAction.Strike } >= 2 && it.reach(Pace.WALK).size > 5 }
         val chosen = mutableListOf<GameAction>()
         show { RaidScreen(game, onGoIn = {}, onChoose = { chosen += it.action }, onGoHome = {}, onOpenJournal = {}, onOpenMore = {}) }
         compose.waitForIdle()
@@ -169,7 +216,8 @@ class ScreensTest : Drawn() {
         val screen = Rect(0f, area.top, size.width.toFloat(), area.bottom)
         for (dead in game.view.dead.filter { it.offer!!.left!!.choice != null }) {
             val at = corner + layout.at(game.view.plan.enemies.first { it.id == dead.foe!!.id }.at.squares())
-            if (!screen.contains(at) || game.view.startPick(null) == dead.pick) continue
+            // Whoever stands in front of it is tapped instead.
+            if (!screen.contains(at) || game.view.startPick(null) == dead.pick || layout.tapAt(at - corner, emptySet()) != Tap.Choose(dead.pick)) continue
             map.performTouchInput { click(at) }
             button(dead.offer!!.left!!.name).performClick()
             assertEquals((chosen.removeLast() as FightAction.Strike).target, dead.foe!!.id)
@@ -595,6 +643,10 @@ class ScreensTest : Drawn() {
         look("miss", listOf(170)) { _, motion -> motion.attack?.lands == false && motion.action is FightAction.Strike }
         look("shove", listOf(200, 500)) { _, motion -> motion.action is FightAction.Shove && motion.beats.any { it.event is FightEvent.DeadFell } }
         look("walk-far", listOf(200, 600, 1_000)) { _, motion -> motion.action is FightAction.Walk && motion.strokes.size >= 4 }
+        look("move", listOf(150, 350, 600)) { _, motion -> motion.action is FightAction.Special && motion.attack!!.others.isNotEmpty() }
+        look("flying", listOf(180, 350, 600)) { _, motion -> motion.beats.any { it.event is FightEvent.DeadHurt } && motion.beats.any { it.event is FightEvent.DeadPushed } }
+        look("throw", listOf(80, 180, 420, 700)) { _, motion -> motion.action is FightAction.ThrowAt && motion.attack?.lands == true }
+        look("bottle", listOf(80, 180, 420, 700)) { _, motion -> motion.action is FightAction.ThrowTo }
         look("shut", listOf(80, 160, 400)) { _, motion -> motion.action is IndoorAction.Shut && motion.survivor.isEmpty() }
         look("force", listOf(520, 5_000)) { _, motion -> motion.action is IndoorAction.Force }
         look("pull", listOf(150, 400, 5_000)) { _, motion -> motion.action is IndoorAction.PullOver }

@@ -240,6 +240,8 @@ data class FightRules(
     val guardEnergy: Int,
     val walkNoise: Int,
     val hearsSteps: Int,
+    /** How far anything can be thrown. */
+    val throwSteps: Int,
     /** With bare hands. */
     val strikeUnarmed: AttackRules,
     /** The blows that a door takes when somebody shut it. */

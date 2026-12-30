@@ -350,7 +350,7 @@ class EngineTest : RaidTest() {
     @Test
     fun `replaying a saved action list gives an identical state`() {
         val loot = listOf(ItemStack(officeKey, 1), ItemStack(beans, 3), ItemStack(jug, 1))
-        val gear = listOf("kitchen_knife", "leather_jacket", "hammer", "boards", "nails", "screwdriver", "duct_tape").map { ItemStack(ItemTypeId("item.$it"), 1) }
+        val gear = listOf("kitchen_knife", "leather_jacket", "hammer", "boards", "nails", "screwdriver", "duct_tape", "glass_bottle").map { ItemStack(ItemTypeId("item.$it"), 1) }
         val kinds = mutableSetOf<Class<out GameAction>>()
         val shelf = content.furniture.values.first { it.topples }.id
         for (seed in 1L..200L) {
@@ -364,8 +364,10 @@ class EngineTest : RaidTest() {
             val played = play(opening) { state ->
                 if (actions.size == 90) return@play null
                 val walks = if (state.isOver || state.isAtHome) emptyList() else engine.reach(state, state.you, Pace.entries.random(bot)).keys.toList()
-                val action = if (walks.isNotEmpty() && bot.nextInt(3) == 0) FightAction.Walk(state.you, walks.random(bot)).takeIf { engine.isLegal(state, it) } else null
-                (action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
+                val action = if (walks.isNotEmpty() && bot.nextInt(3) == 0) walks.random(bot).let { to -> if (bot.nextInt(8) == 0) FightAction.ThrowTo(state.you, gear.last().item, to) else FightAction.Walk(state.you, to) }.takeIf { engine.isLegal(state, it) } else null
+                // At home there is so much else to do that nobody would ever eat or dress.
+                val gears = if (state.isAtHome && bot.nextInt(3) == 0) engine.legalActions(state).filterIsInstance<GearAction>().randomOrNull(bot) else null
+                (gears ?: action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
             }
             actions.mapTo(kinds) { it.javaClass }
 

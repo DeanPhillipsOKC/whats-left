@@ -5,6 +5,7 @@ import dev.whatsleft.app.raid.Meter
 import dev.whatsleft.app.raid.Offer
 import dev.whatsleft.app.raid.RaidGame
 import dev.whatsleft.app.raid.RunSummary
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.journal.Rerun
 import dev.whatsleft.model.GameAction
@@ -32,13 +33,27 @@ internal fun HomeGame.scene(): Scene {
     return Scene(moment, saw, options.distinctBy { it.first }.toMap())
 }
 
+/** For what has no button at the moment. */
+private fun RaidGame.name(blow: FightAction): String {
+    val (target, does) = when (blow) {
+        is FightAction.Strike -> blow.target to "Strike"
+        is FightAction.Shove -> blow.target to "Shove"
+        is FightAction.Shoot -> blow.target to "Shoot"
+        is FightAction.Special -> blow.target to nameOf(blow.move)
+        is FightAction.ThrowAt -> blow.target to "Throw ${nameOf(blow.item)}"
+        is FightAction.Walk, is FightAction.ThrowTo, is FightAction.Guard, is FightAction.EndTurn -> null to ""
+    }
+    return view.subjects.firstOrNull { it.foe?.id == target }?.let { "${it.title} ${it.label}: $does" } ?: does
+}
+
 internal fun RaidGame.scene(): Scene {
     summary?.let { return Scene(snapshot, "${snapshot.state.survivor.name} is dead.", afterDeath(it)) }
-    fun options(name: String, offer: Offer?) = offer?.deeds.orEmpty().mapNotNull { deed -> deed.choice?.let { it.action to Option("$name: ${deed.name}", it.chance) } }
+    // What only asks for a target is no choice yet.
+    fun options(name: String, offer: Offer?) = offer?.deeds.orEmpty().filter { it.aims == null }.mapNotNull { deed -> deed.choice?.let { it.action to Option("$name: ${deed.name}", it.chance) } }
     val options = with(view) {
         listOfNotNull(end?.choice?.let { it.action to Option(checkNotNull(end).name, null) }) +
             (subjects + packItems + floorItems).flatMap { subject -> options(subject.label?.let { "${subject.title} $it" } ?: subject.title, subject.offer) } +
-            plans.flatMap { options(it.offer.head, it.offer) }
+            plans.flatMap { options(it.offer.head, it.offer) } + blows.map { (blow, odds) -> blow to Option(name(blow), odds) }
     }
     val saw = with(view) {
         val dead = subjects.mapNotNull { subject -> subject.foe?.let { "${subject.title} ${subject.label.orEmpty()} (${it.health} of ${it.most}), ${"%.1f".format(Locale.US, it.away)} squares away: ${it.next}" } }

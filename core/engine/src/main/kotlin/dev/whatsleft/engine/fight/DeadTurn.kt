@@ -75,6 +75,7 @@ private const val UNHURT = 10_000
  */
 internal fun Draft.deadTurn(content: GameContent, ground: Ground) {
     // Whoever is thrown off in this turn stays on the floor for the next one.
+    changeCrowd { crowd -> if (crowd.dead.none { it.isSurprised }) crowd else crowd.copy(dead = crowd.dead.map { it.copy(isSurprised = false) }) }
     val wasDown = crowd.dead.filter { it.isDown }.map { it.id }.toSet()
     for (id in crowd.dead.map { it.id }) {
         if (crowd.people.isEmpty()) break
@@ -93,8 +94,8 @@ internal fun Draft.deadTurn(content: GameContent, ground: Ground) {
                 if (id in crowd.known) bite(dead, who, content) else record(FightEvent.DeadNoticed(id, who))
             }
             target != null -> {
-                // Nothing draws it away from somebody in the same room.
-                val loud = if (ground.roomAt(dead.at)?.id == ground.roomAt(target.at)?.id) null else loudFor(dead, content, ground)
+                // Only something sudden draws it away from somebody in the same room.
+                val loud = loudFor(dead, content, ground, onlySudden = ground.roomAt(dead.at)?.id == ground.roomAt(target.at)?.id)
                 if (!comeCloser(dead, loud ?: target.at, content, ground)) breakThrough(dead, target.at, content, ground)
             }
         }
@@ -146,8 +147,8 @@ internal fun Draft.goDown(who: SurvivorId) {
 }
 
 /** Where the nearest loud thing is that it can walk to. */
-private fun Draft.loudFor(dead: Dead, content: GameContent, ground: Ground): Place? {
-    val loud = raid.lures.filter { it.isLoudAt(state.turn) }.ifEmpty { return null }.map { it.at ?: ground.middleOf(raid.room(it.room)) }
+private fun Draft.loudFor(dead: Dead, content: GameContent, ground: Ground, onlySudden: Boolean = false): Place? {
+    val loud = raid.lures.filter { it.isLoudAt(state.turn) && (it.isSudden || !onlySudden) }.ifEmpty { return null }.map { it.at ?: ground.middleOf(raid.room(it.room)) }
     val ways = ground.waysFrom(dead.at)
     return loud.filter { it in ways }.minByOrNull { ways.lengthTo(it)!! }
 }

@@ -175,6 +175,8 @@ data class Lure(
     val until: Int,
     /** Where it lies, or null for the middle of the room. */
     val at: Place? = null,
+    /** So sudden that it draws even those who are in the same room as somebody they are after. */
+    val isSudden: Boolean = false,
 ) {
     fun isLoudAt(turn: Int): Boolean = turn in from..<until
 }

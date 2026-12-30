@@ -9,6 +9,7 @@ import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Mood
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -93,8 +94,13 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
             if (out <= 0f) return@let
             angle = pose.at.angleTo(target.at)
             // A gun kicks back.
+            if (attack.thrown) return@let
             at += if (attack.shot) (pose.at - target.at).unit() * (4 * dp * out) else (target.at - pose.at) * (0.28f * out)
             if (!attack.shot) reach += 6 * out
+        }
+        for (flight in motion.flights) if (now >= flight.start) {
+            angle = pose.at.angleTo(scale.at(flight.to.at))
+            reach += 6 * (1 - share(now, flight.start, Ms.HIT))
         }
         for (beat in motion.beats) {
             // Thrown off, just in time.
@@ -114,7 +120,7 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         val away = pose.at - survivor.at
         var (by, reach) = Offset.Zero to 0f
         var angle = pose.angle
-        motion?.attack?.takeIf { it.target == dead.enemy.id && now >= it.at && !it.shove }?.let { attack ->
+        motion?.attack?.takeIf { (it.target == dead.enemy.id || dead.enemy.id in it.others) && now >= it.at && !it.shove }?.let { attack ->
             val sway = sin(share(now, attack.at, Ms.HIT) * PI.toFloat()) * KNOCK * dp
             by += (if (attack.lands) away.unit() else away.unit().sideways()) * sway
         }
@@ -137,13 +143,19 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
 
     private fun deadAt(id: EnemyId, now: Int) = dead.firstOrNull { it.id == id }?.track?.at(now)
 
-    /** The slash of the survivor's attack, with how much of it has passed. */
-    fun slash(now: Int): Slash? {
-        val attack = motion?.attack ?: return null
+    /** The slashes of the survivor's attack, with how much of them has passed. */
+    fun slashes(now: Int): List<Slash> {
+        val attack = motion?.attack ?: return emptyList()
         val passed = share(now, attack.at, Ms.SLASH)
-        if (now < attack.at || passed >= 1f || attack.shove) return null
-        val target = deadAt(attack.target, attack.at) ?: return null
-        return Slash(survivorTrack.at(attack.at).at, target.at, attack.lands, attack.shot, passed)
+        if (now < attack.at || passed >= 1f || attack.shove || attack.thrown) return emptyList()
+        return (listOf(attack.target) + attack.others).mapNotNull { deadAt(it, attack.at) }.map { Slash(survivorTrack.at(attack.at).at, it.at, attack.lands, attack.shot, passed) }
+    }
+
+    /** What is in the air, where it is, and how far it has turned. It goes up and comes down again. */
+    fun flying(now: Int): Flying? = motion?.flights?.firstOrNull { now >= it.start && now < it.end }?.let { flight ->
+        val share = share(now, flight.start, flight.length)
+        val high = sin(share * PI.toFloat()) * 0.5f + 0.38f
+        Flying(flight.item, between(scale.at(flight.from.at), scale.at(flight.to.at), share) - Offset(0f, high * scale.square), share * SPIN)
     }
 
     /** Words and numbers that rise: hits and misses, what helps, and what time takes. A price they chose is on the button, so only the health in it shows. */
@@ -338,6 +350,9 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         const val SHIFT = 200
         const val PRINT_GAP = 11
         const val STEP = 9
+
+        /** In degrees. */
+        const val SPIN = 540f
         val STEPS = listOf(1, 0, -1, 0)
 
         /** In dp. */
@@ -366,6 +381,8 @@ private fun Float.since(motion: Motion?) = if (motion == null) 1f else this
 
 /** One swing from the survivor to one of the dead. */
 internal data class Slash(val from: Offset, val to: Offset, val hits: Boolean, val shot: Boolean, val passed: Float)
+
+internal data class Flying(val item: ItemTypeId, val at: Offset, val turned: Float)
 
 /** The time in the building took its point. */
 private fun GameEvent.isToll() = this is SharedEvent.EnergySpent && toll == Toll.CLOCK && energy > 0

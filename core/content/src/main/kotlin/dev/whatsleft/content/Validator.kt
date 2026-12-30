@@ -85,6 +85,20 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
         } else if (isWeapon) {
             problem("attack", "is missing, and a weapon needs it")
         }
+        if (item.move == null && isWeapon) problem("move", "is missing, and a weapon needs it")
+        if (item.move != null && !isWeapon) problem("move", "is only for weapons")
+        item.throws?.let { throws ->
+            at("throws") {
+                range("noise", throws.noise, 0..100)
+                range("drawsTurns", throws.drawsTurns, 0..20)
+                if (throws.draws) {
+                    if (throws.chance > 0 || throws.hits > 0) problem("chance", "is only for what hits somebody")
+                } else {
+                    range("chance", throws.chance, 1..100)
+                    range("hits", throws.hits, 0..100)
+                }
+            }
+        }
         val isClothing = ItemTag.CLOTHING in item.tags
         if (item.wear != null) {
             stats("wear", item.wear)
@@ -117,6 +131,30 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
             if (use.health > 0 && (ItemTag.FOOD in item.tags || ItemTag.WATER in item.tags)) problem("use", "food and drink give energy only")
         }
     }
+}.problems
+
+internal fun validateMoves(moves: List<Move>, items: List<ItemType>?): List<ContentProblem> = Checker(MOVES_FILE).apply {
+    val seen = mutableSetOf<String>()
+    each(moves) { move ->
+        id(move.id.value, "move", seen)
+        name(move.name)
+        if (move.line.isBlank()) problem("line", "is blank")
+        range("noise", move.noise, 0..100)
+        range("chance", move.chance, 1..100)
+        range("hits", move.hits, 0..100)
+        range("energy", move.energy, 0..100)
+        range("actions", move.actions, 1..4)
+        range("pushes", move.pushes, 0..40)
+        range("rounds", move.rounds, 1..10)
+        if (move.also == Also.AROUND) range("around", move.around, 1..40) else if (move.around != 0) problem("around", "is only for a move that hits everybody around")
+        if (move.hits == 0 && !move.trips && move.pushes == 0) problem("hits", "is 0, and it does nothing else")
+        if (move.flies && move.reach != Reach.SIGHT) problem("flies", "is only for what hits from far away")
+        if (items == null) return@each
+        val with = items.filter { it.move == move.id }
+        if (with.size > 1) problem("id", "is the move of more than one weapon")
+        if (move.rounds != 1 && with.any { it.ammo == null }) problem("rounds", "is only for guns")
+    }
+    for (item in items.orEmpty()) if (item.move != null && moves.none { it.id == item.move }) problem("", "no move has the id \"${item.move.value}\", which \"${item.id.value}\" needs")
 }.problems
 
 internal fun validateRooms(rooms: List<RoomType>, items: List<ItemType>): List<ContentProblem> =
@@ -600,6 +638,7 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("guardEnergy", fight.guardEnergy, 0..energyMax)
         range("walkNoise", fight.walkNoise, 0..noiseMax)
         range("hearsSteps", fight.hearsSteps, 0..100)
+        range("throwSteps", fight.throwSteps, 1..100)
         attack("strikeUnarmed", fight.strikeUnarmed)
         range("shutDoorHolds", fight.shutDoorHolds, 1..20)
         at("topple") {

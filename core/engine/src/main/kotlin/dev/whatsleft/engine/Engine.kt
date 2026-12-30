@@ -6,7 +6,9 @@ import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
+import dev.whatsleft.content.Move
 import dev.whatsleft.content.Outcome
+import dev.whatsleft.content.Reach
 import dev.whatsleft.content.Span
 import dev.whatsleft.engine.fight.Blow
 import dev.whatsleft.engine.fight.DeadMove
@@ -15,6 +17,7 @@ import dev.whatsleft.engine.fight.Scene
 import dev.whatsleft.engine.fight.blow
 import dev.whatsleft.engine.fight.deadMoves
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.movesOf
 import dev.whatsleft.engine.gear.armorOf
 import dev.whatsleft.engine.gear.attackWith
 import dev.whatsleft.engine.gear.slotsUsed
@@ -47,6 +50,7 @@ import dev.whatsleft.engine.raid.nextHour
 import dev.whatsleft.engine.town.comeHome
 import dev.whatsleft.engine.town.lightLeft
 import dev.whatsleft.engine.walking.Ground
+import dev.whatsleft.model.Area
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.Door
@@ -60,6 +64,8 @@ import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.Pace
+import dev.whatsleft.model.POINTS_PER_SQUARE
+import dev.whatsleft.model.POINTS_PER_STEP
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
@@ -109,6 +115,9 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** What a strike or a shove does if it works. Null when it isn't possible. */
     fun blow(state: GameState, action: FightAction): Blow? = blow(action, state, content)
 
+    /** Whether [who] can get to it by hand in this turn, and has an action left then. */
+    fun reaches(state: GameState, who: SurvivorId, target: EnemyId): Boolean = Scene(state, content, content.groundOf(state.raid), who, fights = true).standTo(target) != null
+
     /** Where somebody does this [action], which can be a step or more from where they are. Null when it isn't possible. */
     fun placeFor(state: GameState, action: GameAction): Place? {
         if (action is FightAction.EndTurn || !isLegal(state, action)) return null
@@ -120,12 +129,30 @@ class Engine internal constructor(private val content: GameContent, private val 
             is FightAction.Strike -> Scene(state, content, ground, action.who, fights = true).standTo(action.target)
             is FightAction.Shove -> Scene(state, content, ground, action.who, fights = true).standTo(action.target)
             is FightAction.Shoot -> scene(action.who).stand.at
+            is FightAction.Special -> if (content.moves.getValue(action.move).reach == Reach.HAND) Scene(state, content, ground, action.who, fights = true).standTo(action.target) else scene(action.who).stand.at
+            is FightAction.ThrowAt -> scene(action.who).stand.at
+            is FightAction.ThrowTo -> scene(action.who).stand.at
             is FightAction.Guard -> scene(action.who).stand.at
             is IndoorAction.AtDoor -> scene(action.who).standAt(state.raid.passage(action.door), action.isQuick(), fights, ground)
             is IndoorAction.PullOver -> scene(action.who).standToPull(state.raid.room(action.room), action.index, checkNotNull(state.raid.crowd), content, ground)
             is IndoorAction.Deed -> scene(action.who).stand.at
             else -> null
         }
+    }
+
+    /** What this survivor can do that not everybody can. */
+    fun moves(state: GameState, who: SurvivorId): List<Move> = content.movesOf(state.people.getValue(who))
+
+    /** Everywhere that [who] can throw this [item] to, when it is something that breaks. One place for each step is close enough. */
+    fun throwsTo(state: GameState, who: SurvivorId, item: ItemTypeId): Set<Place> {
+        val crowd = state.raid.crowd ?: return emptySet()
+        val scene = Scene(state, content, content.groundOf(state.raid), who, isFight(state, content))
+        val below = crowd.people.getValue(who).at.below
+        return state.raid.building.rooms.filter { it.seen && (it.under != null) == below }.flatMap { it.area.places(below) }.filterTo(mutableSetOf()) { scene.canThrow(item, it) }
+    }
+
+    private fun Area.places(below: Boolean) = (y * POINTS_PER_SQUARE until (y + height) * POINTS_PER_SQUARE step POINTS_PER_STEP).flatMap { down ->
+        (x * POINTS_PER_SQUARE until (x + width) * POINTS_PER_SQUARE step POINTS_PER_STEP).map { Place(it + POINTS_PER_STEP / 2, down + POINTS_PER_STEP / 2, below) }
     }
 
     /** What each of the dead does if the turn ends now, which is exactly what happens. A screen has to leave out those that nobody sees. */

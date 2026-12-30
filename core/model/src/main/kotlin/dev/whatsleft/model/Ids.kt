@@ -50,6 +50,11 @@ value class RecipeId(val value: String)
 @JvmInline
 value class SkillId(val value: String)
 
+/** A blow that not everybody can do. */
+@Serializable
+@JvmInline
+value class MoveId(val value: String)
+
 /** Something to do at home. */
 @Serializable
 @JvmInline

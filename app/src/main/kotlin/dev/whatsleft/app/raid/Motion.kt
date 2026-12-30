@@ -51,6 +51,9 @@ internal object Ms {
     const val FALL = 200
     const val DIE = 420
 
+    /** From one hand to the other end of a room. */
+    const val THROW = 300
+
     /** Noise passes a mark, or something stops what was going on. */
     const val CROSS = 260
     const val RING = 520
@@ -99,8 +102,13 @@ data class Loot(val at: Int, val item: ItemTypeId, val name: String)
 /** Busy with their hands. */
 data class Dig(val start: Int, val length: Int)
 
-/** The survivor's own blow. */
-data class Attack(val at: Int, val target: EnemyId, val lands: Boolean, val shove: Boolean, val shot: Boolean)
+/** The survivor's own blow. [others] are hit by it too. */
+data class Attack(val at: Int, val target: EnemyId, val lands: Boolean, val shove: Boolean, val shot: Boolean, val thrown: Boolean = false, val others: List<EnemyId> = emptyList())
+
+/** Something in the air. It [breaks] where it lands. */
+data class Flight(val start: Int, val length: Int, val item: ItemTypeId, val from: Spot, val to: Spot, val breaks: Boolean) {
+    val end get() = start + length
+}
 
 /** One of the dead on the move. One that wasn't in view before [appears], and one that isn't any more [leaves]. */
 data class Walker(val legs: List<Leg>, val appears: Int?, val leaves: Int?)
@@ -136,6 +144,7 @@ data class Motion(
     val digs: List<Dig>,
     val swings: List<Swing>,
     val kinds: Map<EnemyId, EnemyKind>,
+    val flights: List<Flight> = emptyList(),
     /** The rule of the building it is in. */
     val building: FeatureType? = null,
 ) {
@@ -200,9 +209,9 @@ internal fun Traces.after(before: GameState, step: Step, inView: Set<EnemyId>, l
 }
 
 /** Null when there is nothing to see. [noise] is what the action itself makes. */
-internal fun motionOf(before: GameState, plan: PlanView, after: PlanView, traces: Traces, action: GameAction, noise: Int, step: Step, building: FeatureType, name: (ItemStack) -> String): Motion? {
+internal fun motionOf(before: GameState, plan: PlanView, after: PlanView, traces: Traces, action: GameAction, noise: Int, shoots: Boolean, step: Step, building: FeatureType, name: (ItemStack) -> String): Motion? {
     if (step.state.raid.building.id != before.raid.building.id || before.raid.crowd == null) return null
-    val made = MotionMaker(before, plan, after, action, noise, step, name).make(traces).copy(building = building)
+    val made = MotionMaker(before, plan, after, action, noise, shoots, step, name).make(traces).copy(building = building)
     return made.takeIf { it.busy > 0 }
 }
 
@@ -210,7 +219,7 @@ internal fun motionOf(before: GameState, plan: PlanView, after: PlanView, traces
  * Puts every event at a moment. They are in the order in which they happened, and each turn on the clock parts what was done in it
  * from what the dead did then. Bites come one after another, and everybody who walks does so at the same time.
  */
-private class MotionMaker(before: GameState, private val plan: PlanView, afterPlan: PlanView, private val action: GameAction, private val noise: Int, step: Step, private val name: (ItemStack) -> String) {
+private class MotionMaker(before: GameState, private val plan: PlanView, afterPlan: PlanView, private val action: GameAction, private val noise: Int, private val shoots: Boolean, step: Step, private val name: (ItemStack) -> String) {
     private val raid = step.state.raid
     private val you = before.you
     private val healthBefore = before.survivor.health
@@ -232,6 +241,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
     private val loot = mutableListOf<Loot>()
     private val digs = mutableListOf<Dig>()
     private val swings = mutableListOf<Swing>()
+    private val flights = mutableListOf<Flight>()
     private var attack: Attack? = null
 
     private var stands: Spot = plan.you.at.spot()
@@ -298,14 +308,14 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
         val levels = survivor.firstNotNullOfOrNull { leg -> leg.path.indexOfFirst { it.below != plan.below }.takeIf { it > 0 }?.let { leg.timeAt(it) } }
         val redraws = beats.firstOrNull { it.event.redraws() }?.at
         return Motion(
-            action, plan, traces, strokes, survivor, walkers(), attack, opened?.second.takeIf { levels == null }, listOfNotNull(levels, opened?.first, redraws).minOrNull() ?: now, beats, ripples, busy = now, weakens(), loot, digs, swings, kinds,
+            action, plan, traces, strokes, survivor, walkers(), attack, opened?.second.takeIf { levels == null }, listOfNotNull(levels, opened?.first, redraws).minOrNull() ?: now, beats, ripples, busy = now, weakens(), loot, digs, swings, kinds, flights,
         )
     }
 
     /** The first thing that somebody alive did in a turn. */
     private fun GameEvent.isDone() = when (this) {
         is FightEvent.PersonWalked, is RaidEvent.ItemFound, is RaidEvent.ItemLeftBehind, is RaidEvent.RoomSearched, is RaidEvent.PrizeOpened, is GearEvent, is SharedEvent.SurvivorRestored,
-        is IndoorEvent.BoardsPutUp, is RaidEvent.BoardsTakenDown, is RaidEvent.DoorShut, is IndoorEvent.PersonLeft, is IndoorEvent.PulledOver, is RaidEvent.FeatureUsed, is RaidEvent.RoomBurned, is SharedEvent.OddsRolled,
+        is IndoorEvent.BoardsPutUp, is RaidEvent.BoardsTakenDown, is RaidEvent.DoorShut, is IndoorEvent.PersonLeft, is IndoorEvent.PulledOver, is RaidEvent.FeatureUsed, is RaidEvent.RoomBurned, is SharedEvent.OddsRolled, is FightEvent.Thrown,
         -> true
         // Whoever gets in from the street breaks it too.
         is RaidEvent.DoorChanged, is RaidEvent.WindowBroken -> events.none { it is RaidEvent.ArrivalReached }
@@ -378,11 +388,11 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             }
             is SharedEvent.OddsRolled -> strike(event.success)
             is FightEvent.DeadHurt -> {
-                if (action is FightAction.Strike || action is FightAction.Shoot) strike(true)
+                strike(true)
                 if (event.dies && event.target in inView) tail = maxOf(tail, now + Ms.HIT)
             }
             is FightEvent.DeadPushed -> {
-                if (action is FightAction.Shove) strike(true)
+                strike(true)
                 val from = places[event.target] ?: event.to.spot()
                 places[event.target] = event.to.spot()
                 if (event.target in inView) {
@@ -391,8 +401,18 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
                 }
             }
             is FightEvent.DeadFell -> {
-                if (action is FightAction.Shove) strike(true)
+                strike(true)
                 tail = maxOf(tail, now + Ms.FALL)
+            }
+            is FightEvent.Thrown -> if (event.who == you) {
+                settle()
+                val breaks = event.target == null
+                flights += Flight(now, Ms.THROW, event.item, stands, event.to.spot(), breaks)
+                beats += Beat(now, event, turn, far = false)
+                now += Ms.THROW
+                if (breaks) ripple(noise, event.to.squares())
+                tail = now + Ms.HIT
+                return
             }
             is FightEvent.PersonBitten, is FightEvent.BiteStopped -> {
                 settle()
@@ -441,12 +461,19 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             is FightAction.Strike -> action.target
             is FightAction.Shove -> action.target
             is FightAction.Shoot -> action.target
+            is FightAction.Special -> action.target
+            is FightAction.ThrowAt -> action.target
             else -> return
         }
-        settle()
-        now += Ms.LUNGE
+        val thrown = flights.isNotEmpty()
+        // It was in the air already, and hits as soon as it is there.
+        if (!thrown) {
+            settle()
+            now += Ms.LUNGE
+        }
         ripple(noise)
-        attack = Attack(now, target, lands, shove = action is FightAction.Shove, shot = action is FightAction.Shoot)
+        val others = if (action is FightAction.Special) events.filterIsInstance<FightEvent.DeadHurt>().map { it.target }.filter { it != target && it in inView } else emptyList()
+        attack = Attack(now, target, lands, shove = action is FightAction.Shove, shot = shoots, thrown, others)
         tail = now + Ms.HIT
     }
 

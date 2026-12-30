@@ -12,6 +12,13 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Survivor
 
 internal fun Draft.drop(item: ItemTypeId) {
+    takeOut(item)
+    changeRoom(raid.room) { it.copy(floor = it.floor.plusStack(ItemStack(item, 1))) }
+    record(GearEvent.ItemDropped(raid.room, item))
+}
+
+/** One less in the pack. What is gone is neither held nor worn. */
+internal fun Draft.takeOut(item: ItemTypeId) {
     changeSurvivor {
         val pack = it.pack.minusOne(item)
         val isGone = pack.none { stack -> stack.item == item }
@@ -21,8 +28,6 @@ internal fun Draft.drop(item: ItemTypeId) {
             worn = if (isGone) it.worn - item else it.worn,
         )
     }
-    changeRoom(raid.room) { it.copy(floor = it.floor.plusStack(ItemStack(item, 1))) }
-    record(GearEvent.ItemDropped(raid.room, item))
 }
 
 internal fun Draft.take(item: ItemTypeId, content: GameContent) {

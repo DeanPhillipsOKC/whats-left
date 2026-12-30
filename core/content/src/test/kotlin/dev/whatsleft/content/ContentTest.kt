@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 class ContentTest {
-    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json", "jobs.json", "furniture.json").associateWith { file ->
+    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json", "jobs.json", "furniture.json", "moves.json").associateWith { file ->
         checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() }
     }
 
@@ -44,7 +44,8 @@ class ContentTest {
     fun `the shipped content loads`() {
         val content = loadContent()
         assertEquals(27, content.rooms.size)
-        assertEquals(47, content.items.size)
+        assertEquals(49, content.items.size)
+        assertEquals(8, content.moves.size)
         assertEquals(8, content.buildings.size)
         assertEquals(3, content.recipes.size)
     }
@@ -91,7 +92,7 @@ class ContentTest {
             assertOnly(problemsAfter("stories.json", old, new), "stories.json", field, message)
         val dishes = "Dishes are stacked in the sink, furred with gray."
         val kitchen = "rooms.room.kitchen[0]"
-        swapped(dishes, "Bottles of water line the sink.", kitchen, "says \"water\"")
+        swapped(dishes, "Water runs down the sink.", kitchen, "says \"water\"")
         swapped(dishes, "Clean Knives and a KNIFE lie here.", kitchen, "says \"knife\"")
         swapped(dishes, "Both windows are painted over.", kitchen, "says \"window\"")
         swapped(dishes, "It leads to the office.", kitchen, "says \"Office\"")
@@ -192,13 +193,22 @@ class ContentTest {
     @Test
     fun `weapons need an attack and clothing needs a stat`() {
         fun withKnife(tag: String) = problemsAfter("items.json", "\"name\": \"Kitchen knife\", \"tags\": [\"melee\"]", "\"name\": \"Kitchen knife\", \"tags\": [\"$tag\"]")
-        assertOnly(withKnife("tool").filter { it.file == "items.json" }, "items.json", "[12].attack", "only for weapons")
-        assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"melee\"]"), "items.json", "[21].attack", "is missing")
+        assertOnly(withKnife("tool").filter { it.file == "items.json" && it.field.endsWith("attack") }, "items.json", "[12].attack", "only for weapons")
+        assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"melee\"]").filter { it.field.endsWith("attack") }, "items.json", "[21].attack", "is missing")
         assertOnly(problemsAfter("items.json", "[\"clothing\"]", "[\"tool\"]"), "items.json", "[31].wear", "only for clothing")
         assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"clothing\"]"), "items.json", "[21].wear", "is missing")
         assertOnly(problemsAfter("items.json", "\"strength\": 1", "\"strength\": 0"), "items.json", "[31].wear", "raises nothing")
         assertOnly(problemsAfter("items.json", "\"blocks\": 2", "\"blocks\": 0"), "items.json", "[36].armor.blocks", "out of range")
         assertOnly(problemsAfter("recipes.json", "\"item\": \"item.board_armor\"", "\"item\": \"item.boardarmor\""), "recipes.json", "[2].makes.item", "no item has the id")
+    }
+
+    @Test
+    fun `every weapon needs a move, and a move has to do something`() {
+        assertOnly(problemsAfter("items.json", ", \"move\": \"move.throw_knife\"", ""), "items.json", "[12].move", "is missing")
+        assertOnly(problemsAfter("items.json", "\"move\": \"move.throw_knife\"", "\"move\": \"move.none\""), "moves.json", "", "no move has the id")
+        assertOnly(problemsAfter("moves.json", "\"hits\": 0, \"energy\": 1, \"trips\": true", "\"hits\": 0, \"energy\": 1"), "moves.json", "[4].hits", "does nothing else")
+        assertOnly(problemsAfter("moves.json", "\"line\": \"Goes through armor.\"", "\"line\": \"\""), "moves.json", "[3].line", "blank")
+        assertOnly(problemsAfter("items.json", "\"noise\": 8, \"drawsTurns\": 1", "\"noise\": 8, \"chance\": 5, \"drawsTurns\": 1"), "items.json", "[48].throws.chance", "only for what hits")
     }
 
     /** The engine takes the first weapon found in hand without asking. */

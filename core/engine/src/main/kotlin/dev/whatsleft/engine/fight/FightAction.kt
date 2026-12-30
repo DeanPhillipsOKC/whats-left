@@ -2,6 +2,8 @@ package dev.whatsleft.engine.fight
 
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.MoveId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.SurvivorId
@@ -30,6 +32,21 @@ sealed interface FightAction : GameAction {
     @Serializable
     @SerialName("fire")
     data class Shoot(val who: SurvivorId, val target: EnemyId) : FightAction
+
+    /** What only their weapon can do, or later what they have learned. By hand, they walk there first when it is out of reach. */
+    @Serializable
+    @SerialName("special")
+    data class Special(val who: SurvivorId, val move: MoveId, val target: EnemyId) : FightAction
+
+    /** Something from the pack at one of the dead. It lies on the floor afterwards. */
+    @Serializable
+    @SerialName("throw_at")
+    data class ThrowAt(val who: SurvivorId, val item: ItemTypeId, val target: EnemyId) : FightAction
+
+    /** Something from the pack that breaks where it lands, and draws them there. */
+    @Serializable
+    @SerialName("throw_to")
+    data class ThrowTo(val who: SurvivorId, val item: ItemTypeId, val to: Place) : FightAction
 
     /** Throws off the next one that bites. */
     @Serializable

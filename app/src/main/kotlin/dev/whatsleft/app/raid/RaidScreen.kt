@@ -94,6 +94,12 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
         pick = before
     }
 
+    /** To the map, to choose where it goes, or back from there. */
+    fun aim(pick: Pick) {
+        panel = null
+        this.pick = if (pick is Pick.Throw) pick else before
+    }
+
     fun choose(pick: Pick) {
         this.pick = pick
         if (panel == null) before = pick
@@ -127,6 +133,8 @@ fun RaidScreen(
     val ready = settled(show, if (!playing) AFTER_SCREEN else if (shown.isStopped) AFTER_STOP else AFTER_MOTION)
     val pace = if (sneaks) Pace.SNEAK else Pace.WALK
 
+    val aiming = (seat.pick as? Pick.Throw)?.takeIf { playing && !show.busy && panel == null }
+
     fun act(choice: Choice) {
         seat.acted = choice.action
         onChoose(choice)
@@ -135,16 +143,16 @@ fun RaidScreen(
         // Loot falls from the map into the pack, in front of the dock.
         Box(Modifier.fillMaxWidth().weight(1f).zIndex(1f)) {
             val use = MapUse(
-                reach = { if (playing) shown.reach(pace) else emptyMap() },
+                reach = { if (!playing) emptyMap() else if (aiming == null) shown.reach(pace) else if (shown.draws(aiming.item)) shown.throws(aiming.item) else emptyMap() },
                 // A second tap on what is chosen already lets go of it.
-                onPick = { if (playing && ready && view.offerFor(it) != null) seat.choose(if (it == seat.pick) Pick.Here else it) },
-                onWalk = { if (playing && ready) act(Choice(shown.walk(it, pace))) },
-                spoken = if (playing) view.subjects.map { subject -> (listOfNotNull(subject.title.takeIf { subject.pick != Pick.Here } ?: "This room", subject.label, subject.detail).joinToString()) to subject.pick } else emptyList(),
+                onPick = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(shown.aim(aiming, it)) else if (view.offerFor(it) != null) seat.choose(if (it == seat.pick) Pick.Here else it) },
+                onWalk = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(aiming.copy(to = it)) else act(Choice(shown.walk(it, pace))) },
+                spoken = if (playing) view.subjects.filter { aiming == null || it.foe != null }.map { subject -> (listOfNotNull(subject.title.takeIf { subject.pick != Pick.Here } ?: "This room", subject.label, subject.detail).joinToString()) to subject.pick } else emptyList(),
             )
             FloorPlan(
                 game.view.plan, game.traces, game.motion, show::now, use, Modifier.fillMaxSize().onGloballyPositioned { map = it },
                 top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown(),
-                chosen = seat.pick.takeIf { playing && !show.busy }, fights = playing && !show.busy && view.fighting, whole = whole,
+                chosen = seat.pick.takeIf { playing && !show.busy }, fights = playing && !show.busy && (view.fighting || aiming != null), whole = whole,
                 pack = { map?.takeIf { it.isAttached }?.let { from -> pack?.takeIf { it.isAttached }?.let { from.localPositionOf(it, it.size.center.toOffset()) } } },
             )
             if (playing && panel == null) Whole(whole, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown(), end = 10.dp)) { whole = !whole }
@@ -160,7 +168,7 @@ fun RaidScreen(
         }
         Dock {
             if (playing) {
-                val offer = view.offerFor(seat.pick) ?: Offer("Your pack is empty", "", null, null)
+                val offer = shown.offerFor(seat.pick) ?: Offer("Your pack is empty", "", null, null)
                 Head(offer.head, offer.line)
                 Spacer(Modifier.height(BREAK))
                 // An empty place on the left keeps the right one where it always is.
@@ -168,7 +176,8 @@ fun RaidScreen(
                 Moves(deeds) { deed, place, small ->
                     val meant = if (sneaks) deed.sneaking ?: deed else deed
                     val touch = { down: Boolean -> touched = if (down) meant else null }
-                    if (small) SmallButton(meant, place, ready, show, touch) { meant.choice?.let(::act) } else BigButton(meant, place, ready, show, touch) { meant.choice?.let(::act) }
+                    val go = { meant.aims?.let(seat::aim) ?: meant.choice?.let(::act) ?: Unit }
+                    if (small) SmallButton(meant, place, ready, show, touch, go) else BigButton(meant, place, ready, show, touch, go)
                 }
                 EndRow(view.end, sneaks, if (sneaks) "Silent" else "+${view.stepNoise} noise", { sneaks = !sneaks }, ready, show, { touched = if (it) view.end else null }) { view.end?.choice?.let(::act) }
             } else {

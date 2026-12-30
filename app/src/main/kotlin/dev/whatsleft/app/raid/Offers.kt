@@ -1,5 +1,6 @@
 package dev.whatsleft.app.raid
 
+import dev.whatsleft.app.R
 import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
@@ -9,7 +10,9 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Lever
+import dev.whatsleft.content.Move
 import dev.whatsleft.content.Product
+import dev.whatsleft.content.Reach
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.Price
@@ -27,6 +30,7 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.Place
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.SearchCare
@@ -53,6 +57,9 @@ sealed interface Pick {
 
     /** A line in the list of what can be built. */
     data class Plan(val number: Int) : Pick
+
+    /** Something in hand, about to be thrown: at one of the dead, or [to] a place where it breaks. */
+    data class Throw(val item: ItemTypeId, val target: EnemyId? = null, val to: Place? = null) : Pick
 }
 
 /** One of the buttons. It stays in its place when it can't be used, and then says why. */
@@ -83,6 +90,8 @@ data class Deed(
     val quiet: Boolean = false,
     /** Also only at home. */
     val scrap: Int = 0,
+    /** It does nothing yet, but asks for more on the map. Then [choice] is only one of all that it could lead to. */
+    val aims: Pick? = null,
 )
 
 /** What can be done with whatever is chosen: a [head] with one [line], and the buttons. At home there are two of them, and in a building there can be [more]. */
@@ -132,12 +141,14 @@ internal class OfferMaker(
         // What was loud before in this turn is only heard when it ends, so nothing else that is silent warns of it.
         val isHeard = cost.noise > 0 || cost.turns > 0 || action == FightAction.EndTurn
         val mark = if (action is IndoorAction.Leave || !isHeard) null else ahead.passes?.let(::markWords)
+        // What a blow does matters more, and its noise is red already.
+        val saysMark = mark != null && choice.chance == null && action !is FightAction.ThrowTo && (action !is FightAction || engine.blow(state, action) == null)
         // In a fight there can be a walk before it, and nothing of the turn is left after that.
-        val both = fighting && action !is FightAction.Walk && action !is FightAction.EndTurn && stand?.actions == rules.fight.actions && engine.placeFor(state, action).let { it != null && it != stand.at }
+        val both = fighting && action !is FightAction.Walk && action !is FightAction.EndTurn && stand?.actions == rules.fight.actions && (isLong(action) || engine.placeFor(state, action).let { it != null && it != stand.at })
         val shown = listOfNotNull(choice.chance?.let { "$it%." }, line.ifEmpty { null }, "Both actions".takeIf { both }).fold("") { all, part -> if (all.isEmpty()) part else if (all.endsWith("%.")) "$all $part" else "$all, ${part.replaceFirstChar { it.lowercase() }}" }
         return Deed(
-            name, if (mark != null && choice.chance == null && !warning && !hold) mark else shown, Art.of(action, weapon), cost.turns, cost.noise, paid, choice,
-            warning = warning || mark != null && choice.chance == null, hold = hold, noiseAfter = ahead.to, isLoud = mark != null,
+            name, if (saysMark && !warning && !hold) mark else shown, Art.of(action, weapon), cost.turns, cost.noise, paid, choice,
+            warning = warning || saysMark, hold = hold, noiseAfter = ahead.to, isLoud = mark != null,
             words = listOfNotNull(
                 name, shown.ifEmpty { null }, mark,
                 if (cost.turns == 0) null else turns(cost.turns),
@@ -147,6 +158,9 @@ internal class OfferMaker(
             ).joinToString(),
         )
     }
+
+    /** Takes both actions by itself. */
+    private fun isLong(action: GameAction) = action is FightAction.Special && content.moves.getValue(action.move).actions == rules.fight.actions
 
     private fun markWords(mark: Int) = when (mark) {
         rules.noise.wakeSleepers.at -> "Wakes sleepers"
@@ -307,7 +321,7 @@ internal class OfferMaker(
     /** Into the next room, one step past the door. */
     private fun through(way: Passage, beyond: RoomId): Deed {
         val inside = ground.doorsteps(way).filter { ground.roomAt(it)?.id == beyond }
-        fun walk(pace: Pace, reach: Map<dev.whatsleft.model.Place, Int>): Deed {
+        fun walk(pace: Pace, reach: Map<Place, Int>): Deed {
             val to = inside.filter { it in reach }.minWithOrNull(compareBy({ reach.getValue(it) }, { it.y }, { it.x }))
             val walk = FightAction.Walk(you, to ?: inside.first(), pace)
             return deed(walk, "Go through", if (pace == Pace.SNEAK) "Without a sound" else "", blocked = if (to != null) null else if (stand?.actions == 0) NOTHING_LEFT else if (fighting) "Too far for this turn" else "Something is in the way", allowed = to != null)
@@ -330,21 +344,75 @@ internal class OfferMaker(
     fun touches(id: EnemyId): Boolean = FightAction.Strike(you, id).let { it in legal && engine.placeFor(state, it) == stand?.at }
 
     fun dead(enemy: Dead, head: String, next: String): Offer {
-        val out = if (stand?.actions == 0) NOTHING_LEFT else "Too far for this turn"
+        val out = if (stand?.actions == 0) NOTHING_LEFT else if (engine.reaches(state, you, enemy.id)) "Does nothing to it" else "Too far for this turn"
         fun blow(action: FightAction, name: String, weapon: ItemTypeId?, blocked: String): Deed {
             val blow = if (action in legal) engine.blow(state, action) else null
             val goes = blow != null && engine.placeFor(state, action) != stand?.at
-            return deed(action, if (goes) "Go and ${name.lowercase()}" else name, blow?.words(enemy).orEmpty(), blocked = if (blow == null) blocked else null, weapon = weapon, warning = blow is Blow.Hit && blow.bursts > 0 && blow.healthLeft == 0)
+            return deed(action, if (goes && action !is FightAction.Special) "Go and ${name.lowercase()}" else name, blow?.words(enemy).orEmpty(), blocked = if (blow == null) blocked else null, weapon = weapon, warning = blow?.bursts(near = action !is FightAction.ThrowAt && (weapon != gun || touches(enemy.id))) == true)
         }
-        val gun = state.survivor.inHand?.takeIf { content.items.getValue(it).ammo != null }
         val kind = rules.fight.kinds.getValue(enemy.kind)
-        return offer(
-            head, "$next.",
-            blow(FightAction.Strike(you, enemy.id), "Strike", weapon, out),
-            blow(FightAction.Shove(you, enemy.id), "Shove", null, if (kind.isHeavy) "Too heavy" else if (enemy.isDown) "It is down already" else out),
-            if (gun == null) null else blow(FightAction.Shoot(you, enemy.id), "Shoot", gun, if (stand?.actions == 0) NOTHING_LEFT else if (state.survivor.pack.none { content.items.getValue(it.item).id == content.items.getValue(gun).ammo }) "Not loaded" else "Something is in the way"),
-            guard(),
-        )
+        val strike = blow(FightAction.Strike(you, enemy.id), "Strike", weapon, out)
+        val shove = blow(FightAction.Shove(you, enemy.id), "Shove", null, if (kind.isHeavy) "Too heavy" else if (enemy.isDown) "It is down already" else out)
+        val special = engine.moves(state, you).firstOrNull()?.let { move -> FightAction.Special(you, move.id, enemy.id).let { blow(it, move.name, state.survivor.inHand, whyNot(move, out)) } }
+        if (gun == null) return offer(head, "$next.", strike, shove, special, guard())
+        val shoot = blow(FightAction.Shoot(you, enemy.id), "Shoot", gun, if (stand?.actions == 0) NOTHING_LEFT else if (rounds == 0) "Not loaded" else "Something is in the way")
+        // There are never more than four of them, so a gun leaves out what is worth the least against this one.
+        val isOpen = (engine.blow(state, FightAction.Strike(you, enemy.id)) as? Blow.Hit)?.opening != null
+        return when {
+            enemy.isDown || kind.isHeavy -> offer(head, "$next.", strike, special.takeIf { rounds > 0 } ?: shove, shoot, guard())
+            isOpen || rounds == 0 -> offer(head, "$next.", strike, shove, shoot, guard())
+            else -> offer(head, "$next.", special, shove, shoot, guard())
+        }
+    }
+
+    private val gun = state.survivor.inHand?.takeIf { content.items.getValue(it).ammo != null }
+    private val rounds = gun?.let { held -> state.survivor.pack.filter { it.item == content.items.getValue(held).ammo }.sumOf { it.count } } ?: 0
+
+    private fun whyNot(move: Move, out: String) = when {
+        stand?.actions == 0 -> NOTHING_LEFT
+        (stand?.actions ?: 0) < move.actions -> "Takes both actions"
+        gun != null && rounds == 0 -> "Not loaded"
+        gun != null && rounds < move.rounds -> "Needs ${move.rounds} rounds"
+        move.reach == Reach.SIGHT -> "Something is in the way"
+        else -> out
+    }
+
+    /** What is left of one that dies hurts whoever is [near]. */
+    private fun Blow.bursts(near: Boolean) = near && when (this) {
+        is Blow.Hit -> bursts > 0 && healthLeft == 0
+        is Blow.Push -> false
+        is Blow.Many -> done.any { it.bursts > 0 }
+    }
+
+    /** Whoever can be hit with it from here, the nearest first. */
+    fun targets(item: ItemTypeId): List<EnemyId> = dead.filter { FightAction.ThrowAt(you, item, it.id) in legal }
+        .sortedBy { one -> stand?.at?.let { (it.x - one.at.x) * (it.x - one.at.x) + (it.y - one.at.y) * (it.y - one.at.y) } }.map { it.id }
+
+    /** With this in hand, what the player has aimed at so far. */
+    fun throwing(pick: Pick.Throw): Offer {
+        val draws = content.items.getValue(pick.item).throws?.draws == true
+        val name = content.items.getValue(pick.item).name
+        val notNow = Deed("Not now", "Keep it", Art.of(IndoorAction.Drop(you, pick.item)), 0, 0, FREE, Choice(FightAction.EndTurn), words = "Not now, keep it", aims = Pick.Here)
+        val action = if (draws) pick.to?.let { FightAction.ThrowTo(you, pick.item, it) } else pick.target?.let { FightAction.ThrowAt(you, pick.item, it) }
+        val target = dead.firstOrNull { it.id == pick.target }
+        val line = when {
+            action == null -> if (draws) "Tap where it should land" else "Tap one of them"
+            draws -> "Draws whoever isn’t on you"
+            else -> target?.let { engine.blow(state, action)?.words(it) }.orEmpty()
+        }
+        val throws = if (action == null) Deed("Throw", line, checkNotNull(Art.of(pick.item)), 0, 0, FREE, null, words = "Throw, $line") else deed(action, "Throw", line, allowed = engine.isLegal(state, action))
+        return Offer(name, if (target != null) "At the ${target.kind.title.lowercase()}." else if (pick.to != null) "Over there." else "$line.", throws, notNow)
+    }
+
+    /** The button in the pack that asks for a target. */
+    private fun aim(item: ItemTypeId): Deed {
+        val draws = checkNotNull(content.items.getValue(item).throws).draws
+        val target = if (draws) null else targets(item).firstOrNull()
+        val action = if (draws) stand?.let { FightAction.ThrowTo(you, item, it.at) }?.takeIf { engine.isLegal(state, it) } else target?.let { FightAction.ThrowAt(you, item, it) }
+        val line = if (draws) "Choose where" else "Choose who"
+        if (action == null) return (if (stand?.actions == 0) NOTHING_LEFT else "Nobody in reach").let { Deed("Throw", it, R.drawable.icon_throw, 0, 0, FREE, null, words = "Throw, $it") }
+        val noise = engine.cost(state, action).noise
+        return Deed("Throw", line, R.drawable.icon_throw, 0, noise, FREE, Choice(action), noiseAfter = engine.noiseAhead(state, action).to, words = "Throw, $line, $noise noise", aims = Pick.Throw(item, target))
     }
 
     /** What happens to it when this works. */
@@ -356,6 +424,15 @@ internal class OfferMaker(
             else -> "Health ${enemy.health} to $healthLeft"
         }
         is Blow.Push -> if (falls.size > 1) "${falls.size} of them fall" else if (falls.isNotEmpty()) "It falls" else "A step back"
+        is Blow.Many -> {
+            val first = done.first()
+            val others = done.drop(1)
+            val health = if (first.damage == 0) null else if (first.healthLeft == 0) "Kills it" else "Health ${enemy.health} to ${first.healthLeft}"
+            val ends = if (first.falls) "it falls" else if (first.to != null) "it flies back" else null
+            val more = if (others.isEmpty()) null else "${others.size} more ${if (others.any { it.damage > 0 }) "hit" else if (others.size == 1) "falls" else "fall"}"
+            val bursts = done.sumOf { it.bursts }.let { if (it > 0) "bursts for $it" else null }
+            listOfNotNull(health, ends, more, bursts).joinToString().replaceFirstChar { it.uppercase() }
+        }
     }
 
     fun pulls(): List<IndoorAction.PullOver> = legal.filterIsInstance<IndoorAction.PullOver>().filter { it.who == you }
@@ -372,8 +449,10 @@ internal class OfferMaker(
             ItemTag.CLOTHING in type.tags -> quick(IndoorAction.Wear(you, item), "Wear", "Helps while worn", if (item in state.survivor.worn) "You wear it" else "Not now")
             else -> null
         }
+        val drop = quick(IndoorAction.Drop(you, item), "Drop", "Free and silent", "Not from a doorway")
+        if (type.throws != null && (fighting || use == null)) return Offer(head, purpose, use ?: aim(item), if (use == null) drop else aim(item))
         // An empty place on the left keeps the right one where it always is.
-        return Offer(head, purpose, use, quick(IndoorAction.Drop(you, item), "Drop", "Free and silent", "Not from a doorway"))
+        return Offer(head, purpose, use, drop, if (type.throws != null) listOf(aim(item)) else emptyList())
     }
 
     fun lying(item: ItemTypeId, head: String, purpose: String): Offer =
@@ -442,5 +521,7 @@ internal fun RaidView.offerFor(pick: Pick): Offer? = when (pick) {
     is Pick.Thing -> (if (pick.onFloor) floorItems else packItems).firstOrNull { it.pick == pick }?.offer
     is Pick.Plan -> plans.getOrNull(pick.number)?.offer
     is Pick.Prize -> prize?.offer
+    // Only the engine knows what comes of it.
+    is Pick.Throw -> null
     else -> subjects.firstOrNull { it.pick == pick }?.offer
 }

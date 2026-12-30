@@ -1,0 +1,18 @@
+[
+  { "id": "move.throw_knife", "name": "Throw it", "line": "Flies across the room. Pick it up again later.",
+    "reach": "sight", "noise": 2, "chance": 85, "hits": 3, "flies": true },
+  { "id": "move.wide_cut", "name": "Wide cut", "line": "Hits everybody within reach.",
+    "noise": 8, "chance": 85, "hits": 2, "energy": 1, "also": "in_reach" },
+  { "id": "move.home_run", "name": "Home run", "line": "Sends it flying, and it takes others down with it.",
+    "noise": 12, "chance": 80, "hits": 1, "energy": 2, "pushes": 14 },
+  { "id": "move.crack", "name": "Crack it", "line": "Goes through armor.",
+    "noise": 9, "chance": 75, "hits": 3, "energy": 1, "pierces": true },
+  { "id": "move.hook_leg", "name": "Hook a leg", "line": "It falls, however heavy it is.",
+    "noise": 5, "chance": 95, "hits": 0, "energy": 1, "trips": true },
+  { "id": "move.cut_through", "name": "Cut through", "line": "Goes through one and into the next.",
+    "noise": 15, "chance": 75, "hits": 4, "energy": 3, "also": "next" },
+  { "id": "move.take_aim", "name": "Take aim", "line": "Takes both actions, and never misses.",
+    "reach": "sight", "noise": 45, "chance": 100, "hits": 6, "actions": 2, "pierces": true },
+  { "id": "move.both_barrels", "name": "Both barrels", "line": "Takes 2 shells. Everybody close to it falls.",
+    "reach": "sight", "noise": 60, "chance": 95, "hits": 4, "also": "around", "around": 10, "trips": true, "rounds": 2 }
+]

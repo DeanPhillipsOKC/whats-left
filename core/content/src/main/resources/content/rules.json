@@ -11,6 +11,8 @@
       { "item": "item.water_bottle", "count": 1 },
       { "item": "item.bandage", "count": 1 },
       { "item": "item.kitchen_knife", "count": 1 },
+      { "item": "item.brick", "count": 1 },
+      { "item": "item.glass_bottle", "count": 1 },
       { "item": "item.scrap", "count": 2 }
     ],
     "sleep": { "health": 5, "energy": 2 },
@@ -78,7 +80,7 @@
     "cityLostAtAverage": 8
   },
   "fight": {
-    "actions": 2, "walkSteps": 3, "sneakSteps": 1, "hitsOpen": 5, "shoveChance": 85, "guardEnergy": 1, "walkNoise": 2, "hearsSteps": 3,
+    "actions": 2, "walkSteps": 3, "sneakSteps": 1, "hitsOpen": 5, "shoveChance": 85, "guardEnergy": 1, "walkNoise": 2, "hearsSteps": 3, "throwSteps": 14,
     "strikeUnarmed": { "noise": 7, "chance": 65, "hits": 1 }, "shutDoorHolds": 2,
     "topple": { "damage": 3, "noise": 15, "reach": 8 },
     "kinds": {

@@ -62,7 +62,7 @@ class MotionTest {
             heard += cues.map { it.moment }
             for (cue in cues) {
                 val walks = (cue.moment == Moment.STEP || cue.moment == Moment.SNEAK) && motion.survivor.any { cue.at in it.start..it.end }
-                val seen = motion.beats.map { it.at } + motion.strokes.map { it.start } + motion.digs.map { it.start } + listOfNotNull(motion.attack?.at)
+                val seen = motion.beats.map { it.at } + motion.strokes.map { it.start } + motion.digs.map { it.start } + motion.flights.map { it.end } + listOfNotNull(motion.attack?.at)
                 assertTrue(walks || cue.at in seen, "$cue")
                 assertTrue(cue.moment != Moment.DANGER || cue.level in 1..3, "$cue")
             }

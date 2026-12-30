@@ -337,7 +337,7 @@ private class Cast(
         scope.building {
             for ((ripple, at) in stage.ripples(now)) ripple(ripple, at, now)
             if (still && plan.fate == Fate.INSIDE) ring(survivor, Color.White, Stroke(2.5f * dp))
-            if (still) for ((enemy, pose) in dead) if (chosen == Pick.Dead(enemy.id)) ring(pose, Look.alarm, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
+            if (still) for ((enemy, pose) in dead) if (chosen == Pick.Dead(enemy.id) || (chosen as? Pick.Throw)?.target == enemy.id) ring(pose, Look.alarm, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
             // Whoever stands lower on the screen is in front, and whoever lies on the floor is behind everybody.
             val people = dead.map { (enemy, pose) -> enemy.figure to pose } + (plan.you.figure to survivor.copy(lies = fallen, reach = if (plan.you.guards && still) 1f else survivor.reach))
             for ((figure, pose) in people.sortedWith(compareBy({ (_, pose) -> pose.lies < 0.5f }, { (_, pose) -> pose.at.y }))) {
@@ -347,7 +347,9 @@ private class Cast(
             for ((enemy, pose) in dead) health(enemy, pose)
             motion?.digs?.firstOrNull { now >= it.start && now < it.start + it.length }?.let { dig(survivor.at, share(now, it.start, it.length)) }
             if (still) for (enemy in plan.enemies) if (enemy.bites) bite(layout.at(enemy.at.squares()) - up, survivor.at - up)
-            stage.slash(now)?.let { slash(it) }
+            stage.slashes(now).forEach { slash(it) }
+            stage.flying(now)?.let { flying(it) }
+            if (still) (chosen as? Pick.Throw)?.to?.let { landing(it) }
         }
         if (motion != null && motion.strokes.size > 1 && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
         for ((enemy, pose) in dead) tag(enemy, pose)
@@ -601,6 +603,24 @@ private class Cast(
         // Paper around it, or red would be lost on red.
         if (slash.hits) brush(Hand(3), points, 11 * dp, inks.paper, alpha, ends = 0.3f, step = 5 * dp)
         brush(Hand(3), points, (if (slash.hits) 7 else 3) * dp, color, alpha, ends = 0.1f, step = 5 * dp)
+    }
+
+    private fun DrawScope.flying(thing: Flying) {
+        val side = layout.square * 0.42f
+        val image = album[Art.of(thing.item) ?: return]
+        withTransform({ rotate(thing.turned, thing.at) }) {
+            val from = thing.at - Offset(side, side) / 2f
+            drawImage(image, dstOffset = IntOffset(from.x.toInt(), from.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), filterQuality = FilterQuality.High)
+        }
+    }
+
+    /** Where it will break. */
+    private fun DrawScope.landing(place: Place) {
+        val at = layout.at(place.squares())
+        for ((color, wide) in listOf(Color(0xFF17181D) to 5.5f, Look.alarm to 3f)) {
+            drawCircle(color, layout.square * 0.3f, at, style = Stroke(wide * dp))
+            for (side in listOf(Offset(1f, 1f), Offset(1f, -1f))) (side * (layout.square * 0.11f)).let { drawLine(color, at - it, at + it, wide * dp, StrokeCap.Round) }
+        }
     }
 
     /** Its icon and name rise from the survivor, and then drop into the pack. */

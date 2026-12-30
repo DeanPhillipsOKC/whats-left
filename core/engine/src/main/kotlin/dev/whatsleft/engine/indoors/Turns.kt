@@ -40,6 +40,7 @@ import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.model.doorstep
 
 /**
@@ -55,7 +56,9 @@ internal fun Draft.passTurn(content: GameContent, random: RandomStream, before: 
     record(RaidEvent.TurnPassed(turn))
     // Everything that was heard in this turn was done before the dead had theirs.
     val done = crowd.people.values.filter { it.noise > 0 }.map { it.at to it.noise }
-    val loud = raid.lures.filter { it.from == turn && it.noise > 0 }.onEach { record(RaidEvent.LureWentOff(it.room)) }.sumOf { it.noise }
+    val loud = raid.lures.filter { it.from == turn && it.noise > 0 }.onEach { if (!it.isSudden) record(RaidEvent.LureWentOff(it.room)) }.sumOf { it.noise }
+    val quiet = crowd.people.filterValues { it.noise == 0 }.keys
+    val hunted = crowd.dead.associate { it.id to (it.mood == Mood.HUNTING) }
     // Whoever gets up in this turn has no breath left for more.
     val upright = crowd.dead.filter { !it.isDown }.map { it.id }
     if (hide) restUp(content) else deadTurn(content, content.groundOf(raid))
@@ -69,10 +72,24 @@ internal fun Draft.passTurn(content: GameContent, random: RandomStream, before: 
     for (arrival in raid.arrivals.filter { it.turn == turn }) if (hide) record(RaidEvent.ArrivalPassed(arrival)) else arrive(arrival, content, random)
     expectTheHour(content.rules)
     lookAround(content)
+    if (before.coming.isEmpty()) surprise(before, quiet, hunted, content.groundOf(raid))
     val after = Look(state, content.groundOf(raid))
     val stop = after.stopSince(before)
     changeCrowd { it.copy(met = it.met + after.dead.keys, known = after.dead.keys) }
     return stop
+}
+
+/**
+ * The first one that comes around a corner and right up to somebody who has kept quiet there hasn't seen them yet. Until its next turn it is open. Everybody
+ * who comes after it has seen what happened, and so has whoever could see them before. [hunted] says who was after somebody when the turn began.
+ */
+private fun Draft.surprise(before: Look, quiet: Set<SurvivorId>, hunted: Map<EnemyId, Boolean>, ground: Ground) {
+    val first = crowd.dead.firstOrNull { dead ->
+        val at = crowd.people[dead.after]?.at
+        // One that has only just heard somebody turns to them.
+        dead.mood == Mood.HUNTING && !dead.isDown && dead.id !in before.dead && hunted[dead.id] != false && dead.after in quiet && at != null && ground.canTouch(dead.at, at)
+    } ?: return
+    changeDead(first.id) { it.copy(isSurprised = true) }
 }
 
 /** Where you are now, and what can be seen from there for the first time. */

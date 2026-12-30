@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -92,6 +93,8 @@ internal fun PackSheet(view: PackView, chosen: Pick, onPick: (Pick) -> Unit, sor
         Energy(view.energy, Modifier.weight(1f), onPaper = true)
     }
     Grid(view.items, view.slots.max, chosen, onPick)
+    // Its line is there whatever is chosen, so nothing moves.
+    if (view.items.any { it.note != null }) Words((view.items + view.others).firstOrNull { it.pick == chosen }?.note ?: " ", Modifier.fillMaxWidth().height(24.dp.grown()), size = 17, lines = 1, least = 9, align = TextAlign.Center)
     sorting()
     if (view.others.isNotEmpty()) {
         Words(view.where, size = 19, bold = true)

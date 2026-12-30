@@ -69,6 +69,7 @@ fun soundsOf(motion: Motion, marks: List<NoiseMark>): List<Cue> {
         motion.attack?.let { attack ->
             add(Cue(attack.at, if (attack.shot) Moment.SHOT else if (!attack.lands) Moment.MISS else if (attack.shove) Moment.SHOVE else Moment.HIT))
         }
+        for (flight in motion.flights) if (flight.breaks) add(Cue(flight.end, Moment.GLASS))
         for (beat in motion.beats) for (moment in momentsOf(beat, motion)) {
             val passed = (beat.event as? RaidEvent.NoiseThresholdCrossed)?.let { event -> (DRUMS - marks.count { it.at > event.threshold }).coerceAtLeast(1) } ?: 0
             add(Cue(beat.at, moment, beat.far || beat.event is RaidEvent.BoardsStruck && moment == Moment.BREAK && beat.event.left > 0, passed))
@@ -110,6 +111,7 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     is FightEvent.DeadHurt -> listOfNotNull(if (event.dies) Moment.KILL else if (event.damage == 0) Moment.CLANK else null)
     is FightEvent.DeadFell -> listOf(Moment.KILL)
     is FightEvent.DeadWalked -> if (beat.far) listOf(Moment.DRAG) else listOf(Moment.DRAG, voiceOf(motion.kinds[event.target]))
+    is FightEvent.Thrown -> listOf(Moment.MISS)
     is FightEvent.PersonBitten -> listOf(if (event.damage > 0) Moment.HURT else Moment.CLANK)
     is FightEvent.PersonHurt -> listOf(Moment.HURT)
     is FightEvent.BiteStopped -> listOf(Moment.SHOVE)

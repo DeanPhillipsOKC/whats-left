@@ -62,16 +62,25 @@ internal fun GameContent.statsOf(survivor: Survivor): Stats =
 internal fun GameContent.attackWith(weapon: ItemTypeId?, survivor: Survivor): AttackRules {
     val item = weapon?.let(items::getValue)
     val attack = if (item == null) rules.fight.strikeUnarmed else checkNotNull(item.attack) { "$weapon is no weapon" }
+    return adjusted(attack, weapon, survivor)
+}
+
+/** The same [attack] by this [survivor]. One that takes no health still takes none. */
+internal fun GameContent.adjusted(attack: AttackRules, weapon: ItemTypeId?, survivor: Survivor): AttackRules {
+    val item = weapon?.let(items::getValue)
     val stats = statsOf(survivor)
     val usual = rules.survivor.stats
     val stronger = if (item != null && ItemTag.GUN in item.tags) 0 else stats.strength - usual.strength
     val honed = survivor.honed[weapon]?.let { it * buildings.values.firstNotNullOf { type -> type.feature as? Bench }.moreDamage } ?: 0
     return attack.copy(
         noise = quietened(attack.noise, survivor),
-        chance = (attack.chance + (stats.aim - usual.aim) * rules.stats.chancePerAim).coerceIn(1, 100),
-        hits = (attack.hits + stronger * rules.stats.damagePerStrength + honed).coerceAtLeast(1),
+        chance = (attack.chance + aimOf(survivor)).coerceIn(1, 100),
+        hits = if (attack.hits == 0) 0 else (attack.hits + stronger * rules.stats.damagePerStrength + honed).coerceAtLeast(1),
     )
 }
+
+/** What it adds to every chance. */
+internal fun GameContent.aimOf(survivor: Survivor): Int = (statsOf(survivor).aim - rules.survivor.stats.aim) * rules.stats.chancePerAim
 
 /** A gun in hand is no better than a fist to strike with, and neither is a weapon that takes more than the survivor has left to give. */
 internal fun GameContent.weaponFor(survivor: Survivor): ItemTypeId? =
@@ -98,5 +107,5 @@ private fun GameContent.quietened(noise: Int, survivor: Survivor): Int {
 }
 
 /** What the next shot uses up, or null without a gun in hand and something it fires. */
-internal fun GameContent.loadedAmmo(survivor: Survivor): ItemTypeId? =
-    survivor.inHand?.let { items.getValue(it).ammo }?.takeIf { ammo -> survivor.pack.any { it.item == ammo } }
+internal fun GameContent.loadedAmmo(survivor: Survivor, rounds: Int = 1): ItemTypeId? =
+    survivor.inHand?.let { items.getValue(it).ammo }?.takeIf { ammo -> survivor.pack.any { it.item == ammo && it.count >= rounds } }

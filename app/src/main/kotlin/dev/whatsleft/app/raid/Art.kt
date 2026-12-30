@@ -54,6 +54,8 @@ internal object Art {
         "shotgun" to R.drawable.icon_shotgun,
         "pistol_rounds" to R.drawable.icon_pistol_rounds,
         "shotgun_shells" to R.drawable.icon_shotgun_shells,
+        "brick" to R.drawable.icon_brick,
+        "glass_bottle" to R.drawable.icon_glass_bottle,
         "flashlight" to R.drawable.icon_flashlight,
         "screwdriver" to R.drawable.icon_screwdriver,
         "rope" to R.drawable.icon_rope,
@@ -102,8 +104,10 @@ internal object Art {
 
     private fun of(action: FightAction, weapon: ItemTypeId?): Int = when (action) {
         is FightAction.Walk -> if (action.pace == Pace.SNEAK) R.drawable.icon_sneak else R.drawable.icon_walk
-        is FightAction.Strike, is FightAction.Shoot -> weapon?.let { of(it) } ?: R.drawable.icon_shove
+        is FightAction.Strike, is FightAction.Shoot, is FightAction.Special -> weapon?.let { of(it) } ?: R.drawable.icon_shove
         is FightAction.Shove -> R.drawable.icon_shove
+        is FightAction.ThrowAt -> of(action.item) ?: R.drawable.icon_throw
+        is FightAction.ThrowTo -> of(action.item) ?: R.drawable.icon_throw
         is FightAction.Guard -> R.drawable.icon_guard
         is FightAction.EndTurn -> R.drawable.icon_sleep
     }

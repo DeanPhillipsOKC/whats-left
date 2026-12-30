@@ -5,6 +5,7 @@ import dev.whatsleft.model.Box
 import dev.whatsleft.model.FurnitureId
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.JobId
+import dev.whatsleft.model.MoveId
 import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.SkillId
@@ -25,6 +26,7 @@ class GameContent internal constructor(
     /** What can be done at home, in the order of the file, which the screen and the bots keep to. */
     val jobs: Map<JobId, Job>,
     val furniture: Map<FurnitureId, FurnitureType>,
+    val moves: Map<MoveId, Move>,
 ) {
     /** False for what waits on a later rule. Nothing like that is ever found. */
     fun worksInARaid(item: ItemTypeId): Boolean =
@@ -187,6 +189,10 @@ data class ItemType(
     val use: ItemUse? = null,
     /** Striking with a melee weapon or firing a gun. Every weapon has one, and nothing else does. */
     val attack: AttackRules? = null,
+    /** What only this weapon can do. Every weapon has one, and nothing else does. */
+    val move: MoveId? = null,
+    /** What happens when it is thrown, or null when that does nothing. */
+    val throws: ThrowRules? = null,
     /** Added to the survivor's stats while this is worn. Clothing has this or [armor], and nothing else does. */
     val wear: Stats? = null,
     /** Only one piece of armor is worn at a time. */
@@ -202,7 +208,7 @@ data class ItemType(
 ) {
     /** False for what only does something as part of a recipe, or waits on a later rule. */
     val worksOnItsOwn: Boolean
-        get() = use != null || attack != null || wear != null || armor != null || help != null || ItemTag.AMMO in tags || ItemTag.KEY in tags || ItemTag.HOME in tags
+        get() = use != null || attack != null || throws != null || wear != null || armor != null || help != null || ItemTag.AMMO in tags || ItemTag.KEY in tags || ItemTag.HOME in tags
 }
 
 /**

@@ -9,6 +9,7 @@ import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.MoveId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
@@ -44,7 +45,7 @@ class ArtTest {
 
     private val actions: List<GameAction> = Pace.entries.map { FightAction.Walk(you, here, it) } + SearchCare.entries.map { IndoorAction.Search(you, it) } +
         listOf(
-            FightAction.Shove(you, foe), FightAction.Guard(you), FightAction.EndTurn, IndoorAction.Unlock(you, door), IndoorAction.PickLock(you, door), IndoorAction.Force(you, door), IndoorAction.SmashWindow(you, door),
+            FightAction.Shove(you, foe), FightAction.Guard(you), FightAction.EndTurn, FightAction.ThrowAt(you, ItemTypeId("item.brick"), foe), FightAction.ThrowTo(you, ItemTypeId("item.glass_bottle"), here), IndoorAction.Unlock(you, door), IndoorAction.PickLock(you, door), IndoorAction.Force(you, door), IndoorAction.SmashWindow(you, door),
             IndoorAction.Shut(you, door), IndoorAction.Open(you, door), IndoorAction.BoardUp(you, door), IndoorAction.TakeDownBoards(you, door), IndoorAction.Leave(you, door), IndoorAction.PullOver(you, RoomId(0), 0),
             IndoorAction.LieLow, IndoorAction.Wait, IndoorAction.Drop(you, knife), IndoorAction.Hold(you, knife), IndoorAction.PickUp(you, knife),
         ) + content.recipes.keys.map { IndoorAction.Make(you, it) }
@@ -59,6 +60,7 @@ class ArtTest {
     fun `a strike shows what it is made with`() {
         assertEquals(R.drawable.icon_shove, Art.of(FightAction.Strike(you, foe)))
         assertEquals(R.drawable.icon_strike, Art.of(FightAction.Strike(you, foe), knife))
+        assertEquals(R.drawable.icon_crowbar, Art.of(FightAction.Special(you, MoveId("move.hook_leg"), foe), ItemTypeId("item.crowbar")))
         assertEquals(R.drawable.icon_shotgun, Art.of(FightAction.Shoot(you, foe), ItemTypeId("item.shotgun")))
         assertEquals(Art.of(ItemTypeId("item.bandage")), Art.of(IndoorAction.Use(you, ItemTypeId("item.bandage"))))
     }

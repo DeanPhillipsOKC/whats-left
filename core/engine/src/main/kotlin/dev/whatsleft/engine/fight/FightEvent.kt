@@ -2,6 +2,7 @@ package dev.whatsleft.engine.fight
 
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.SurvivorId
@@ -18,6 +19,11 @@ sealed interface FightEvent : GameEvent {
     @Serializable
     @SerialName("person_guards")
     data class PersonGuards(val who: SurvivorId) : FightEvent
+
+    /** Out of the hand or the pack, and to where it came down. [target] is who it was meant for. */
+    @Serializable
+    @SerialName("thrown")
+    data class Thrown(val who: SurvivorId, val item: ItemTypeId, val to: Place, val target: EnemyId? = null) : FightEvent
 
     @Serializable
     @SerialName("dead_hurt")

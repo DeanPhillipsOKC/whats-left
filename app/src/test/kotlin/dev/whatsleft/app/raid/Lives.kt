@@ -3,6 +3,7 @@ package dev.whatsleft.app.raid
 import dev.whatsleft.app.home.HomeGame
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.IndoorAction
@@ -42,6 +43,10 @@ internal fun RaidGame.tap(dice: RandomStream, leaves: Boolean = true): GameActio
     // Nobody plays on without a thought for their health, and whoever never hits back sees little of the later days.
     if (view.fighting && dice.nextInt(3) != 0) view.offerFor(view.startPick(null))?.left?.choice?.let { return it.action }
     if (leaves && view.health.value <= 4) view.deeds().firstOrNull { it.choice?.action is IndoorAction.Leave }?.let { return it.choice!!.action }
+    if (dice.nextInt(12) == 0) view.packItems.firstOrNull { it.offer?.deeds.orEmpty().any { deed -> deed.choice?.action is FightAction.ThrowTo } }?.let { bottle ->
+        val places = throws(bottle.item!!).keys.toList()
+        if (places.isNotEmpty()) return FightAction.ThrowTo(snapshot.state.you, bottle.item, places[dice.nextInt(places.size)])
+    }
     val all = view.choices().map { it.action }
     val actions = if (leaves) all else all.filter { it !is IndoorAction.Leave }.ifEmpty { all }
     if (dice.nextInt(6) == 0) reach(Pace.WALK).keys.toList().let { if (it.isNotEmpty()) return walk(it[dice.nextInt(it.size)], Pace.WALK) }

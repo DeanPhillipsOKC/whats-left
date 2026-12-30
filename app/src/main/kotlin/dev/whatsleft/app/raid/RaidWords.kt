@@ -167,7 +167,9 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
                 event.damage == 0 -> "Its armor stops all of it."
                 else -> "You hit the ${name(event.target)} for ${event.damage}."
             }
-            is FightEvent.DeadPushed -> if (event.target in fell) null else "You shove the ${name(event.target)} back."
+            // Whoever was hit first goes a good deal further than after a shove.
+            is FightEvent.DeadPushed -> if (hurt.any { it.target == event.target }) "The ${name(event.target)} goes flying." else if (event.target in fell) null else "You shove the ${name(event.target)} back."
+            is FightEvent.Thrown -> if (event.target == null) "The glass breaks." else null
             is FightEvent.DeadFell -> if (event.target == fell.firstOrNull() && hurt.none { it.target == event.target && it.dies }) counted(fell, { "The $it falls." }, { "$it fall." }) else null
             is FightEvent.DeadBurst -> "It bursts."
             is FightEvent.PersonGuards -> "You are on guard."

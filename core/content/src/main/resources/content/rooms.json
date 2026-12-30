@@ -9,7 +9,8 @@
       { "item": "item.baseball_bat", "weight": 1 },
       { "item": "item.running_shoes", "weight": 2 },
       { "item": "item.bandage", "weight": 2 },
-      { "item": "item.water_bottle", "weight": 1 }
+      { "item": "item.water_bottle", "weight": 1 },
+      { "item": "item.brick", "weight": 1 }
     ]
   },
   {
@@ -23,7 +24,8 @@
       { "item": "item.painkillers", "weight": 3 },
       { "item": "item.bandage", "weight": 1 },
       { "item": "item.baseball_bat", "weight": 1 },
-      { "item": "item.flashlight", "weight": 1 }
+      { "item": "item.flashlight", "weight": 1 },
+      { "item": "item.glass_bottle", "weight": 1 }
     ]
   },
   {
@@ -39,7 +41,8 @@
       { "item": "item.water_bottle", "weight": 2 },
       { "item": "item.water_jug", "weight": 1 },
       { "item": "item.kitchen_knife", "weight": 2 },
-      { "item": "item.painkillers", "weight": 2 }
+      { "item": "item.painkillers", "weight": 2 },
+      { "item": "item.glass_bottle", "weight": 2 }
     ]
   },
   {
@@ -100,7 +103,8 @@
       { "item": "item.water_bottle", "weight": 1 },
       { "item": "item.first_aid_kit", "weight": 1 },
       { "item": "item.bandage", "weight": 1 },
-      { "item": "item.running_shoes", "weight": 2 }
+      { "item": "item.running_shoes", "weight": 2 },
+      { "item": "item.glass_bottle", "weight": 1 }
     ]
   },
   {
@@ -120,7 +124,8 @@
       { "item": "item.propane_tank", "weight": 1 },
       { "item": "item.work_gloves", "weight": 3 },
       { "item": "item.headlamp", "weight": 2 },
-      { "item": "item.crowbar", "weight": 1 }
+      { "item": "item.crowbar", "weight": 1 },
+      { "item": "item.brick", "weight": 2 }
     ]
   },
   {
@@ -133,7 +138,8 @@
     "loot": [
       { "item": "item.fire_axe", "weight": 2 },
       { "item": "item.water_bottle", "weight": 1 },
-      { "item": "item.bandage", "weight": 1 }
+      { "item": "item.bandage", "weight": 1 },
+      { "item": "item.brick", "weight": 1 }
     ]
   },
   {
@@ -150,7 +156,8 @@
       { "item": "item.nails", "weight": 2 },
       { "item": "item.duct_tape", "weight": 1 },
       { "item": "item.hammer", "weight": 1 },
-      { "item": "item.board_armor", "weight": 1 }
+      { "item": "item.board_armor", "weight": 1 },
+      { "item": "item.brick", "weight": 2 }
     ]
   },
   {
@@ -199,7 +206,8 @@
       { "item": "item.shotgun_shells", "weight": 2 },
       { "item": "item.propane_tank", "weight": 1 },
       { "item": "item.work_gloves", "weight": 3 },
-      { "item": "item.headlamp", "weight": 2 }
+      { "item": "item.headlamp", "weight": 2 },
+      { "item": "item.brick", "weight": 2 }
     ]
   },
   {
@@ -216,7 +224,8 @@
       { "item": "item.kitchen_knife", "weight": 1 },
       { "item": "item.painkillers", "weight": 3 },
       { "item": "item.bandage", "weight": 2 },
-      { "item": "item.running_shoes", "weight": 1 }
+      { "item": "item.running_shoes", "weight": 1 },
+      { "item": "item.glass_bottle", "weight": 2 }
     ]
   },
   {
@@ -349,7 +358,8 @@
       { "item": "item.crackers", "weight": 2 },
       { "item": "item.painkillers", "weight": 2 },
       { "item": "item.running_shoes", "weight": 1 },
-      { "item": "item.bandage", "weight": 1 }
+      { "item": "item.bandage", "weight": 1 },
+      { "item": "item.glass_bottle", "weight": 1 }
     ]
   },
   {
@@ -386,7 +396,8 @@
       { "item": "item.bandage", "weight": 2 },
       { "item": "item.canned_beans", "weight": 1 },
       { "item": "item.running_shoes", "weight": 1 },
-      { "item": "item.headlamp", "weight": 1 }
+      { "item": "item.headlamp", "weight": 1 },
+      { "item": "item.brick", "weight": 1 }
     ]
   },
   {
