@@ -23,7 +23,6 @@ import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.raid.inSight
-import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
@@ -116,6 +115,7 @@ private fun Interruption.words(sees: String, who: String?, walked: Boolean, whom
     Interruption.CAME_INTO_VIEW -> if (walked) "A ${who ?: return null} comes in." else "$sees a ${who ?: return null}."
     Interruption.WOKE -> if (who == "crawler") "It crawls out." else "The ${who ?: return null} wakes."
     Interruption.COMES -> "The ${who ?: return null} comes for $whom."
+    Interruption.FOUND -> "The ${who ?: return null} has found $whom."
     // The bite itself says it.
     Interruption.HURT -> null
     Interruption.CAUGHT -> "The ${who ?: return null} gets hold of $whom."
@@ -179,7 +179,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
         val by = mark?.by ?: return what
         return if (mark.threshold == marks.first().threshold) source(by).let { (it, was) -> "$it $was heard. $what" } else what
     }
-    val swarmNews = drew(content.rules.noise.swarm.at, "A swarm$COMING")
+
     val found = step.events.filterIsInstance<RaidEvent.ItemFound>().map { content.nameOf(it.found) }
     val left = step.events.filterIsInstance<RaidEvent.ItemLeftBehind>().map { content.nameOf(it.left) }
     val hurt = step.events.filterIsInstance<FightEvent.DeadHurt>()
@@ -260,13 +260,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             is IndoorEvent.DeadCameIn -> if (event.target == gotIn.firstOrNull()) counted(gotIn, { "A $it gets in from the street." }, { "$it get in from the street." }) else null
             is RaidEvent.NoiseThresholdCrossed ->
                 if (event.threshold == content.rules.noise.wakeSleepers.at) drew(event.threshold, "That wakes any sleepers nearby.") else null
-            is RaidEvent.ArrivalExpected -> when (event.arrival.kind) {
-                ArrivalKind.GROUP -> drew(content.rules.noise.drawGroup.at, "A group$COMING")
-                ArrivalKind.RUNNER -> drew(content.rules.noise.drawRunner.at, "A runner$COMING")
-                ArrivalKind.WANDERER -> null
-                ArrivalKind.SWARM -> swarmNews
-            }
-            is RaidEvent.ArrivalPassed -> if (event === step.events.first { it is RaidEvent.ArrivalPassed }) "Something shuffles past. It doesn’t find ${if (before.raid.companion != null) "either of you" else "you"}." else null
+            is RaidEvent.ArrivalExpected -> drew(content.rules.noise.draws.at, "A group$COMING")
             // Everything else can be seen, or happens at home.
             else -> null
         }
@@ -283,8 +277,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             damageTaken(step.events.filterIsInstance<FightEvent.PersonHurt>().filter { it.who == who }.map { Hit(it.by, it.damage, it.blocked) }, "hurts", victim(who), ::name),
             step.events.filterIsInstance<SharedEvent.EnergySpent>().filter { it.who == who }.sumOf { it.health }.let { if (it == 0) null else "${victim(who)?.let { name -> "$name is out" } ?: "Out"} of energy, so it takes $it health." },
         )
-        // A swarm is expected at every exit, which is still one piece of news.
-    } + (lines + things).filterIndexed { index, line -> line != swarmNews || index == lines.indexOf(swarmNews) }
+    } + lines + things
 }
 
 /** How whoever came along goes their own way, or doesn't. Null when nobody was with you. */
@@ -301,6 +294,7 @@ internal fun notes(step: Step): List<String> = step.events.filterIsInstance<Indo
         Interruption.CAME_INTO_VIEW -> "one of the dead came into view"
         Interruption.WOKE -> "one of the dead woke up"
         Interruption.COMES -> "one of the dead comes"
+        Interruption.FOUND -> "one of the dead found somebody"
         Interruption.HURT -> "it hurt"
         Interruption.CAUGHT -> "one of the dead got hold of somebody"
         Interruption.BLOCKED -> "the way was blocked"

@@ -62,18 +62,9 @@ class DayTest : RaidTest() {
     }
 
     @Test
-    fun `in the dark nobody goes out, and in a building more walk in with each hour`() {
+    fun `in the dark nobody goes out, and only then`() {
         fun canGo(hour: Int) = engine.legalActions(home(hour = hour)).any { it is TownAction.GoOut }
         assertEquals(listOf(true, true, false, false), listOf(0, day.light - 1, day.light, day.light + 3).map(::canGo))
-        // It strikes for the third time on turn 30.
-        for ((hour, dead) in listOf(1 to rules.hour.dead, day.light - 3 to rules.hour.dead, day.light - 2 to day.deadAfterDark, day.light + 4 to day.deadAfterDark)) {
-            val inside = start(room = 1, turn = 24, hour = hour)
-            assertEquals(dead, engine.deadWithTheHour(inside))
-            val step = inside.after(IndoorAction.Search(you, SearchCare.FAST))
-            assertEquals(List(dead) { Arrival(ArrivalKind.WANDERER, frontDoor, 30) }, step.all<RaidEvent.ArrivalExpected>().map { it.arrival })
-        }
-        // The first hour brings nobody, day or night.
-        assertEquals(0, engine.deadWithTheHour(start(hour = 12)))
     }
 
     @Test
@@ -161,23 +152,7 @@ class DayTest : RaidTest() {
         val full = start(room = 3, pack = listOf(ItemStack(beans, rules.pack.slots - 2)), dead = listOf(sleeper(1, 3), sleeper(2, 1)))
         val step = full.after(IndoorAction.OpenPrize(you))
         assertEquals(listOf(ItemStack(ItemTypeId("item.shotgun_shells"), 4)), step.state.raid.building.rooms[3].floor)
-        assertEquals(listOf(Mood.HUNTING, Mood.ASLEEP), step.state.crowd().dead.map { it.mood })
-    }
-
-    @Test
-    fun `the dead drawn by time are counted from the door of each building`() {
-        val hour = rules.hour
-        var state = home().copy(turn = 41).after(goOut).state
-        val due = 41 + hour.deadFrom * hour.turns
-        assertEquals(41 + hour.turns, engine.nextHour(state))
-        while (state.turn < due) {
-            val step = state.passes()
-            val expected = if (step.state.turn == due - hour.noticedTurnsAhead) 1 else 0
-            assertEquals(expected, step.all<RaidEvent.ArrivalExpected>().size, "turn ${step.state.turn}")
-            assertEquals(if (step.state.turn == due) 1 else 0, step.all<RaidEvent.ArrivalReached>().size)
-            state = step.state.copy(raid = step.state.raid.copy(noise = 0))
-        }
-        assertEquals(due + hour.turns, engine.nextHour(state))
+        assertEquals(listOf(true, false), step.state.crowd().dead.map { it.mood != Mood.ASLEEP })
     }
 
     @Test

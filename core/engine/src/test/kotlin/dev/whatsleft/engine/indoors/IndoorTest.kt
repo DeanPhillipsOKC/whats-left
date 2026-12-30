@@ -43,29 +43,30 @@ class IndoorTest : TwoRooms() {
     }
 
     @Test
-    fun `the noise falls on the turns in which it is made`() {
+    fun `the noise falls on the turns in which nobody makes any`() {
         val state = rooms(Place(4, 28)).let { it.copy(raid = it.raid.copy(noise = 20)) }
         val cost = engine.cost(state, careful)
         val done = state.does(careful)
         assertEquals(cost.turns, done.turns())
         assertNull(done.stop())
-        // It falls by itself every other turn.
-        val falls = (state.turn + 1..done.state.turn).count { it % content.rules.noise.fallsEveryTurns == 0 } * content.rules.noise.fallsBy
-        assertEquals(20 + cost.noise - falls, done.state.raid.noise)
+        assertEquals(20 + cost.noise, done.state.raid.noise + if (cost.noise == 0) cost.turns * content.rules.noise.falls else 0)
         // Broken off, the rest is never made.
-        val stopped = rooms(Place(4, 28), dead(1, 40, 12)).does(careful)
+        val boards = IndoorAction.TakeDownBoards(YOU, way.id)
+        val boarded = rooms(Place(28, 14), door = way.copy(state = DoorState.LOCKED, boards = 4))
+        val noise = engine.cost(boarded, boards).noise
+        assertEquals(noise, boarded.does(boards).state.raid.noise)
+        val stopped = boarded.with { it.copy(dead = listOf(dead(1, 24, 4, mood = Mood.IDLE, facing = Facing(0, 1)))) }.does(boards)
         assertTrue(stopped.stop()!!.turnsLeft > 0)
-        assertTrue(stopped.state.raid.noise < cost.noise)
-        assertEquals(cost.noise - stopped.state.room().searching!!.let { it.noise * (it.turns - it.finds.size) / it.turns }, engine.cost(stopped.state, careful).noise)
+        assertTrue(stopped.state.raid.noise in 1..<noise)
     }
 
     @Test
     fun `nobody hears anybody walk, and a blow is heard behind a shut door`() {
-        val state = rooms(Place(28, 20), dead(1, 38, 12, mood = Mood.IDLE), dead(2, 24, 20), door = way.copy(state = DoorState.LOCKED))
+        val state = rooms(Place(30, 14), dead(1, 36, 12, mood = Mood.IDLE), dead(2, 26, 14), door = way.copy(state = DoorState.LOCKED))
         assertEquals(Mood.IDLE, state.with { crowd -> crowd.copy(dead = crowd.dead.take(1)) }.does(FightAction.Walk(YOU, Place(28, 16))).state.dead(1).mood)
         val struck = state.does(FightAction.Strike(YOU, EnemyId(2)))
         // It goes to where that was, without knowing who.
-        assertEquals(Mood.IDLE to Place(28, 20), struck.state.dead(1).run { mood to goes })
+        assertEquals(Mood.IDLE to Place(30, 14), struck.state.dead(1).run { mood to goes })
         // A stop would tell that there is somebody.
         assertNull(struck.stop()?.by)
     }
@@ -115,7 +116,7 @@ class IndoorTest : TwoRooms() {
     @Test
     fun `what nobody sees stops nobody, and is not told`() {
         val shut = way.copy(state = DoorState.LOCKED)
-        val state = rooms(Place(4, 28), dead(1, 60, 28), door = shut).let { it.copy(raid = it.raid.copy(noise = content.rules.noise.drawRunner.at - 1)) }
+        val state = rooms(Place(4, 28), dead(1, 60, 28), door = shut).let { it.copy(raid = it.raid.copy(noise = content.rules.noise.wakeSleepers.at - 1)) }
         val step = state.does(IndoorAction.Search(YOU, SearchCare.FAST))
         assertTrue(step.events.any { it is RaidEvent.NoiseThresholdCrossed })
         assertNull(step.stop())
@@ -199,17 +200,16 @@ class IndoorTest : TwoRooms() {
     }
 
     @Test
-    fun `whoever lies low quietly enough is found by nobody, and in all the noise they are`() {
-        val quiet = rooms(Place(4, 28), dead(1, 60, 28, EnemyKind.RUNNER), search = SearchState.SEARCHED_CAREFULLY)
-        val hidden = quiet.does(IndoorAction.LieLow)
-        assertNull(hidden.stop())
-        assertEquals(content.rules.hour.turns to Place(60, 28), hidden.turns() to hidden.state.dead(1).at)
-        val loud = quiet.copy(raid = quiet.raid.copy(noise = 100))
-        assertEquals(Interruption.CAME_INTO_VIEW, loud.does(IndoorAction.LieLow).stop()?.why)
-        // Only where they know their way around, and while nobody on their feet is in view.
-        assertFalse(IndoorAction.LieLow in engine.legalActions(rooms(Place(4, 28))))
-        assertFalse(IndoorAction.LieLow in engine.legalActions(rooms(Place(4, 28), dead(1, 24, 4, mood = Mood.IDLE), search = SearchState.SEARCHED_FAST)))
-        assertTrue(IndoorAction.LieLow in engine.legalActions(rooms(Place(4, 28), dead(1, 24, 4, EnemyKind.SLEEPER, Mood.ASLEEP), search = SearchState.SEARCHED_FAST)))
+    fun `whoever lies low is only found from close by, and it goes on until then or until it is quiet`() {
+        val loud = rooms(Place(4, 28), dead(1, 60, 28, EnemyKind.RUNNER)).let { it.copy(raid = it.raid.copy(noise = 90)) }
+        val low = loud.does(IndoorAction.LieLow)
+        assertNull(low.stop())
+        assertEquals(0, low.state.raid.noise)
+        // One that comes to look right where they are finds them.
+        val found = loud.with { crowd -> crowd.copy(dead = crowd.dead.map { it.copy(mood = Mood.IDLE, after = null, goes = Place(4, 28)) }) }.does(IndoorAction.LieLow)
+        assertTrue(found.stop()?.why in setOf(Interruption.FOUND, Interruption.CAUGHT), "${found.stop()}")
+        assertTrue(found.state.raid.noise > 0)
+        assertEquals(emptyList(), found.bites())
     }
 
     // His two moments of day 14
@@ -287,8 +287,10 @@ class IndoorTest : TwoRooms() {
                 // Whatever goes on by itself ends where a fight begins.
                 if (!fights && action !is FightAction.Blow && !step.state.isOver && engine.isFight(step.state) && step.turns() > 0) {
                     // One that they have met before only stops what takes both hands.
+                    // One that has lost them walks past whoever lies low.
+                    val finds = action !is IndoorAction.LieLow || step.state.crowd().inView(content.groundOf(step.state.raid)).any { it.mood == Mood.HUNTING && it.lost == 0 }
                     val new = step.state.crowd().inView(content.groundOf(step.state.raid)).any { it.mood == Mood.HUNTING && it.id !in state.crowd().met }
-                    if (new || action !is FightAction.Walk && action !is IndoorAction.AtDoor && action !is IndoorAction.PullOver) assertNotNull(step.stop(), name)
+                    if (finds) if (new || action !is FightAction.Walk && action !is IndoorAction.AtDoor && action !is IndoorAction.PullOver) assertNotNull(step.stop(), name)
                 }
                 state = step.state
             }
@@ -315,9 +317,9 @@ class IndoorTest : TwoRooms() {
             val ground = engine.ground(rooms(Place(8, 12), door = street.copy(state = DoorState.BROKEN)))
             val places = (33..66).flatMap { x -> (0..32).map { y -> Place(x, y) } }.fold(emptyList<Place>()) { all, place -> if (ground.isFree(place, all)) all + place else all }
             val state = rooms(Place(8, 12), *places.take(count).mapIndexed { index, at -> dead(index + 10, at.x, at.y, mood = Mood.ASLEEP) }.toTypedArray(), door = street)
-            return state.copy(raid = state.raid.copy(nextEnemy = EnemyId(500), arrivals = listOf(Arrival(ArrivalKind.WANDERER, street.id, state.turn + 1))))
+            return state.copy(raid = state.raid.copy(nextEnemy = EnemyId(500), arrivals = listOf(Arrival(street.id, state.turn + 1))))
         }
-        for ((count, comes) in listOf(0 to 1, 500 to 0)) {
+        for ((count, comes) in listOf(0 to content.rules.noise.draws.size, 500 to 0)) {
             val step = coming(count).does(IndoorAction.Wait)
             assertTrue(step.events.any { it is RaidEvent.ArrivalReached })
             assertEquals(comes, step.events.count { it is IndoorEvent.DeadCameIn })

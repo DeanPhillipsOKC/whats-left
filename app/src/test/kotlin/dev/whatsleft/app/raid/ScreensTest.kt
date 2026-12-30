@@ -339,17 +339,17 @@ class ScreensTest : Drawn() {
         picture("locked-door", before = { choose(game.view.ways.first { it.isLocked() }) }) { Raid(game) }
     }
 
-    /** The room is searched and the building is loud, so waiting pays. */
+    /** The building is loud, so waiting pays. */
     @Test
     fun lieLow() {
-        val game = firstMoment { !it.view.fighting && it.view.noise.value in 25..60 && it.view.plan.rooms.size >= 4 && it.view.offerFor(Pick.Here)?.deeds.orEmpty().any { deed -> deed.name == "Lie low" && deed.choice != null } }
+        val game = firstMoment { !it.view.fighting && it.view.noise.value in 20..60 && it.view.plan.rooms.size >= 4 && it.view.offerFor(Pick.Here)?.deeds.orEmpty().any { deed -> deed.name == "Lie low" && deed.choice != null } }
         picture("lie-low", before = { choose(game.view.subjects.first { it.pick == Pick.Here }) }) { Raid(game) }
     }
 
-    /** The clock is red, and says what the hour brings. */
+    /** The clock is red, and says what the hour takes. */
     @Test
     fun hour() {
-        val game = firstMoment { !it.view.fighting && it.view.plan.waiting == null && it.view.hour.left == 2 && it.view.hour.dead > 0 && it.view.plan.rooms.size >= 4 && it.view.plan.alarms.isNotEmpty() && it.view.plan.enemies.isEmpty() }
+        val game = firstMoment { !it.view.fighting && it.view.plan.waiting == null && it.view.hour.left == 2 && it.view.plan.rooms.size >= 4 && it.view.plan.enemies.isEmpty() }
         picture("hour") { Raid(game) }
     }
 
@@ -648,7 +648,7 @@ class ScreensTest : Drawn() {
         show { Raid(game) }
         for (words in listOf(
             "Health ${view.health.value} of 10", "Energy ${view.energy.value} of 10", "Noise in the building: ${view.noise.value} of 100", view.warning!!,
-            "Turn ${view.turn}", "The hour strikes in ${turns(view.hour.left)}: ${if (view.hour.dead > 0) "1 more dead and " else ""}takes 1 energy",
+            "Turn ${view.turn}", "The hour strikes in ${turns(view.hour.left)} and takes 1 energy",
         )) {
             compose.onNodeWithContentDescription(words, substring = true).assertExists()
         }

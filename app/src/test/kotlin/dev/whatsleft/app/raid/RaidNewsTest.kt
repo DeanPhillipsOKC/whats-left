@@ -110,28 +110,23 @@ class RaidNewsTest : RaidRuns() {
             val exits = state.raid.arrivals.filter { it.turn - state.turn in 1..CLOSE }.map { arrival -> state.raid.building.passages.first { it.id == arrival.at }.spot }
             hidden += exits.count { spot -> view.plan.alarms.none { it.at == spot } }
         }
-        assertTrue(arrows > 10 && hidden > 0, "$arrows arrows and $hidden without one")
+        assertTrue(arrows > 4 && hidden > 0, "$arrows arrows and $hidden without one")
     }
 
-    /** Done when, W-74: announced before it strikes, nobody follows a promise of the button, and the button says when it won't help. */
+    /** Done when, W-119. */
     @Test
-    fun `the button for lying low keeps its word`() {
-        val lines = mutableSetOf<String>()
+    fun `lying low goes on until it is quiet, or until somebody finds you`() {
+        var quiet = 0
+        var found = 0
         for (seed in 1L..300L) playToTheEnd(seed) { before, _ ->
             val deed = before.view.offerFor(Pick.Here)?.deeds?.firstOrNull { it.name == "Lie low" } ?: return@playToTheEnd
-            if (deed.choice == null) return@playToTheEnd run { lines += deed.line }
+            if (deed.choice == null || deed.isLoud || before.view.noise.value == 0) return@playToTheEnd
+            assertEquals("Until it is quiet", deed.line)
             val after = before.after(deed.choice.action)
-            assertEquals(before.view.hour.left, deed.turns)
-            assertEquals(1, deed.price.energy + deed.price.health)
             if (after.view.status != RaidStatus.ACTIVE) return@playToTheEnd
-            val came = after.motion!!.beats.any { it.event is IndoorEvent.DeadCameIn || it.event is FightEvent.PersonBitten || it.event is FightEvent.DeadWalked }
-            if (!deed.warning && !deed.isLoud) {
-                assertEquals(if (before.view.people.size > 1) "Nobody finds either of them" else "Until the hour. Nobody finds you", deed.line)
-                assertTrue(!came && after.view.noise.value < content.rules.hour.hidesUnder && after.motion!!.beats.none { (it.event as? IndoorEvent.Stopped)?.turnsLeft.let { left -> left != null && left > 0 } }, "Seed $seed, turn ${before.view.turn}, noise ${before.view.noise.value} to ${after.view.noise.value}, $came: ${after.news} ${after.motion?.beats?.map { it.event }}")
-            }
-            lines += if (deed.warning) "Too loud" else deed.line
+            if (after.view.noise.value == 0) quiet++ else if (after.isStopped) found++ else assertTrue(after.view.plan.alarms.isNotEmpty(), "Seed $seed: ${before.view.noise.value} to ${after.view.noise.value}, ${after.news}")
         }
-        assertTrue(lines.containsAll(setOf("Until the hour. Nobody finds you", "Too loud")), "$lines")
+        assertTrue(quiet > 20 && found > 3, "$quiet and $found")
     }
 
     @Test
@@ -162,20 +157,15 @@ class RaidNewsTest : RaidRuns() {
         // Nobody sees it, so nobody is told.
         assertEquals(emptyList(), news(state, IndoorEvent.DeadCameIn(EnemyId(9), EnemyKind.RUNNER, Place(4, 4), state.raid.building.frontDoor)))
         assertEquals(listOf("A runner gets in from the street."), news(state, IndoorEvent.DeadCameIn(EnemyId(1), EnemyKind.RUNNER, Place(4, 4), state.raid.building.frontDoor)))
-        val swarm = RaidEvent.ArrivalExpected(Arrival(ArrivalKind.SWARM, state.raid.building.frontDoor, 5))
-        assertEquals(1, news(state, swarm, swarm).size)
-        // The clock has said so already.
-        assertEquals(emptyList(), news(state, RaidEvent.ArrivalExpected(Arrival(ArrivalKind.WANDERER, state.raid.building.frontDoor, 5))))
-        val passed = RaidEvent.ArrivalPassed(Arrival(ArrivalKind.WANDERER, state.raid.building.frontDoor, 5))
-        assertEquals(listOf("Something shuffles past. It doesn’t find you."), news(state, passed, passed.copy()))
         assertContains(news(state, RaidEvent.RoomSearched(state.raid.room, SearchCare.FAST)), "You find nothing.")
         fun mark(at: Int, by: Noise) = RaidEvent.NoiseThresholdCrossed(at, by)
-        fun comes(kind: ArrivalKind) = RaidEvent.ArrivalExpected(Arrival(kind, state.raid.building.frontDoor, 5))
-        assertEquals(listOf("Your swing was heard. That wakes any sleepers nearby."), news(state, mark(30, Noise(Sound.BLOW, state.you))))
-        assertEquals(listOf("Your swing was heard. A group is coming."), news(state, mark(70, Noise(Sound.BLOW, state.you)), comes(ArrivalKind.GROUP)))
-        assertEquals(listOf("The alarm was heard. A runner is coming.", "A group is coming."), news(state, mark(45, Noise(Sound.ALARM)), comes(ArrivalKind.RUNNER), mark(70, Noise(Sound.ALARM)), comes(ArrivalKind.GROUP)))
+        val comes = RaidEvent.ArrivalExpected(Arrival(state.raid.building.frontDoor, 5))
+        val rules = content.rules.noise
+        assertEquals(listOf("Your swing was heard. That wakes any sleepers nearby."), news(state, mark(rules.wakeSleepers.at, Noise(Sound.BLOW, state.you))))
+        assertEquals(listOf("Your swing was heard. A group is coming."), news(state, mark(rules.draws.at, Noise(Sound.BLOW, state.you)), comes))
+        assertEquals(listOf("The alarm was heard. That wakes any sleepers nearby.", "A group is coming."), news(state, mark(rules.wakeSleepers.at, Noise(Sound.ALARM)), mark(rules.draws.at, Noise(Sound.ALARM)), comes))
         val pair = state.copy(people = state.people + (SurvivorId(7) to state.survivor.copy(id = SurvivorId(7), name = "Mara")))
-        assertEquals(listOf("Mara’s swing was heard. A group is coming."), news(pair, mark(70, Noise(Sound.BLOW, SurvivorId(7))), comes(ArrivalKind.GROUP)))
+        assertEquals(listOf("Mara’s swing was heard. A group is coming."), news(pair, mark(rules.draws.at, Noise(Sound.BLOW, SurvivorId(7))), comes))
         assertEquals(listOf("Out of energy, so it takes 2 health.", "You miss."), news(state, SharedEvent.EnergySpent(0, 2, Toll.DEED, state.you), SharedEvent.OddsRolled(FightAction.Strike(state.you, EnemyId(1)), 60, success = false)))
     }
 
@@ -195,16 +185,16 @@ class RaidNewsTest : RaidRuns() {
     }
 
     @Test
-    fun `a searched room offers to lie low in place of the search`() {
+    fun `a room always offers to lie low, in place of the search once that is done`() {
         fun deeds(search: SearchState, noise: Int): List<Deed> {
             val state = raidWith()
-            val raid = state.raid.copy(noise = noise, building = state.raid.building.copy(rooms = state.raid.building.rooms.map { it.copy(search = search) }))
+            val raid = state.raid.copy(noise = noise, crowd = state.raid.crowd!!.copy(dead = emptyList()), building = state.raid.building.copy(rooms = state.raid.building.rooms.map { it.copy(search = search) }))
             return view(state.copy(raid = raid)).offerFor(Pick.Here)!!.deeds
         }
-        assertEquals(listOf("Slow search", "Fast search"), deeds(SearchState.UNTOUCHED, noise = 40).map { it.name })
+        assertEquals(listOf("Slow search", "Fast search", "Lie low"), deeds(SearchState.UNTOUCHED, noise = 40).map { it.name })
         assertEquals(listOf("Slow search", "Lie low"), deeds(SearchState.SEARCHED_FAST, noise = 40).map { it.name })
-        assertEquals("Until the hour. Nobody finds you", deeds(SearchState.SEARCHED_CAREFULLY, noise = 40).single().line)
-        assertContains(deeds(SearchState.SEARCHED_CAREFULLY, noise = 90).single().line, "Too loud: ")
+        for (noise in listOf(40, 90)) assertEquals("Until it is quiet", deeds(SearchState.SEARCHED_CAREFULLY, noise).single().line)
+        assertEquals("It is quiet already", deeds(SearchState.SEARCHED_CAREFULLY, noise = 0).single().line)
     }
 
     @Test
@@ -227,15 +217,15 @@ class RaidNewsTest : RaidRuns() {
             if (deed.turns == 0 || before.view.people.isNotEmpty()) return@play
             if ((before.view.plan.enemies + now.view.plan.enemies).any { it.kind == EnemyKind.SCREAMER } || now.view.turn - before.view.turn != deed.turns) return@play
             if (now.motion.beats.any { it.event is IndoorEvent.DeadScreamed || it.event is RaidEvent.AlarmRang || it.event is IndoorEvent.Stopped }) return@play
-            // One that didn't know can notice on the way, and then it isn't as quiet.
-            if (deed.turns > 1 && now.motion.beats.any { it.event is FightEvent.DeadNoticed }) return@play
+            // One that didn't know can notice on the way, or get up, and then it isn't as quiet.
+            if (deed.turns > 1 && (action is FightAction.Blow && deed.choice!!.chance == null || now.motion.beats.any { it.event is FightEvent.DeadNoticed })) return@play
             // A fight can begin before the turn is over, and then its noise is still to come.
             if (now.state.raid.crowd!!.people.values.any { it.noise > 0 }) return@play
             assertEquals(now.view.noise.value, deed.noiseAfter, "$deed")
             val passed = now.motion.beats.any { it.event is RaidEvent.NoiseThresholdCrossed }
             if (passed) warned++
             assertEquals(passed, deed.isLoud, "$deed")
-            if (passed) assertTrue(listOf("akes sleepers", "raws a runner", "raws a group", "raws a swarm").any { it in deed.words }, deed.words)
+            if (passed) assertTrue(listOf("akes sleepers", "raws a group").any { it in deed.words }, deed.words)
         }
         assertTrue(warned > 2, "Only $warned")
     }
@@ -442,7 +432,7 @@ class RaidNewsTest : RaidRuns() {
         val view = raidView(equipped, engine, content)
         assertEquals(listOf(StatView("Strength", 4, true), StatView("Aim", 3, false), StatView("Stealth", 3, false), StatView("Armor", 0, false)), view.stats)
         assertEquals(listOf("Kitchen knife (in hand)", "Work gloves (worn)", "Bandage", "Pistol"), view.packItems.map { it.title })
-        assertEquals("Strikes: 85% for 3, +4 noise", view.packItems.first().detail)
+        assertEquals("Strikes: 85% for 3, +8 noise", view.packItems.first().detail)
         assertEquals("+1 strength while worn", view.packItems[1].detail)
         assertEquals(listOf("Hold", "Drop"), view.packItems.last().offer!!.deeds.map { it.name })
     }

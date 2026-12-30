@@ -78,7 +78,7 @@ class OldRulesTest : TwoRooms() {
 
     @Test
     fun `a screamer makes noise on every turn that it sees somebody, and calls the others`() {
-        val state = rooms(Place(4, 12), dead(1, 28, 12, EnemyKind.SCREAMER), dead(2, 60, 28, mood = Mood.IDLE))
+        val state = rooms(Place(4, 12), dead(1, 28, 12, EnemyKind.SCREAMER), dead(2, 44, 16, mood = Mood.IDLE))
         val step = state.passes()
         assertEquals(listOf(IndoorEvent.DeadScreamed(EnemyId(1))), step.events.filterIsInstance<IndoorEvent.DeadScreamed>())
         assertEquals(rules.kinds.getValue(EnemyKind.SCREAMER).screams, step.state.raid.noise)
@@ -188,7 +188,7 @@ class OldRulesTest : TwoRooms() {
         assertEquals(Place(4, 28) to step.state.turn + made.goesOffAfterTurns, lure.at to lure.from)
         val loud = step.state.does(IndoorAction.Wait)
         assertEquals(1, loud.events.count { it is RaidEvent.LureWentOff })
-        assertTrue(step.state.later(made.goesOffAfterTurns).raid.noise >= made.noise - 1)
+        assertTrue(step.state.later(made.goesOffAfterTurns).raid.noise >= made.noise - content.rules.noise.falls)
         // Broken off, nothing is used up, and it starts again.
         val stopped = rooms(Place(4, 28), dead(1, 20, 20, mood = Mood.IDLE)).with("duct_tape", "nails").does(IndoorAction.Make(YOU, recipe.id))
         assertNotNull(stopped.stop())
@@ -209,11 +209,7 @@ class OldRulesTest : TwoRooms() {
         val smashed = opened.state.does(IndoorAction.UseFeature(YOU))
         assertTrue(smashed.events.none { it is RaidEvent.AlarmRang })
         assertTrue(smashed.state.passes().events.none { it is RaidEvent.AlarmRang })
-        // It is loud enough to be found by.
-        assertFalse(engine.hidesNow(opened.state.copy(raid = opened.state.raid.copy(noise = 20))))
     }
-
-    private fun Engine.hidesNow(state: GameState) = hides(state, content)
 
     @Test
     fun `the bench goes on with the turns that are left, and makes a weapon better`() {

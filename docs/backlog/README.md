@@ -36,11 +36,11 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 18 | [W-115](items/W-115.md) Is it better than before? | playtest | Done | 1 | 5 |
 | 19 | [W-117](items/W-117.md) One choice a turn | build | Done | 5 | 5 |
 | 20 | [W-118](items/W-118.md) Slow, stupid, and many | build | Done | 3 | 5 |
-| 21 | [W-119](items/W-119.md) Noise that ends | build | Todo | 2 | 5 |
+| 21 | [W-119](items/W-119.md) Noise that ends | build | Done | 2 | 5 |
 | 22 | [W-120](items/W-120.md) You shout, they do it | build | Todo | 4 | 5 |
 | 23 | [W-121](items/W-121.md) The whole room on the screen | build | Todo | 4 | 5 |
 | 24 | [W-122](items/W-122.md) A technique for each weapon, and you learn it | build | Todo, waits for W-121 | 3 | 4 |
-| 25 | [W-123](items/W-123.md) Is it fun now? | playtest | Todo, waits for W-119, W-120, W-121, W-122 | 1 | 5 |
+| 25 | [W-123](items/W-123.md) Is it fun now? | playtest | Todo, waits for W-120, W-121, W-122 | 1 | 5 |
 
 ## Later
 
@@ -53,4 +53,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-97 done, 15 dropped.
+98 done, 15 dropped.

@@ -33,14 +33,12 @@ import dev.whatsleft.engine.home.useUp
 import dev.whatsleft.engine.home.visitors
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.NoiseAhead
-import dev.whatsleft.engine.indoors.hides
 import dev.whatsleft.engine.indoors.inView
 import dev.whatsleft.engine.indoors.isFight
 import dev.whatsleft.engine.indoors.noiseAhead
 import dev.whatsleft.engine.indoors.withPlaces
 import dev.whatsleft.engine.movement.lightUp
 import dev.whatsleft.engine.order.Toward
-import dev.whatsleft.engine.raid.deadWithTheHour
 import dev.whatsleft.engine.raid.featureOf
 import dev.whatsleft.engine.raid.nextHour
 import dev.whatsleft.engine.town.comeHome
@@ -186,14 +184,8 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** The turn on which the hour strikes next. */
     fun nextHour(state: GameState): Int = state.nextHour(content.rules.hour)
 
-    /** How many of the dead walk in at the next hour, unless they find nobody. */
-    fun deadWithTheHour(state: GameState): Int = state.deadWithTheHour(content.rules)
-
     /** The hours of light that are left today. */
     fun lightLeft(state: GameState): Int = state.lightLeft(content.rules.day, content.rules.hour)
-
-    /** Whoever lies low now is not found before the hour strikes. */
-    fun hides(state: GameState): Boolean = hides(state, content)
 
     /** The most health and energy the survivor can have, and their pack slots. */
     fun limits(state: GameState): Limits = content.limitsOf(state.survivor)
@@ -220,7 +212,7 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     /** What [action] in a building does to the noise, which also falls while the turns pass. */
     fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = content.noiseAhead(
-        state, cost(state, action), hush = if (action is IndoorAction.LieLow) content.rules.noise.fallsLyingLow else 0,
+        state, cost(state, action), isLow = action is IndoorAction.LieLow,
         quiet = if (action is FightAction || action is IndoorAction.Deed) Toward(state, content, action).turnsBefore(content) else 0,
         stopsAlarm = action is IndoorAction.UseFeature,
     )

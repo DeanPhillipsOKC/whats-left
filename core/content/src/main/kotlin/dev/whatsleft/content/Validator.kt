@@ -639,10 +639,11 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("shoves", fight.shoves, 1..40)
         range("downTurns", fight.downTurns, 1..10)
         range("guardEnergy", fight.guardEnergy, 0..energyMax)
-        range("hearsSteps", fight.hearsSteps, 0..100)
+        range("hearsPoints", fight.hearsPoints, 0..100)
         at("senses") {
             range("sees", fight.senses.sees, 1..200)
             range("feels", fight.senses.feels, 1..200)
+            range("hidden", fight.senses.hidden, 1..200)
             range("hunts", fight.senses.hunts, 1..200)
             range("forgets", fight.senses.forgets, 1..50)
             range("alerts", fight.senses.alerts, 1..200)
@@ -672,11 +673,6 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         val hour = rules.hour
         range("turns", hour.turns, 2..turns.last)
         range("energy", hour.energy, 0..energyMax)
-        range("deadFrom", hour.deadFrom, 1..100)
-        range("dead", hour.dead, 0..10)
-        // Nobody can notice them before the hour has begun.
-        range("noticedTurnsAhead", hour.noticedTurnsAhead, 1..<hour.turns.coerceIn(2, turns.last))
-        range("hidesUnder", hour.hidesUnder, 1..noiseMax)
     }
     at("day") {
         val day = rules.day
@@ -685,7 +681,6 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("places", day.places, 1..6)
         range("ofEachType", day.ofEachType, 2..10)
         range("searchedFor", day.searchedFor, 0..30)
-        range("deadAfterDark", day.deadAfterDark, 0..10)
     }
     at("danger") {
         val danger = rules.danger
@@ -806,35 +801,18 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
     at("noise") {
         val noise = rules.noise
         range("max", noise.max, 4..1000)
-        range("fallsBy", noise.fallsBy, 0..noiseMax)
-        range("fallsEveryTurns", noise.fallsEveryTurns, turns)
-        range("fallsLyingLow", noise.fallsLyingLow, 1..noise.max)
-        // Each threshold sits above the one before it, and all of them can be reached.
-        val wakeAt = noise.wakeSleepers.at.coerceIn(1, noiseMax - 3)
-        val runnerAt = noise.drawRunner.at.coerceIn(wakeAt + 1, noiseMax - 2)
-        val groupAt = noise.drawGroup.at.coerceIn(runnerAt + 1, noiseMax - 1)
+        range("falls", noise.falls, 1..noiseMax)
+        range("fallsLyingLow", noise.fallsLyingLow, noise.falls..noiseMax)
         at("wakeSleepers") {
-            range("at", noise.wakeSleepers.at, 1..noiseMax - 3)
+            range("at", noise.wakeSleepers.at, 1..noiseMax)
             range("withinRooms", noise.wakeSleepers.withinRooms, 0..20)
         }
-        at("drawRunner") {
-            range("at", noise.drawRunner.at, wakeAt + 1..noiseMax - 2)
-            range("arrivesInTurns", noise.drawRunner.arrivesInTurns, turns)
-        }
-        at("drawGroup") {
-            range("at", noise.drawGroup.at, runnerAt + 1..noiseMax - 1)
-            range("arrivesInTurns", noise.drawGroup.arrivesInTurns, turns)
-            range("size", noise.drawGroup.size, 1..20)
-        }
-        at("swarm") {
-            range("at", noise.swarm.at, groupAt + 1..noiseMax)
-            range("arrivesInTurns", noise.swarm.arrivesInTurns, turns)
-            range("comeInPerExit", noise.swarm.comeInPerExit, 0..10)
-            range("lastsDays", noise.swarm.lastsDays, 0..30)
-        }
-        at("runners") {
-            range("from", noise.runners.from, 0..noiseMax)
-            range("percent", noise.runners.percent, percent)
+        at("draws") {
+            range("at", noise.draws.at, 2..noiseMax)
+            range("dropsTo", noise.draws.dropsTo, 0..<noise.draws.at.coerceAtLeast(1))
+            range("arrivesInTurns", noise.draws.arrivesInTurns, turns)
+            range("size", noise.draws.size, 1..20)
+            range("awaySteps", noise.draws.awaySteps, 0..100)
         }
     }
     at("actions") {

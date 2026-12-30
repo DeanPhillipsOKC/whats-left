@@ -90,6 +90,9 @@ enum class Interruption {
     /** One that was in view already comes for somebody now. */
     @SerialName("comes") COMES,
 
+    /** One of the dead sees them, although they lie low. */
+    @SerialName("found") FOUND,
+
     @SerialName("hurt") HURT,
 
     /** One of the dead has hold of somebody. */

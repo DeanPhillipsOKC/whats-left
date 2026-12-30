@@ -23,7 +23,6 @@ import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.raid.inSight
 import dev.whatsleft.engine.raid.outOfSight
 import dev.whatsleft.model.Area
-import dev.whatsleft.model.ArrivalKind
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.Door
@@ -139,6 +138,9 @@ internal val RoughSpot.words: String
 
 internal const val UNSEEN = "Unseen room"
 
+/** From so many percent of the noise that draws somebody on, the edge of the map is red. */
+private const val CLOSE_TO_LOUD = 75
+
 /** With this much energy left or less, it is time to eat. */
 internal const val TIRED = 2
 
@@ -148,7 +150,7 @@ internal const val CLOSE = 3
 private const val NOT_IN_A_FIGHT = "Not in a fight"
 
 /** The hour strikes in this many turns [left] of all its [turns]. It takes [energy], and [dead] walk in. So many hours of [light] are left today. */
-data class HourView(val left: Int, val turns: Int, val energy: Int, val dead: Int, val light: Int) {
+data class HourView(val left: Int, val turns: Int, val energy: Int, val light: Int) {
     /** Time to get ready for it. */
     val isClose: Boolean get() = left <= CLOSE
 }
@@ -212,7 +214,7 @@ data class PlanTall(val pick: Pick, val corner: Offset, val width: Float, val he
 enum class Fate { INSIDE, OUT, DEAD }
 
 /** What the noise has set off, which shows at the edge of the map. */
-enum class Dread { CALM, GROUP, SWARM }
+enum class Dread { CALM, GROUP }
 
 /** More of the dead come in here in [turns], or are outside already when that is null. */
 data class PlanAlarm(val at: WallSpot, val turns: Int?)
@@ -378,7 +380,7 @@ private class RaidViewBuilder(
         building = content.buildings.getValue(raid.building.type).name,
         day = state.home.day,
         turn = state.turn,
-        hour = HourView(engine.nextHour(state) - state.turn, rules.hour.turns, rules.hour.energy, engine.deadWithTheHour(state), engine.lightLeft(state)),
+        hour = HourView(engine.nextHour(state) - state.turn, rules.hour.turns, rules.hour.energy, engine.lightLeft(state)),
         drawn = drawn(),
         health = Meter(state.survivor.health, limits.health),
         risk = risk.coerceAtMost(state.survivor.health),
@@ -390,9 +392,7 @@ private class RaidViewBuilder(
         noise = Meter(raid.noise, rules.noise.max),
         noiseMarks = listOf(
             NoiseMark(rules.noise.wakeSleepers.at, "wakes sleepers"),
-            NoiseMark(rules.noise.drawRunner.at, "draws a runner"),
-            NoiseMark(rules.noise.drawGroup.at, "draws a group"),
-            NoiseMark(rules.noise.swarm.at, "swarm"),
+            NoiseMark(rules.noise.draws.at, "draws a group"),
         ),
         warning = if (isOn) warning() else null,
         plan = plan(),
@@ -461,31 +461,12 @@ private class RaidViewBuilder(
         if (coming != null) {
             val time = turns(coming.turn - state.turn)
             val from = raid.building.passages.first { it.id == coming.at }.from
-            val alone = when (coming.kind) {
-                ArrivalKind.WANDERER -> "One of the dead"
-                ArrivalKind.RUNNER -> "A runner"
-                else -> null
-            }
-            return when {
-                coming.kind == ArrivalKind.SWARM -> "A swarm reaches every exit in $time"
-                alone != null && from in seen -> "$alone reaches the ${nameOf(from)} in $time"
-                alone != null -> "$alone gets in somewhere in $time"
-                from in seen -> "The dead reach the ${nameOf(from)} in $time"
-                else -> "The dead get in somewhere in $time"
-            }
+            return if (from in seen) "The dead reach the ${nameOf(from)} in $time" else "The dead get in somewhere in $time"
         }
         return null
     }
 
-    /** The dead who come with the hour are on the clock already. */
-    private fun drawn(): String? = coming.filter { it.kind != ArrivalKind.WANDERER }.minByOrNull { it.turn }?.let {
-        val who = when (it.kind) {
-            ArrivalKind.RUNNER -> "Runner"
-            ArrivalKind.GROUP -> "Group"
-            else -> "Swarm"
-        }
-        "$who in ${it.turn - state.turn}"
-    }
+    private fun drawn(): String? = coming.minByOrNull { it.turn }?.let { "Group in ${it.turn - state.turn}" }
 
     /** Only at doors and windows of rooms that have been seen. */
     private fun alarms(): List<PlanAlarm> = coming.filter { it.turn - state.turn <= CLOSE }.sortedBy { it.turn }.distinctBy { it.at }.mapNotNull { arrival ->
@@ -541,11 +522,7 @@ private class RaidViewBuilder(
             things = things(),
             dusk = 1 - engine.lightLeft(state) / rules.day.light.toFloat(),
             below = below,
-            dread = when {
-                raid.noise >= rules.noise.swarm.at -> Dread.SWARM
-                raid.noise >= rules.noise.drawGroup.at -> Dread.GROUP
-                else -> Dread.CALM
-            },
+            dread = if (coming.isNotEmpty() || raid.noise >= rules.noise.draws.at * CLOSE_TO_LOUD / 100) Dread.GROUP else Dread.CALM,
         )
     }
 

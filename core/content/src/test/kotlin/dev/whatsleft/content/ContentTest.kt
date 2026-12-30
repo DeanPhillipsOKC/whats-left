@@ -147,16 +147,16 @@ class ContentTest {
     }
 
     @Test
-    fun `thresholds must rise`() = assertOnly(
-        problemsAfter("rules.json", "\"at\": 70", "\"at\": 30"),
-        "rules.json", "noise.drawGroup.at", "30 is out of range, expected 46 to 99",
+    fun `a group that is drawn leaves less noise behind than it takes to draw one`() = assertOnly(
+        problemsAfter("rules.json", "\"dropsTo\": 35", "\"dropsTo\": 100"),
+        "rules.json", "noise.draws.dropsTo", "100 is out of range, expected 0 to 99",
     )
 
     @Test
     fun `mistakes in the JSON itself are named`() {
-        assertOnly(problemsAfter("rules.json", "\"max\": 100,\n    \"fallsBy\"", "\"fallsBy\""), "rules.json", "noise", "'max'")
-        assertOnly(problemsAfter("rules.json", "\"max\": 100,\n    \"fallsBy\"", "\"max\": \"loud\", \"fallsBy\""), "rules.json", "noise.max", "numeric literal")
-        assertOnly(problemsAfter("rules.json", "\"max\": 100,\n    \"fallsBy\"", "\"most\": 100, \"fallsBy\""), "rules.json", "noise", "'most'")
+        assertOnly(problemsAfter("rules.json", "\"max\": 100,\n    \"falls\"", "\"falls\""), "rules.json", "noise", "'max'")
+        assertOnly(problemsAfter("rules.json", "\"max\": 100,\n    \"falls\"", "\"max\": \"loud\", \"falls\""), "rules.json", "noise.max", "numeric literal")
+        assertOnly(problemsAfter("rules.json", "\"max\": 100,\n    \"falls\"", "\"most\": 100, \"falls\""), "rules.json", "noise", "'most'")
         assertOnly(problemsAfter("items.json", "\"food\"", "\"fodo\""), "items.json", "[0].tags[0]", "fodo")
     }
 
@@ -257,12 +257,6 @@ class ContentTest {
             "buildings.json", "[0].earlyWeapon[0].item", "no melee weapon has the id \"item.pistol\"",
         )
     }
-
-    @Test
-    fun `whoever comes with the hour is noticed after it has begun`() = assertOnly(
-        problemsAfter("rules.json", "\"noticedTurnsAhead\": 5", "\"noticedTurnsAhead\": 10"),
-        "rules.json", "hour.noticedTurnsAhead", "10 is out of range, expected 1 to 9",
-    )
 
     @Test
     fun `sleep always helps`() = assertOnly(

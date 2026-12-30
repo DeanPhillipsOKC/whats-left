@@ -185,23 +185,9 @@ data class Lure(
     fun isLoudAt(turn: Int): Boolean = turn in from..<until
 }
 
-/** The dead reaching one exit. They are there from the moment the game's turn is [turn] or later. */
+/** A group of the dead reaches one exit. They are there from the moment the game's turn is [turn] or later, and go [to] where the noise was that drew them. */
 @Serializable
-data class Arrival(val kind: ArrivalKind, val at: PassageId, val turn: Int)
-
-@Serializable
-enum class ArrivalKind {
-    @SerialName("group") GROUP,
-
-    /** One of the dead, drawn by time and not by noise. */
-    @SerialName("wanderer") WANDERER,
-
-    /** One runner, drawn by noise that is not enough for a group. */
-    @SerialName("runner") RUNNER,
-
-    /** Comes to every exit at once. */
-    @SerialName("swarm") SWARM,
-}
+data class Arrival(val at: PassageId, val turn: Int, val to: Place? = null)
 
 @Serializable
 enum class RaidStatus {

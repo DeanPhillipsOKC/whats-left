@@ -106,11 +106,6 @@ sealed interface RaidEvent : GameEvent {
     @SerialName("arrival_reached")
     data class ArrivalReached(val arrival: Arrival) : RaidEvent
 
-    /** They were here, and found nobody. */
-    @Serializable
-    @SerialName("arrival_passed")
-    data class ArrivalPassed(val arrival: Arrival) : RaidEvent
-
     @Serializable
     @SerialName("survivor_died")
     data class SurvivorDied(val survivor: SurvivorId, val room: RoomId) : RaidEvent

@@ -111,10 +111,10 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
     fun tapAt(at: Offset, reach: Set<Place>, zoom: Float = 1f, floor: Set<Place> = reach, fights: Boolean = false): Tap? {
         val squares = (at - corner) / square
         fun away(from: Offset) = (from - squares).getDistance()
-        // A finger on the head means the one it belongs to. Whoever is in front counts first.
+        // A finger on the head means the one it belongs to. In a crowd it is the one that it is nearest to.
         val people = listOfNotNull(plan.waiting?.let { it.at to Tap.Choose(Pick.Somebody) })
         val bodies = plan.enemies.map { it.at to Tap.Choose(Pick.Dead(it.id)) } + people
-        (plan.enemies.filter { !it.isDown && it.mood != Mood.ASLEEP }.map { it.at to Tap.Choose(Pick.Dead(it.id)) } + people).filter { (at, _) -> at.isDrawnAt(squares) }.maxByOrNull { (at, _) -> at.y }?.let { return it.second }
+        (plan.enemies.filter { !it.isDown && it.mood != Mood.ASLEEP }.map { it.at to Tap.Choose(Pick.Dead(it.id)) } + people).filter { (at, _) -> at.isDrawnAt(squares) }.minByOrNull { (at, _) -> away(at.squares() - Offset(0f, (HIGH - HALF) / 2)) }?.let { return it.second }
         bodies.minByOrNull { (at, _) -> away(at.squares()) }?.takeIf { (at, _) -> away(at.squares()) < BODY }?.let { return it.second }
         val near = (letters.map { Pick.Way(it.way) to it.at } + marks.mapNotNull { spot -> spot.mark.pick?.let { it to spot.at } }).minByOrNull { (it.second - at).getDistance() }
         if (near != null && (near.second - at).getDistance() < (if (fights) letterRadius else minOf(FINGER * dp / zoom, LETTER * square))) return Tap.Choose(near.first)

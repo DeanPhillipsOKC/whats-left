@@ -56,20 +56,17 @@ data class MeetingRules(
 data class PlightRules(val health: Int, val energy: Int, val pack: List<ItemCount>, val inHand: ItemTypeId, val lines: List<String>)
 
 /**
- * The only clock. An hour has this many [turns], counted from the door of the building. Each time it strikes it costs
- * [energy], and from hour [deadFrom] on, [dead] of them walk in. The survivor notices them [noticedTurnsAhead] turns before.
- * Whoever lies low until then is not found, as long as the noise is less than [hidesUnder] by that time.
+ * The only clock. An hour has this many [turns], counted from the door of the building. Each time it strikes it costs [energy].
  */
 @Serializable
-data class HourRules(val turns: Int, val energy: Int, val deadFrom: Int, val dead: Int, val noticedTurnsAhead: Int, val hidesUnder: Int)
+data class HourRules(val turns: Int, val energy: Int)
 
 /**
  * A day has this many hours of [light], and the [road] to a place takes some of them, each way. In the morning there are [places] to
  * choose from, out of [ofEachType] of every kind of building, of which one is risky. One that was searched doesn't come back for [searchedFor] days.
- * After dark, [deadAfterDark] walk in with each hour.
  */
 @Serializable
-data class DayRules(val light: Int, val road: Int, val places: Int, val ofEachType: Int, val searchedFor: Int, val deadAfterDark: Int)
+data class DayRules(val light: Int, val road: Int, val places: Int, val ofEachType: Int, val searchedFor: Int)
 
 /** What makes later days harder. One more of the dead is in every building after [moreDeadEvery] days, up to [mostMoreDead]. */
 @Serializable
@@ -158,45 +155,16 @@ data class Find(val item: ItemTypeId, val percent: Int, val risky: Boolean)
 @Serializable
 data class SleepRules(val health: Int, val energy: Int)
 
-/** Noise falls by [fallsBy] once every [fallsEveryTurns] turns, and by [fallsLyingLow] more on each turn that the survivor lies low. */
+/** Noise falls by [falls] on every turn in which nobody makes any, and by [fallsLyingLow] while you lie low. At [wakeSleepers] it wakes, and at [draws] it draws. */
 @Serializable
-data class NoiseRules(
-    val max: Int,
-    val fallsBy: Int,
-    val fallsEveryTurns: Int,
-    val fallsLyingLow: Int,
-    val wakeSleepers: WakeSleepers,
-    val drawRunner: DrawRunner,
-    val drawGroup: DrawGroup,
-    val swarm: Swarm,
-    val runners: RunnerShare,
-)
-
-/** While the noise is at least [from], [percent] of the dead who come in are runners. */
-@Serializable
-data class RunnerShare(val from: Int, val percent: Int)
+data class NoiseRules(val max: Int, val falls: Int, val fallsLyingLow: Int, val wakeSleepers: WakeSleepers, val draws: Draws)
 
 @Serializable
 data class WakeSleepers(val at: Int, val withinRooms: Int)
 
-/** One runner reaches the nearest entrance and comes in. */
+/** At [at] a group of [size] is on its way to where that noise was. It comes in where nobody of you is within [awaySteps]. The noise drops to [dropsTo], so it never draws anybody twice. */
 @Serializable
-data class DrawRunner(val at: Int, val arrivesInTurns: Int)
-
-/** A group of [size] reaches the nearest entrance and comes in. */
-@Serializable
-data class DrawGroup(val at: Int, val arrivesInTurns: Int, val size: Int)
-
-/**
- * [comeInPerExit] enter through every exit. The building stays swarmed.
- */
-@Serializable
-data class Swarm(
-    val at: Int,
-    val arrivesInTurns: Int,
-    val comeInPerExit: Int,
-    val lastsDays: Int,
-)
+data class Draws(val at: Int, val dropsTo: Int, val arrivesInTurns: Int, val size: Int, val awaySteps: Int)
 
 @Serializable
 data class ActionRules(
@@ -263,7 +231,7 @@ data class AttackRules(
  * thing. With one of the dead on them it is the first of [held], with two the second, and with more than there are numbers they get nowhere.
  * One of the dead that can't see it coming takes at least [hitsOpen], with no more than [quietNoise].
  * A shove sends it [shoves] points back, and whoever is knocked down gets up with the last of [downTurns]. To be on guard takes [guardEnergy].
- * Each point of noise carries [hearsSteps] far to one of the dead that stands around.
+ * Each point of noise carries [hearsPoints] far to one of the dead that stands around.
  */
 @Serializable
 data class FightRules(
@@ -275,7 +243,7 @@ data class FightRules(
     val shoves: Int,
     val downTurns: Int,
     val guardEnergy: Int,
-    val hearsSteps: Int,
+    val hearsPoints: Int,
     val senses: SenseRules,
     /** How far anything can be thrown. */
     val throwSteps: Int,
@@ -291,11 +259,11 @@ data class FightRules(
 
 /**
  * What the dead notice, in points. One that stands around sees somebody in front of it from as far as [sees], and anybody who comes closer than [feels].
- * One that is after somebody sees them from as far as [hunts], and gives up after so many turns ([forgets]) without that. It takes along whoever stands
+ * Whoever lies low is only seen from [hidden]. One that is after somebody sees them from as far as [hunts], and gives up after so many turns ([forgets]) without that. It takes along whoever stands
  * no farther away from it than [alerts].
  */
 @Serializable
-data class SenseRules(val sees: Int, val feels: Int, val hunts: Int, val forgets: Int, val alerts: Int)
+data class SenseRules(val sees: Int, val feels: Int, val hidden: Int, val hunts: Int, val forgets: Int, val alerts: Int)
 
 /** In its turn it walks so many [points], or its [bite] lands for that much. Nobody shoves a [isHeavy] one. [blocks] comes off every hit it gets. */
 @Serializable

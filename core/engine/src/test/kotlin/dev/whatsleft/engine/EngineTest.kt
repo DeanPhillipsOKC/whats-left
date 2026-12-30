@@ -77,8 +77,8 @@ class EngineTest : RaidTest() {
 
     @Test
     fun `whoever comes in says through what`() {
-        val due = start(arrivals = listOf(Arrival(ArrivalKind.WANDERER, frontDoor, turn = 1)))
-        assertEquals(listOf(frontDoor), due.after(fast).all<IndoorEvent.DeadCameIn>().map { it.through })
+        val due = start(arrivals = listOf(Arrival(frontDoor, turn = 1)))
+        assertEquals(List(rules.noise.draws.size) { frontDoor }, due.after(fast).all<IndoorEvent.DeadCameIn>().map { it.through })
     }
 
     @Test
@@ -195,140 +195,85 @@ class EngineTest : RaidTest() {
             state.copy(raid = state.raid.copy(building = state.raid.building.copy(rooms = state.raid.building.rooms.map { it.copy(seen = true, search = SearchState.SEARCHED_FAST) })))
         }
 
+    /** Done when, W-119. */
     @Test
-    fun `lying low lasts until the hour strikes, and quietens the building much faster than waiting`() {
-        val hour = rules.hour
-        for (turn in 0..25) {
-            val state = searched(noise = 90, turn = turn)
-            val takes = hour.turns - turn % hour.turns
-            // One who is found stops, and by the third hour somebody comes.
+    fun `lying low lasts until it is quiet, three times as fast as waiting, and about 8 turns from a full bar`() {
+        val rules = rules.noise
+        assertEquals(3 * rules.falls, rules.fallsLyingLow)
+        for (noise in 1..<rules.max) {
+            val state = searched(noise)
             val step = state.after(IndoorAction.LieLow)
-            val falls = (turn + takes) / rules.noise.fallsEveryTurns - turn / rules.noise.fallsEveryTurns + takes * rules.noise.fallsLyingLow
-            assertEquals(turn + takes, step.state.turn)
-            assertEquals(90 - falls, step.state.raid.noise)
-            assertEquals(engine.noiseAhead(state, IndoorAction.LieLow).to, step.state.raid.noise)
+            assertEquals(0 to engine.cost(state, IndoorAction.LieLow).turns, step.state.raid.noise to step.state.turn, "from $noise")
+            assertEquals(engine.noiseAhead(state, IndoorAction.LieLow).to, 0)
         }
-        assertEquals(0, searched(noise = 2).after(IndoorAction.LieLow).state.raid.noise)
+        assertTrue(engine.cost(searched(rules.max - 1), IndoorAction.LieLow).turns in 7..9)
+        assertEquals(rules.falls, 50 - searched(50).after(IndoorAction.Search(you, SearchCare.CAREFUL)).let { it.state.raid.noise + rules.falls * (it.state.turn - 1) })
     }
 
+    /** Done when, W-119: however loud it was before, and wherever they are. */
     @Test
-    fun `lying low takes a searched room, and none of the dead awake where they can be seen`() {
+    fun `lying low works whenever none of the dead sees them`() {
         fun can(state: GameState) = IndoorAction.LieLow in engine.legalActions(state)
-        assertTrue(!can(start(1, noise = 40)), "The room was never searched")
-        assertTrue(can(searched(noise = 0)), "It is quiet, but the hour still brings somebody")
-        assertTrue(!can(searched(noise = 40, dead = listOf(dead(1, room = 1, mood = Mood.IDLE)))))
-        assertTrue(can(searched(noise = 40, dead = listOf(sleeper(1, room = 1)))))
-        // Nobody can know about one that nobody sees, and it doesn't find anybody who is hidden.
-        val unseen = searched(noise = 0, dead = listOf(dead(1, room = 3)))
-        assertTrue(can(unseen))
-        assertEquals(unseen.crowd().dead.map { it.at }, unseen.after(IndoorAction.LieLow).state.crowd().dead.map { it.at })
+        for (noise in listOf(0, 40, 99)) assertTrue(can(start(1, noise = noise)))
+        val you = searched(40).crowd().people.getValue(you).at
+        val near = you.copy(x = you.x + 6)
+        assertTrue(!can(searched(40, dead = listOf(dead(1, room = 1, mood = Mood.IDLE, at = near).copy(facing = Facing(-1, 0))))))
+        assertTrue(can(searched(40, dead = listOf(dead(1, room = 1, mood = Mood.IDLE, at = near).copy(facing = Facing(1, 0))))), "It looks the other way")
+        assertTrue(can(searched(40, dead = listOf(sleeper(1, room = 1)))))
     }
 
     @Test
-    fun `nobody walks in on one who lies low, whoever is on the way, as long as it is quiet by the hour`() {
-        var hidden = 0
-        var found = 0
-        for (noise in 0..100) for (turn in 10..29) for (kind in ArrivalKind.entries) {
-            val strikes = turn / 10 * 10 + 10
-            val coming = listOf(Arrival(ArrivalKind.WANDERER, frontDoor, strikes), Arrival(kind, frontDoor, turn + 1))
-            val state = searched(noise, turn, arrivals = coming)
-            val step = state.after(IndoorAction.LieLow)
-            val cameIn = step.all<IndoorEvent.DeadCameIn>()
-            assertEquals(engine.hides(state), step.state.turn == strikes && step.state.raid.noise < rules.hour.hidesUnder && cameIn.isEmpty(), "$noise noise on turn $turn, $kind")
-            if (engine.hides(state)) {
-                hidden++
-                assertEquals(coming.toSet(), step.all<RaidEvent.ArrivalPassed>().map { it.arrival }.toSet())
-            } else {
-                found++
-                assertTrue(cameIn.isNotEmpty())
-            }
-        }
-        assertTrue(hidden > 100 && found > 100, "$hidden hidden, $found found")
+    fun `noise stops at its maximum, and then it has been heard`() {
+        val step = start(room = 1, noise = 95).at(lockedDoor).after(force)
+        assertEquals(listOf(95 to rules.noise.max, rules.noise.max to rules.noise.draws.dropsTo), step.all<RaidEvent.NoiseChanged>().map { it.from to it.to })
+        assertEquals(rules.noise.draws.dropsTo, step.state.raid.noise)
     }
 
     @Test
-    fun `an alarm or a lure counts for whether lying low hides anybody`() {
-        assertTrue(!engine.hides(searched(noise = 25, lures = listOf(Lure(RoomId(3), noise = 50, from = 9, until = 12)))))
-        assertTrue(engine.hides(searched(noise = 25)))
-    }
-
-    @Test
-    fun `noise stops at its maximum`() =
-        assertEquals(rules.noise.max, start(room = 1, noise = 95).at(lockedDoor).after(force).state.raid.noise)
-
-    @Test
-    fun `at 30 sleepers within two rooms wake`() {
+    fun `at its mark, sleepers within two rooms wake`() {
         // From the entry: room 3 is two rooms away, room 4 is three. Shut doors do not muffle noise.
-        val state = start(noise = 22, dead = listOf(sleeper(1, 3), sleeper(2, 2), sleeper(3, 4), dead(9, 1, mood = Mood.ASLEEP)))
+        val mark = rules.noise.wakeSleepers.at
+        val state = start(noise = mark - rules.actions.searchFast.noise, dead = listOf(sleeper(1, 3), sleeper(2, 2), sleeper(3, 4), dead(9, 1, mood = Mood.ASLEEP)))
         val after = state.after(fast)
-        assertEquals(30, after.state.raid.noise)
-        assertEquals(listOf(30), after.thresholds())
+        assertEquals(mark, after.state.raid.noise)
+        assertEquals(listOf(mark), after.thresholds())
         assertEquals(setOf(EnemyId(1), EnemyId(2)), after.all<IndoorEvent.DeadHeard>().map { it.target }.toSet())
         assertEquals(setOf(EnemyId(3), EnemyId(9)), after.state.crowd().dead.filter { it.mood == Mood.ASLEEP }.map { it.id }.toSet())
     }
 
+    /** Done when, W-119. */
     @Test
-    fun `at 45 one runner reaches the nearest entrance in 5 turns`() {
-        val heard = start(room = 1, noise = 30).at(lockedDoor).after(force)
-        assertEquals(listOf(45), heard.thresholds())
-        assertEquals(listOf(Arrival(ArrivalKind.RUNNER, frontDoor, turn = 6)), heard.state.raid.arrivals)
-        val due = start(room = 1, arrivals = listOf(Arrival(ArrivalKind.RUNNER, frontDoor, turn = 1)))
-        assertEquals(listOf(EnemyKind.RUNNER to frontDoor), due.after(fast).all<IndoorEvent.DeadCameIn>().map { it.kind to it.through })
+    fun `a full bar draws one group to where the noise was, and drops below the mark`() {
+        val draws = rules.noise.draws
+        val loud = start(room = 1, noise = draws.at - 10).at(lockedDoor)
+        val at = loud.crowd().people.getValue(you).at
+        val heard = loud.after(force)
+        assertEquals(listOf(draws.at), heard.thresholds())
+        assertEquals(draws.dropsTo, heard.state.raid.noise)
+        assertTrue(draws.dropsTo < draws.at)
+        val coming = heard.state.raid.arrivals.single()
+        assertEquals(1 + draws.arrivesInTurns to at, coming.turn to coming.to)
+        // Nobody else comes for it, and whoever comes goes there.
+        val came = (1..draws.arrivesInTurns).fold(heard) { step, _ -> step.state.passes() }
+        assertEquals(1, came.all<RaidEvent.ArrivalReached>().size)
+        assertEquals(draws.size, came.all<IndoorEvent.DeadCameIn>().size)
+        assertTrue(came.state.crowd().dead.all { it.mood == Mood.HUNTING || it.goes == at }, "${came.state.crowd().dead}")
     }
 
+    /** Done when, W-119. */
     @Test
-    fun `at 70 a group reaches the nearest entrance in 5 turns`() {
-        val front = start(room = 1, noise = 55).at(lockedDoor).after(force).state
-        assertEquals(listOf(Arrival(ArrivalKind.GROUP, frontDoor, turn = 6)), front.raid.arrivals)
-        val back = start(room = 2, noise = 55).at(bracedDoor).after(IndoorAction.Force(you, bracedDoor)).state
-        assertEquals(listOf(Arrival(ArrivalKind.GROUP, window, turn = 6)), back.raid.arrivals)
-        val came = front.after(IndoorAction.Wait)
-        assertEquals(6, came.all<RaidEvent.ArrivalReached>().single().arrival.turn)
-        assertEquals(rules.noise.drawGroup.size, came.all<IndoorEvent.DeadCameIn>().size)
-    }
-
-    @Test
-    fun `from the second hour on, the hour brings in one of the dead, and says so ahead`() {
-        val hour = rules.hour
-        val due = listOf(20, 30, 40)
-        assertEquals(due.first(), hour.deadFrom * hour.turns)
-        var state = start(room = 1)
-        val expected = mutableListOf<Arrival>()
-        val reached = mutableListOf<Int>()
-        while (state.turn < due.last()) {
-            val strikes = state.turn / hour.turns * hour.turns + hour.turns
-            assertEquals(strikes, engine.nextHour(state))
-            assertEquals(if (strikes in due) hour.dead else 0, engine.deadWithTheHour(state))
-            val step = state.after(IndoorAction.Wait)
-            expected += step.all<RaidEvent.ArrivalExpected>().map { it.arrival }
-            reached += step.all<RaidEvent.ArrivalReached>().map { it.arrival.turn }
-            assertEquals(step.all<RaidEvent.ArrivalReached>().size, step.all<IndoorEvent.DeadCameIn>().size)
-            // Perfectly quiet, with the dead taken away as they come.
-            state = step.state.changed { it.copy(dead = emptyList()) }.let { it.copy(raid = it.raid.copy(noise = 0)) }
+    fun `time brings nobody, not even in the dark`() {
+        for (hour in listOf(1, 14)) {
+            var state = start(room = 1, hour = hour)
+            repeat(6) {
+                val before = state.survivor
+                val step = state.after(IndoorAction.Wait)
+                assertEquals(rules.hour.turns, step.state.turn - state.turn)
+                assertEquals(before.energy + before.health - rules.hour.energy, step.state.survivor.run { energy + health })
+                assertTrue(step.all<RaidEvent.ArrivalExpected>().isEmpty() && step.state.crowd().dead.isEmpty())
+                state = step.state
+            }
         }
-        assertEquals(due, reached)
-        assertEquals(due.map { Arrival(ArrivalKind.WANDERER, frontDoor, it) }, expected)
-    }
-
-    @Test
-    fun `at 90 every exit is swarmed in 5 turns, once`() {
-        val loud = start(room = 1, noise = 89).at(lockedDoor).after(force)
-        assertEquals(listOf(90), loud.thresholds())
-        val swarm = listOf(frontDoor, window).map { Arrival(ArrivalKind.SWARM, it, turn = 6) }
-        assertEquals(swarm, loud.state.raid.arrivals)
-        // The building is already swarmed, so a second crossing brings nobody new.
-        val again = start(room = 2, noise = 88, arrivals = swarm).at(bracedDoor).after(IndoorAction.Force(you, bracedDoor))
-        assertEquals(listOf(90), again.thresholds())
-        assertEquals(swarm, again.state.raid.arrivals)
-    }
-
-    @Test
-    fun `a threshold triggers once per crossing`() {
-        val first = start(noise = 28).after(fast)
-        assertEquals(listOf(30), first.thresholds())
-        assertEquals(emptyList(), first.state.after(careful).thresholds())
-        val quietAgain = start(noise = 29).after(careful)
-        assertEquals(listOf(30), quietAgain.thresholds())
     }
 
     @Test
@@ -337,7 +282,7 @@ class EngineTest : RaidTest() {
         val gear = listOf("kitchen_knife", "leather_jacket", "hammer", "boards", "nails", "screwdriver", "duct_tape", "glass_bottle").map { ItemStack(ItemTypeId("item.$it"), 1) }
         val kinds = mutableSetOf<Class<out GameAction>>()
         val shelf = content.furniture.values.first { it.topples }.id
-        for (seed in 1L..260L) {
+        for (seed in 1L..400L) {
             val dead = listOf(sleeper(1, 2), dead(2, 3), dead(3, 4))
             val opening = Snapshot(
                 start(room = (seed % 5).toInt(), pack = pistol + gear, worn = setOf(gear[1].item), loot = loot, dead = dead, places = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true))),

@@ -129,7 +129,7 @@ sealed interface IndoorAction : GameAction {
     @SerialName("pull_over")
     data class PullOver(override val who: SurvivorId, val room: RoomId, val index: Int) : Deed
 
-    /** Until the hour strikes, in a room that was searched. If it is quiet enough by then, nobody finds them. */
+    /** Until it is quiet, or somebody finds them. */
     @Serializable
     @SerialName("hide")
     data object LieLow : IndoorAction

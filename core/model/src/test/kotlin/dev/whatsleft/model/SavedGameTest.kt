@@ -51,7 +51,7 @@ class SavedGameTest {
             Enemy(EnemyId(index), kind, RoomId(2), awake = index > 0)
         },
         nextEnemy = EnemyId(3),
-        arrivals = ArrivalKind.entries.map { Arrival(it, PassageId(0), turn = 17) },
+        arrivals = listOf(Arrival(PassageId(0), turn = 17), Arrival(PassageId(0), turn = 18, to = Place(3, 4))),
         lures = listOf(Lure(RoomId(1), noise = 15, from = 14, until = 22)),
         status = RaidStatus.ACTIVE,
         team = listOf(SurvivorId(1)),

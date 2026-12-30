@@ -24,6 +24,9 @@ private val runs: Map<Style, List<RunResult>> by lazy { Style.entries.associateW
 
 private const val EACH = 170L
 
+/** In turns. */
+private const val CLOSE = 20
+
 /** The same games by bots that take nobody along. */
 private val alone: Map<Style, List<RunResult>> by lazy { Style.entries.associateWith { simulator.play(it, 1L..40L, days = 15, takesAlong = false) } }
 
@@ -110,6 +113,17 @@ class SimulatorTest {
         val (hits, everything) = died(Fights.STRIKE) to died(Fights.WITH_EVERYTHING)
         println("Died in a building, alone on the first day: only hits %.1f%%, with everything %.1f%%".format(hits, everything))
         assertTrue(hits > 1.5 * everything && hits > everything + 3, "$hits and $everything")
+    }
+
+    /** Done when, W-119: Dean's circle of noise that draws the dead, whose fight draws the next. */
+    @Test
+    fun `whoever is careful never has more than two groups come one after the other`() {
+        val raids = simulator.play(Style.CAREFUL, 1L..400L, days = 6).flatMap { it.raids }.take(1_000)
+        assertEquals(1_000, raids.size)
+        // One comes after the other when it is here before the fight with that one can be over and forgotten.
+        val chains = raids.map { raid -> raid.tally.groups.zipWithNext().fold(1 to 1) { (longest, now), (one, next) -> (if (next - one <= CLOSE) now + 1 else 1).let { maxOf(longest, it) to it } }.first }
+        println("Groups in 1,000 careful raids: ${raids.groupingBy { it.tally.groups.size }.eachCount().toSortedMap()}, longest chain ${chains.max()}")
+        assertTrue(chains.max() <= 2)
     }
 
     /** Done when, W-81. */

@@ -35,6 +35,8 @@ class View(private val state: GameState, private val engine: Engine) {
     val you: SurvivorId = state.you
     val legal: List<GameAction> = engine.legalActions(state)
     val survivor: Survivor get() = state.survivor
+    /** A group is on its way. */
+    val isDrawn: Boolean = state.raid.arrivals.any { it.turn > state.turn }
     val noise: Int get() = state.raid.noise
 
     val isHome: Boolean = state.isAtHome
@@ -125,10 +127,7 @@ class View(private val state: GameState, private val engine: Engine) {
     val roomsSearched: Int = seenRooms.values.count { it.search != SearchState.UNTOUCHED }
 
     val turnsToHour: Int = engine.nextHour(state) - state.turn
-    val deadWithTheHour: Int = engine.deadWithTheHour(state)
 
-    /** The button says that nobody would come. */
-    val hides: Boolean = engine.hides(state)
 
     val hasPrize: Boolean = state.raid.building.prize.opened
 

@@ -34,9 +34,9 @@ class EquipmentTest : RaidTest() {
     @Test
     fun `the weapon in hand sets the odds, damage and noise of a strike`() {
         fun strikeWith(item: ItemTypeId?) = start(pack = packOf(listOf(knife, axe, gun)), inHand = item, dead = fight).shown(strike)
-        assertEquals(listOf(65, 1, 7), strikeWith(null))
-        assertEquals(listOf(85, 2, 4), strikeWith(knife))
-        assertEquals(listOf(75, 4, 14), strikeWith(axe))
+        assertEquals(listOf(65, 1, 8), strikeWith(null))
+        assertEquals(listOf(85, 2, 8), strikeWith(knife))
+        assertEquals(listOf(75, 4, 16), strikeWith(axe))
         assertEquals(strikeWith(null), strikeWith(gun))
     }
 
@@ -76,10 +76,10 @@ class EquipmentTest : RaidTest() {
     fun `each stat changes its own number`() {
         fun wearing(gear: List<ItemTypeId>) =
             start(pack = pistol + packOf(listOf(knife) + gear), inHand = knife, worn = gear.toSet(), dead = fight)
-        assertEquals(listOf(85, 2, 4), wearing(emptyList()).shown(strike))
-        assertEquals(listOf(85, 3, 4), wearing(listOf(gloves)).shown(strike))
-        assertEquals(listOf(95, 2, 4), wearing(listOf(headlamp)).shown(strike))
-        assertEquals(listOf(85, 2, 3), wearing(listOf(shoes)).shown(strike))
+        assertEquals(listOf(85, 2, 8), wearing(emptyList()).shown(strike))
+        assertEquals(listOf(85, 3, 8), wearing(listOf(gloves)).shown(strike))
+        assertEquals(listOf(95, 2, 8), wearing(listOf(headlamp)).shown(strike))
+        assertEquals(listOf(85, 2, 6), wearing(listOf(shoes)).shown(strike))
         assertEquals(Stats(4, 4, 4), engine.stats(wearing(listOf(gloves, headlamp, shoes))))
         // Strength does not make a bullet hit harder.
         val armed = wearing(listOf(gloves, headlamp, shoes)).let { it.copy(people = it.people.withPerson(it.survivor.copy(inHand = gun))) }
@@ -89,7 +89,7 @@ class EquipmentTest : RaidTest() {
     @Test
     fun `stats below the start make things worse, within limits`() {
         val weak = start(dead = fight).let { it.copy(people = it.people.withPerson(it.survivor.copy(stats = Stats(0, 0, 0)))) }
-        assertEquals(listOf(35, 1, 12), weak.shown(strike))
+        assertEquals(listOf(35, 1, 14), weak.shown(strike))
     }
 
     @Test

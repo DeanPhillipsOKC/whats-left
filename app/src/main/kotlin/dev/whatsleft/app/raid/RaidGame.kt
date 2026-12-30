@@ -183,7 +183,7 @@ class RaidGame private constructor(
             )
         }
 
-        private const val FIRST_DAY = "The ring at the top is the hour. When it is full, you lose 1 energy, and more of them may come in."
+        private const val FIRST_DAY = "The ring at the top is the hour. When it is full, you lose 1 energy. They come when it is loud."
 
         /** A line for each new kind of the dead that can be seen, and the tally with all of them in it. */
         private fun RaidView.introduce(tally: Tally, content: GameContent): Pair<List<String>, Tally> {

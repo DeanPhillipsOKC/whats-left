@@ -197,9 +197,7 @@ internal class OfferMaker(
 
     private fun markWords(mark: Int) = when (mark) {
         rules.noise.wakeSleepers.at -> "Wakes sleepers"
-        rules.noise.drawRunner.at -> "Draws a runner"
-        rules.noise.drawGroup.at -> "Draws a group"
-        else -> "Draws a swarm"
+        else -> "Draws a group"
     }
 
     /** What the hour takes, which falls due at the end of it. */
@@ -244,13 +242,12 @@ internal class OfferMaker(
 
     /** With a search that was broken off, the turns [left] of it. */
     fun here(head: String, line: String, left: Int?): Offer {
-        val search = rooms.getValue(raid.room).search
         fun search(care: SearchCare, name: String, line: String) = deed(
             IndoorAction.Search(you, care), name, line,
             blocked = if (IndoorAction.Search(you, care) in legal) null else "Not from a doorway",
         )
         val searches = searches(rooms.getValue(raid.room), ::search)
-        return offer(head, line, *searches.toTypedArray(), call(), if (search != SearchState.UNTOUCHED && !fighting) lieLow() else null)
+        return offer(head, line, *searches.toTypedArray(), call(), if (fighting) null else lieLow())
     }
 
     /** The ways to look through this [room], or to go on with it. */
@@ -265,16 +262,8 @@ internal class OfferMaker(
         }
     }
 
-    /** The button promises that nobody comes, or says what is in the way of that. */
-    private fun lieLow(): Deed {
-        val isAllowed = IndoorAction.LieLow in legal
-        val safe = isAllowed && engine.hides(state)
-        val then = if (isAllowed) engine.noiseAhead(state, IndoorAction.LieLow).to else 0
-        return untilTheHour(
-            IndoorAction.LieLow, "Lie low", if (safe && raid.crowd!!.people.size > 1) "Nobody finds either of them" else if (safe) "Until the hour. Nobody finds you" else "Too loud${if ((raid.crowd?.people?.size ?: 0) > 1) " for both" else ""}: $then noise by the hour",
-            blocked = if (isAllowed) null else if (dead.isEmpty()) "Not from a doorway" else "One of them is up", warning = !safe,
-        )
-    }
+    /** For as long as nobody sees you. It goes on until it is quiet. */
+    private fun lieLow(): Deed = deed(IndoorAction.LieLow, "Lie low", if (raid.noise == 0) "It is quiet already" else "Until it is quiet", blocked = if (IndoorAction.LieLow in legal) null else "They see you")
 
     fun prize(head: String, where: String): Offer {
         val here = raid.building.prize.room == raid.room

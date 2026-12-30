@@ -58,7 +58,7 @@ internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modif
         // What this turn sets off comes before what is on its way already.
         val passes = view.noiseMarks.lastOrNull { it.at in view.noise.value + 1..view.noise.value + view.noiseNew }
         NoiseBar(
-            "Noise in the building", view.noise, view.noiseMarks, passes?.what ?: view.drawn ?: view.noiseMarks.firstOrNull { view.noise.value < it.at }?.what ?: "${view.noiseMarks.last().what} here",
+            "Noise in the building", view.noise, view.noiseMarks, passes?.what ?: view.drawn ?: view.noiseMarks.firstOrNull { view.noise.value < it.at }?.what.orEmpty(),
             isDanger = passes != null || view.drawn != null, noiseAfter, view.noiseNew,
         )
     }
@@ -70,13 +70,12 @@ internal fun Health(health: Meter, modifier: Modifier, onPaper: Boolean = false)
 @Composable
 internal fun Energy(energy: Meter, modifier: Modifier, onPaper: Boolean = false) = Points("Energy", Icons.bolt, energy, energy.value <= TIRED, modifier, onPaper)
 
-/** The only clock: a ring that fills until the hour strikes. Just before, it says what that brings. */
+/** The only clock: a ring that fills until the hour strikes. Just before, it says what that takes. */
 @Composable
 private fun Hour(view: RaidView) {
     val hour = view.hour
     val tired = view.energy.value < hour.energy
-    val brings = listOfNotNull(if (hour.dead > 0) "${hour.dead} more dead" else null, "takes ${hour.energy} ${if (tired) "health" else "energy"}").joinToString(" and ")
-    val words = listOfNotNull("Turn ${view.turn}", "The hour strikes in ${turns(hour.left)}: $brings", if (hour.light == 0) "It is dark" else "${hour.light} hours of light left", view.warning).joinToString(". ")
+    val words = listOfNotNull("Turn ${view.turn}", "The hour strikes in ${turns(hour.left)} and takes ${hour.energy} ${if (tired) "health" else "energy"}", if (hour.light == 0) "It is dark" else "${hour.light} hours of light left", view.warning).joinToString(". ")
     Row(
         Modifier.clip(RoundedCornerShape(15.dp)).background(if (hour.isClose) Look.danger else Look.paper.copy(alpha = 0.14f))
             .padding(horizontal = 10.dp, vertical = 5.dp).clearAndSetSemantics { contentDescription = words },
@@ -86,7 +85,6 @@ private fun Hour(view: RaidView) {
         Words("Hour in ${hour.left}", color = Look.paper, lines = 1)
         if (!hour.isClose) Words(if (hour.light == 0) "· dark" else "· ${hour.light} h light", color = Look.paper.copy(alpha = 0.75f), lines = 1)
         if (hour.isClose) {
-            if (hour.dead > 0) Words("+${hour.dead} dead", color = Look.paper, bold = true, lines = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Words("−${hour.energy}", color = Look.paper, bold = true, lines = 1)
                 // Without energy it is health that goes next.

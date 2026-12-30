@@ -647,7 +647,7 @@ private class Cast(
         val color = inks.danger
         val area = camera.area
         val deep = 64 * dp
-        val colors = listOf(color.copy(alpha = if (dread == Dread.SWARM) 0.42f else 0.2f), color.copy(alpha = 0f))
+        val colors = listOf(color.copy(alpha = 0.2f), color.copy(alpha = 0f))
         drawRect(Brush.verticalGradient(colors, area.top, area.top + deep), area.topLeft, Size(area.width, deep), share)
         drawRect(Brush.verticalGradient(colors, area.bottom, area.bottom - deep), Offset(area.left, area.bottom - deep), Size(area.width, deep), share)
         drawRect(Brush.horizontalGradient(colors, area.left, area.left + deep), area.topLeft, Size(deep, area.height), share)

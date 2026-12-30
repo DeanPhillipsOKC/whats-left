@@ -31,13 +31,16 @@ internal class Look(state: GameState, ground: Ground) {
      * anybody, because then the next bite would come before the next choice.
      */
     fun stopSince(before: Look, heed: Heed, goesOn: Boolean): IndoorEvent.Stopped? {
+        /** It sees whoever it is after. */
+        fun Dead?.finds() = this != null && mood == Mood.HUNTING && lost == 0
         fun first(why: Interruption, isSo: (Dead) -> Boolean) = dead.values.firstOrNull(isSo)?.let { IndoorEvent.Stopped(why, it.id, turnsLeft = 0) }
         return IndoorEvent.Stopped(Interruption.HURT, by = null, turnsLeft = 0).takeIf { health.any { (who, now) -> now < (before.health[who] ?: 0) } }
-            ?: first(Interruption.CAME_INTO_VIEW) { it.id !in before.dead && it.id !in met }
+            ?: first(Interruption.CAME_INTO_VIEW) { heed != Heed.HIDING && it.id !in before.dead && it.id !in met }
             ?: first(Interruption.CAUGHT) { it.id in holding && (goesOn || before.holding[it.id] != holding[it.id]) }
+            ?: first(Interruption.FOUND) { heed == Heed.HIDING && it.finds() && !before.dead[it.id].finds() }
             // One that stands or lies still is only news once.
             ?: first(Interruption.CAME_INTO_VIEW) { heed == Heed.WORKING && it.id !in before.dead && it.mood == Mood.HUNTING }
-            ?: if (heed == Heed.AIMED) null else first(Interruption.WOKE) { it.mood != Mood.ASLEEP && before.dead[it.id]?.mood == Mood.ASLEEP }
+            ?: if (heed == Heed.AIMED || heed == Heed.HIDING) null else first(Interruption.WOKE) { it.mood != Mood.ASLEEP && before.dead[it.id]?.mood == Mood.ASLEEP }
                 ?: first(Interruption.COMES) { it.id in coming && it.id !in before.coming && it.id in before.dead }
     }
 }
@@ -49,6 +52,9 @@ internal enum class Heed {
 
     /** On the way to a place. Those who are after them anyway don't stop them. */
     WALKING,
+
+    /** They lie low, and only mind whoever finds them. */
+    HIDING,
 
     /** Both hands are full. */
     WORKING,

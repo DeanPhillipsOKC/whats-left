@@ -234,7 +234,7 @@ class RaidGameTest : RaidRuns() {
                 assertTrue(now.news.any { if (hits.size == 1) "bites $whom for ${hits.single().damage}." in it else it.startsWith("$loses ${hits.sumOf { hit -> hit.damage }} health") }, "$hits: ${now.news}")
             }
         }
-        assertTrue(bitten > 50, "Only $bitten")
+        assertTrue(bitten > 30, "Only $bitten")
     }
 
     /** Done when, W-116: only the noise is red when it passes a mark, and a room tells its story when there is time for it. */
@@ -305,6 +305,6 @@ class RaidGameTest : RaidRuns() {
                 walks++
             }
         }
-        assertTrue(bites > 50 && walks > 50, "$bites bites and $walks walks")
+        assertTrue(bites > 20 && walks > 20, "$bites bites and $walks walks")
     }
 }

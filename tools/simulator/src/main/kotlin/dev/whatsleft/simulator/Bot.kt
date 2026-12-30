@@ -77,14 +77,14 @@ enum class Style(
     CAREFUL(
         SearchCare.CAREFUL, Sleepers.LEAVE_ALONE,
         forcesDoors = false, breaksWindowsToLeave = false, Fights.WITH_EVERYTHING,
-        takesRisksAbovePercent = 100, leavesAtHealthPercent = 60, leavesAtAwake = 2, leavesAtNoise = { it.wakeSleepers.at },
+        takesRisksAbovePercent = 100, leavesAtHealthPercent = 60, leavesAtAwake = 2, leavesAtNoise = { it.draws.at / 2 },
     ),
 
-    /** Wants everything in the building. Fights sensibly for it, and stays until a swarm is on its way. */
+    /** Wants everything in the building. Fights sensibly for it, and stays until a group is on its way. */
     GREEDY(
         SearchCare.CAREFUL, Sleepers.ATTACK,
         forcesDoors = true, breaksWindowsToLeave = false, Fights.WITH_EVERYTHING,
-        takesRisksAbovePercent = 60, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.swarm.at },
+        takesRisksAbovePercent = 60, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.draws.at * 9 / 10 },
     ),
 
     /** Fights whatever it meets, as somebody new to the game does. It searches everything, and no noise ever sends it home. */
@@ -105,14 +105,14 @@ enum class Style(
     QUICK(
         SearchCare.CAREFUL, Sleepers.ATTACK,
         forcesDoors = true, breaksWindowsToLeave = false, Fights.WITH_EVERYTHING,
-        takesRisksAbovePercent = 100, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.drawGroup.at }, goal = Goal.TWO_ROOMS,
+        takesRisksAbovePercent = 100, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.draws.at * 7 / 10 }, goal = Goal.TWO_ROOMS,
     ),
 
     /** The same as [QUICK] in every other way, so that the two can be compared. */
     PRIZE(
         SearchCare.CAREFUL, Sleepers.ATTACK,
         forcesDoors = true, breaksWindowsToLeave = false, Fights.WITH_EVERYTHING,
-        takesRisksAbovePercent = 100, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.drawGroup.at }, goal = Goal.PRIZE,
+        takesRisksAbovePercent = 100, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.draws.at * 7 / 10 }, goal = Goal.PRIZE,
     ),
     ;
 
@@ -202,12 +202,8 @@ class Bot(private val style: Style, private val content: GameContent, private va
         return !content.worksInARaid(item) || type.attack != null && type.ammo == null || type.armor != null || view.has(item, 2) && (isFood(item) || type.use != null)
     }
 
-    /** Lies low when one more fight would draw somebody, or somebody is about to walk in, as long as the button says that nobody will. */
-    private fun lieLow(view: View): GameAction? {
-        val marks = content.rules.noise.run { listOf(wakeSleepers.at, drawRunner.at, drawGroup.at, swarm.at) }
-        val close = marks.any { view.noise in it - NOISE_OF_A_FIGHT..<it } || (view.deadWithTheHour > 0 && view.turnsToHour <= SOON)
-        return IndoorAction.LieLow.takeIf { guards && close && it in view.legal && view.hides }
-    }
+    /** Lies low once it has become loud, or somebody is on the way, until it is quiet again. */
+    private fun lieLow(view: View): GameAction? = IndoorAction.LieLow.takeIf { guards && (view.noise >= content.rules.noise.draws.at / 3 || view.isDrawn) && it in view.legal }
 
     private fun wantsOut(view: View): Boolean {
         val tooLoud = style.leavesAtNoise(content.rules.noise)?.let { view.noise >= it } ?: false
@@ -412,12 +408,6 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
         /** The road both ways and an hour or two inside. */
         const val SHORTEST_TRIP = 4
-
-        /** About what one more strike adds. */
-        const val NOISE_OF_A_FIGHT = 10
-
-        /** When the screen turns the clock red. */
-        const val SOON = 3
 
         /** What the game itself advises to shoot. */
         val SHOT_AT_ONCE = setOf(EnemyKind.RIOT_DEAD, EnemyKind.BLOATER)

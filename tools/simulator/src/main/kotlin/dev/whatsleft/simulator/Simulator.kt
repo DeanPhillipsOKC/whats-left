@@ -59,6 +59,8 @@ data class Tally(
     val finished: Int = 0,
     /** Bites that weren't shown before the choice that let them happen. Always a bug in the rules. */
     val unseenBites: Int = 0,
+    /** The turns on which a group that was drawn by noise came in. */
+    val groups: List<Int> = emptyList(),
 )
 
 /** What happened in one building of a run. */
@@ -125,6 +127,7 @@ class Simulator(private val content: GameContent) {
         val hurt = mutableMapOf<String, Int>()
         val moves = mutableMapOf<String, Int>()
         val stops = mutableMapOf<Interruption, Int>()
+        val groups = mutableListOf<Int>()
         var finished = 0
         var unseen = 0
         var two = false
@@ -132,7 +135,8 @@ class Simulator(private val content: GameContent) {
         fun finishRaid() {
             val lives = state.survivor.health > 0
             val out = if (!two) (if (lives) Out.ALONE else Out.ALONE_DEAD) else if (!lives) Out.NOBODY else if (otherOut) Out.BOTH else Out.YOU
-            raids += resultOf(state, peakNoise, found, spent, restored, dry, Tally(out, hurt.toMap(), moves.toMap(), stops.toMap(), finished, unseen))
+            raids += resultOf(state, peakNoise, found, spent, restored, dry, Tally(out, hurt.toMap(), moves.toMap(), stops.toMap(), finished, unseen, groups.toList()))
+            groups.clear()
             hurt.clear()
             moves.clear()
             stops.clear()
@@ -193,6 +197,7 @@ class Simulator(private val content: GameContent) {
                         is SharedEvent.EnergySpent -> if (event.health > 0) hurt.merge(if (event.toll == Toll.CLOCK) "The hour" else "No energy", event.health, Int::plus)
                         is IndoorEvent.Stopped -> stops.merge(event.why, 1, Int::plus)
                         is IndoorEvent.PersonJoined -> two = true
+                        is RaidEvent.ArrivalReached -> groups += event.arrival.turn
                         // Whoever is with you comes out with you, unless they have fallen.
                         is IndoorEvent.SaidGoodbye -> otherOut = true
                         else -> Unit

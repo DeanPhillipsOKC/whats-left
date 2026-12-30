@@ -17,6 +17,7 @@ import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.changeStand
 import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.notices
 import dev.whatsleft.engine.fight.walk
 import dev.whatsleft.engine.gear.GearEvent
 import dev.whatsleft.engine.gear.canMake
@@ -33,7 +34,6 @@ import dev.whatsleft.engine.jsonFor
 import dev.whatsleft.engine.jsonForEvents
 import dev.whatsleft.engine.limitsOf
 import dev.whatsleft.engine.minusStack
-import dev.whatsleft.engine.order.Rest
 import dev.whatsleft.engine.order.Toward
 import dev.whatsleft.engine.order.follow
 import dev.whatsleft.engine.passage
@@ -86,8 +86,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             addAll(closeBy(you, room, state, content, ground).filter { Toward(state, content, it).isPossible })
             add(IndoorAction.Wait)
             if (fights) return@buildList
-            val isKnown = room?.search.let { it != null && it != SearchState.UNTOUCHED }
-            if (isKnown && crowd.inView(ground).none { it.mood != Mood.ASLEEP }) add(IndoorAction.LieLow)
+            if (crowd.dead.none { dead -> crowd.people.values.any { ground.notices(dead, it.at, content.rules.fight.senses) } }) add(IndoorAction.LieLow)
         }
     }
 
@@ -145,7 +144,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
     override fun cost(action: IndoorAction, state: GameState, content: GameContent): ActionCost = when (action) {
         is IndoorAction.Deed -> Toward(state, content, action).cost(content)
         IndoorAction.Wait -> ActionCost(if (isFight(state, content)) 1 else state.nextHour(content.rules.hour) - state.turn, noise = 0)
-        IndoorAction.LieLow -> ActionCost(state.nextHour(content.rules.hour) - state.turn, noise = 0)
+        IndoorAction.LieLow -> ActionCost(turnsUntilQuiet(state, content), noise = 0)
     }
 
     /** From where they stand. */
@@ -180,11 +179,12 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
         val content = turn.content
         val random = turn.random.combat
         when (action) {
-            is IndoorAction.Wait, is IndoorAction.LieLow -> {
+            is IndoorAction.Wait -> {
                 val turns = cost(action, state, content).turns
-                val rest = if (action is IndoorAction.Wait) Rest.NONE else if (hides(state, content)) Rest.HIDDEN else Rest.HUSH
-                follow(action, who = null, Heed.WORKING, content, random, rest) { part, _ -> part == turns - 1 }
+                follow(action, who = null, Heed.WORKING, content, random) { part, _ -> part == turns - 1 }
             }
+            // It goes on until it is quiet, and nobody is on the way here any more.
+            is IndoorAction.LieLow -> follow(action, who = null, Heed.HIDING, content, random, hidden = true) { part, _ -> part + 1 >= MOST_TURNS_LOW || content.isQuietAfter(1, state) && raid.arrivals.none { it.turn > state.turn } && crowd.inView(content.groundOf(raid)).none { it.goes != null } }
             // It takes no time at all.
             is IndoorAction.Drop -> inTheirRoom(action.who, content) { drop(action.item) }
             is IndoorAction.Deed -> {
@@ -348,9 +348,17 @@ private fun GameContent.searchCost(care: SearchCare, person: Survivor): ActionCo
 /** The noise of one [part] of something that makes so much [noise] in all its [turns]. */
 internal fun share(noise: Int, turns: Int, part: Int): Int = noise * (part + 1) / turns - noise * part / turns
 
-/** Whether the noise is low enough by the time the hour strikes. What will go off until then is counted in. Nobody has to hide once the raid is over. */
-internal fun hides(state: GameState, content: GameContent): Boolean =
-    state.raid.crowd != null && content.noiseAhead(state, ActionCost(state.nextHour(content.rules.hour) - state.turn, noise = 0), content.rules.noise.fallsLyingLow).to < content.rules.hour.hidesUnder
+/** Whether it is quiet after so many [turns] of lying low. */
+private fun GameContent.isQuietAfter(turns: Int, state: GameState): Boolean = noiseAhead(state, ActionCost(turns, noise = 0), isLow = true).to == 0
+
+/** As long as lying low takes when nothing gets in between. */
+private fun turnsUntilQuiet(state: GameState, content: GameContent): Int {
+    val due = (state.raid.arrivals.maxOfOrNull { it.turn - state.turn } ?: 1).coerceIn(1, MOST_TURNS_LOW)
+    return (due..MOST_TURNS_LOW).firstOrNull { content.isQuietAfter(it, state) } ?: MOST_TURNS_LOW
+}
+
+/** With an alarm that nobody stops, it would never be quiet. */
+private const val MOST_TURNS_LOW = 30
 
 /** It is heard when the turn is over. */
 internal fun Draft.makeNoise(who: SurvivorId, noise: Int, what: Sound) {

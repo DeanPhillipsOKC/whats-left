@@ -68,24 +68,24 @@ Every number here is a starting value. They live in content files, and the simul
 
 ### Noise and time
 
-An hour is 10 turns, counted from the door of the building, and it is the only clock. Building noise runs from 0 to 100 and falls by 1 every two turns.
+An hour is 10 turns, counted from the door of the building, and it is the only clock. Building noise runs from 0 to 100, and falls by 4 in every turn in which nobody makes any.
 
 | Action | Turns | Noise |
 | --- | --- | --- |
 | Walk three steps | 1 | 0 |
-| Search carefully | 3 | 2 |
+| Search carefully | 3 | 0 |
 | Search fast (finds half) | 1 | 8 |
-| Lie low in a searched room | Until the hour | Falls by 3 more each turn |
-| Open the prize | 1 | 2 |
-| Unlock a door with its key | 1 | 1 |
-| Pick a lock with a screwdriver | 3 | 2 |
-| Leave the building | 1 | 3 |
-| Melee strike | 1 | 7 unarmed, 4 to 14 by weapon |
+| Lie low | Until it is quiet | Falls by 12 a turn |
+| Open the prize | 1 | 0 |
+| Unlock a door with its key | 1 | 0 |
+| Pick a lock with a screwdriver | 3 | 0 |
+| Leave the building | 1 | 0 |
+| Melee strike | 1 | 8 unarmed, 8 to 16 by weapon |
 | Force a door | 1 | 20 |
 | Break a window | 1 | 25 |
 | Fire a gun | 1 | 45 for a pistol, 60 for a shotgun |
-| Shove | 1 | 5 |
-| Open a door that was shut on the dead | 1 | 1 |
+| Shove | 1 | 4 |
+| Open a door that was shut on the dead | 1 | 0 |
 | Take a weapon in hand | 1 | 0 |
 | Put on gear, or take off armor | 1 | 0 |
 | Drop an item | 0 | 0 |
@@ -94,12 +94,12 @@ An hour is 10 turns, counted from the door of the building, and it is the only c
 | Take boards down | 2 | 8 |
 | Rig a noise lure | 2 | 2, and 15 when it goes off |
 
-- **At 30:** sleepers within two rooms wake.
-- **At 45:** one runner comes in at the nearest entrance in 5 turns.
-- **At 70:** a group of 2 comes in at the nearest entrance in 5 turns. Runners join only if it is still this loud.
-- **When the hour strikes:** it costs 1 energy, and from the second one on, one of the dead walks in at the nearest entrance, however quiet it is. After dark it is two, from the first hour on. It is noticed 5 turns ahead.
-- **Lying low** hides the survivor if the noise will be under 30 when the hour strikes. Then nobody comes in and nobody inside finds them. It is not possible while one of the dead that can be seen is awake.
-- **At 90:** every exit is contested in 5 turns: one enemy comes in at each, and leaving means slipping past the rest. The building stays swarmed for 3 days.
+The dead come only because of noise, never because time passes ([ADR 0077](adr/0077-noise-ends.md)).
+
+- **At 40:** sleepers within two rooms wake.
+- **At 100:** a group of 4 is there 3 turns later, through a way in that nobody of you is near, and goes to where the loudest noise was. The noise drops to 35, so the same one never draws twice. Whoever comes and sees nobody turns around once, and stands there.
+- **Lying low** works whenever none of the dead sees you. It goes on until it is quiet and nobody is on the way, or until somebody finds you. While you do, they only see you from less than two steps away.
+- **When the hour strikes,** it costs 1 energy, and nothing else.
 
 ### Home and the day
 

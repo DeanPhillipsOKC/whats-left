@@ -161,9 +161,9 @@ class PartsTest : RaidTest() {
         RaidEvent.NoiseMade(you, 7, Sound.BLOW),
         RaidEvent.NoiseChanged(29, 31),
         RaidEvent.NoiseThresholdCrossed(30, Noise(Sound.BLOW, you)),
-        RaidEvent.ArrivalExpected(Arrival(ArrivalKind.GROUP, PassageId(0), turn = 17)),
-        RaidEvent.ArrivalReached(Arrival(ArrivalKind.SWARM, PassageId(0), turn = 17)),
-        RaidEvent.ArrivalPassed(Arrival(ArrivalKind.SWARM, PassageId(0), turn = 17)),
+        RaidEvent.ArrivalExpected(Arrival(PassageId(0), turn = 17, to = Place(4, 5))),
+        RaidEvent.ArrivalReached(Arrival(PassageId(0), turn = 17)),
+
         SharedEvent.OddsRolled(FightAction.Strike(you, EnemyId(1)), chance = 70, success = true),
         GearEvent.ItemUsed(bandage),
         GearEvent.ItemHeld(knife),

@@ -22,7 +22,7 @@ import dev.whatsleft.model.SurvivorId
  * One choice, turn after turn until it is done or something stops it. [who] walks to where [what] can be done first, and does the first [part][work] of it in
  * the turn in which they get there. [work] is told how far they have walked in this turn, and says whether that was the last part.
  */
-internal fun Draft.follow(what: GameAction, who: SurvivorId?, heed: Heed, content: GameContent, random: RandomStream, rest: Rest = Rest.NONE, work: Draft.(part: Int, walked: Int) -> Boolean) {
+internal fun Draft.follow(what: GameAction, who: SurvivorId?, heed: Heed, content: GameContent, random: RandomStream, hidden: Boolean = false, work: Draft.(part: Int, walked: Int) -> Boolean) {
     var part = 0
     // The way that it would be by now, had nothing changed.
     var most = Int.MAX_VALUE
@@ -48,15 +48,12 @@ internal fun Draft.follow(what: GameAction, who: SurvivorId?, heed: Heed, conten
         }
         val isDone = isThere && work(part++, walked)
         if (raid.status != RaidStatus.ACTIVE) return
-        val stop = passTurn(content, random, before, heed, goesOn = !isDone, rest)
+        val stop = passTurn(content, random, before, heed, goesOn = !isDone, hidden)
         if (raid.status != RaidStatus.ACTIVE) return
         if (stop != null) return record(stop.copy(turnsLeft = if (isDone) 0 else who?.let { Toward(state, content, what, it).cost(content).turns } ?: 0))
         if (isDone) return
     }
 }
-
-/** Whether they lie low while the time passes. */
-internal enum class Rest { NONE, HUSH, HIDDEN }
 
 /** In steps. */
 private const val MOST_LONGER = 6
