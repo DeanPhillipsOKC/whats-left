@@ -73,7 +73,6 @@ import dev.whatsleft.model.Mood
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import java.io.File
-import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -241,7 +240,7 @@ class ScreensTest : Drawn() {
     /** Done when, W-104: tap one of the dead to choose it, and the floor to walk. */
     @Test
     fun `a tap on the map chooses, a tap on the floor walks, and the button acts on the one chosen`() {
-        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.count { dead -> dead.offer!!.left!!.choice?.action is FightAction.Strike } >= 2 && it.near.size > 5 }
+        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.count { dead -> dead.offer!!.left!!.choice?.action is FightAction.Strike } >= 2 && it.near.any { place -> it.isHarmless(it.walk(place)) } }
         val chosen = mutableListOf<GameAction>()
         show { RaidScreen(game, onGoIn = {}, onChoose = { chosen += it.action }, onGoHome = {}, onOpenJournal = {}, onOpenMore = {}) }
         compose.waitForIdle()
@@ -264,7 +263,7 @@ class ScreensTest : Drawn() {
         }
         assertEquals(emptyList<GameAction>(), chosen)
         val reach = game.near
-        val floor = reach.first { layout.tapAt(layout.at(it.squares()), reach) == Tap.Walk(it) && screen.contains(corner + layout.at(it.squares())) }
+        val floor = reach.first { game.isHarmless(game.walk(it)) && layout.tapAt(layout.at(it.squares()), reach) == Tap.Walk(it) && screen.contains(corner + layout.at(it.squares())) }
         map.performTouchInput { click(corner + layout.at(floor.squares())) }
         assertEquals(listOf(FightAction.Walk(game.snapshot.state.you, floor)), chosen)
     }

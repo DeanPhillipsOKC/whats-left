@@ -48,8 +48,8 @@ class RaidNewsTest : RaidRuns() {
         fun line(weapon: String, vararg more: String, enemy: Dead = dead()) = armed(weapon, *more, enemy = enemy).let { deeds -> content.moves.getValue(content.items.getValue(ItemTypeId("item.$weapon")).move!!).let { move -> deeds.first { it.name == move.name }.line } }
         assertEquals("95%. It falls", line("crowbar"))
         assertEquals("90%. Kills it, falls", line("baseball_bat"))
-        assertEquals("75%. Health 5 to 2", line("hammer", enemy = dead(EnemyKind.RIOT_DEAD)))
-        assertEquals("90%. Health 5 to 3", line("baseball_bat", enemy = dead(EnemyKind.RIOT_DEAD)))
+        assertEquals("75%. Kills it", line("hammer", enemy = dead(EnemyKind.RIOT_DEAD)))
+        assertEquals("90%. Health 3 to 1", line("baseball_bat", enemy = dead(EnemyKind.RIOT_DEAD)))
         assertTrue("bursts for" in line("fire_axe", enemy = dead(EnemyKind.BLOATER)))
     }
 
@@ -68,6 +68,10 @@ class RaidNewsTest : RaidRuns() {
         fun next(dead: Dead) = view(raidWith(dead)).subjects.first { it.foe != null }.foe!!.next
         assertTrue(next(dead()).startsWith("Bites you for "))
         assertEquals("After you", next(dead(right = 12)))
+        assertEquals("Looks for you", next(dead(right = 12).copy(lost = 1)))
+        assertEquals("Hasn’t noticed you", next(dead(right = 12, mood = Mood.IDLE)))
+        assertEquals("Comes to look", next(dead(right = 12, mood = Mood.IDLE).let { it.copy(goes = it.at) }))
+        assertEquals("Drawn away for 3 turns", next(dead(right = 12, mood = Mood.IDLE).let { it.copy(goes = it.at, drawn = 3) }))
         assertEquals("On the floor", next(dead(isDown = true)))
         assertEquals("Asleep", next(dead(EnemyKind.SLEEPER, right = 12, mood = Mood.ASLEEP)))
     }
@@ -223,6 +227,8 @@ class RaidNewsTest : RaidRuns() {
             if (deed.turns == 0 || before.view.people.isNotEmpty()) return@play
             if ((before.view.plan.enemies + now.view.plan.enemies).any { it.kind == EnemyKind.SCREAMER } || now.view.turn - before.view.turn != deed.turns) return@play
             if (now.motion.beats.any { it.event is IndoorEvent.DeadScreamed || it.event is RaidEvent.AlarmRang || it.event is IndoorEvent.Stopped }) return@play
+            // One that didn't know can notice on the way, and then it isn't as quiet.
+            if (deed.turns > 1 && now.motion.beats.any { it.event is FightEvent.DeadNoticed }) return@play
             // A fight can begin before the turn is over, and then its noise is still to come.
             if (now.state.raid.crowd!!.people.values.any { it.noise > 0 }) return@play
             assertEquals(now.view.noise.value, deed.noiseAfter, "$deed")

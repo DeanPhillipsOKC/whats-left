@@ -1,6 +1,7 @@
 package dev.whatsleft.engine.indoors
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.engine.fight.facingTo
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.passage
 import dev.whatsleft.engine.room
@@ -12,6 +13,7 @@ import dev.whatsleft.model.Dead
 import dev.whatsleft.model.Facing
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Place
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Stand
 import dev.whatsleft.model.SurvivorId
@@ -28,7 +30,13 @@ internal fun GameContent.withPlaces(state: GameState, random: RandomStream): Gam
     }
     val dead = raid.enemies.fold(emptyList<Dead>()) { all, enemy ->
         val taken = people.map { it.second.at } + all.map { it.at }
-        all + listOfNotNull(settle(enemy.kind, enemy.id, raid.room(enemy.room), if (enemy.awake) Mood.IDLE else Mood.ASLEEP, this, ground, taken, random))
+        val room = raid.room(enemy.room)
+        val first = all.firstOrNull { ground.roomAt(it.at)?.id == room.id }?.at
+        val door = people.first().second.at
+        // Those of one room stand together. In the first room, they have their backs to the door, and are not right behind it.
+        val isGood = { place: Place -> if (first != null) place.squaredTo(first) <= TOGETHER else room.id != raid.room || place.squaredTo(door) >= AWAY }
+        val one = settle(enemy.kind, enemy.id, room, if (enemy.awake) Mood.IDLE else Mood.ASLEEP, this, ground, taken, random, isGood)
+        all + listOfNotNull(if (one != null && room.id == raid.room) one.copy(facing = door.facingTo(one.at, one.facing)) else one)
     }
     val waiting = raid.meeting?.let { meeting ->
         // As far from the walls as it gets, so that they are easy to see and in nobody's way.
@@ -40,3 +48,7 @@ internal fun GameContent.withPlaces(state: GameState, random: RandomStream): Gam
     val seen = crowd.inView(ground).map { it.id }.toSet()
     return state.copy(raid = raid.copy(enemies = emptyList(), crowd = crowd.copy(met = seen), meeting = raid.meeting?.takeIf { waiting != null }))
 }
+
+/** Two and a half steps, and five of them. Both are squares, in points. */
+private const val TOGETHER = 100
+private const val AWAY = 400

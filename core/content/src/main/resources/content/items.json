@@ -77,5 +77,5 @@
   { "id": "item.brick", "name": "Brick", "tags": ["material"], "heavy": false,
     "throws": { "noise": 6, "chance": 85, "hits": 1 } },
   { "id": "item.glass_bottle", "name": "Glass bottle", "tags": ["material"], "heavy": false,
-    "throws": { "noise": 8, "drawsTurns": 1 } }
+    "throws": { "noise": 8, "drawsTurns": 5, "drawsSteps": 8 } }
 ]

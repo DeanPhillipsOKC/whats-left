@@ -142,9 +142,9 @@ internal fun GameContent.ringing(raid: Raid): Alarm? = (featureOf(raid) as? Alar
 internal fun GameContent.prizeCost(raid: Raid): ActionCost = forcedPrize(raid)?.less(raid.building.prize.forced) ?: rules.actions.openPrize
 
 /** Somewhere in this [room], out of the doorways and out of the way of [others]. Null when it is full. */
-internal fun settle(kind: EnemyKind, id: EnemyId, room: Room, mood: Mood, content: GameContent, ground: Ground, others: List<Place>, random: RandomStream): Dead? {
+internal fun settle(kind: EnemyKind, id: EnemyId, room: Room, mood: Mood, content: GameContent, ground: Ground, others: List<Place>, random: RandomStream, isGood: (Place) -> Boolean = { true }): Dead? {
     val free = ground.placesIn(room).filter { ground.isFree(it, others) }.ifEmpty { return null }
-    val at = free[random.nextInt(free.size)]
+    val at = free.filter(isGood).ifEmpty { free }.let { it[random.nextInt(it.size)] }
     val (dx, dy) = AROUND[random.nextInt(AROUND.size)]
     return Dead(id, kind, at, Facing(dx, dy), content.rules.fight.kinds.getValue(kind).health, mood)
 }

@@ -155,11 +155,11 @@ class PeopleTest {
         return (clock.currentThreadCpuTime - before).nanoseconds
     }
 
-    /** Done when, W-105: with 12 on the screen, a frame takes less than 8 ms. They walk, so that all of their pictures are needed. */
+    /** Done when, W-105 and W-118: with 16 on the screen, a frame takes less than 8 ms. They walk, so that all of their pictures are needed. */
     @Test
-    fun `twelve people take less than 8 ms for a frame`() {
+    fun `16 people take less than 8 ms for a frame`() {
         val gallery = Gallery()
-        val crowd = people.mapIndexed { index, features -> Figure(features, Kind.entries.getOrNull(index % 8), index) }
+        val crowd = List(16) { people[it % people.size] }.mapIndexed { index, features -> Figure(features, Kind.entries.getOrNull(index % 8), index) }
         val picture = ImageBitmap(900, 900)
         val canvas = Canvas(picture)
         val times = (0..400).map { frame ->

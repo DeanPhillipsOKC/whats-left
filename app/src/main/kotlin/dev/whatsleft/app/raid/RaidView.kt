@@ -609,7 +609,9 @@ private class RaidViewBuilder(
             move is DeadMove.StrikeDoor -> "At the door"
             dead.isDown -> "On the floor"
             dead.mood == Mood.ASLEEP -> "Asleep"
-            dead.mood == Mood.IDLE -> "Hasn’t noticed you"
+            dead.drawn > 0 -> "Drawn away for ${turns(dead.drawn)}"
+            dead.mood == Mood.IDLE -> if (dead.goes != null) "Comes to look" else "Hasn’t noticed you"
+            dead.lost > 0 -> "Looks for you"
             dead.after != null && dead.after != state.you && dead.after in raid.crowd!!.people -> "After ${state.people.getValue(dead.after!!).name}"
             else -> "After you"
         }

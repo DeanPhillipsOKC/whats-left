@@ -2,7 +2,9 @@
   "hour": { "turns": 10, "energy": 1, "deadFrom": 2, "dead": 1, "noticedTurnsAhead": 5, "hidesUnder": 30 },
   "day": { "light": 10, "road": 1, "places": 3, "ofEachType": 3, "searchedFor": 5, "deadAfterDark": 2 },
   "danger": {
-    "moreDeadEvery": 2, "mostMoreDead": 6, "strangers": { "fromDay": 3, "moreEvery": 4 },
+    "moreDeadEvery": 2, "mostMoreDead": 6,
+    "groups": { "percent": 80, "size": { "min": 2, "max": 4 }, "tags": ["food", "water", "medicine", "first_aid", "melee", "gun", "ammo", "clothing"], "firstPercent": 40, "mostInFirst": 2, "runnerPercent": 6 },
+    "strangers": { "fromDay": 3, "moreEvery": 4 },
     "risky": { "moreDead": 2, "moreFinds": 1 }
   },
   "home": {
@@ -118,7 +120,8 @@
     "cityLostAtAverage": 8
   },
   "fight": {
-    "walk": 12, "held": [8, 6], "hitsOpen": 5, "quietNoise": 1, "shoveChance": 90, "shoves": 5, "downTurns": 2, "guardEnergy": 1, "hearsSteps": 3, "throwSteps": 14, "callNoise": 10,
+    "walk": 12, "held": [8, 6], "hitsOpen": 5, "quietNoise": 1, "shoveChance": 90, "shoves": 5, "downTurns": 2, "guardEnergy": 1, "hearsSteps": 1, "throwSteps": 14, "callNoise": 10,
+    "senses": { "sees": 22, "feels": 3, "hunts": 32, "forgets": 5, "alerts": 5 },
     "strikeUnarmed": { "noise": 7, "chance": 65, "hits": 1 }, "shutDoorHolds": 2,
     "topple": { "damage": 3, "noise": 15, "reach": 8 },
     "kinds": {
@@ -126,7 +129,7 @@
       "sleeper": { "health": 2, "points": 5, "bite": 1 },
       "runner": { "health": 1, "points": 12, "bite": 1 },
       "screamer": { "health": 2, "points": 5, "bite": 1, "screams": 20 },
-      "riot_dead": { "health": 5, "points": 4, "bite": 2, "blocks": 1, "isHeavy": true },
+      "riot_dead": { "health": 3, "points": 4, "bite": 2, "blocks": 1, "isHeavy": true },
       "bloater": { "health": 3, "points": 3, "bite": 1, "bursts": 2 },
       "crawler": { "health": 2, "points": 3, "bite": 1 }
     }

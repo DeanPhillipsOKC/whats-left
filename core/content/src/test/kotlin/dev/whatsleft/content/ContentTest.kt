@@ -208,7 +208,7 @@ class ContentTest {
         assertOnly(problemsAfter("items.json", "\"move\": \"move.throw_knife\"", "\"move\": \"move.none\""), "moves.json", "", "no move has the id")
         assertOnly(problemsAfter("moves.json", "\"hits\": 0, \"energy\": 1, \"trips\": true", "\"hits\": 0, \"energy\": 1"), "moves.json", "[4].hits", "does nothing else")
         assertOnly(problemsAfter("moves.json", "\"line\": \"Goes through armor.\"", "\"line\": \"\""), "moves.json", "[3].line", "blank")
-        assertOnly(problemsAfter("items.json", "\"noise\": 8, \"drawsTurns\": 1", "\"noise\": 8, \"chance\": 5, \"drawsTurns\": 1"), "items.json", "[48].throws.chance", "only for what hits")
+        assertOnly(problemsAfter("items.json", "\"noise\": 8, \"drawsTurns\": 5", "\"noise\": 8, \"chance\": 5, \"drawsTurns\": 5"), "items.json", "[48].throws.chance", "only for what hits")
     }
 
     /** The engine takes the first weapon found in hand without asking. */

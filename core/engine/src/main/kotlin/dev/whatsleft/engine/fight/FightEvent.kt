@@ -55,6 +55,11 @@ sealed interface FightEvent : GameEvent {
     @SerialName("dead_noticed")
     data class DeadNoticed(val target: EnemyId, val who: SurvivorId) : FightEvent
 
+    /** It hasn't seen anybody for a while, and doesn't look for them any more. */
+    @Serializable
+    @SerialName("dead_lost")
+    data class DeadLost(val target: EnemyId) : FightEvent
+
     @Serializable
     @SerialName("dead_walked")
     data class DeadWalked(val target: EnemyId, val path: List<Place>) : FightEvent

@@ -498,7 +498,6 @@ internal class OfferMaker(
         is Blow.Hit -> when {
             healthLeft == 0 && bursts > 0 -> "Kills it, bursts for $bursts"
             healthLeft == 0 -> "Kills it"
-            damage == 0 -> "Its armor stops that"
             else -> "Health ${enemy.health} to $healthLeft"
         }
         is Blow.Push -> if (falls.size > 1) "${falls.size} of them fall" else if (falls.isNotEmpty()) "It falls" else "A step back"

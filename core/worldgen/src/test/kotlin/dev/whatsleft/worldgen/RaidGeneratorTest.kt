@@ -57,18 +57,19 @@ class RaidGeneratorTest {
     }
 
     @Test
-    fun `the dead follow the content and stay out of the entry`() = forEveryRaid { state, name ->
+    fun `the dead follow the content, and hardly any are in the entry`() = forEveryRaid { state, name ->
         val raid = state.raid
         val threats = threatsOf(raid.building.type)
         assertTrue(raid.enemies.size in threats.min..threats.max, name)
         assertEquals(raid.enemies.size, raid.enemies.map { it.id }.toSet().size, name)
         assertTrue(raid.enemies.all { it.id.value < raid.nextEnemy.value }, name)
+        assertTrue(raid.enemies.count { it.room == raid.entry() } <= content.rules.danger.groups.mostInFirst, name)
+        assertTrue(raid.enemies.none { it.room == raid.meeting?.room }, name)
         for (enemy in raid.enemies) {
-            assertNotEquals(raid.entry(), enemy.room, name)
             val room = raid.building.rooms.first { it.id == enemy.room }
             val weights = content.rooms.getValue(room.type).threatWeights
             val weight = when (enemy.kind) {
-                EnemyKind.SHAMBLER -> weights.shambler
+                EnemyKind.SHAMBLER, EnemyKind.RUNNER -> weights.shambler
                 EnemyKind.SLEEPER -> weights.sleeper
                 else -> error("${enemy.kind} in $name")
             }
@@ -77,21 +78,39 @@ class RaidGeneratorTest {
         }
     }
 
+    /** Done when, W-118. */
+    @Test
+    fun `there are about 8 in a small building and 16 in a large one, and most rooms with something good have a group`() {
+        var (good, held) = 0 to 0
+        val (small, large) = content.buildings.keys.partition { it.value != "building.school" }
+        for (type in small + large) {
+            val raids = (1L..500L).map { generator.start(it, type).state.raid }
+            val usual = raids.map { it.enemies.size }.average()
+            assertTrue(if (type in small) usual in 6.0..10.5 else usual in 14.0..18.0, "$type has $usual")
+            for (raid in raids) for (room in raid.building.rooms) if (room.id != raid.entry() && room.id != raid.meeting?.room && (room.id == raid.building.prize.room || room.loot.any { stack -> content.items.getValue(stack.item).tags.any { it in content.rules.danger.groups.tags } })) {
+                good++
+                if (raid.enemies.count { it.room == room.id } > 1) held++
+            }
+        }
+        assertTrue(held * 100 > good * 60, "$held of $good")
+    }
+
     @Test
     fun `every threat count, kind and room turns up`() {
         for ((id, type) in content.buildings) {
             val raids = (1L..1_000L).map { generator.start(it, id).state.raid }
             assertEquals(threatsOf(id).run { min..max }.toSet(), raids.map { it.enemies.size }.toSet())
             val starts = raids.flatMap { raid ->
-                raid.enemies.map { enemy -> raid.building.rooms.first { it.id == enemy.room }.type to enemy.kind }
+                raid.enemies.filter { it.kind != EnemyKind.RUNNER }.map { enemy -> raid.building.rooms.first { it.id == enemy.room }.type to enemy.kind }
             }
-            val rooms = (type.always + type.sometimes.map { it.room } + listOfNotNull((type.feature as? Cellar)?.room)).toSet()
+            val rooms = (raids.map { raid -> raid.building.rooms.first { it.id == raid.entry() }.type } + type.always + type.sometimes.map { it.room } + listOfNotNull((type.feature as? Cellar)?.room)).toSet()
             val expected = rooms.flatMap { room ->
                 val weights = content.rooms.getValue(room).threatWeights
                 listOf(EnemyKind.SHAMBLER to weights.shambler, EnemyKind.SLEEPER to weights.sleeper)
                     .filter { it.second > 0 }.map { room to it.first }
             }
-            assertEquals(expected.toSet(), starts.toSet())
+            assertEquals(emptySet(), (expected - starts.toSet()).toSet(), "$id")
+            assertEquals(emptySet(), starts.toSet() - expected.toSet(), "$id")
         }
     }
 
@@ -154,7 +173,7 @@ class RaidGeneratorTest {
                     assertEquals(raid.entry(), raid.room)
                     assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id })
                     assertEquals(0 to RaidStatus.ACTIVE, raid.noise to raid.status)
-                    assertTrue(raid.enemies.none { it.room == raid.room })
+                    assertTrue(raid.enemies.count { it.room == raid.room } <= content.rules.danger.groups.mostInFirst)
                     val usual = threatsOf(raid.building.type)
                     val more = rules.danger.moreDead(home.danger, raid.risky)
                     assertTrue(raid.enemies.size in usual.min + more..usual.max + more)

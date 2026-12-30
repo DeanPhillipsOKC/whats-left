@@ -1,6 +1,7 @@
 package dev.whatsleft.engine.fight
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.SenseRules
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.gear.armorOf
 import dev.whatsleft.engine.indoors.end
@@ -41,7 +42,7 @@ sealed interface DeadMove {
     /** Boards or a shut door are in its way. */
     data class StrikeDoor(val door: PassageId) : DeadMove
 
-    /** It sees somebody, and that is all it does. */
+    /** It sees somebody for the first time, and does nothing else. */
     data class Notice(val who: SurvivorId) : DeadMove
 }
 
@@ -69,7 +70,7 @@ internal fun List<GameEvent>.moves(): Map<EnemyId, DeadMove> {
         is FightEvent.DeadWalked -> moves[event.target] = DeadMove.Walk(event.path)
         is FightEvent.DeadGotUp -> moves[event.target] = DeadMove.GetUp
         is RaidEvent.BoardsStruck -> moves[event.by] = DeadMove.StrikeDoor(event.door)
-        is FightEvent.DeadNoticed -> moves[event.target] = DeadMove.Notice(event.who)
+        is FightEvent.DeadNoticed -> moves.putIfAbsent(event.target, DeadMove.Notice(event.who))
         else -> Unit
     }
     return moves
@@ -79,47 +80,88 @@ internal fun List<GameEvent>.moves(): Map<EnemyId, DeadMove> {
 private const val UNHURT = 10_000
 
 /**
- * All the dead take their turn, the nearest first. Each does one thing: it gets up, notices somebody, bites, or walks. Only those who were [holding]
- * somebody when the turn began bite in it, so every bite could be seen before the choice that let it happen.
+ * All the dead take their turn, the nearest first. Each does one thing: it gets up, bites, or walks. Only those who were [holding] somebody when the turn
+ * began bite in it, so every bite could be seen before the choice that let it happen. Then they look around.
  */
 internal fun Draft.deadTurn(content: GameContent, ground: Ground, holding: Map<EnemyId, SurvivorId>) {
     if (crowd.dead.any { it.isSurprised }) changeCrowd { crowd -> crowd.copy(dead = crowd.dead.map { it.copy(isSurprised = false) }) }
+    val senses = content.rules.fight.senses
     val thrown = mutableSetOf<SurvivorId>()
     for (id in crowd.dead.sortedWith(compareBy({ dead -> crowd.people.values.minOf { it.at.squaredTo(dead.at) } }, { it.id.value })).map { it.id }) {
         if (crowd.people.isEmpty()) break
         val dead = crowd.dead.first { it.id == id }
-        val target = dead.after?.let(crowd.people::get)
+        val target = dead.after?.let(crowd.people::get)?.at
         when {
             dead.isDown -> {
                 changeDead(id) { it.copy(down = it.down - 1) }
                 if (dead.down == 1) record(FightEvent.DeadGotUp(id))
             }
             dead.mood == Mood.ASLEEP -> Unit
-            dead.mood == Mood.IDLE -> if (!notice(dead, ground)) loudFor(dead, content, ground)?.let { comeCloser(dead, it, content, ground) }
+            dead.drawn > 0 -> {
+                dead.goes?.let { comeCloser(dead, it, content, ground) }
+                changeDead(id) { it.copy(drawn = it.drawn - 1, goes = it.goes.takeIf { _ -> dead.drawn > 1 }) }
+            }
+            dead.mood == Mood.IDLE -> {
+                val to = dead.goes ?: loudFor(dead, content, ground) ?: continue
+                // Whoever gets there and finds nobody stands around again.
+                if (!comeCloser(dead, to, content, ground) || crowd.dead.first { it.id == id }.at.let { it == dead.at || ground.canTouch(it, to) }) changeDead(id) { it.copy(goes = null) }
+            }
             // It has only just come this far.
-            target != null && ground.canTouch(dead.at, target.at) -> if (holding[id] == dead.after) bite(dead, checkNotNull(dead.after), thrown, content)
-            target != null -> {
-                // Only something sudden draws it away from somebody in the same room.
-                val loud = loudFor(dead, content, ground, onlySudden = ground.roomAt(dead.at)?.id == ground.roomAt(target.at)?.id)
-                if (!comeCloser(dead, loud ?: target.at, content, ground)) breakThrough(dead, target.at, content, ground)
+            target != null && ground.canTouch(dead.at, target) -> if (holding[id] == dead.after) bite(dead, checkNotNull(dead.after), thrown, content)
+            else -> {
+                val seen = target?.takeIf { ground.sees(dead, it, senses.hunts) }
+                val to = (if (seen == null) loudFor(dead, content, ground) else null) ?: seen ?: dead.goes ?: target ?: continue
+                if (!comeCloser(dead, to, content, ground)) breakThrough(dead, to, content, ground)
             }
         }
     }
     if (crowd.people.isEmpty()) return
-    chooseWhomToFollow(ground)
+    lookOut(senses, ground)
     freshTurn()
 }
 
 /** Nobody is on guard any more, and what was loud has been heard. */
 internal fun Draft.freshTurn() = changeCrowd { crowd -> crowd.copy(people = crowd.people.mapValues { (_, stand) -> stand.copy(guards = false, noise = 0) }) }
 
-/** The nearest that it sees. Nobody notices somebody behind them who is quiet. */
-private fun Draft.notice(dead: Dead, ground: Ground): Boolean {
-    val seen = crowd.people.filterValues { ground.canSee(dead.at, it.at) && !(it.noise == 0 && isBehind(it.at, dead)) }
-    val who = nearest(dead, seen, ground) ?: return false
-    changeDead(dead.id) { it.copy(mood = Mood.HUNTING, after = who, facing = it.at.facingTo(seen.getValue(who).at, it.facing)) }
-    record(FightEvent.DeadNoticed(dead.id, who))
-    return true
+/** Not farther away than so many [points], and with nothing in between. */
+private fun Ground.sees(dead: Dead, at: Place, points: Int) = dead.at.squaredTo(at) <= points * points && canSee(dead.at, at)
+
+/** Whether it is in front of it, up to about 66 degrees to each side. */
+private fun Dead.isFacing(place: Place): Boolean {
+    val (dx, dy) = place.x - at.x to place.y - at.y
+    val along = (dx * facing.dx + dy * facing.dy).toLong()
+    // The cosine is above 0.4, in whole numbers.
+    return along > 0 && 100 * along * along > 16L * (dx * dx + dy * dy) * (facing.dx * facing.dx + facing.dy * facing.dy)
+}
+
+/** Those who are after somebody follow the nearest that they see, and forget them after a while. Then the others notice who is in front of them. */
+private fun Draft.lookOut(senses: SenseRules, ground: Ground) {
+    for (dead in crowd.dead.filter { it.mood == Mood.HUNTING }) {
+        val called = dead.after?.takeIf { dead.isCalled && it in crowd.people }
+        val who = called ?: nearest(dead, crowd.people.filterValues { ground.sees(dead, it.at, senses.hunts) }, ground)
+        if (who != null) {
+            val at = crowd.people.getValue(who).at
+            changeDead(dead.id) { it.copy(after = who, isCalled = false, goes = at, lost = 0, facing = it.at.facingTo(at, it.facing)) }
+        } else if (dead.lost + 1 < senses.forgets) {
+            changeDead(dead.id) { it.copy(lost = it.lost + 1, isCalled = false) }
+        } else {
+            changeDead(dead.id) { it.copy(mood = Mood.IDLE, after = null, goes = null, lost = 0, isCalled = false) }
+            record(FightEvent.DeadLost(dead.id))
+        }
+    }
+    val hunters = crowd.dead.filter { it.mood == Mood.HUNTING && it.lost == 0 && !it.isDown }
+    for (dead in crowd.dead.filter { it.mood == Mood.IDLE && !it.isDown && it.drawn == 0 }) {
+        val who = nearest(dead, crowd.people.filterValues { ground.sees(dead, it.at, senses.feels) || ground.sees(dead, it.at, senses.sees) && dead.isFacing(it.at) }, ground)
+        if (who != null) {
+            val at = crowd.people.getValue(who).at
+            changeDead(dead.id) { it.copy(mood = Mood.HUNTING, after = who, goes = at, facing = it.at.facingTo(at, it.facing)) }
+            record(FightEvent.DeadNoticed(dead.id, who))
+        } else if (dead.goes == null) {
+            // It goes along with the one beside it, without knowing why.
+            val leader = hunters.firstOrNull { it.at.squaredTo(dead.at) <= senses.alerts * senses.alerts && ground.canSee(it.at, dead.at) } ?: continue
+            changeDead(dead.id) { it.copy(goes = leader.goes) }
+        }
+    }
 }
 
 /** Whoever is on guard has nobody bite them, and the first one that tries is [thrown] off. */
@@ -165,8 +207,8 @@ internal fun Draft.goDown(who: SurvivorId, content: GameContent) {
 }
 
 /** Where the nearest loud thing is that it can walk to. */
-private fun Draft.loudFor(dead: Dead, content: GameContent, ground: Ground, onlySudden: Boolean = false): Place? {
-    val loud = raid.lures.filter { it.isLoudAt(state.turn) && (it.isSudden || !onlySudden) }.ifEmpty { return null }.map { it.at ?: ground.middleOf(raid.room(it.room)) }
+private fun Draft.loudFor(dead: Dead, content: GameContent, ground: Ground): Place? {
+    val loud = raid.lures.filter { it.isLoudAt(state.turn) && !it.isSudden }.ifEmpty { return null }.map { it.at ?: ground.middleOf(raid.room(it.room)) }
     val ways = ground.waysFrom(dead.at)
     return loud.filter { it in ways }.minByOrNull { ways.lengthTo(it)!! }
 }
@@ -217,18 +259,6 @@ private fun Draft.breakThrough(dead: Dead, goal: Place, content: GameContent, gr
         barred.firstOrNull { if (from.below == to.below) ground.isInDoorway(to, it) else ground.doorsteps(it).contains(from) }?.let { from to it }
     } ?: return
     if (ground.canTouch(dead.at, before)) strikeBoards(door.id, dead.id) else comeCloser(dead, before, content, ground)
-}
-
-/** Everybody hunts the nearest or whoever has called, and stays with the same one when two are as near. */
-private fun Draft.chooseWhomToFollow(ground: Ground) {
-    if (crowd.people.size == 1) {
-        val only = crowd.people.keys.single()
-        return changeCrowd { crowd -> crowd.copy(dead = crowd.dead.map { if (it.mood == Mood.HUNTING) it.copy(after = only, isCalled = false) else it }) }
-    }
-    for (dead in crowd.dead.filter { it.mood == Mood.HUNTING }) {
-        val who = dead.after?.takeIf { dead.isCalled && it in crowd.people } ?: nearest(dead, crowd.people, ground) ?: dead.after?.takeIf { it in crowd.people } ?: crowd.people.keys.first()
-        changeDead(dead.id) { it.copy(after = who, isCalled = false, facing = it.at.facingTo(crowd.people.getValue(who).at, it.facing)) }
-    }
 }
 
 /** Whoever has the shortest way to it. */

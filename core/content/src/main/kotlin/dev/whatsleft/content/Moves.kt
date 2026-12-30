@@ -62,6 +62,6 @@ enum class Also {
  * Or it breaks where it lands, and draws whoever isn't on somebody already for so many turns.
  */
 @Serializable
-data class ThrowRules(val noise: Int, val chance: Int = 0, val hits: Int = 0, val drawsTurns: Int = 0) {
+data class ThrowRules(val noise: Int, val chance: Int = 0, val hits: Int = 0, val drawsTurns: Int = 0, val drawsSteps: Int = 0) {
     val draws: Boolean get() = drawsTurns > 0
 }

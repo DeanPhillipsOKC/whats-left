@@ -24,7 +24,11 @@ class Fighter(private val content: GameContent) {
             for (action in view.legal.filterIsInstance<FightAction.Blow>()) blow(view, action)?.let(::add)
             view.legal.filterIsInstance<IndoorAction.PullOver>().filter { view.turns(it) == 1 }.forEach { add(option(view, it, gain = KILL)) }
             if (view.bites.isNotEmpty()) {
-                view.legal.firstOrNull { it is FightAction.Guard && view.price(it).health == 0 }?.let { add(option(view, it, gain = FALL - ENERGY)) }
+                view.legal.firstOrNull { it is FightAction.Guard && view.price(it).health == 0 }?.let { guard ->
+                    // Whoever is too heavy to fall only bites again.
+                    val falls = dead.any { it.id in view.bites && !content.rules.fight.kinds.getValue(it.kind).isHeavy }
+                    add(option(view, guard, gain = (if (falls) FALL else 0.0) - ENERGY))
+                }
                 getAway(view)?.let { add(option(view, it, gain = if (hunting.any { one -> one.kind == EnemyKind.RUNNER }) 0.0 else AWAY)) }
             }
         }

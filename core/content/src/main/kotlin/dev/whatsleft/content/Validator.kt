@@ -92,6 +92,7 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
             at("throws") {
                 range("noise", throws.noise, 0..100)
                 range("drawsTurns", throws.drawsTurns, 0..20)
+                range("drawsSteps", throws.drawsSteps, 0..100)
                 if (throws.draws) {
                     if (throws.chance > 0 || throws.hits > 0) problem("chance", "is only for what hits somebody")
                 } else {
@@ -614,7 +615,7 @@ private const val LONGEST_ROOM_LINE = 100
 private const val LONGEST_CLUE = 70
 
 private const val MOST_ROOMS = 20
-private const val MOST_THREATS = 20
+private const val MOST_THREATS = 40
 private val FOOTPRINT = 2..30
 
 /** The ranges catch typing slips and impossible values. They leave plenty of room for tuning. */
@@ -639,6 +640,13 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("downTurns", fight.downTurns, 1..10)
         range("guardEnergy", fight.guardEnergy, 0..energyMax)
         range("hearsSteps", fight.hearsSteps, 0..100)
+        at("senses") {
+            range("sees", fight.senses.sees, 1..200)
+            range("feels", fight.senses.feels, 1..200)
+            range("hunts", fight.senses.hunts, 1..200)
+            range("forgets", fight.senses.forgets, 1..50)
+            range("alerts", fight.senses.alerts, 1..200)
+        }
         range("throwSteps", fight.throwSteps, 1..100)
         range("callNoise", fight.callNoise, 0..noiseMax)
         attack("strikeUnarmed", fight.strikeUnarmed)
@@ -683,6 +691,13 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         val danger = rules.danger
         range("moreDeadEvery", danger.moreDeadEvery, 1..20)
         range("mostMoreDead", danger.mostMoreDead, 0..20)
+        at("groups") {
+            range("percent", danger.groups.percent, percent)
+            span("size", danger.groups.size, 1..10)
+            range("firstPercent", danger.groups.firstPercent, percent)
+            range("mostInFirst", danger.groups.mostInFirst, 0..10)
+            range("runnerPercent", danger.groups.runnerPercent, percent)
+        }
         at("strangers") {
             range("fromDay", danger.strangers.fromDay, 1..100)
             range("moreEvery", danger.strangers.moreEvery, 1..100)

@@ -28,11 +28,12 @@ class RaidGameTest : RaidRuns() {
     @Test
     fun `every price is on its button before it is paid, and what health pays is told apart`() {
         var bled = 0
-        for (seed in 1L..150L) playToTheEnd(seed) { before, now ->
+        // Some are tired from the start, because health only pays for what energy can't.
+        for (seed in 1L..150L) playToTheEnd(seed, energy = if (seed % 3 == 0L) 0 else null) { before, now ->
             for (deed in before.view.deeds().filter { it.choice != null }.take(4)) {
                 val after = before.after(deed.choice!!.action)
                 // The clock and what helps come on top, so only a moment without them can be compared. A long action can also be broken off.
-                if (deed.turns >= before.view.hour.left || after.view.turn - before.view.turn >= before.view.hour.left || deed.choice.action is IndoorAction.Use || after.isStopped) continue
+                if (deed.turns >= before.view.hour.left || after.view.turn - before.view.turn >= before.view.hour.left || deed.choice.action is IndoorAction.Use || deed.turns > 1 && after.isStopped) continue
                 if (deed.choice.action == IndoorAction.Wait || deed.choice.action == IndoorAction.LieLow) continue
                 // Whoever is with you can be faster.
                 if (deed.choice.action is FightAction.Blow && after.motion!!.beats.none { (it.event as? FightEvent.PersonStruck)?.action == deed.choice.action }) continue

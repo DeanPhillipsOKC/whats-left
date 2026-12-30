@@ -208,7 +208,7 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
             val you = people[event.victim() ?: this.you]?.track?.at(beat.at)?.at
             fun dead() = event.dead()?.let { deadAt(it, beat.at)?.at }
             when {
-                event is FightEvent.DeadHurt -> Triple(beat.at, (if (event.dies) "Dead" else if (event.damage == 0) "Armor" else "−${event.damage}") to false, dead())
+                event is FightEvent.DeadHurt -> Triple(beat.at, (if (event.dies) "Dead" else "−${event.damage}") to false, dead())
                 event is IndoorEvent.Stopped -> event.by?.let { Triple(beat.at, "!" to true, deadAt(it, beat.at)?.at) }
                 event is FightEvent.BiteStopped -> Triple(beat.at, "Blocked" to false, you)
                 event is SharedEvent.SurvivorRestored -> Triple(beat.at, "+${event.health + event.energy}" to false, you)
@@ -357,7 +357,9 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
             is FightEvent.DeadHurt -> copy(health = (health - event.damage).coerceAtLeast(0), isDown = isDown || event.dies, mood = if (mood == Mood.ASLEEP) Mood.IDLE else mood)
             is FightEvent.DeadFell -> copy(isDown = true)
             is FightEvent.DeadGotUp -> copy(isDown = false)
-            is FightEvent.DeadNoticed, is IndoorEvent.DeadHeard -> copy(mood = Mood.HUNTING)
+            is FightEvent.DeadNoticed -> copy(mood = Mood.HUNTING)
+            // It only goes to look.
+            is IndoorEvent.DeadHeard, is FightEvent.DeadLost -> copy(mood = Mood.IDLE)
             else -> this
         }
     }

@@ -206,7 +206,6 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             is FightEvent.DeadHurt -> when {
                 burned || event.target !in inView -> null
                 event.dies -> "The ${name(event.target)} goes down."
-                event.damage == 0 -> "Its armor stops all of it."
                 else -> "${did("hit", "hits", by)} the ${name(event.target)} for ${event.damage}."
             }
             // Whoever was hit first goes a good deal further than after a shove.
@@ -257,6 +256,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             is RaidEvent.AlarmRang -> if (event == step.events.first { it is RaidEvent.AlarmRang }) (if (step.events.any { it is RaidEvent.PrizeOpened }) "An alarm goes off." else "The alarm is ringing.") else null
             // The first of a group speaks for all of it.
             is IndoorEvent.DeadHeard -> if (event.target == woke.firstOrNull()) counted(woke, { if (it == EnemyKind.CRAWLER.title.lowercase()) "It crawls out." else "The $it wakes." }, { "$it wake." }) else null
+            is FightEvent.DeadLost -> if (event.target in inView && event.target == step.events.firstNotNullOf { (it as? FightEvent.DeadLost)?.target?.takeIf { one -> one in inView } }) "The ${name(event.target)} has lost ${victim(before.you) ?: "you"}." else null
             is IndoorEvent.DeadCameIn -> if (event.target == gotIn.firstOrNull()) counted(gotIn, { "A $it gets in from the street." }, { "$it get in from the street." }) else null
             is RaidEvent.NoiseThresholdCrossed ->
                 if (event.threshold == content.rules.noise.wakeSleepers.at) drew(event.threshold, "That wakes any sleepers nearby.") else null

@@ -105,7 +105,7 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     is RaidEvent.RoomBurned -> listOf(Moment.BLAST)
     is IndoorEvent.DeadScreamed -> listOf(Moment.SCREAM)
     is FightEvent.DeadBurst -> listOf(Moment.BURST)
-    is FightEvent.DeadHurt -> listOfNotNull(if (event.dies) Moment.KILL else if (event.damage == 0) Moment.CLANK else null)
+    is FightEvent.DeadHurt -> listOfNotNull(if (event.dies) Moment.KILL else if (motion.kinds[event.target] == EnemyKind.RIOT_DEAD) Moment.CLANK else null)
     is FightEvent.DeadFell -> listOf(Moment.KILL)
     is FightEvent.DeadWalked -> if (beat.far) listOf(Moment.DRAG) else listOf(Moment.DRAG, voiceOf(motion.kinds[event.target]))
     is FightEvent.Thrown -> listOf(Moment.MISS)

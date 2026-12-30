@@ -212,7 +212,7 @@ private fun Draft.hit(action: FightAction.Blow, content: GameContent, ground: Gr
 }
 
 private fun Draft.wake(dead: Dead, from: Place) =
-    changeDead(dead.id) { it.copy(mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood, facing = if (it.mood == Mood.HUNTING) it.facing else it.at.facingTo(from, it.facing)) }
+    changeDead(dead.id) { it.copy(mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood, drawn = 0, goes = it.goes.takeIf { _ -> dead.mood == Mood.HUNTING }, facing = if (it.mood == Mood.HUNTING) it.facing else it.at.facingTo(from, it.facing)) }
 
 private fun Draft.push(dead: Dead, to: Place) {
     if (to == dead.at) return
@@ -248,7 +248,13 @@ private fun Draft.throwTo(action: FightAction.ThrowTo, content: GameContent) {
     asSomebody(action.who) { takeOut(action.item) }
     changeStand(action.who) { it.copy(facing = it.at.facingTo(action.to, it.facing)) }
     val from = state.turn + 1
-    changeRaid { it.copy(lures = it.lures + Lure(checkNotNull(ground.roomAt(action.to)).id, throws.noise, from, from + throws.drawsTurns, action.to, isSudden = true)) }
+    changeRaid { it.copy(lures = it.lures + Lure(checkNotNull(ground.roomAt(action.to)).id, throws.noise, from, from + 1, action.to, isSudden = true)) }
+    // Whoever has hold of somebody doesn't let go for that.
+    val holding = crowd.holding(ground).keys
+    val far = (throws.drawsSteps * POINTS_PER_STEP).let { it * it }
+    for (dead in crowd.dead) if (dead.mood != Mood.ASLEEP && !dead.isDown && dead.id !in holding && dead.at.below == action.to.below && dead.at.squaredTo(action.to) <= far) {
+        changeDead(dead.id) { it.copy(mood = Mood.IDLE, after = null, lost = 0, goes = action.to, drawn = throws.drawsTurns, facing = it.at.facingTo(action.to, it.facing)) }
+    }
     tellNoise(action.who, throws.noise, Sound.THROW)
     record(FightEvent.Thrown(action.who, action.item, action.to))
 }

@@ -11,6 +11,7 @@ import dev.whatsleft.engine.fight.fall
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.livingBut
 import dev.whatsleft.engine.fight.of
+import dev.whatsleft.engine.fight.throughArmor
 import dev.whatsleft.engine.room
 import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.model.Box
@@ -64,7 +65,7 @@ internal fun Draft.pullOver(action: IndoorAction.PullOver, content: GameContent)
     changeRoom(action.room) { room -> room.copy(furniture = room.furniture.mapIndexed { index, it -> if (index == action.index) it.copy(solid = emptyList(), fallen = true) else it }) }
     record(IndoorEvent.PulledOver(action.who, action.room, action.index))
     for (dead in under) {
-        val damage = (content.rules.fight.topple.damage - content.rules.fight.of(dead).blocks).coerceIn(0, dead.health)
+        val damage = throughArmor(content.rules.fight.topple.damage, content.rules.fight.of(dead).blocks).coerceAtMost(dead.health)
         record(FightEvent.DeadHurt(dead.id, damage, dies = damage == dead.health))
         if (damage == dead.health) {
             changeCrowd { crowd -> crowd.copy(dead = crowd.dead.filter { it.id != dead.id }) }

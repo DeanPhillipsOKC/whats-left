@@ -1,5 +1,6 @@
 package dev.whatsleft.simulator
 
+import dev.whatsleft.content.ItemType
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.fight.FightAction
@@ -27,7 +28,7 @@ class AloneTest {
      * Two rooms with an open door between them. You are in one of them, and so many of the dead stand in the other. In every second fight they are after you already.
      * You have any one of the weapons, a brick and a bottle.
      */
-    private fun fight(seed: Long, count: Int): GameState {
+    private fun fight(seed: Long, count: Int, weapons: List<ItemType> = this.weapons): GameState {
         val random = RandomStream(seed * 10 + count)
         while (true) {
             val state = generator.start(random.nextInt(1_000_000).toLong(), content.buildings.keys.toList()[random.nextInt(content.buildings.size)]).state
@@ -131,6 +132,15 @@ class AloneTest {
             assertTrue(all.getValue(count).lost() > 1.5 * best.getValue(count).lost(), "$name against $count")
             assertTrue(all.getValue(count).died() > best.getValue(count).died(), "$name against $count")
         }
+    }
+
+    /** Done when, W-118. With what most people have in their hands: a gun is worth nothing to somebody who only strikes with it. */
+    @Test
+    fun `one against one, everybody wins`() {
+        val bots = listOf<(GameState, View) -> GameAction>(::guardAndStrike, ::waitAndStrike, ::ownMove, ::everything)
+        val ends = bots.map { bot -> (1L..FIGHTS).toList().parallelStream().map { seed -> play(fight(seed, 1, weapons.filter { it.ammo == null }), seed, bot) }.toList() }
+        println("One against one: died ${ends.map { all -> all.count { it.died } }} of $FIGHTS, lost ${ends.map { all -> all.map { it.lost }.average() }}")
+        assertTrue(ends.all { all -> all.none { it.died } })
     }
 
     private companion object {

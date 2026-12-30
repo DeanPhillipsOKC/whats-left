@@ -55,8 +55,8 @@ class OrderTest : TwoRooms() {
                 val said = engine.cost(state, what).turns
                 assertTrue(said >= 1)
                 val step = state.does(what)
-                // One that comes gets hold of them before they are at the far end.
-                if (step.stop() == null) assertEquals(said, step.turns(), "$what, $away away") else assertTrue(others.isNotEmpty() && step.stop()!!.why == Interruption.CAUGHT, "$what: ${step.stop()}")
+                // One that comes gets hold of them before they are at the far end, or has lost them and sees them again.
+                if (step.stop() == null) assertEquals(said, step.turns(), "$what, $away away") else assertTrue(others.isNotEmpty() && step.stop()!!.why in setOf(Interruption.CAUGHT, Interruption.COMES), "$what: ${step.stop()}")
                 assertEquals(emptyList(), step.bites())
             }
         }
@@ -86,7 +86,7 @@ class OrderTest : TwoRooms() {
 
     @Test
     fun `one that nobody has seen yet stops them, whatever they are doing`() {
-        val state = hall(Place(8, 12), still(1, 120, 28), door = DoorState.BROKEN).with { crowd -> crowd.copy(dead = crowd.dead + dead(3, 150, 28)) }
+        val state = hall(Place(8, 12), still(1, 120, 28), door = DoorState.BROKEN).with { crowd -> crowd.copy(dead = crowd.dead + dead(3, 150, 28, EnemyKind.RUNNER)) }
         val step = state.does(strike)
         assertEquals(Interruption.CAME_INTO_VIEW to EnemyId(3), step.stop()?.run { why to by })
         assertTrue(step.stop()!!.turnsLeft > 0)

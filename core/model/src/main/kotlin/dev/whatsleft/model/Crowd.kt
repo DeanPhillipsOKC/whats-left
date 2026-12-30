@@ -66,6 +66,12 @@ data class Dead(
     val mood: Mood,
     /** Who it has noticed. The arrows on the screen follow this. */
     val after: SurvivorId? = null,
+    /** Where it goes: to whom it saw last, to what it heard, or to what broke. */
+    val goes: Place? = null,
+    /** So many turns ago it saw somebody last. */
+    val lost: Int = 0,
+    /** Something broke where it [goes], and for so many more turns it minds nothing else. */
+    val drawn: Int = 0,
     /** It lies on the floor, and gets up with the last of so many of its turns. */
     val down: Int = 0,
     /** It has just walked past somebody it didn't see. Until its next turn, it is as open as from behind. */

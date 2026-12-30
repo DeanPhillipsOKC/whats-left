@@ -32,9 +32,13 @@ abstract class RaidRuns {
     protected fun forEveryMoment(runs: Long = 150, check: (state: GameState, view: RaidView) -> Unit) = play(runs) { _, now -> if (now.view.status == RaidStatus.ACTIVE) check(now.state, now.view) }
 
     /** Plays a run by tapping anything. [check] sees each step. */
-    protected fun playToTheEnd(seed: Long, check: (before: RaidGame, now: RaidGame) -> Unit = { _, _ -> }): RaidGame {
+    protected fun playToTheEnd(seed: Long, energy: Int? = null, check: (before: RaidGame, now: RaidGame) -> Unit = { _, _ -> }): RaidGame {
         val dice = RandomStream(seed)
         var game = RaidGame.start(content, seed)
+        if (energy != null) {
+            val state = game.snapshot.state
+            game = RaidGame.enter(state.copy(people = state.people.withPerson(state.survivor.copy(energy = energy))), RandomStreams.fromSeed(seed), Tally(), content)
+        }
         while (game.summary == null) {
             val next = if (game.isOut) game.onward(content, dice.nextInt(3)) else game.after(checkNotNull(game.tap(dice)))
             check(game, next)

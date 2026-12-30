@@ -180,6 +180,7 @@ class PartsTest : RaidTest() {
         FightEvent.DeadFell(EnemyId(1)),
         FightEvent.DeadGotUp(EnemyId(1)),
         FightEvent.DeadNoticed(EnemyId(1), you),
+        FightEvent.DeadLost(EnemyId(1)),
         FightEvent.DeadWalked(EnemyId(1), listOf(Place(12, 7, below = true))),
         FightEvent.PersonBitten(you, EnemyId(1), 2, blocked = 1),
         FightEvent.BiteStopped(you, EnemyId(1)),

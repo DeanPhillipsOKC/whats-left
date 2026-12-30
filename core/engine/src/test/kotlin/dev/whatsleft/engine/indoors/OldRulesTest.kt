@@ -73,7 +73,7 @@ class OldRulesTest : TwoRooms() {
         val mark = content.rules.noise.wakeSleepers.at
         fun mood(noise: Int) = asleep.copy(raid = asleep.raid.copy(noise = noise)).does(IndoorAction.Search(YOU, SearchCare.FAST)).state.dead(1).mood
         assertEquals(Mood.ASLEEP, mood(0))
-        assertEquals(Mood.HUNTING, mood(mark - 5))
+        assertEquals(Mood.IDLE, mood(mark - 5))
     }
 
     @Test
@@ -82,7 +82,7 @@ class OldRulesTest : TwoRooms() {
         val step = state.passes()
         assertEquals(listOf(IndoorEvent.DeadScreamed(EnemyId(1))), step.events.filterIsInstance<IndoorEvent.DeadScreamed>())
         assertEquals(rules.kinds.getValue(EnemyKind.SCREAMER).screams, step.state.raid.noise)
-        assertEquals(Mood.HUNTING, step.state.dead(2).mood)
+        assertTrue(step.state.dead(2).goes != null)
         // Not while it lies on the floor, sees nobody or has noticed nobody.
         val quiet = listOf(
             rooms(Place(4, 12), dead(1, 28, 12, EnemyKind.SCREAMER).copy(down = 1)),
@@ -101,6 +101,8 @@ class OldRulesTest : TwoRooms() {
         val usual = (engine.blow(rooms(Place(4, 12), dead(1, 8, 12)).with("baseball_bat", inHand = "baseball_bat"), FightAction.Strike(YOU, EnemyId(1))) as Blow.Hit).damage
         val hit = engine.blow(armed, FightAction.Strike(YOU, EnemyId(1))) as Blow.Hit
         assertEquals(usual - riot.blocks, hit.damage)
+        // Nobody is helpless against it, not even with bare hands.
+        assertEquals(1, (engine.blow(state.copy(people = state.people.mapValues { (_, person) -> person.copy(pack = emptyList(), inHand = null) }), FightAction.Strike(YOU, EnemyId(1))) as Blow.Hit).damage)
     }
 
     @Test
@@ -188,7 +190,7 @@ class OldRulesTest : TwoRooms() {
         assertEquals(1, loud.events.count { it is RaidEvent.LureWentOff })
         assertTrue(step.state.later(made.goesOffAfterTurns).raid.noise >= made.noise - 1)
         // Broken off, nothing is used up, and it starts again.
-        val stopped = rooms(Place(4, 28), dead(1, 24, 4, mood = Mood.IDLE)).with("duct_tape", "nails").does(IndoorAction.Make(YOU, recipe.id))
+        val stopped = rooms(Place(4, 28), dead(1, 20, 20, mood = Mood.IDLE)).with("duct_tape", "nails").does(IndoorAction.Make(YOU, recipe.id))
         assertNotNull(stopped.stop())
         assertEquals(state.survivor.pack.toSet(), stopped.state.survivor.pack.toSet())
         assertTrue(stopped.state.raid.lures.isEmpty())
@@ -302,8 +304,7 @@ class OldRulesTest : TwoRooms() {
                 else -> Unit
             }
         }
-        // Runners only come in from the street.
-        assertEquals(EnemyKind.entries.toSet() - EnemyKind.RUNNER, met)
+        assertEquals(EnemyKind.entries.toSet(), met)
         assertEquals(7, rules.size)
     }
 

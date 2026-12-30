@@ -124,10 +124,10 @@ fun interface Player {
     fun choose(view: View): GameAction
 }
 
-/** Plays one run in one style. It never rolls dice, so a run can be repeated from its seed. */
-class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true, private val goesOut: Boolean = true, private val takesAlong: Boolean = true) : Player {
+/** Plays one run in one style, or fights in another way than that. It never rolls dice, so a run can be repeated from its seed. */
+class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true, private val goesOut: Boolean = true, private val takesAlong: Boolean = true, private val fights: Fights = style.fights) : Player {
     private val fighter = Fighter(content)
-    private val guards = style.fights != Fights.STRIKE
+    private val guards = fights != Fights.STRIKE
 
     /** Stays true until the next building, so noise that settles does not lure the bot back in. */
     private var leaving = false
@@ -318,7 +318,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
     private fun fight(view: View): GameAction? {
         if (leaving) view.legal.firstOrNull { it is IndoorAction.Leave && view.turns(it) == 1 }?.let { return it }
         if (leaving && view.bites.isEmpty()) runAway(view)?.let { return it }
-        if (style.fights == Fights.WITH_EVERYTHING) {
+        if (fights == Fights.WITH_EVERYTHING) {
             fighter.choose(view)?.let { return it }
             // Nothing gets through to it.
             if (view.bites.isNotEmpty()) leaving = true

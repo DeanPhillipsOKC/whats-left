@@ -65,13 +65,14 @@ class SimulatorTest {
         for (part in listOf("How raids end", "Health lost in a raid", "Broken off in a raid", "Finished later", "Done in a raid", "Every run ended")) assertContains(text, part)
     }
 
-    /** Nothing is balanced before P10. This only keeps any of them from being hopeless. */
+    /** Nothing is balanced before P10. This only keeps any of them from being hopeless, and a school holds twice as many of the dead as a house. */
     @Test
     fun `no type of building is far deadlier than the others`() {
         val raids = runs.filterKeys { it != Style.RECKLESS }.values.flatten().flatMap { it.raids }
         val deadly = raids.groupBy { it.building }.mapValues { (_, those) -> those.count { it.died } * 100.0 / those.size }
         val usual = raids.count { it.died } * 100.0 / raids.size
-        assertTrue(deadly.values.all { it < 2.5 * usual }, "$deadly, and $usual for all")
+        val dead = content.buildings.mapValues { (_, type) -> (type.threats.min + type.threats.max) / 2.0 }
+        assertTrue(deadly.all { (type, died) -> died < 2.5 * usual * maxOf(1.0, dead.getValue(type) / dead.values.average()) }, "$deadly, and $usual for all")
     }
 
     /** The bots only go where a sensible player would. This one ends up everywhere else. */
@@ -100,6 +101,15 @@ class SimulatorTest {
         assertEquals(all + jobs, used.filter { it != "Leave" && it != "LieLow" && (it in jobs || !it.startsWith("job.armor")) }.toSet())
         // Boards go up at a door, which is in the list above.
         assertEquals(content.recipes.values.filter { it.makes !is Product.Barricade }.map { it.id }.toSet(), made.toSet())
+    }
+
+    /** Done when, W-118: in ordinary buildings, on the first day and alone. Both want the same things there, and only fight in another way. */
+    @Test
+    fun `whoever only hits loses clearly more often than whoever uses everything`() {
+        fun died(fights: Fights) = simulator.play(Style.GREEDY, 1L..600L, days = 1, takesAlong = false, fights = fights).flatMap { it.raids }.run { count { it.died } * 100.0 / size }
+        val (hits, everything) = died(Fights.STRIKE) to died(Fights.WITH_EVERYTHING)
+        println("Died in a building, alone on the first day: only hits %.1f%%, with everything %.1f%%".format(hits, everything))
+        assertTrue(hits > 1.5 * everything && hits > everything + 3, "$hits and $everything")
     }
 
     /** Done when, W-81. */

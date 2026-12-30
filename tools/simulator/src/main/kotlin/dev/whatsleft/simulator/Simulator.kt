@@ -109,8 +109,8 @@ class Simulator(private val content: GameContent) {
     private val generator = RaidGenerator(content)
 
     /** One run for each seed. */
-    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true, days: Int = MOST_DAYS, goesOut: Boolean = true, takesAlong: Boolean = true): List<RunResult> =
-        seeds.toList().parallelStream().map { play(it, Bot(style, content, usesFeatures, goesOut, takesAlong), days) }.toList()
+    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true, days: Int = MOST_DAYS, goesOut: Boolean = true, takesAlong: Boolean = true, fights: Fights = style.fights): List<RunResult> =
+        seeds.toList().parallelStream().map { play(it, Bot(style, content, usesFeatures, goesOut, takesAlong, fights), days) }.toList()
 
     /** One life, from the first morning to the death or the end of the last of [days]. With [strangers] it goes on until the home is lost. */
     fun play(seed: Long, player: Player, days: Int = MOST_DAYS, strangers: Boolean = false): RunResult {

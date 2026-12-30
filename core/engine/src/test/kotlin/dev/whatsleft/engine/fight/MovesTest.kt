@@ -7,6 +7,7 @@ import dev.whatsleft.engine.indoors.TwoRooms
 import dev.whatsleft.engine.indoors.YOU
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.*
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -119,20 +120,27 @@ class MovesTest : TwoRooms() {
         assertFalse(engine.isLegal(state.holding("hammer", "glass_bottle" to 1), FightAction.ThrowAt(YOU, BOTTLE, EnemyId(1))))
     }
 
+    /** Done when, W-118. */
     @Test
-    fun `a bottle draws everybody for a turn who isn't on somebody already`() {
-        val state = rooms(Place(4, 16), dead(1, 20, 16), dead(2, 7, 16)).holding("hammer", "glass_bottle" to 1)
+    fun `a bottle draws everybody near it for five turns, except those who have hold of somebody`() {
+        val bottle = content.items.getValue(BOTTLE).throws!!
+        val state = rooms(Place(4, 16), dead(1, 20, 16), dead(2, 7, 16), dead(3, 24, 12)).holding("hammer", "glass_bottle" to 1)
         val to = FightAction.ThrowTo(YOU, BOTTLE, Place(29, 29))
         assertTrue(engine.isLegal(state, to))
         assertTrue(engine.placeFor(state, FightAction.ThrowTo(YOU, BOTTLE, Place(45, 29))) != Place(4, 16), "Nobody throws through a wall")
         val thrown = state.does(to)
         assertEquals(listOf(EnemyId(2)), thrown.bites().map { it.by })
-        assertTrue(thrown.state.dead(1).at.x > 20, "It goes to the glass")
+        assertEquals(Mood.HUNTING, thrown.state.dead(2).mood)
         assertTrue(thrown.events.none { it is RaidEvent.LureWentOff })
-        assertEquals(content.items.getValue(BOTTLE).throws!!.noise, thrown.state.raid.noise)
-        // When nothing is loud any more it comes back.
-        val later = (1..content.items.getValue(BOTTLE).throws!!.drawsTurns).fold(thrown.state) { now, _ -> now.passes().state }
-        assertTrue(later.dead(1).at.x < thrown.state.dead(1).at.x)
+        assertEquals(bottle.noise, thrown.state.raid.noise)
+        assertEquals(5, bottle.drawsTurns)
+        // They only have eyes for the glass, and stand close together there.
+        val there = (2..bottle.drawsTurns).fold(thrown.state) { now, _ ->
+            for (id in listOf(1, 3)) assertEquals(Mood.IDLE, now.dead(id).mood)
+            now.with { crowd -> crowd.copy(dead = crowd.dead.filter { it.id != EnemyId(2) }) }.passes().state
+        }
+        for (id in listOf(1, 3)) assertTrue(there.dead(id).at.run { abs(x - 29) <= 6 && abs(y - 29) <= 6 }, "${there.dead(id)}")
+        assertTrue(listOf(1, 3).all { there.dead(it).goes == null && there.dead(it).drawn == 0 })
     }
 
     @Test

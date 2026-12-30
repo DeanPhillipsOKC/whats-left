@@ -64,7 +64,8 @@ class IndoorTest : TwoRooms() {
         val state = rooms(Place(28, 20), dead(1, 38, 12, mood = Mood.IDLE), dead(2, 24, 20), door = way.copy(state = DoorState.LOCKED))
         assertEquals(Mood.IDLE, state.with { crowd -> crowd.copy(dead = crowd.dead.take(1)) }.does(FightAction.Walk(YOU, Place(28, 16))).state.dead(1).mood)
         val struck = state.does(FightAction.Strike(YOU, EnemyId(2)))
-        assertEquals(Mood.HUNTING, struck.state.dead(1).mood)
+        // It goes to where that was, without knowing who.
+        assertEquals(Mood.IDLE to Place(28, 20), struck.state.dead(1).run { mood to goes })
         // A stop would tell that there is somebody.
         assertNull(struck.stop()?.by)
     }
@@ -190,7 +191,7 @@ class IndoorTest : TwoRooms() {
             val step = state.does(IndoorAction.Wait)
             assertEquals(content.rules.hour.turns, step.turns())
         }
-        val step = rooms(Place(4, 28), dead(1, 60, 28)).does(IndoorAction.Wait)
+        val step = rooms(Place(4, 28), dead(1, 60, 28, EnemyKind.RUNNER)).does(IndoorAction.Wait)
         assertEquals(Interruption.CAME_INTO_VIEW, step.stop()?.why)
         // In a fight it is one turn, for when nothing else makes sense.
         assertTrue(engine.isFight(step.state))
@@ -199,7 +200,7 @@ class IndoorTest : TwoRooms() {
 
     @Test
     fun `whoever lies low quietly enough is found by nobody, and in all the noise they are`() {
-        val quiet = rooms(Place(4, 28), dead(1, 60, 28), search = SearchState.SEARCHED_CAREFULLY)
+        val quiet = rooms(Place(4, 28), dead(1, 60, 28, EnemyKind.RUNNER), search = SearchState.SEARCHED_CAREFULLY)
         val hidden = quiet.does(IndoorAction.LieLow)
         assertNull(hidden.stop())
         assertEquals(content.rules.hour.turns to Place(60, 28), hidden.turns() to hidden.state.dead(1).at)

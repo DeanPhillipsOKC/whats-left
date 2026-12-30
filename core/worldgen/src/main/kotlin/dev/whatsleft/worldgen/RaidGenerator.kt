@@ -23,6 +23,7 @@ import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RandomStreams
+import dev.whatsleft.model.Room
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.model.Survivor
@@ -101,7 +102,9 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         val chance = RandomStream(RandomStream(random.city.position xor MEETING).nextLong())
         val building = buildings.generate(id, type, random, moreFinds = if (risky) rules.risky.moreFinds else 0)
         val entry = building.passages.first { it.id == building.frontDoor }.from
-        val enemies = placeEnemies(building, entry, rules.moreDead(day, risky), List(rules.strangers.count(day)) { stranger(seed, day) }, random.combat)
+        // Whoever is in here hides where none of the dead are.
+        val meeting = if (chance.nextInt(100) < content.rules.meetings.percent) meeting(building, entry, chance) else null
+        val enemies = placeEnemies(building, entry, meeting?.room, rules.moreDead(day, risky), List(rules.strangers.count(day)) { stranger(seed, day) }, random.combat)
         return Raid(
             building = building.copy(rooms = building.rooms.map { if (it.id == entry) it.copy(seen = true) else it }),
             risky = risky,
@@ -113,13 +116,14 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
             arrivals = emptyList(),
             lures = emptyList(),
             status = RaidStatus.ACTIVE,
-            meeting = if (chance.nextInt(100) < content.rules.meetings.percent) meeting(building, entry, enemies.map { it.room }.toSet(), chance) else null,
+            meeting = meeting,
         )
     }
 
-    /** In a room without any of the dead, and mostly close by. Whoever is behind nothing but locked doors is locked in. Null when there is no such room. */
-    private fun meeting(building: Building, entry: RoomId, taken: Set<RoomId>, random: RandomStream): Meeting? {
-        val rooms = building.rooms.filter { it.id != entry && it.under == null && it.id !in taken }.ifEmpty { return null }
+    /** Mostly close by. Whoever is behind nothing but locked doors is locked in. Null when there is no such room. */
+    private fun meeting(building: Building, entry: RoomId, random: RandomStream): Meeting? {
+        val ward = building.feature?.room?.takeIf { content.buildings.getValue(building.type).feature is SleepingWard }
+        val rooms = building.rooms.filter { it.id != entry && it.under == null && it.id != ward }.ifEmpty { return null }
         val near = rooms.filter { room -> building.passages.any { setOf(it.from, it.to) == setOf(entry, room.id) } }
         val room = random.pick(if (near.isNotEmpty() && random.nextInt(100) < content.rules.meetings.nearPercent) near else rooms).id
         val isLocked = building.passages.filter { it.from == room || it.to == room }.all { it is Door && it.state == DoorState.LOCKED }
@@ -135,21 +139,29 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         return order[(day - content.rules.danger.strangers.fromDay) % order.size]
     }
 
-    /** The [strangers] take the place of the usual kinds. Each one is placed on its own, so a room can hold several. The entry is always clear. */
-    private fun placeEnemies(building: Building, entry: RoomId, more: Int, strangers: List<EnemyKind>, random: RandomStream): List<Enemy> {
-        val starts = building.rooms.filter { it.id != entry }.flatMap { room ->
-            val weights = content.rooms.getValue(room.type).threatWeights
-            listOf(
-                Start(room.id, EnemyKind.SHAMBLER, awake = true, weights.shambler),
-                Start(room.id, EnemyKind.SLEEPER, awake = false, weights.sleeper),
-            )
+    /** They stand in groups, mostly where there is something to find, and never in the room that is [free]. The [strangers] take the place of the usual kinds. */
+    private fun placeEnemies(building: Building, entry: RoomId, free: RoomId?, more: Int, strangers: List<EnemyKind>, random: RandomStream): List<Enemy> {
+        val groups = content.rules.danger.groups
+        val type = content.buildings.getValue(building.type)
+        val rooms = building.rooms.filter { it.id != entry && it.id != free }
+        val isGood = { room: Room -> room.id == building.prize.room || room.loot.any { stack -> content.items.getValue(stack.item).tags.any { it in groups.tags } } }
+        val places = mutableListOf<RoomId>()
+        var left = random.pick(type.threats) + more
+        fun put(room: RoomId, count: Int) = repeat(count.coerceAtMost(left)) {
+            places += room
+            left--
         }
-        val usual = List(random.pick(content.buildings.getValue(building.type).threats) + more) { index ->
-            val (room, kind, awake) = random.pickWeighted(starts) { it.weight }
-            val stranger = strangers.getOrNull(index) ?: return@List Enemy(EnemyId(index), kind, room, awake)
-            Enemy(EnemyId(index), stranger, room, awake = stranger != EnemyKind.CRAWLER)
+        if (random.nextInt(100) < groups.firstPercent) put(entry, 1 + random.nextInt(groups.mostInFirst))
+        for (room in random.shuffled(rooms.filter(isGood)).sortedBy { it.id != building.prize.room }) if (random.nextInt(100) < groups.percent) put(room.id, random.pick(groups.size))
+        // Whoever is left stands anywhere, in ones and twos.
+        while (left > 0) put(random.pickWeighted(rooms) { room -> content.rooms.getValue(room.type).threatWeights.run { shambler + sleeper } }.id, 1 + random.nextInt(2))
+        val usual = places.mapIndexed { index, room ->
+            strangers.getOrNull(index)?.let { return@mapIndexed Enemy(EnemyId(index), it, room, awake = it != EnemyKind.CRAWLER) }
+            val weights = content.rooms.getValue(building.rooms.first { it.id == room }.type).threatWeights
+            val isUp = random.nextInt(weights.shambler + weights.sleeper) < weights.shambler
+            Enemy(EnemyId(index), if (!isUp) EnemyKind.SLEEPER else if (random.nextInt(100) < groups.runnerPercent) EnemyKind.RUNNER else EnemyKind.SHAMBLER, room, isUp)
         }
-        val ward = content.buildings.getValue(building.type).feature as? SleepingWard ?: return usual
+        val ward = type.feature as? SleepingWard ?: return usual
         return usual + List(ward.sleepers) { Enemy(EnemyId(usual.size + it), EnemyKind.SLEEPER, checkNotNull(building.feature).room, awake = false) }
     }
 }
@@ -164,11 +176,3 @@ private const val MEETING = 0x3EE71L
 private const val PLACES = 1_000_000
 private const val TRIPS = 2_000_000
 private const val THINGS = 4_000_000
-
-/** One kind of enemy starting in one room. */
-private data class Start(
-    val room: RoomId,
-    val kind: EnemyKind,
-    val awake: Boolean,
-    val weight: Int,
-)

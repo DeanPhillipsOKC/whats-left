@@ -420,7 +420,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
     private fun pass(events: List<GameEvent>) {
         // Whoever only comes along walks when the dead do, and whoever strikes after it goes first.
         val strikes = events.filterIsInstance<FightEvent.PersonStruck>().map { it.action.who }.toSet()
-        val (together, single) = events.partition { it is FightEvent.PersonWalked && it.who != you && it.who !in strikes || it is FightEvent.DeadWalked || it is FightEvent.DeadGotUp || it is FightEvent.DeadNoticed || it is IndoorEvent.DeadCameIn }
+        val (together, single) = events.partition { it is FightEvent.PersonWalked && it.who != you && it.who !in strikes || it is FightEvent.DeadWalked || it is FightEvent.DeadGotUp || it is FightEvent.DeadNoticed || it is FightEvent.DeadLost || it is IndoorEvent.DeadCameIn }
         // It is heard with the thing that makes it, which comes right after it. A blow has to land first, and steps are heard from the first one.
         var loud: RaidEvent.NoiseMade? = null
         fun hear() {
@@ -696,6 +696,7 @@ internal fun GameEvent.dead(): EnemyId? = when (this) {
     is FightEvent.DeadFell -> target
     is FightEvent.DeadGotUp -> target
     is FightEvent.DeadNoticed -> target
+    is FightEvent.DeadLost -> target
     is FightEvent.DeadWalked -> target
     is FightEvent.DeadBurst -> target
     is FightEvent.BiteStopped -> by

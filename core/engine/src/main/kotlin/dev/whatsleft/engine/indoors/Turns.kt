@@ -167,19 +167,21 @@ private fun Draft.changeNoise(level: Int, by: Noise?, content: GameContent) {
 private fun Draft.listen(heard: List<Pair<Place, Int>>, content: GameContent) {
     if (heard.isEmpty() || crowd.dead.none { it.mood == Mood.IDLE }) return
     val open = content.groundOf(raid) { true }
-    val reached = heard.map { (at, noise) -> open.waysFrom(at, atMost = steps(noise * content.rules.fight.hearsSteps)) }
-    hear(content) { dead -> dead.mood == Mood.IDLE && reached.any { dead.at in it } }
+    // The loudest first.
+    val reached = heard.sortedByDescending { it.second }.map { (at, noise) -> at to open.waysFrom(at, atMost = steps(noise * content.rules.fight.hearsSteps)) }
+    for ((at, ways) in reached.asReversed()) hear(content, at) { dead -> dead.mood == Mood.IDLE && dead.drawn == 0 && dead.at in ways }
 }
 
-/** Everyone [who] is so goes after the nearest person. In this turn it can't bite any more. */
-internal fun Draft.hear(content: GameContent, who: (Dead) -> Boolean) {
+/** Everyone [who] is so goes to look [there], or to the nearest person. Whoever slept is awake. */
+internal fun Draft.hear(content: GameContent, there: Place? = null, who: (Dead) -> Boolean) {
     val open by lazy { content.groundOf(raid) { true } }
     for (dead in crowd.dead.filter(who)) {
-        val person = nearest(dead, crowd.people, open) ?: continue
+        val who = nearest(dead, crowd.people, open)
+        val to = there ?: who?.let { crowd.people.getValue(it).at } ?: continue
         // It crawls out from under something, right next to whoever stands there.
         val at = if (dead.isHidden) open.waysFrom(dead.at).nearest { open.isFree(it, crowd.others(dead)) } ?: dead.at else dead.at
-        changeDead(dead.id) { it.copy(at = at, mood = Mood.HUNTING, after = person, facing = at.facingTo(crowd.people.getValue(person).at, it.facing)) }
-        record(IndoorEvent.DeadHeard(dead.id))
+        changeDead(dead.id) { it.copy(at = at, mood = if (dead.isHidden) Mood.HUNTING else Mood.IDLE, after = who.takeIf { _ -> dead.isHidden }, goes = to, facing = at.facingTo(to, it.facing)) }
+        if (dead.mood == Mood.ASLEEP || dead.goes == null) record(IndoorEvent.DeadHeard(dead.id))
     }
 }
 
@@ -202,7 +204,7 @@ private fun Draft.arrive(arrival: Arrival, content: GameContent, random: RandomS
     repeat(count) { comeIn(arrival.at, content, random, certainly = EnemyKind.RUNNER.takeIf { arrival.kind == ArrivalKind.RUNNER }) }
 }
 
-/** Through a shut door or window if it has to. It knows already where everybody is. When they stand packed right up to the door, it stays outside. */
+/** Through a shut door or window if it has to. It goes to where somebody is. When they stand packed right up to the door, it stays outside. */
 private fun Draft.comeIn(exit: PassageId, content: GameContent, random: RandomStream, certainly: EnemyKind?) {
     if (!raid.passage(exit).isOpen()) breakOpen(exit)
     val kind = certainly ?: comingKind(content.rules.noise, random)
@@ -211,10 +213,10 @@ private fun Draft.comeIn(exit: PassageId, content: GameContent, random: RandomSt
     val door = raid.passage(exit).spot.doorstep()
     val at = ground.waysFrom(door).nearest { ground.isFree(it, taken) } ?: return
     val id = raid.nextEnemy
-    val new = Dead(id, kind, at, Facing(0, 1), content.rules.fight.kinds.getValue(kind).health, Mood.HUNTING, after = null)
-    val after = nearest(new, crowd.people, ground) ?: crowd.people.keys.first()
+    val new = Dead(id, kind, at, Facing(0, 1), content.rules.fight.kinds.getValue(kind).health, Mood.IDLE)
+    val goes = crowd.people.getValue(nearest(new, crowd.people, ground) ?: crowd.people.keys.first()).at
     changeRaid { it.copy(nextEnemy = EnemyId(id.value + 1)) }
-    changeCrowd { it.copy(dead = it.dead + new.copy(after = after, facing = at.facingTo(it.people.getValue(after).at, new.facing))) }
+    changeCrowd { it.copy(dead = it.dead + new.copy(goes = goes, facing = at.facingTo(goes, new.facing))) }
     record(IndoorEvent.DeadCameIn(id, kind, at, exit))
 }
 

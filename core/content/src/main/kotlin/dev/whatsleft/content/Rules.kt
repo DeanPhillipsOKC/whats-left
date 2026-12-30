@@ -73,11 +73,18 @@ data class DayRules(val light: Int, val road: Int, val places: Int, val ofEachTy
 
 /** What makes later days harder. One more of the dead is in every building after [moreDeadEvery] days, up to [mostMoreDead]. */
 @Serializable
-data class DangerRules(val moreDeadEvery: Int, val mostMoreDead: Int, val strangers: StrangerRules, val risky: RiskyRules) {
+data class DangerRules(val moreDeadEvery: Int, val mostMoreDead: Int, val groups: GroupRules, val strangers: StrangerRules, val risky: RiskyRules) {
     /** The dead inside on this [day], besides the usual ones for the type. */
     fun moreDead(day: Int, isRisky: Boolean): Int =
         ((day - 1) / moreDeadEvery).coerceAtMost(mostMoreDead) + if (isRisky) risky.moreDead else 0
 }
+
+/**
+ * How the dead stand around. So many percent of the rooms that hold the prize or something of these [tags] have a group of [size]. In [firstPercent] of the
+ * buildings there are some in the first room, and never more than [mostInFirst]. Of those who are up, [runnerPercent] are fast.
+ */
+@Serializable
+data class GroupRules(val percent: Int, val size: Span, val tags: List<ItemTag>, val firstPercent: Int, val mostInFirst: Int, val runnerPercent: Int)
 
 /**
  * From day [fromDay] on, one of the dead in a building is of a new kind, and one more after every [moreEvery]
@@ -269,6 +276,7 @@ data class FightRules(
     val downTurns: Int,
     val guardEnergy: Int,
     val hearsSteps: Int,
+    val senses: SenseRules,
     /** How far anything can be thrown. */
     val throwSteps: Int,
     /** How loud it is to call the dead over. */
@@ -280,6 +288,14 @@ data class FightRules(
     val topple: ToppleRules,
     val kinds: Map<EnemyKind, DeadRules>,
 )
+
+/**
+ * What the dead notice, in points. One that stands around sees somebody in front of it from as far as [sees], and anybody who comes closer than [feels].
+ * One that is after somebody sees them from as far as [hunts], and gives up after so many turns ([forgets]) without that. It takes along whoever stands
+ * no farther away from it than [alerts].
+ */
+@Serializable
+data class SenseRules(val sees: Int, val feels: Int, val hunts: Int, val forgets: Int, val alerts: Int)
 
 /** In its turn it walks so many [points], or its [bite] lands for that much. Nobody shoves a [isHeavy] one. [blocks] comes off every hit it gets. */
 @Serializable

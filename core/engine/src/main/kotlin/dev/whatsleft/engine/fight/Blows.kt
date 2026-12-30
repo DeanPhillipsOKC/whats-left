@@ -54,15 +54,6 @@ internal fun openingOf(dead: Dead): Opening? = when {
     else -> null
 }
 
-/** Whether [place] is behind its back, by about 57 degrees to each side. */
-internal fun isBehind(place: Place, dead: Dead): Boolean {
-    val (dx, dy) = dead.at.x - place.x to dead.at.y - place.y
-    val (fx, fy) = dead.facing
-    val along = (dx * fx + dy * fy).toLong()
-    // The cosine is above 0.55, in whole numbers.
-    return along > 0 && 400 * along * along > 121L * (dx * dx + dy * dy) * (fx * fx + fy * fy)
-}
-
 /** A strike by [person]. */
 internal fun GameContent.hit(person: Survivor, dead: Dead): Blow.Hit =
     hitWith(strikeOf(person), dead).let { if (it.healthLeft == 0) it.copy(bursts = rules.fight.of(dead).bursts) else it }
@@ -74,7 +65,7 @@ private fun GameContent.hitWith(strike: AttackRules, dead: Dead, pierces: Boolea
     val fight = rules.fight
     val opening = openingOf(dead)
     val usual = strike.hits
-    val damage = ((if (opening == null) usual else maxOf(usual, fight.hitsOpen)) - if (pierces) 0 else fight.of(dead).blocks).coerceIn(0, dead.health)
+    val damage = throughArmor(if (opening == null) usual else maxOf(usual, fight.hitsOpen), if (pierces) 0 else fight.of(dead).blocks).coerceAtMost(dead.health)
     return Blow.Hit(if (opening == null) strike.chance else SURE, damage, dead.health - damage, opening)
 }
 
@@ -147,7 +138,7 @@ internal fun GameContent.special(move: Move, person: Survivor, from: Place, dead
 /** Something hard, thrown by [person]. */
 internal fun GameContent.thrown(throws: ThrowRules, person: Survivor, dead: Dead): Blow.Many? {
     val chance = if (openingOf(dead) == null) (throws.chance + aimOf(person)).coerceIn(1, SURE) else SURE
-    val damage = (throws.hits - rules.fight.of(dead).blocks).coerceIn(0, dead.health)
+    val damage = throughArmor(throws.hits, rules.fight.of(dead).blocks).coerceAtMost(dead.health)
     val left = dead.health - damage
     if (dead.isDown && damage == 0) return null
     return Blow.Many(chance, listOf(Done(dead.id, damage, left, falls = !dead.isDown, bursts = if (left == 0) rules.fight.of(dead).bursts else 0)))
@@ -175,3 +166,6 @@ internal fun Dead.canBite() = mood == Mood.HUNTING && !isDown
 internal fun Place.facingTo(other: Place, before: Facing) = if (x == other.x && y == other.y) before else Facing(other.x - x, other.y - y)
 
 internal const val SURE = 100
+
+/** What hits does something, however thick the armor. */
+internal fun throughArmor(hits: Int, blocks: Int): Int = if (hits == 0) 0 else (hits - blocks).coerceAtLeast(1)
