@@ -764,14 +764,14 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
             }
         }
     }
-    if (rules.home.names.isEmpty() || rules.home.names.toSet().size != rules.home.names.size) problem("home.names", "needs names that are all different")
+    if (rules.home.names.isEmpty() || rules.home.names.distinctBy { it.name }.size != rules.home.names.size) problem("home.names", "needs names that are all different")
     range("lessonsOffered", rules.lessonsOffered, 1..4)
     at("meetings") {
         val meetings = rules.meetings
         range("percent", meetings.percent, percent)
         range("nearPercent", meetings.nearPercent, percent)
         // Two of the same name would have the same face.
-        if (meetings.names.isEmpty() || meetings.names.toSet().size != meetings.names.size || meetings.names.any { it in rules.home.names }) problem("names", "needs names that are all different, and none that is used at home")
+        if (meetings.names.isEmpty() || meetings.names.distinctBy { it.name }.size != meetings.names.size || meetings.names.any { one -> rules.home.names.any { it.name == one.name } }) problem("names", "needs names that are all different, and none that is used at home")
         at("plights") {
             for (plight in Plight.entries - meetings.plights.keys) problem("", "$plight is missing")
             for ((plight, how) in meetings.plights) at(plight.name.lowercase()) {

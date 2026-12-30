@@ -20,10 +20,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -44,9 +46,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.whatsleft.app.people.Features
 import dev.whatsleft.app.people.Figure
 import dev.whatsleft.app.people.Gallery
@@ -56,6 +62,7 @@ import dev.whatsleft.app.people.Wear
 import dev.whatsleft.app.people.person
 import dev.whatsleft.app.journal.Told
 import dev.whatsleft.app.journal.scene
+import dev.whatsleft.app.people.portrait
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.goal.GoalAction
@@ -392,6 +399,19 @@ class ScreensTest : Drawn() {
             }
             Tool.entries.forEachIndexed { index, tool -> draw(8, index, Figure(Features.of(index + 20L), holds = tool), busy = index % 2 == 0) }
             Wear.entries.forEachIndexed { index, wear -> draw(9, index, Figure(Features.of(index + 30L), wears = setOf(wear))) }
+        }
+    }
+
+    /** Done when, W-114: every name with its face, those at home first. */
+    @Test
+    fun faces() = picture("faces") {
+        val text = rememberTextMeasurer()
+        Canvas(Modifier.fillMaxSize().background(rgb(0x2A2C33))) {
+            content.rules.run { home.names + meetings.names }.forEachIndexed { index, (name, looks) ->
+                val corner = Offset(12f + index % 7 * 61, 60f + index / 7 * 98) * density
+                translate(corner.x, corner.y) { portrait(Figure(Features.of(name, looks)), side = 54 * density) }
+                drawText(text.measure(name, TextStyle(Color.White, 12.sp)), topLeft = corner + Offset(2f, 72f) * density)
+            }
         }
     }
 

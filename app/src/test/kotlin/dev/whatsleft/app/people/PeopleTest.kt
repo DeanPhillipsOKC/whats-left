@@ -9,6 +9,11 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import dev.whatsleft.app.raid.figure
+import dev.whatsleft.content.Looks
+import dev.whatsleft.content.loadContent
+import dev.whatsleft.model.Survivor
+import dev.whatsleft.model.SurvivorId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,7 +32,7 @@ import kotlin.time.Duration.Companion.nanoseconds
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36])
 class PeopleTest {
-    private val people = (1L..12L).map(Features::of)
+    private val people = (1L..12L).map { Features.of(it) }
 
     private fun pixels(wide: Int, high: Int = wide, draw: DrawScope.() -> Unit): IntArray {
         val picture = ImageBitmap(wide, high)
@@ -59,8 +64,27 @@ class PeopleTest {
         fun picture(features: Features) = look(Figure(features), Stance(Facing.HALF_TOWARD)).toList()
         assertEquals(people.map(::picture), people.map(::picture))
         assertEquals(people.size, people.map(::picture).distinct().size)
-        assertEquals(1_000, (1L..1_000L).map(Features::of).distinct().size)
-        assertEquals(Features.of("Mara"), Features.of("Mara"))
+        assertEquals(1_000, (1L..1_000L).map { Features.of(it) }.distinct().size)
+        assertEquals(Features.of("Mara", Looks.WOMAN), Features.of("Mara", Looks.WOMAN))
+    }
+
+    /** Done when, W-114: every name in the content has the face that goes with it, and a face that was right before is the same. */
+    @Test
+    fun `everybody looks like their name says`() {
+        val names = loadContent().rules.run { home.names + meetings.names }
+        assertTrue(names.size > 50)
+        val somebody = Survivor(SurvivorId(1), "", 10, 10, loadContent().rules.survivor.stats, pack = emptyList(), inHand = null, worn = emptySet())
+        for ((name, looks) in names) {
+            val person = somebody.copy(name = name).figure(Mood.CALM, loadContent()).features
+            assertEquals(name, looks == Looks.WOMAN, person.woman)
+            if (person.woman) assertEquals(name, 0, person.beard)
+            val before = Features.of(name, looks = null)
+            if (before.woman == person.woman) assertEquals(name, before, person)
+        }
+        // Some of them by hand, so that a list that is wrong is noticed.
+        fun looks(name: String) = names.single { it.name == name }.looks
+        assertEquals(List(5) { Looks.WOMAN }, listOf("Mara", "Nora", "Odette", "Tamsin", "Priya").map(::looks))
+        assertEquals(List(5) { Looks.MAN }, listOf("Diego", "Ben", "Arne", "Teo", "Jonas").map(::looks))
     }
 
     @Test

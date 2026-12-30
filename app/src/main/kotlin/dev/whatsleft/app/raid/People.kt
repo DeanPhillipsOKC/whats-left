@@ -6,6 +6,7 @@ import dev.whatsleft.app.people.Kind
 import dev.whatsleft.app.people.Mood
 import dev.whatsleft.app.people.Tool
 import dev.whatsleft.app.people.Wear
+import dev.whatsleft.content.GameContent
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameState
@@ -22,8 +23,8 @@ private val TOOLS = mapOf(
 ).mapKeys { "item.${it.key}" }
 
 /** How somebody looks right now, with what they hold and wear. */
-internal fun Survivor.figure(mood: Mood) = Figure(
-    Features.of(name), mood = mood, wears = worn.mapNotNull { WEARS[it.value] }.toSet(), holds = inHand?.let { TOOLS[it.value] }, pack = true,
+internal fun Survivor.figure(mood: Mood, content: GameContent) = Figure(
+    Features.of(name, content.rules.run { home.names + meetings.names }.firstOrNull { it.name == name }?.looks), mood = mood, wears = worn.mapNotNull { WEARS[it.value] }.toSet(), holds = inHand?.let { TOOLS[it.value] }, pack = true,
 )
 
 /** The same one looks the same for as long as the raid takes. */

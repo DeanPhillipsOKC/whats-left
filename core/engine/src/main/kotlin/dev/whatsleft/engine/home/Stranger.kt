@@ -32,7 +32,7 @@ internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
     if (diedAtHome) changeHome { home -> home.copy(stash = dead.pack.fold(home.stash) { stash, stack -> stash.plusStack(stack) }) }
     damageHome()
     val names = RandomStream(state.home.seed).shuffled(rules.home.names.drop(1))
-    val name = names.getOrNull(former.size - 1) ?: "Stranger ${former.size + 1}"
+    val name = names.getOrNull(former.size - 1)?.name ?: "Stranger ${former.size + 1}"
     changeHome { it.copy(former = former, danger = it.danger / 2) }
     endDay(content, neighborhood, isVisited = false)
     val stranger = Survivor(

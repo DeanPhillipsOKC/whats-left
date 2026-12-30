@@ -112,7 +112,7 @@ private data class SavedPerson(
     fun open(content: GameContent): Survivor {
         fun has(item: String?, what: (ItemType) -> Boolean) = item?.let { content.items[ItemTypeId(it)] }?.takeIf { it.id.value in pack && what(it) }?.id
         val person = Survivor(
-            SurvivorId(id), name ?: content.rules.home.names.first(), health = 0, energy = 0, content.rules.survivor.stats, content.known(pack), has(inHand) { it.attack != null },
+            SurvivorId(id), name ?: content.rules.home.names.first().name, health = 0, energy = 0, content.rules.survivor.stats, content.known(pack), has(inHand) { it.attack != null },
             worn.mapNotNull { item -> has(item) { it.wear != null || it.armor != null } }.toSet(),
             skills.map(::SkillId).filter { it in content.skills }, honed.mapKeys { ItemTypeId(it.key) }.filter { (item, times) -> item in content.items && times > 0 }, prizes,
             read.mapKeys { BookId(it.key) }.filterKeys { id -> content.rules.home.books.any { it.id == id } }, movedIn,

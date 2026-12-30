@@ -521,7 +521,7 @@ private class RaidViewBuilder(
         ?: last?.let { if (it.id == state.you) it.copy(figure = figureOf(state.survivor), weak = state.survivor.health <= LOW, guards = false, holds = false) else it }
         ?: PlanPerson(state.you, raid.building.passages.first { it.id == raid.building.frontDoor }.spot.doorstep(), angle = 0f, figureOf(state.survivor))
 
-    private fun figureOf(person: Survivor) = person.figure(if (fighting || person.health <= LOW) Feeling.AFRAID else Feeling.WARY)
+    private fun figureOf(person: Survivor) = person.figure(if (fighting || person.health <= LOW) Feeling.AFRAID else Feeling.WARY, content)
 
     private fun person(id: SurvivorId): PlanPerson? = raid.crowd?.people?.get(id)?.let { stand ->
         val person = state.people.getValue(id)

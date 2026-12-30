@@ -35,8 +35,14 @@
       { "item": "item.hot_plate", "percent": 25, "risky": true }
     ],
     "names": [
-      "Mara", "Jonas", "Adaeze", "Teo", "Ruth", "Emeka", "Lin", "Oskar", "Priya", "Walt", "Ines", "Darnell", "Yuki", "Sofia", "Abel",
-      "Noor", "Gus", "Marisol", "Kofi", "Hanne", "Dmitri", "Lucille", "Amir", "Rosa", "Silas", "Mei", "Tomasz", "Leila", "Curtis", "Wren"
+      { "name": "Mara", "looks": "woman" }, { "name": "Jonas", "looks": "man" }, { "name": "Adaeze", "looks": "woman" }, { "name": "Teo", "looks": "man" },
+      { "name": "Ruth", "looks": "woman" }, { "name": "Emeka", "looks": "man" }, { "name": "Lin", "looks": "woman" }, { "name": "Oskar", "looks": "man" },
+      { "name": "Priya", "looks": "woman" }, { "name": "Walt", "looks": "man" }, { "name": "Ines", "looks": "woman" }, { "name": "Darnell", "looks": "man" },
+      { "name": "Yuki", "looks": "woman" }, { "name": "Sofia", "looks": "woman" }, { "name": "Abel", "looks": "man" }, { "name": "Noor", "looks": "woman" },
+      { "name": "Gus", "looks": "man" }, { "name": "Marisol", "looks": "woman" }, { "name": "Kofi", "looks": "man" }, { "name": "Hanne", "looks": "woman" },
+      { "name": "Dmitri", "looks": "man" }, { "name": "Lucille", "looks": "woman" }, { "name": "Amir", "looks": "man" }, { "name": "Rosa", "looks": "woman" },
+      { "name": "Silas", "looks": "man" }, { "name": "Mei", "looks": "woman" }, { "name": "Tomasz", "looks": "man" }, { "name": "Leila", "looks": "woman" },
+      { "name": "Curtis", "looks": "man" }, { "name": "Wren", "looks": "woman" }
     ]
   },
   "lessonsOffered": 3,
@@ -44,8 +50,12 @@
     "percent": 65,
     "nearPercent": 80,
     "names": [
-      "Nora", "Ben", "Halima", "Viktor", "Clara", "Marcus", "Anika", "Hugo", "Esther", "Diego", "Freya", "Samuel",
-      "Imani", "Pavel", "Greta", "Luis", "Tamsin", "Isaac", "Soledad", "Arne", "Bea", "Kwame", "Odette", "Ravi"
+      { "name": "Nora", "looks": "woman" }, { "name": "Ben", "looks": "man" }, { "name": "Halima", "looks": "woman" }, { "name": "Viktor", "looks": "man" },
+      { "name": "Clara", "looks": "woman" }, { "name": "Marcus", "looks": "man" }, { "name": "Anika", "looks": "woman" }, { "name": "Hugo", "looks": "man" },
+      { "name": "Esther", "looks": "woman" }, { "name": "Diego", "looks": "man" }, { "name": "Freya", "looks": "woman" }, { "name": "Samuel", "looks": "man" },
+      { "name": "Imani", "looks": "woman" }, { "name": "Pavel", "looks": "man" }, { "name": "Greta", "looks": "woman" }, { "name": "Luis", "looks": "man" },
+      { "name": "Tamsin", "looks": "woman" }, { "name": "Isaac", "looks": "man" }, { "name": "Soledad", "looks": "woman" }, { "name": "Arne", "looks": "man" },
+      { "name": "Bea", "looks": "woman" }, { "name": "Kwame", "looks": "man" }, { "name": "Odette", "looks": "woman" }, { "name": "Ravi", "looks": "man" }
     ],
     "plights": {
       "locked_in": {

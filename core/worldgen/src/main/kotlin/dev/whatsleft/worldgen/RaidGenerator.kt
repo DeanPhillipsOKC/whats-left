@@ -52,7 +52,7 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
     fun randomFor(home: Home, to: BuildingId): RandomStreams = RandomStreams.fromSeed(mix(mix(home.seed, TRIPS + home.day).nextLong(), to.value).nextLong())
 
     private fun survivor() = content.rules.survivor.let {
-        Survivor(SurvivorId(1), content.rules.home.names.first(), it.health, it.energy, it.stats, pack = emptyList(), inHand = null, worn = emptySet())
+        Survivor(SurvivorId(1), content.rules.home.names.first().name, it.health, it.energy, it.stats, pack = emptyList(), inHand = null, worn = emptySet())
     }
 
     /** Straight into a building of this type on the first day, with nothing in the pack. */
@@ -125,7 +125,7 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         val isLocked = building.passages.filter { it.from == room || it.to == room }.all { it is Door && it.state == DoorState.LOCKED }
         val plight = if (isLocked) Plight.LOCKED_IN else random.pick(listOf(Plight.HURT, Plight.HIDING))
         val how = content.rules.meetings.plights.getValue(plight)
-        val person = Survivor(SurvivorId(0), random.pick(content.rules.meetings.names), how.health, how.energy, content.rules.survivor.stats, how.pack.map { ItemStack(it.item, it.count) }, how.inHand, worn = emptySet())
+        val person = Survivor(SurvivorId(0), random.pick(content.rules.meetings.names).name, how.health, how.energy, content.rules.survivor.stats, how.pack.map { ItemStack(it.item, it.count) }, how.inHand, worn = emptySet())
         return Meeting(person, plight, room, random.pick(how.lines))
     }
 

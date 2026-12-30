@@ -1,6 +1,7 @@
 package dev.whatsleft.app.people
 
 import androidx.compose.ui.graphics.Color
+import dev.whatsleft.content.Looks
 import dev.whatsleft.model.RandomStream
 
 /**
@@ -12,12 +13,14 @@ data class Features(
     val hair: Int, val hairColor: Int, val beard: Int, /** From 0 for young to 3 for old. */ val age: Int, val extra: Int, val coat: Int,
 ) {
     companion object {
-        /** Somebody whose parts go together. Hair turns gray with age, and dark skin and dark hair go together more often than not. */
-        fun of(seed: Long): Features {
+        /** Somebody whose parts go together. [looks] says whether it is a woman, or a coin does. Hair turns gray with age, and dark skin and dark hair go together more often than not. */
+        fun of(seed: Long, looks: Looks? = null): Features {
             val dice = RandomStream(seed)
             fun pick(vararg from: Int) = from[dice.nextInt(from.size)]
             fun part(of: List<*>) = dice.nextInt(of.size)
-            val woman = dice.nextInt(2) == 0
+            // Thrown in any case, so that a face that was right before stays as it is.
+            val coin = dice.nextInt(2) == 0
+            val woman = if (looks == null) coin else looks == Looks.WOMAN
             val age = pick(0, 1, 1, 1, 2, 2, 3)
             val skin = part(SKINS)
             val dark = skin > 3
@@ -43,8 +46,8 @@ data class Features(
             )
         }
 
-        /** Until people choose their own face, it comes from their name. */
-        fun of(name: String) = of(name.fold(7L) { sum, letter -> sum * 31 + letter.code })
+        /** Until people choose their own face, it comes from their name, which says in the content whether it is a woman. */
+        fun of(name: String, looks: Looks?) = of(name.fold(7L) { sum, letter -> sum * 31 + letter.code }, looks)
     }
 }
 

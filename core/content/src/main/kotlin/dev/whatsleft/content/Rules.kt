@@ -6,6 +6,7 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Plight
 import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.Stats
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** The numbers from "Core rules" in docs/architecture.md, as loaded from rules.json. */
@@ -30,13 +31,23 @@ data class Rules(
     val fight: FightRules,
 )
 
+/** A name that somebody can have. The face goes with it. */
+@Serializable
+data class Name(val name: String, val looks: Looks)
+
+@Serializable
+enum class Looks {
+    @SerialName("woman") WOMAN,
+    @SerialName("man") MAN,
+}
+
 /** In [percent] of the buildings there is somebody alive, with one of these [names]. */
 @Serializable
 data class MeetingRules(
     val percent: Int,
     /** How often they are in a room next to the first one, when there is one without any of the dead. */
     val nearPercent: Int,
-    val names: List<String>,
+    val names: List<Name>,
     val plights: Map<Plight, PlightRules>,
 )
 
@@ -97,7 +108,7 @@ data class HomeRules(
     /** Something for the home can be the prize of a building. The first that comes true is, and nothing is found twice. */
     val finds: List<Find>,
     /** Who lives here, one after the other. The first is always the same. */
-    val names: List<String>,
+    val names: List<Name>,
 )
 
 /** What everything is built from. In [percent] of the rooms behind the entry of a building there is some. */

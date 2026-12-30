@@ -148,7 +148,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
             survivor.pack.sortedBy { it.item != survivor.inHand && it.item !in survivor.worn }.map { thing(it, stashed = false) }, Meter(engine.slotsUsed(state), limits.packSlots),
             home.stash.map { thing(it, stashed = true) }, "At home", engine.statsOf(state), content.learned(survivor),
         ),
-        figure = survivor.figure(Mood.CALM),
+        figure = survivor.figure(Mood.CALM, content),
         noise = Meter(home.noise, own.noise.max),
         noiseMarks = own.noise.visits.map { NoiseMark(it.from, "${it.dead} come at night") },
         tonight = visitors.size.let { if (it == 0) "nobody hears you" else "$it ${if (it == 1) "comes" else "come"} tonight" },
