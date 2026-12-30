@@ -4,7 +4,15 @@
 
 ## Waiting on Dean
 
-Nothing right now.
+- **[W-115](items/W-115.md) Is it better than before?** (5 minutes for the pictures, and about 30 minutes to play afterwards.)
+  1. **Before you play:** ask Claude in the chat to pull `main` and look at these pictures in `docs/screens`, next to `docs/fight-walk`. Bring its answer here. What it finds gets fixed first.
+  2. Install the newest build over the old app. Do not uninstall first.
+  3. Open it and tap Continue. Your old home should be there.
+  4. Play three raids. If you meet somebody, take them along at least once.
+  5. Tap Journal at the bottom, then Share, and add the file to the chat with Claude.
+  6. Answer: could you always say what you wanted to do?
+  7. Answer: did it ever get in your way? Where?
+  8. Answer: is a fight as much fun as in the example?
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -32,7 +40,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 14 | [W-112](items/W-112.md) Searching is something you see | build | Done | 3 | 4 |
 | 15 | [W-113](items/W-113.md) One noise, and you see who made it | build | Done | 2 | 4 |
 | 16 | [W-114](items/W-114.md) Faces that match their names | build | Done | 1 | 4 |
-| 17 | [W-115](items/W-115.md) Is it better than before? | playtest | Todo | 1 | 5 |
+| 17 | [W-115](items/W-115.md) Is it better than before? | playtest | Needs Dean | 1 | 5 |
 
 ## Later
 
