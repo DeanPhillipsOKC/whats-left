@@ -252,6 +252,8 @@ The prototype uses no game engine, because a turn-based map does not need physic
 
 **People.** Up to two are inside. Every action says who does it, and `GameState.you` is who the player is at home. Who is played right now is only known to the app ([ADR 0071](adr/0071-somebody-in-the-building.md)).
 
+**Goals.** `Stand.goal` is what somebody is on their way to do, however far it is. `GoalAction.GoFor` walks one more turn of it in a fight, and all of it without one. `Engine.bitesAfter` says what bites follow a button ([ADR 0072](adr/0072-what-somebody-is-after.md)).
+
 **Parts.** The engine is a list of parts: fight, indoors, home, town and gear. Each has its own package with its actions, prices, rules and events, and the engine itself names none of them. To add an action, put it in the actions of its part and answer what the compiler asks for ([ADR 0059](adr/0059-parts-of-the-game.md)).
 
 **Jobs and days.** What can be done at home is content, in `jobs.json`. When a day ends, everybody and everything at home has a turn: work, food, the garden, noise, health ([ADR 0060](adr/0060-jobs-and-the-end-of-a-day.md)).

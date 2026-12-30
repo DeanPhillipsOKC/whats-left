@@ -24,8 +24,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import dev.whatsleft.app.MainActivity
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.worldgen.RaidGenerator
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -52,6 +54,7 @@ abstract class Drawn {
     val compose = createAndroidComposeRule<MainActivity>()
 
     protected val content = loadContent()
+    private val engine = Engine(content, RaidGenerator(content))
 
     protected fun button(name: String) = compose.onNode(hasContentDescription(name, substring = true) and hasTestTag("big"))
 
@@ -83,9 +86,10 @@ abstract class Drawn {
         return generateSequence(RaidGame.start(content, seed).goIn()) { game ->
             val view = game.view
             if (game.isOut) return@generateSequence game.onward(content).goIn()
-            val choices = view.choices().filter { drops || it.action !is IndoorAction.Drop }
-            val wise = if (!careful) null else choices.firstOrNull { it.action is IndoorAction.OpenPrize } ?: choices.filter { choice -> view.deeds().first { it.choice == choice }.price.health == 0 }.let { if (it.isEmpty()) null else it[dice.nextInt(it.size)] }
-            (wise?.action ?: game.tap(dice)?.takeIf { drops || it !is IndoorAction.Drop } ?: choices.firstOrNull()?.action)?.let(game::after)
+            fun tap() = game.tap(dice)?.takeIf { drops || it !is IndoorAction.Drop }
+            val wise = if (!careful) null else view.subjects.firstOrNull { it.pick == Pick.Prize }?.offer?.deeds.orEmpty().mapNotNull { it.choice?.action }.firstOrNull { it.wants is IndoorAction.OpenPrize }
+                ?: generateSequence(::tap).take(8).firstOrNull { engine.price(game.state, it).health == 0 }
+            (wise ?: tap() ?: view.choices().firstOrNull { drops || it.action !is IndoorAction.Drop }?.action)?.let(game::after)
         }
     }
 

@@ -304,7 +304,7 @@ internal class OfferMaker(
             enemy.mood == Mood.ASLEEP -> "It is asleep"
             else -> out
         }
-        return reaching(action, if (action in legal && engine.placeFor(state, action) != stand?.at) "Go hold it" else "Hold it", "Can’t bite, easy to hit", { reason }, all = "Hold the ${enemy.kind.title.lowercase()}", go = "Go hold it")
+        return reaching(action, if (action in legal && engine.placeFor(state, action) != stand?.at) "Go hold it" else "Hold it", "Can’t bite, easy to hit", { reason }, all = "Hold it", go = "Go hold it")
     }
 
     private fun call(): Deed? = if (other == null || !fighting) null else FightAction.Call(you).let { action ->
@@ -454,7 +454,9 @@ internal class OfferMaker(
 
     /** Into the next room, one step past the door. */
     private fun through(way: Passage, beyond: RoomId): Deed {
-        val inside = ground.doorsteps(way).filter { ground.roomAt(it)?.id == beyond }
+        val steps = ground.doorsteps(way)
+        // Whoever is on the way through goes on to the same side of it, wherever they are by now.
+        val inside = (goal as? FightAction.Walk)?.to?.takeIf { it in steps }?.let(::listOf) ?: steps.filter { ground.roomAt(it)?.id == beyond }
         fun walk(pace: Pace, reach: Map<Place, Int>): Deed {
             val to = inside.filter { it in reach }.minWithOrNull(compareBy({ reach.getValue(it) }, { it.y }, { it.x }))
             val far = inside.filter { it in ways }.minWithOrNull(compareBy({ ways.lengthTo(it) }, { it.y }, { it.x }))
@@ -528,7 +530,7 @@ internal class OfferMaker(
             val goes = blow != null && engine.placeFor(state, action) != stand?.at
             // The same odds as from close by, and how long it takes.
             if (blow == null && !near && stand?.actions != 0 && GoalAction.GoFor(you, action).let { engine.isLegal(state, it) && (action == goal || !engine.isThere(state, it)) }) {
-                return reaching(action, name, "", all = "$name the ${enemy.kind.title.lowercase()}", go = if (action is FightAction.Special) name else "Go ${name.lowercase()}", weapon = weapon)
+                return reaching(action, name, "", all = name, go = if (action is FightAction.Special) name else "Go ${name.lowercase()}", weapon = weapon)
             }
             return deed(action, if (goes && action !is FightAction.Special) "Go ${name.lowercase()}" else name, blow?.words(enemy).orEmpty(), blocked = if (blow == null) blocked else null, weapon = weapon, warning = blow?.bursts(near = action !is FightAction.ThrowAt && (weapon != gun || touches(enemy.id))) == true)
         }

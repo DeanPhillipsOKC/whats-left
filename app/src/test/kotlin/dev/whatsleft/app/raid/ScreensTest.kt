@@ -57,6 +57,7 @@ import dev.whatsleft.app.journal.Told
 import dev.whatsleft.app.journal.scene
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
+import dev.whatsleft.engine.goal.GoalAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
@@ -120,6 +121,16 @@ class ScreensTest : Drawn() {
     fun company() {
         val game = firstMoment { !it.view.fighting && it.view.plan.others.size == 1 && it.view.plan.rooms.size >= 4 && it.view.plan.enemies.isEmpty() && it.view.plan.run { others.single().at.squares() - you.at.squares() }.run { x in 1f..2.5f && y in -1f..1.5f } }
         picture("company") { Raid(game) }
+    }
+
+    /** Done when, W-110: on the way to one that is far away, and asked again. */
+    @Test
+    fun onTheWay() {
+        val far = firstMoment { game -> game.view.fighting && game.view.goal == null && game.view.risk == 0 && game.view.actions.value == 2 && game.view.dead.any { it.foe!!.away > 3 && it.offer!!.left!!.choice?.action.let { action -> action is GoalAction.GoFor && action.what is FightAction.Strike } } }
+        val target = far.view.dead.first { it.foe!!.away > 3 && it.offer!!.left!!.choice?.action is GoalAction.GoFor }
+        picture("far-away", before = { choose(target) }) { Raid(far) }
+        val going = firstMoment { it.view.fighting && it.view.risk == 0 && it.view.goal is Pick.Dead && it.offerFor(it.view.goal!!)?.left?.let { deed -> deed.name == "Keep going" && !deed.warning } == true }
+        picture("on-the-way") { Raid(going.still()) }
     }
 
     private val together by lazy {
@@ -575,10 +586,10 @@ class ScreensTest : Drawn() {
     @Test
     fun `the map looks the same and stays in place when only the rest changes`() {
         val (before, after) = (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (before, after) ->
-            before.view.plan == after.view.plan && before.view.people == after.view.people && !before.view.fighting && before.view.noise != after.view.noise && before.view.packItems != after.view.packItems
+            before.view.plan == after.view.plan && before.view.people == after.view.people && before.traces == after.traces && !before.view.fighting && before.view.noise != after.view.noise && before.view.packItems != after.view.packItems
         }
         val maps = listOf(before, after).map { game ->
-            show { Raid(game) }
+            show { Raid(game.still()) }
             val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
             // Without the status on top of it and the news.
             val dp = compose.density.density

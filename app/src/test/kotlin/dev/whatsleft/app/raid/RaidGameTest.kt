@@ -164,6 +164,59 @@ class RaidGameTest {
         }
     }
 
+    /** Done when, W-110: what somebody is on their way to is still chosen, going on is the first button, and everything else is there beside it. */
+    @Test
+    fun `whoever is on their way is asked again in every turn of a fight, with every other move beside it`() {
+        var asked = 0
+        val names = mutableSetOf<String>()
+        play(runs = 150) { _, now ->
+            val goal = now.state.raid.crowd?.people?.get(now.state.you)?.goal ?: return@play
+            if (now.view.status != RaidStatus.ACTIVE || !now.view.fighting || now.state.raid.crowd!!.people.getValue(now.state.you).actions == 0) return@play
+            val pick = now.view.startPick(null)
+            val offer = now.offerFor(pick) ?: return@play
+            val first = offer.left!!.choice?.action ?: return@play
+            // How they walk can change on the way.
+            fun GameAction.anyPace() = if (this is FightAction.Walk) copy(pace = Pace.WALK) else this
+            assertEquals(goal.anyPace(), first.wants.anyPace(), "$pick: ${offer.deeds.map { it.name }}")
+            if (first is GoalAction.GoFor) assertTrue(offer.left.name == "Keep going" && Regex("\\d+ more turns?$").containsMatchIn(offer.left.line) || offer.left.warning, offer.left.line)
+            names += offer.left.name
+            if (goal is FightAction.Strike) for (other in listOf(FightAction.Shove(goal.who, goal.target), FightAction.Guard(goal.who))) {
+                val far = GoalAction.GoFor(goal.who, other)
+                if (other is FightAction.Shove && (engine.isLegal(now.state, other) || engine.isLegal(now.state, far))) assertTrue(offer.deeds.any { it.choice?.action?.wants == other }, "${offer.deeds.map { it.name }}")
+            }
+            asked++
+        }
+        assertTrue(asked > 100 && names.containsAll(setOf("Keep going", "Strike")), "$asked $names")
+    }
+
+    /** Done when, W-110: nobody has to look for a place on the floor. */
+    @Test
+    fun `one who only taps the dead, doors and shelves can finish a raid`() {
+        val ends = (1L..40L).map { seed ->
+            var game = RaidGame.start(content, seed).goIn()
+            var searched = 0
+            val tried = mutableSetOf<Pick>()
+            var taps = 0
+            while (game.view.status == RaidStatus.ACTIVE && !game.isOut && taps++ < 300) {
+                val view = game.view
+                fun act(pick: Pick, isGood: (Deed) -> Boolean = { true }) = game.offerFor(pick)?.deeds?.firstOrNull { it.choice != null && isGood(it) }?.choice?.action
+                val ways = game.state.raid.building.passages.map { Pick.Way(it.id) }
+                val action = if (view.fighting) {
+                    view.goal?.let { act(it) } ?: view.subjects.filter { it.foe != null }.firstNotNullOfOrNull { act(it.pick) }
+                } else {
+                    val shelf = view.plan.things.firstOrNull { it.pick !in tried }?.pick
+                    val home = ways.firstNotNullOfOrNull { way -> act(way) { it.choice!!.action.wants is IndoorAction.Leave } }
+                    if (searched >= 2 && home != null) home else shelf?.let { pick -> tried += pick; act(pick) { it.choice!!.action.wants is IndoorAction.Search } }?.also { searched++ }
+                        ?: ways.filter { it !in tried }.firstNotNullOfOrNull { way -> tried += way; act(way) { it.choice!!.action.wants !is IndoorAction.Leave } } ?: home
+                } ?: view.end!!.choice!!.action
+                assertTrue(engine.isLegal(game.state, action), "$action")
+                game = game.after(action)
+            }
+            game.view.status
+        }
+        assertTrue(ends.count { it == RaidStatus.LEFT } >= 20, "${ends.groupingBy { it }.eachCount()}")
+    }
+
     private fun RaidGame.isTogether() = view.status == RaidStatus.ACTIVE && view.people.size == 2
 
     /** Done when, W-107: both are played by you, each with actions, a pack and health of their own. */
