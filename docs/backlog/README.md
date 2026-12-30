@@ -4,7 +4,16 @@
 
 ## Waiting on Dean
 
-Nothing right now.
+- **[W-109](items/W-109.md) Is it fun, alone?** (about 30 minutes.)
+  1. Install the newest build over the old app. Do not uninstall first.
+  2. Open it and tap Continue. Your old home should be there.
+  3. Play at least three raids. In a fight, tap one of the dead and choose what to do. Tap the floor to walk.
+  4. If you meet somebody, take them along at least once. Tap a face at the top left to play that person.
+  5. When many of the dead come into view at once, look for a hitch in the picture.
+  6. Tap Journal at the bottom, then Share, and add the file to the chat with Claude.
+  7. Answer: is a fight as much fun as in the example, also alone?
+  8. Answer: did you ever get hurt without having had a say? Where?
+  9. Answer: did you see a hitch?
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -26,7 +35,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 8 | [W-106](items/W-106.md) Fun alone | build | Done | 5 | 5 |
 | 9 | [W-107](items/W-107.md) Somebody in the building | build | Done | 4 | 4 |
 | 10 | [W-108](items/W-108.md) Bots that walk and fight | build | Done | 3 | 3 |
-| 11 | [W-109](items/W-109.md) Is it fun, alone? | playtest | Todo | 1 | 5 |
+| 11 | [W-109](items/W-109.md) Is it fun, alone? | playtest | Needs Dean | 1 | 5 |
 
 ## Later
 
