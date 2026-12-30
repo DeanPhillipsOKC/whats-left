@@ -137,7 +137,7 @@ class JournalTest {
     /** Done when, W-104. */
     @Test
     fun `it says what stopped a move, what was left of it, and when health paid`() {
-        for (seed in 1L..25L) play(journal(), seed, 200)
+        for (seed in 1L..50L) play(journal(), seed, 200)
         val moves = lines().mapNotNull(::entryOf).filterIsInstance<Move>()
         assertTrue(moves.any { it.action is FightAction.Walk && it.name in listOf("Walk", "Sneak") })
         assertTrue(moves.any { move -> move.came.any { "turns left: " in it } })

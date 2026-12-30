@@ -49,11 +49,11 @@ private fun RaidGame.name(blow: FightAction): String {
 internal fun RaidGame.scene(): Scene {
     summary?.let { return Scene(snapshot, "${snapshot.state.survivor.name} is dead.", afterDeath(it)) }
     // What only asks for a target is no choice yet.
-    fun RaidGame.options(who: String, name: String, offer: Offer?) = offer?.deeds.orEmpty().filter { it.aims == null }.mapNotNull { deed -> deed.choice?.let { it.action to Option("$who$name: ${deed.name}", it.chance) } }
+    fun RaidGame.options(who: String, name: String, offer: Offer?) = (offer?.deeds.orEmpty() + listOfNotNull(offer?.guard)).filter { it.aims == null }.mapNotNull { deed -> deed.choice?.let { it.action to Option("$who$name: ${deed.name}", it.chance) } }
     // With two people inside, each of them has their own.
     val options = forEverybody().flatMap { game -> with(game.view) {
         val who = people.firstOrNull { it.isPlayed }?.let { "${it.name}, " }.orEmpty()
-        listOfNotNull(end?.choice?.let { it.action to Option(checkNotNull(end).name, null) }) +
+        listOfNotNull(end?.choice?.let { it.action to Option(checkNotNull(end).name, null) }, guard?.choice?.let { it.action to Option("${people.firstOrNull { one -> one.isPlayed }?.name ?: game.snapshot.state.survivor.name}: ${checkNotNull(guard).name}", it.chance) }) +
             (subjects + packItems + floorItems).flatMap { subject -> game.options(who, subject.label?.let { "${subject.title} $it" } ?: subject.title, subject.offer) } +
             plans.flatMap { game.options(who, it.offer.head, it.offer) } + game.blows.map { (blow, odds) -> blow to Option(who + game.name(blow), odds) }
     } }
