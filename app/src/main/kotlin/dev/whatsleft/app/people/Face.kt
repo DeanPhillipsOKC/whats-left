@@ -322,10 +322,10 @@ internal class Face(private val pen: Pen, features: Features, private val facing
 }
 
 /** Only the face, straight on, as large as it fits. */
-internal fun DrawScope.portrait(figure: Figure) {
-    val scale = size.minDimension / 190f
+internal fun DrawScope.portrait(figure: Figure, side: Float = size.minDimension, dead: Boolean = false) {
+    val scale = side / 190f
     withTransform({
-        translate(size.width / 2 - 180 * scale, size.height / 2 - 150 * scale)
+        translate(side / 2 - 180 * scale, side / 2 - 150 * scale)
         scale(scale, scale, Offset.Zero)
-    }) { Face(Pen(this, 3f), figure.features, Facing.TOWARD, figure.mood, dead = false).draw() }
+    }) { Face(Pen(this, 3f), figure.features, Facing.TOWARD, figure.mood, dead).draw() }
 }

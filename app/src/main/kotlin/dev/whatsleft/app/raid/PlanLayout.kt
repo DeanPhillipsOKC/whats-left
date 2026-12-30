@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import dev.whatsleft.model.Area
+import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
@@ -48,6 +49,9 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
 
     /** What everybody covers, with the health over their heads. */
     val bodies: List<Rect> = plan.people.map { standing(it.at) } + listOfNotNull(plan.waiting?.let { standing(it.at) }) + plan.enemies.map { if (it.isDown || it.mood == Mood.ASLEEP) lying(it.at) else standing(it.at) }
+
+    /** Those of the dead who are after somebody. */
+    val awake: List<Pair<EnemyId, Rect>> = plan.enemies.filter { it.mood != Mood.ASLEEP && it.mood != Mood.IDLE }.map { it.id to standing(it.at) }
     private val faces: List<Rect> = (plan.people.map { it.at } + listOfNotNull(plan.waiting?.at) + plan.enemies.filter { !it.isDown && it.mood != Mood.ASLEEP }.map { it.at }).map { Rect(at(it.squares() + Offset(-FACE, FEET - TALL)), Size(2 * FACE, 0.42f * TALL) * square) }
     val letters: List<LetterSpot> = placeLetters()
     val marks: List<MarkSpot> = placeMarks()

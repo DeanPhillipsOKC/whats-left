@@ -135,7 +135,8 @@ class IndoorTest : TwoRooms() {
         assertEquals(1 to 2, one.turns() to one.stop()?.turnsLeft)
         assertTrue(careful in engine.legalActions(one.state))
         // Half a turn is not enough for it.
-        val half = one.state.does(FightAction.Walk(YOU, Place(4, 16))).state
+        val at = one.state.crowd().people.getValue(YOU).at
+        val half = one.state.does(FightAction.Walk(YOU, at.copy(x = if (at.x > 16) at.x - 4 else at.x + 4))).state
         assertFalse(careful in engine.legalActions(half))
     }
 

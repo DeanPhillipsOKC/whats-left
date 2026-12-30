@@ -294,9 +294,16 @@ data class Room(
     val searching: Searching? = null,
 )
 
-/** A search of so many [turns] that makes so much [noise] in all. [finds] has what each turn that is left will bring, and nobody knows that yet. */
+/**
+ * A search of so many [turns] that makes so much [noise] in all. [finds] has what each turn that is left will bring, and nobody knows that yet.
+ * [stops] has where each of those turns goes.
+ */
 @Serializable
-data class Searching(val care: SearchCare, val turns: Int, val noise: Int, val finds: List<List<ItemStack>>)
+data class Searching(val care: SearchCare, val turns: Int, val noise: Int, val finds: List<List<ItemStack>>, val stops: List<List<SearchStop>> = emptyList())
+
+/** Whoever searches stands [at] this place and works on something at the point [what]. */
+@Serializable
+data class SearchStop(val at: Place, val what: Place)
 
 @Serializable
 enum class SearchState {

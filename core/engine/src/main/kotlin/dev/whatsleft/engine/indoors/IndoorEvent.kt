@@ -19,6 +19,11 @@ sealed interface IndoorEvent : GameEvent {
     @SerialName("stopped")
     data class Stopped(val why: Interruption, val by: EnemyId?, val turnsLeft: Int) : IndoorEvent
 
+    /** Whoever searches walked along this [path], if any, and worked on something at the point [what]. What is found there comes right after. */
+    @Serializable
+    @SerialName("searched_at")
+    data class SearchedAt(val who: SurvivorId, val path: List<Place>, val what: Place) : IndoorEvent
+
     /** One of the dead heard something, or was woken by it. */
     @Serializable
     @SerialName("dead_heard")

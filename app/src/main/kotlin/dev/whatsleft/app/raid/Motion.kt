@@ -37,6 +37,10 @@ internal object Ms {
 
     /** One turn of work, and one turn of nothing. */
     const val WORK = 420
+
+    /** All of one turn of a search, with the way from one thing to the next. At each of them it is no less than the second one. */
+    const val ROUND = 700
+    const val GLANCE = 120
     const val WAIT = 130
 
     /** Something small, such as taking an item in hand. */
@@ -69,6 +73,9 @@ internal object Ms {
     const val FIND = 420
     const val STOW = 300
 
+    /** From one find to the next. */
+    const val NEXT = 140
+
     /** Out of the door, with the lamp. The last part of it is outside. */
     const val LEAVE = 600
     const val OUTSIDE = 420
@@ -100,11 +107,13 @@ data class Stroke(val start: Int, val end: Int)
 /** Sound that spreads from [from], or from the survivor when that is null. */
 data class Ripple(val at: Int, val noise: Int, val from: Offset?)
 
-/** [name] says how many, too. */
-data class Loot(val at: Int, val item: ItemTypeId, val name: String)
+/** [name] says how many, too. It shows up at [from], or at whoever found it when that is null. When several are on their way, each has its own [row]. */
+data class Loot(val at: Int, val item: ItemTypeId, val name: String, val from: Offset? = null, val row: Int = 0)
 
-/** Busy with their hands. */
-data class Dig(val start: Int, val length: Int)
+/** Busy with their hands, at the point [at] if that is not where they stand. */
+data class Dig(val start: Int, val length: Int, val at: Offset? = null) {
+    val end get() = start + length
+}
 
 /** The survivor's own blow. [others] are hit by it too. */
 data class Attack(val at: Int, val target: EnemyId, val lands: Boolean, /** It hurts nobody. */ val shove: Boolean, val shot: Boolean, val thrown: Boolean = false, val others: List<EnemyId> = emptyList())
@@ -278,6 +287,13 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
     /** When the last find is in the pack. */
     private var stowed = 0
 
+    /** How long one square of a search takes, and each thing on the way. */
+    private var hurry = 0f
+    private var glance = Ms.WORK
+
+    /** Where the last find was. */
+    private var searched: Offset? = null
+
     /** The turn that is over last. */
     private var turn: Int? = null
 
@@ -337,7 +353,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
 
     /** The first thing that somebody alive did in a turn. */
     private fun GameEvent.isDone() = when (this) {
-        is FightEvent.PersonWalked, is RaidEvent.ItemFound, is RaidEvent.ItemLeftBehind, is RaidEvent.RoomSearched, is RaidEvent.PrizeOpened, is GearEvent, is SharedEvent.SurvivorRestored,
+        is FightEvent.PersonWalked, is IndoorEvent.SearchedAt, is RaidEvent.ItemFound, is RaidEvent.ItemLeftBehind, is RaidEvent.RoomSearched, is RaidEvent.PrizeOpened, is GearEvent, is SharedEvent.SurvivorRestored,
         is IndoorEvent.BoardsPutUp, is RaidEvent.BoardsTakenDown, is RaidEvent.DoorShut, is IndoorEvent.PersonLeft, is IndoorEvent.PulledOver, is RaidEvent.FeatureUsed, is RaidEvent.RoomBurned, is SharedEvent.OddsRolled, is FightEvent.Thrown,
         is FightEvent.DeadHeld, is FightEvent.PersonCalled, is IndoorEvent.PersonJoined, is IndoorEvent.PersonLeftBehind,
         -> true
@@ -349,6 +365,15 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
     /** One turn of it, before what came of it. */
     private fun work(done: List<GameEvent>) {
         if (done.any { it is FightEvent.PersonWalked }) return
+        val round = done.filterIsInstance<IndoorEvent.SearchedAt>().filter { it.who == you }
+        if (round.isNotEmpty()) {
+            if (digs.isEmpty()) ripple(noise)
+            val length = round.fold(stands to 0f) { (from, sum), stop -> (listOf(from) + stop.path.map { it.spot() }).let { it.last() to sum + it.length() } }.second
+            val walks = minOf(length * Ms.SQUARE, (Ms.ROUND - round.size * Ms.GLANCE).toFloat())
+            hurry = if (length > 0f) walks / length else 0f
+            glance = minOf(Ms.WORK, (Ms.ROUND - walks.toInt()) / round.size)
+            return
+        }
         if (works) {
             if (digs.isEmpty()) ripple(noise)
             digs += Dig(now, Ms.WORK)
@@ -410,6 +435,19 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
                 stands = all.last()
                 now = leg.end
             }
+            is IndoorEvent.SearchedAt -> if (event.who == you) {
+                settle()
+                val all = listOf(stands) + event.path.map { it.spot() }
+                if (all.size > 1) {
+                    val leg = Leg(now, (all.length() * hurry).toInt(), all, eased = hurry > Ms.SQUARE_FAR)
+                    survivor += leg
+                    stands = all.last()
+                    now = leg.end
+                }
+                searched = event.what.squares()
+                digs += Dig(now, glance, searched)
+                now += glance
+            }
             is SharedEvent.OddsRolled -> strike(event.success)
             is FightEvent.DeadHurt -> {
                 strike(true)
@@ -459,8 +497,9 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             }
             is IndoorEvent.PersonLeft -> if (event.who == you) leave(event.through)
             is RaidEvent.ItemFound -> {
-                val at = maxOf(now, stowed)
-                loot += Loot(at, event.found.item, name(event.found))
+                val at = maxOf(now, (loot.lastOrNull()?.at ?: -Ms.NEXT) + Ms.NEXT)
+                val rows = loot.filter { it.at + Ms.FIND + Ms.STOW > at }.map { it.row }
+                loot += Loot(at, event.found.item, name(event.found), searched, row = generateSequence(0) { it + 1 }.first { it !in rows })
                 stowed = at + Ms.FIND + Ms.STOW
                 beats += Beat(at, event, turn, far = false)
                 return

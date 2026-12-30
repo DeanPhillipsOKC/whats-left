@@ -110,6 +110,23 @@ class PlanLayoutTest {
         assertTrue(bites > 100, "Only $bites")
     }
 
+    /** Whoever comes for somebody is on the map, or there is a sign at its edge. */
+    @Test
+    fun `the dead who are after somebody are never out of sight`() {
+        var signs = 0
+        for (plan in plans) {
+            val layout = layout(plan)
+            val camera = Camera(layout.size, CANVAS)
+            val corner = camera.corner(layout.middle(CANVAS), 1f)
+            val pointers = camera.pointers(layout, corner, 1f)
+            assertEquals(layout.awake.filterNot { (_, body) -> CANVAS.contains(corner + body.center) }.map { it.first }, pointers.map { it.id })
+            assertTrue(pointers.all { CANVAS.contains(it.at) })
+            for ((index, one) in pointers.withIndex()) assertTrue(pointers.drop(index + 1).none { (it.at - one.at).getDistance() < 2 * layout.letterRadius }, "Two signs in one place: $plan")
+            signs += pointers.size
+        }
+        assertTrue(signs > 20, "Only $signs")
+    }
+
     /** Done when, W-104: the camera follows, and the whole building can be seen. */
     @Test
     fun `the camera keeps the survivor in view, and from far away it shows everything`() {

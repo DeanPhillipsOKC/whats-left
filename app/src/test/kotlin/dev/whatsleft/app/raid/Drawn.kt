@@ -100,7 +100,11 @@ abstract class Drawn {
     protected fun picture(moment: String, before: () -> Unit = {}, screen: @Composable () -> Unit) {
         show(screen)
         before()
-        val drawn = compose.onRoot().captureToImage().asAndroidBitmap()
+        check(moment, compose.onRoot().captureToImage().asAndroidBitmap())
+    }
+
+    /** What is [drawn] is the picture of this [moment] in docs/screens, or becomes it. */
+    protected fun check(moment: String, drawn: Bitmap) {
         val file = File(System.getProperty("screens.dir"), "$moment.png")
         if (System.getProperty("screens.draw").toBoolean()) return drawn.save(file)
 

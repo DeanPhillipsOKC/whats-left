@@ -129,7 +129,7 @@ class ScreensTest : Drawn() {
     @Test
     fun threeClose() {
         val game = firstMoment { game ->
-            game.view.fighting && game.view.goal == null && game.view.plan.run { others.isEmpty() && enemies.size == 3 && enemies.all { !it.isDown && it.mood == Mood.HUNTING && (it.at.squares() - you.at.squares()).getDistance() < 0.9f } && enemies.any { it.at.x < you.at.x - 2 } && enemies.any { it.at.x > you.at.x + 2 } && enemies.any { it.bites != null } }
+            game.view.fighting && game.view.goal == null && game.view.plan.run { others.isEmpty() && waiting == null && enemies.size == 3 && enemies.all { !it.isDown && it.mood == Mood.HUNTING && (it.at.squares() - you.at.squares()).getDistance() < 0.9f } && enemies.any { it.at.x < you.at.x - 2 } && enemies.any { it.at.x > you.at.x + 2 } && enemies.any { it.bites != null } }
         }
         picture("three-close") { Raid(game.still()) }
     }
@@ -494,8 +494,9 @@ class ScreensTest : Drawn() {
     fun cellar() {
         val down = firstMoment { game -> game.view.plan.below && !game.view.fighting && game.view.plan.enemies.isEmpty() }
         picture("cellar") { Raid(down) }
-        val hatch = firstMoment { game -> game.view.plan.ways.any { it.hatch && it.label != null } && !game.view.plan.below && game.view.plan.enemies.isEmpty() && game.view.plan.rooms.first { it.here }.area.run { width >= 3 && height >= 3 } }
-        val way = hatch.view.ways.first { it.detail == "Hatch" }
+        fun RaidGame.down() = view.plan.ways.firstOrNull { it.hatch }?.let { hatch -> view.ways.firstOrNull { it.pick == Pick.Way(hatch.id) } }
+        val hatch = firstMoment { game -> game.down() != null && !game.view.plan.below && game.view.plan.enemies.isEmpty() && game.view.plan.rooms.first { it.here }.area.run { width >= 3 && height >= 3 } }
+        val way = hatch.down()!!
         picture("hatch", before = { choose(way) }) { Raid(hatch) }
     }
 
@@ -697,6 +698,27 @@ class ScreensTest : Drawn() {
         assertTrue(differenceBetween(first, halfway) != null)
         compose.mainClock.advanceTimeBy(5_000)
         assertNull(differenceBetween(still, screen()))
+    }
+
+    /** Done when, W-112 and W-110: a search and a long walk, each at a few moments. */
+    @Test
+    fun `a search and a walk on the way`() {
+        fun film(name: String, shares: List<Float>, wanted: (RaidGame, Motion) -> Boolean) {
+            val (before, after) = (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.motion?.let { wanted(after, it) } == true }
+            var game by mutableStateOf(before)
+            compose.mainClock.autoAdvance = true
+            show { Raid(game) }
+            swap { game = after }
+            var passed = 0
+            for ((index, share) in shares.withIndex()) {
+                val moment = (after.motion!!.busy * share).toInt()
+                compose.mainClock.advanceTimeBy((moment - passed).toLong())
+                passed = moment
+                check("$name-${index + 1}", screen())
+            }
+        }
+        film("searching", listOf(0.12f, 0.45f, 0.75f)) { after, motion -> motion.action is IndoorAction.Search && motion.strokes.size == 3 && motion.digs.size >= 5 && motion.loot.size > 1 && !after.view.fighting }
+        film("walking", listOf(0.2f, 0.5f, 0.8f)) { after, motion -> motion.action is FightAction.Walk && motion.strokes.size == 2 && !after.view.fighting && !after.isStopped }
     }
 
     /** For looking at. What has to be true of any moment is in MotionTest. */

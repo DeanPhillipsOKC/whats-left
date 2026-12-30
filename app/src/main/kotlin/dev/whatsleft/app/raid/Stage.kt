@@ -73,7 +73,7 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         maxOf(motion.busy, motion.beats.maxOfOrNull { it.at + Ms.FLOAT } ?: 0),
         if (motion.opened == null) 0 else crossing + Ms.SOAK,
         if (prints.isEmpty()) 0 else prints.last().time + Ms.PRINT,
-        if (who == next) 0 else motion.busy + Ms.GLIDE,
+        motion.busy + LAG + if (who == next) 0 else Ms.GLIDE,
     )
 
     init {
@@ -102,7 +102,13 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
 
     /** What the map is around, on its way [from] one middle [to] the next. It goes along with whoever walks, and glides to whoever is played next. */
     fun focus(now: Int, from: Offset, to: Offset): Offset {
-        if (motion == null || now >= motion.busy + (if (who == next) 0 else Ms.GLIDE)) return to
+        if (motion == null || now >= motion.busy + LAG + (if (who == next) 0 else Ms.GLIDE)) return to
+        // A little behind, so that it glides along when somebody goes this way and that.
+        return List(TRAIL) { follow((now - LAG * it / (TRAIL - 1)).coerceAtLeast(0), from, to) }.reduce(Offset::plus) / TRAIL.toFloat()
+    }
+
+    private fun follow(now: Int, from: Offset, to: Offset): Offset {
+        if (now >= motion!!.busy + (if (who == next) 0 else Ms.GLIDE)) return to
         val left = people.getValue(who).track.at(now).at + from - scale.at(before.you.at.squares())
         val reached = people.getValue(next).track.at(now).at + to - scale.at(after.you.at.squares())
         return between(left, reached, ease(if (who == next) share(now, 0, motion.busy) else share(now, motion.busy, Ms.GLIDE)))
@@ -308,9 +314,9 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
 
     private fun GameEvent.isEndOf(id: SurvivorId) = this is FightEvent.PersonFell && who == id
 
-    /** What was just found and how far it is on its way up, and then into the pack. */
-    fun loot(now: Int): Triple<Loot, Float, Float>? = motion?.loot?.lastOrNull { now >= it.at && now < it.at + Ms.FIND + Ms.STOW }
-        ?.let { Triple(it, share(now, it.at, Ms.FIND), share(now, it.at + Ms.FIND, Ms.STOW)) }
+    /** What was just found and how far each is on its way up, and then into the pack. */
+    fun loot(now: Int): List<Triple<Loot, Float, Float>> = motion?.loot.orEmpty().filter { now >= it.at && now < it.at + Ms.FIND + Ms.STOW }
+        .map { Triple(it, share(now, it.at, Ms.FIND), share(now, it.at + Ms.FIND, Ms.STOW)) }
 
     private inner class DeadTrack(val id: EnemyId, private val from: PlanEnemy, private val to: PlanEnemy, val track: Track, private val appears: Int?, private val leaves: Int?, private val fades: Int) {
         /** What happens to it, one after the other. */
@@ -410,6 +416,10 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
 
     private companion object {
         const val FADE = 160
+
+        /** The camera is so far behind, in so many points that it takes the middle of. */
+        const val LAG = 360
+        const val TRAIL = 7
         const val SHIFT = 200
         const val PRINT_GAP = 11
         const val STEP = 9

@@ -210,7 +210,9 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
         asSomebody(who) { pay(price(action, state, content), Toll.DEED) }
         if (action is IndoorAction.Search) {
             val here = checkNotNull(content.groundOf(raid).roomAt(crowd.people.getValue(who).at)).id
-            if (raid.room(here).searching == null) begin(here, action.care, cost, content, turn.random.loot)
+            if (raid.room(here).searching == null) begin(here, action, cost, content, turn.random.loot) else action.first?.let(raid.room(here).furniture::getOrNull)?.let { thing ->
+                changeRoom(here) { it.copy(searching = it.searching?.run { copy(stops = stops.from(thing.box)) }) }
+            }
             return work(cost.turns, who, content, random) { searchOn(here, who, content) }
         }
         work(cost.turns, who, content, random) { part ->
@@ -336,14 +338,15 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
     }
 
     /** What is found, and in which turn, is decided here. Stopping and going on changes nothing about it. */
-    private fun Draft.begin(here: RoomId, care: SearchCare, cost: ActionCost, content: GameContent, random: RandomStream) {
-        val percent = content.rules.actions.of(care).findsPercent
+    private fun Draft.begin(here: RoomId, action: IndoorAction.Search, cost: ActionCost, content: GameContent, random: RandomStream) {
+        val percent = content.rules.actions.of(action.care).findsPercent
         val finds = List(cost.turns) { mutableListOf<ItemStack>() }
         for (stack in raid.room(here).loot) {
             val found = (1..stack.count).count { random.nextInt(100) < percent }
             if (found > 0) finds[random.nextInt(finds.size)] += stack.copy(count = found)
         }
-        changeRoom(here) { it.copy(searching = Searching(care, cost.turns, cost.noise, finds)) }
+        val stops = roundOf(raid.room(here), action.who, cost.turns, action.first, content, content.groundOf(raid))
+        changeRoom(here) { it.copy(searching = Searching(action.care, cost.turns, cost.noise, finds, stops)) }
     }
 
     private fun Draft.searchOn(here: RoomId, who: SurvivorId, content: GameContent) {
@@ -354,9 +357,15 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
         // Nobody sleeps through that.
         hear(content) { it.mood == Mood.ASLEEP && ground.roomAt(it.at)?.id == here }
         val found = search.finds.first()
-        changeRoom(here) { room -> room.copy(searching = search.copy(finds = search.finds.drop(1)), loot = found.fold(room.loot) { loot, stack -> loot.minusStack(stack) }) }
+        changeRoom(here) { room -> room.copy(searching = search.copy(finds = search.finds.drop(1), stops = search.stops.drop(1)), loot = found.fold(room.loot) { loot, stack -> loot.minusStack(stack) }) }
+        val stops = search.stops.firstOrNull().orEmpty()
+        var walked = 0
+        for ((index, stop) in stops.withIndex()) {
+            walked = workAt(stop, who, content, walked)
+            asSomebody(who) { found.filterIndexed { find, _ -> find % stops.size == index }.forEach { find(it, content, here) } }
+        }
         asSomebody(who) {
-            found.forEach { find(it, content, here) }
+            if (stops.isEmpty()) found.forEach { find(it, content, here) }
             fillEmptyHands(content)
         }
         if (search.finds.size > 1) return

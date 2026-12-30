@@ -138,7 +138,7 @@ class MotionTest {
                 val next = (actor(now) ?: break).at to stage.dead(now).associate { it.enemy.id to it.pose.at }
                 val steps = next.second.mapNotNull { (id, at) -> last.second[id]?.let { (at - it).getDistance() } } + (next.first - last.first).getDistance()
                 // Down through a hatch is one step, and on the plan it is none.
-                assertTrue(steps.all { it < 20f }, "A step of ${steps.max()} at $now of ${one.action}: $motion")
+                assertTrue(steps.all { it < 0.28f * SQUARE }, "A step of ${steps.max()} at $now of ${one.action}: $motion")
                 last = next
             }
         }
@@ -198,12 +198,20 @@ class MotionTest {
         assertTrue(stops > 50, "Only $stops")
     }
 
+    /** Done when, W-112: searching is something you see, and no turn of it takes longer than before. */
     @Test
-    fun `somebody digs for each turn of a search, and two finds never come at once`() {
-        for ((_, motion) in moving.filter { (one, _) -> one.action is IndoorAction.Search }) {
-            assertEquals(motion.strokes.size.coerceAtLeast(motion.digs.size), motion.digs.size)
-            assertTrue(motion.loot.zipWithNext().all { (first, second) -> second.at >= first.at + Ms.FIND + Ms.STOW }, "Two at once in $motion")
+    fun `whoever searches works at one thing after the other, and every find comes out of one of them`() {
+        var walks = 0
+        for ((one, motion) in moving.filter { (one, _) -> one.action.wants is IndoorAction.Search }) {
+            val digs = motion.digs.filter { it.at != null }.ifEmpty { continue }
+            assertTrue(digs.size >= motion.strokes.count { stroke -> digs.any { it.start in stroke.start..<stroke.end } })
+            // Whoever had to come there first takes longer in that turn.
+            if (one.action is IndoorAction.Search) for (stroke in motion.strokes) assertTrue(digs.filter { it.start in stroke.start..<stroke.end }.let { it.isEmpty() || it.last().end - it.first().start <= Ms.ROUND }, "$motion")
+            for (loot in motion.loot) assertTrue(digs.any { it.at == loot.from && it.end <= loot.at }, "$motion")
+            for ((first, second) in motion.loot.zipWithNext()) assertTrue(second.at >= first.at + Ms.NEXT && (second.row != first.row || second.at >= first.at + Ms.FIND + Ms.STOW), "Two at once in $motion")
+            walks += motion.survivor.size
         }
+        assertTrue(walks > 100, "Only $walks")
     }
 
     /** Done when, W-104: everything moves. */

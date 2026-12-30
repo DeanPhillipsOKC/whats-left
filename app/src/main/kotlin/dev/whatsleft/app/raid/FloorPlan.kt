@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.sp
 import dev.whatsleft.app.R
 import dev.whatsleft.app.people.Gallery
 import dev.whatsleft.app.people.person
+import dev.whatsleft.app.people.portrait
+import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.SurvivorId
@@ -221,8 +223,40 @@ private class View(private val layout: PlanLayout, private val camera: Camera, p
     /** As far as the map can be dragged like this. The middle of the screen stays inside the building. */
     fun held(pan: Offset): Offset = (around() + pan).within(layout.whole) - around()
 
-    fun tapAt(at: Offset, reach: Set<Place>, floor: Set<Place>): Tap? = camera.zoom(closeness()).let { zoom -> layout.tapAt((at - camera.corner(around(), closeness())) / zoom, reach, zoom, floor.ifEmpty { reach }) }
+    fun tapAt(at: Offset, reach: Set<Place>, floor: Set<Place>): Tap? = camera.corner(around(), closeness()).let { corner -> camera.pointers(layout, corner, closeness()) }
+        .minByOrNull { (it.at - at).getDistance() }?.takeIf { (it.at - at).getDistance() < TOUCH * layout.letterRadius }?.let { Tap.Choose(Pick.Dead(it.id)) } ?: tapOn(at, reach, floor)
+
+    private fun tapOn(at: Offset, reach: Set<Place>, floor: Set<Place>): Tap? = camera.zoom(closeness()).let { zoom -> layout.tapAt((at - camera.corner(around(), closeness())) / zoom, reach, zoom, floor.ifEmpty { reach }) }
 }
+
+/** A sign at the edge of the map for one of the dead who is awake, but farther away than the map shows. */
+internal class Pointer(val id: EnemyId, val at: Offset, val way: Offset)
+
+/** Each as near as possible to where its line leaves the map, but not over another one or over anybody. */
+internal fun Camera.pointers(layout: PlanLayout, corner: Offset, closeness: Float): List<Pointer> {
+    val zoom = zoom(closeness)
+    val edge = area.deflate(1.7f * SIGN * layout.letterRadius)
+    val gap = 2.6f * SIGN * layout.letterRadius
+    val bodies = layout.bodies.map { Rect(corner + it.topLeft * zoom, it.size * zoom).inflate(layout.letterRadius) }
+    return layout.awake.fold(emptyList()) { placed, (id, body) ->
+        val middle = corner + body.center * zoom
+        if (area.contains(middle)) return@fold placed
+        val at = middle.within(edge)
+        val along = if (middle.x in edge.left..edge.right) Offset(gap / 2, 0f) else Offset(0f, gap / 2)
+        val free = (0..SHIFTS).asSequence().flatMap { listOf(at + along * it.toFloat(), at - along * it.toFloat()) }.map { it.within(edge) }
+            .firstOrNull { spot -> placed.none { (it.at - spot).getDistance() < gap * 0.95f } && bodies.none { it.contains(spot) } } ?: at
+        placed + Pointer(id, free, (middle - free).unit())
+    }
+}
+
+/** How large a sign is, in letters. */
+private const val SIGN = 1.4f
+
+/** So many half signs to either side at most. */
+private const val SHIFTS = 12
+
+/** A finger covers so much of a sign, in parts of a letter. */
+private const val TOUCH = 1.8f
 
 private class Pictures(val before: GraphicsLayer, val after: GraphicsLayer, val sky: GraphicsLayer, val dry: GraphicsLayer, val reach: GraphicsLayer, val hasReach: Boolean, val grain: Float)
 
@@ -326,7 +360,7 @@ private class Cast(
             val shaken = stage.shake(now)
             translate(shaken.x, shaken.y) { drawAll(art, survivor, motion, now) }
         }
-        stage.loot(now)?.let { (loot, up, away) -> loot(loot, survivor.at.shown(), up, away, pack) }
+        for ((loot, up, away) in stage.loot(now)) loot(loot, (loot.from?.let(layout::at) ?: survivor.at).shown() - Offset(0f, loot.row * 44 * dp), up, away, pack)
     }
 
     private fun drawAll(art: Pictures, survivor: Pose, motion: Motion?, now: Int) {
@@ -375,12 +409,13 @@ private class Cast(
             }
             if (still) for ((person, pose) in people) if (person.guards) guard(pose)
             for ((enemy, pose) in dead) health(enemy, pose)
-            motion?.digs?.firstOrNull { now >= it.start && now < it.start + it.length }?.let { dig(survivor.at, share(now, it.start, it.length)) }
+            motion?.digs?.firstOrNull { now >= it.start && now < it.start + it.length }?.let { dig(it.at?.let(layout::at) ?: survivor.at, share(now, it.start, it.length)) }
             if (still) for ((from, to, middle) in layout.bites) bite(from, to, middle)
             stage.slashes(now).forEach { slash(it) }
             stage.flying(now)?.let { flying(it) }
             if (still) (chosen as? Pick.Throw)?.to?.let { landing(it) }
         }
+        if (still && plan.fate == Fate.INSIDE) camera.pointers(layout, corner, closeness).forEach(::pointer)
         if (motion != null && motion.strokes.size > 1 && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
         for ((enemy, pose) in dead) tag(enemy, pose)
         stage.rising(now).forEach(::rise)
@@ -448,6 +483,20 @@ private class Cast(
     private fun tag(enemy: PlanEnemy, pose: Pose) {
         val sign = if (enemy.mood == Mood.IDLE) "?" else if (enemy.mood == Mood.ASLEEP) "z" else return
         badge(sign, (pose.at + (if (pose.lies > 0.5f) Offset(0.28f * enemy.figure.falls, -0.16f) else Offset(0f, PlanLayout.FEET - PlanLayout.TALL - 0.25f)) * layout.square).shown(), 9.5f * dp * signs, Look.paper, Look.ink, pose.alpha)
+    }
+
+    /** Its head, and an arrow to where it is. */
+    private fun pointer(pointer: Pointer) = with(scope) {
+        val radius = layout.letterRadius * SIGN
+        val side = pointer.way.sideways()
+        val back = if (chosen == Pick.Dead(pointer.id)) Look.lamp else Look.alarm
+        shape(listOf(pointer.at + pointer.way * (radius * 1.6f), pointer.at + pointer.way * (radius * 0.8f) + side * (radius * 0.7f), pointer.at + pointer.way * (radius * 0.8f) - side * (radius * 0.7f)), back)
+        drawCircle(back, radius, pointer.at)
+        drawCircle(Look.night, radius * 0.86f, pointer.at)
+        plan.enemies.firstOrNull { it.id == pointer.id }?.let { enemy ->
+            val long = radius * 1.9f
+            clipPath(Path().apply { addOval(Rect(pointer.at, radius * 0.86f)) }) { translate(pointer.at.x - long / 2, pointer.at.y - long / 2) { portrait(enemy.figure, long, dead = true) } }
+        }
     }
 
     private fun DrawScope.guard(pose: Pose) {

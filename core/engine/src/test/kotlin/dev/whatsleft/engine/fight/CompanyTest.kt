@@ -133,7 +133,7 @@ class CompanyTest : TwoRooms() {
     @Test
     fun `what comes into view of one stops the other`() {
         val shut = way.copy(shut = true, boards = 1)
-        val state = rooms(Place(4, 28), dead(1, 44, 12), mara = Place(28, 20), door = shut)
+        val state = rooms(Place(4, 28), dead(1, 38, 12), mara = Place(28, 20), door = shut)
         val step = state.does(careful)
         val stop = assertNotNull(step.stop())
         assertEquals(EnemyId(1), stop.by)
