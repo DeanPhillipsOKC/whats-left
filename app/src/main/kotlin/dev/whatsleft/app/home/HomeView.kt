@@ -3,6 +3,7 @@ package dev.whatsleft.app.home
 import androidx.compose.ui.geometry.Offset
 import dev.whatsleft.app.raid.Art
 import dev.whatsleft.app.raid.BuildPlan
+import dev.whatsleft.app.raid.Choice
 import dev.whatsleft.app.raid.Deed
 import dev.whatsleft.app.raid.Icon
 import dev.whatsleft.app.raid.Icons
@@ -17,7 +18,6 @@ import dev.whatsleft.app.raid.Subject
 import dev.whatsleft.app.raid.doesWhat
 import dev.whatsleft.app.raid.forHome
 import dev.whatsleft.app.raid.givesBack
-import dev.whatsleft.app.raid.homeChoice
 import dev.whatsleft.app.raid.learned
 import dev.whatsleft.app.raid.nameOf
 import dev.whatsleft.app.raid.prizeName
@@ -167,13 +167,13 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
 
     /** The best comes first, and what is in hand before that. */
     private val weapons = (survivor.pack + home.stash).map { it.item }.distinct().filter { ItemTag.MELEE in content.items.getValue(it).tags }
-        .sortedWith(compareBy({ it != survivor.inHand }, { -engine.attackWith(state, it).damage.run { min + max } }))
+        .sortedWith(compareBy({ it != survivor.inHand }, { -engine.attackWith(state, it).hits }))
 
     private fun improve(weapon: ItemTypeId): BuildPlan {
         val name = content.items.getValue(weapon).name
         val done = if (engine.canImprove(state, weapon)) null else "Can’t get any better"
         val ways = jobs<Outcome.Improve>().map { work(it, "Hits 1 harder", done, weapon) }
-        return BuildPlan(Offer(name, "Hits for ${engine.attackWith(state, weapon).damage}", ways.first(), ways.getOrNull(1)), checkNotNull(Art.of(weapon)), done)
+        return BuildPlan(Offer(name, "Hits for ${engine.attackWith(state, weapon).hits}", ways.first(), ways.getOrNull(1)), checkNotNull(Art.of(weapon)), done)
     }
 
     /** What can be made at the bench, each with every way to make it. */
@@ -275,7 +275,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         val head = content.nameOf(stack)
         val purpose = engine.purposeOf(state, stack.item, content)
         return Subject(
-            label = null, title = head, detail = purpose, urgent = false, choices = emptyList(), item = stack.item, heavy = item.heavy, count = stack.count, slots = engine.slotsUsed(stack),
+            label = null, title = head, detail = purpose, item = stack.item, heavy = item.heavy, count = stack.count, slots = engine.slotsUsed(stack),
             tag = if (stashed) null else if (stack.item == survivor.inHand) "In hand" else if (stack.item in survivor.worn) "Worn" else null,
             pick = Pick.Thing(stack.item, onFloor = stashed),
             offer = Offer(head, purpose, use(stack.item, stashed), if (stashed) deed(GearAction.TakeAlong(stack.item), "Take along", "Into your pack", "No room for it") else deed(GearAction.PutAway(stack.item), "Put away", "Stays at home")),
@@ -305,7 +305,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         val scrap = engine.scrap(state, action)
         val quiet = hours > 0 && noise == 0 && action !is TownAction.GoOut
         return Deed(
-            name, shown, Art.of(action, weapon), 0, noise, price, action.takeIf { allowed }?.let { homeChoice(it, price) }, noiseAfter = (home.noise + noise).coerceAtMost(own.noise.max),
+            name, shown, Art.of(action, weapon), 0, noise, price, action.takeIf { allowed }?.let { Choice(it) }, noiseAfter = (home.noise + noise).coerceAtMost(own.noise.max),
             words = listOfNotNull(
                 name, shown.ifEmpty { null }, if (hours > 0) hours(hours) else null, if (scrap > 0) "takes $scrap scrap" else null, if (noise > 0) "$noise noise" else if (quiet) "quiet" else null,
                 if (price.energy > 0) "${price.energy} energy" else null, if (price.health > 0) "costs ${price.health} health" else null,

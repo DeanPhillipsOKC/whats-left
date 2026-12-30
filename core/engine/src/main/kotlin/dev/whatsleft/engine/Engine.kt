@@ -29,12 +29,16 @@ import dev.whatsleft.engine.home.passHours
 import dev.whatsleft.engine.home.scrapAt
 import dev.whatsleft.engine.home.sleepHealth
 import dev.whatsleft.engine.home.visitors
+import dev.whatsleft.engine.gear.moving
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.NoiseAhead
 import dev.whatsleft.engine.indoors.hides
 import dev.whatsleft.engine.indoors.inView
 import dev.whatsleft.engine.indoors.isFight
+import dev.whatsleft.engine.indoors.isQuick
 import dev.whatsleft.engine.indoors.noiseAhead
+import dev.whatsleft.engine.indoors.standAt
+import dev.whatsleft.engine.indoors.standToPull
 import dev.whatsleft.engine.indoors.withPlaces
 import dev.whatsleft.engine.movement.lightUp
 import dev.whatsleft.engine.raid.deadWithTheHour
@@ -104,6 +108,25 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     /** What a strike or a shove does if it works. Null when it isn't possible. */
     fun blow(state: GameState, action: FightAction): Blow? = blow(action, state, content)
+
+    /** Where somebody does this [action], which can be a step or more from where they are. Null when it isn't possible. */
+    fun placeFor(state: GameState, action: GameAction): Place? {
+        if (action is FightAction.EndTurn || !isLegal(state, action)) return null
+        val ground = content.groundOf(state.raid)
+        val fights = isFight(state)
+        fun scene(who: SurvivorId) = Scene(state, content, ground, who, fights)
+        return when (action) {
+            is FightAction.Walk -> action.to
+            is FightAction.Strike -> Scene(state, content, ground, action.who, fights = true).standTo(action.target)
+            is FightAction.Shove -> Scene(state, content, ground, action.who, fights = true).standTo(action.target)
+            is FightAction.Shoot -> scene(action.who).stand.at
+            is FightAction.Guard -> scene(action.who).stand.at
+            is IndoorAction.AtDoor -> scene(action.who).standAt(state.raid.passage(action.door), action.isQuick(), fights, ground)
+            is IndoorAction.PullOver -> scene(action.who).standToPull(state.raid.room(action.room), action.index, checkNotNull(state.raid.crowd), content, ground)
+            is IndoorAction.Deed -> scene(action.who).stand.at
+            else -> null
+        }
+    }
 
     /** What each of the dead does if the turn ends now, which is exactly what happens. A screen has to leave out those that nobody sees. */
     fun deadMoves(state: GameState): Map<EnemyId, DeadMove> = deadMoves(state, content, content.groundOf(state.raid))
@@ -176,6 +199,9 @@ class Engine internal constructor(private val content: GameContent, private val 
     fun cost(state: GameState, action: GameAction): ActionCost = partOf(action).let {
         if (state.isAtHome) ActionCost(turns = 0, noise = it.effort(action, state, content).noise) else it.cost(action, state, content)
     }
+
+    /** What one turn of walking adds to the noise. */
+    fun walkNoise(state: GameState): Int = content.moving(ActionCost(turns = 0, content.rules.fight.walkNoise), state.survivor).noise
 
     /** What [action] in a building does to the noise, which also falls while the turns pass. */
     fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = content.noiseAhead(state, cost(state, action), hush = if (action is IndoorAction.LieLow) content.rules.noise.fallsLyingLow else 0)

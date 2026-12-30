@@ -75,7 +75,7 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
         val next = inside.after(action)
         // A second tap gives the same game back, so a death is never logged twice.
         if (next === inside) return
-        journal.add(inside::scene, action, next::snapshot, next.news)
+        journal.add(inside::scene, action, next::snapshot, next.news + next.notes)
         raid = next
         run.add(next.lineAfter(action))
         next.record?.let { log(it, checkNotNull(next.summary).days) }

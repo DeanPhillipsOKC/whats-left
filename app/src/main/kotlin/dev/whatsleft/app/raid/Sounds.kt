@@ -5,14 +5,15 @@ import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.Lever
 import dev.whatsleft.engine.SharedEvent
-import dev.whatsleft.engine.combat.CombatAction
-import dev.whatsleft.engine.combat.CombatEvent
-import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.gear.GearEvent
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.Pace
 import kotlin.random.Random
 
 /** Everything that has a sound. [id] starts the names of its files, and [volume] is its place in the mix. */
@@ -59,11 +60,14 @@ private const val TOGETHER = 100
 /** What there is to hear in a motion, in order. It comes from what the player sees move, so it never tells more. */
 fun soundsOf(motion: Motion, marks: List<NoiseMark>): List<Cue> {
     val cues = buildList {
-        if (motion.action is RaidAction.Search || motion.action is RaidAction.OpenPrize || motion.action is GearAction.Craft || motion.building is Bench && motion.action is RaidAction.UseFeature || motion.action is RaidAction.TakeDownBoards) {
-            for (stroke in motion.strokes) add(Cue(motion.digs.firstOrNull { it.start in stroke.start..stroke.end }?.start ?: stroke.start, Moment.SEARCH))
+        if (motion.action !is IndoorAction.AtDoor) for (dig in motion.digs) add(Cue(dig.start, Moment.SEARCH))
+        for (leg in motion.survivor) {
+            val sneaks = (motion.action as? FightAction.Walk)?.pace == Pace.SNEAK
+            // One for each step of half a square, but not faster than anybody walks.
+            for (at in leg.start until leg.end step if (sneaks) 260 else 170) add(Cue(at, if (sneaks) Moment.SNEAK else Moment.STEP))
         }
-        for (leg in motion.survivor.filter { leg -> leg.length >= Ms.SNEAK }) {
-            if (leg.length < Ms.WALK) add(Cue(leg.start, Moment.SNEAK)) else for (step in 0..2) add(Cue(leg.start + leg.length * step / 3, Moment.STEP))
+        motion.attack?.let { attack ->
+            add(Cue(attack.at, if (attack.shot) Moment.SHOT else if (!attack.lands) Moment.MISS else if (attack.shove) Moment.SHOVE else Moment.HIT))
         }
         for (beat in motion.beats) for (moment in momentsOf(beat, motion)) {
             val passed = (beat.event as? RaidEvent.NoiseThresholdCrossed)?.let { event -> (DRUMS - marks.count { it.at > event.threshold }).coerceAtLeast(1) } ?: 0
@@ -80,24 +84,19 @@ fun soundsOf(motion: Motion, marks: List<NoiseMark>): List<Cue> {
 }
 
 private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val event = beat.event) {
-    is SharedEvent.OddsRolled -> when (event.action) {
-        is CombatAction.Shoot -> listOf(Moment.SHOT)
-        is CombatAction.Strike -> listOf(if (event.success) Moment.HIT else Moment.MISS)
-        is CombatAction.Shove -> listOf(if (event.success) Moment.SHOVE else Moment.MISS)
-        is CombatAction.SlipPast -> listOfNotNull(Moment.MISS.takeIf { !event.success })
-        else -> emptyList()
-    }
     is RaidEvent.DoorChanged -> listOfNotNull(
         when {
             event.to == DoorState.BROKEN -> Moment.BREAK
-            motion.action is RaidAction.UnlockDoor && beat.turn == null -> Moment.UNLOCK
+            event.to == DoorState.UNLOCKED -> Moment.UNLOCK
             else -> null
         },
     )
     is RaidEvent.BoardsStruck, is RaidEvent.DoorShut -> listOf(Moment.BREAK)
     is RaidEvent.WindowBroken -> listOf(Moment.GLASS)
-    is CombatEvent.EnemyAppeared -> listOf(voiceOf(event.kind))
-    is CombatEvent.EnemyWoke -> listOf(voiceOf(motion.kinds[event.enemy]))
+    is IndoorEvent.DeadCameIn -> listOf(voiceOf(event.kind))
+    is IndoorEvent.DeadHeard, is FightEvent.DeadNoticed -> listOf(voiceOf(motion.kinds[event.dead()]))
+    is IndoorEvent.PulledOver -> listOf(Moment.BREAK)
+    is IndoorEvent.BoardsPutUp, is RaidEvent.BoardsTakenDown -> listOf(Moment.SHOVE)
     is RaidEvent.FeatureUsed -> when (motion.building) {
         is Bell -> listOf(Moment.BELL)
         is Lever -> listOf(Moment.LEVER)
@@ -106,17 +105,18 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     }
     is RaidEvent.AlarmRang -> listOf(Moment.ALARM)
     is RaidEvent.RoomBurned -> listOf(Moment.BLAST)
-    is CombatEvent.EnemyScreamed -> listOf(Moment.SCREAM)
-    is CombatEvent.EnemyBurst -> listOf(Moment.BURST)
-    is CombatEvent.EnemyHurt -> listOfNotNull(Moment.CLANK.takeIf { event.damage == 0 })
-    is CombatEvent.EnemyMoved -> if (beat.far) listOf(Moment.DRAG) else listOf(Moment.DRAG, voiceOf(motion.kinds[event.enemy]))
-    is CombatEvent.EnemyDied -> listOf(Moment.KILL)
-    is CombatEvent.SurvivorHurt -> listOf(Moment.HURT)
-    is CombatEvent.EnemyMissed -> listOf(Moment.MISS)
+    is IndoorEvent.DeadScreamed -> listOf(Moment.SCREAM)
+    is FightEvent.DeadBurst -> listOf(Moment.BURST)
+    is FightEvent.DeadHurt -> listOfNotNull(if (event.dies) Moment.KILL else if (event.damage == 0) Moment.CLANK else null)
+    is FightEvent.DeadFell -> listOf(Moment.KILL)
+    is FightEvent.DeadWalked -> if (beat.far) listOf(Moment.DRAG) else listOf(Moment.DRAG, voiceOf(motion.kinds[event.target]))
+    is FightEvent.PersonBitten -> listOf(if (event.damage > 0) Moment.HURT else Moment.CLANK)
+    is FightEvent.PersonHurt -> listOf(Moment.HURT)
+    is FightEvent.BiteStopped -> listOf(Moment.SHOVE)
     is RaidEvent.SurvivorDied -> listOf(Moment.DEATH)
     is RaidEvent.SurvivorLeft -> listOf(Moment.ESCAPE)
     is RaidEvent.NoiseThresholdCrossed -> listOf(Moment.DANGER)
-    is RaidEvent.ItemFound, is GearEvent.ItemTaken, is GearEvent.ItemUsed, is GearEvent.ItemHeld, is GearEvent.ItemWorn, is GearEvent.ItemTakenOff -> listOf(Moment.FIND)
+    is RaidEvent.ItemFound, is GearEvent.ItemTaken, is SharedEvent.SurvivorRestored, is GearEvent.ItemHeld, is GearEvent.ItemWorn, is GearEvent.ItemTakenOff -> listOf(Moment.FIND)
     else -> emptyList()
 }
 

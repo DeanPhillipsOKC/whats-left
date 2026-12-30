@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -48,7 +49,7 @@ internal fun Hud(before: RaidView, show: Show, noiseAfter: Int?, modifier: Modif
             if (view.status == RaidStatus.ACTIVE) Hour(view)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-            Health(view.health, Modifier.weight(1f))
+            Points("Health", Icons.heart, view.health, view.health.value <= LOW, Modifier.weight(1f), onPaper = false, risk = if (show.busy) 0 else view.risk)
             Energy(view.energy, Modifier.weight(1f))
         }
         NoiseBar(view.noise, view.noiseMarks, view.drawn ?: view.noiseMarks.firstOrNull { view.noise.value < it.at }?.what ?: "${view.noiseMarks.last().what} here", isDanger = view.drawn != null, noiseAfter)
@@ -103,13 +104,13 @@ private fun Ring(hour: HourView, color: Color) = Canvas(Modifier.size(20.dp)) {
 
 private val TRACK = Look.paper.copy(alpha = 0.17f)
 
-/** One part for each point, in red when there are few left. It is light on the map and dark [onPaper]. */
+/** One part for each point, in red when there are few left. The last ones are striped when they are at [risk]. It is light on the map and dark [onPaper]. */
 @Composable
-private fun Points(name: String, icon: Icon, meter: Meter, few: Boolean, modifier: Modifier, onPaper: Boolean) {
+private fun Points(name: String, icon: Icon, meter: Meter, few: Boolean, modifier: Modifier, onPaper: Boolean, risk: Int = 0) {
     val color = if (onPaper) (if (few) Look.danger else Look.ink) else if (few) Look.alarm else Look.paper
     val track = if (onPaper) Look.line else TRACK
     Row(
-        modifier.clearAndSetSemantics { contentDescription = "$name ${meter.value} of ${meter.max}" },
+        modifier.clearAndSetSemantics { contentDescription = "$name ${meter.value} of ${meter.max}" + if (risk > 0) ", $risk at risk" else "" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -120,6 +121,10 @@ private fun Points(name: String, icon: Icon, meter: Meter, few: Boolean, modifie
             for (index in 0 until meter.max) {
                 val last = if (index == meter.max - 1) 0f else gap
                 drawRect(if (index < meter.value) color else track, Offset(index * wide, 0f), Size(wide - last, size.height))
+                if (index < meter.value && index >= meter.value - risk) clipRect(index * wide, 0f, index * wide + wide - last, size.height) {
+                    drawRect(Look.danger)
+                    for (line in 0..(wide / (3 * gap)).toInt() + 2) drawLine(Look.paper, Offset(index * wide + line * 3 * gap, 0f), Offset(index * wide + line * 3 * gap - size.height, size.height), gap)
+                }
             }
         }
     }

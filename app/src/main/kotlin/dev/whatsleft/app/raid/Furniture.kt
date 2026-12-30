@@ -460,7 +460,32 @@ internal fun furnish(room: PlanRoom): List<Furnished> = room.furniture.map { thi
     val piece = drawings.getValue(thing.type.value)
     val area = thing.box.run { Rect(Offset(x.toFloat(), y.toFloat()) / POINTS, Size(width.toFloat(), height.toFloat()) / POINTS) }
     // The same thing in the same place always looks the same.
+    if (thing.fallen) return@map fallen(area, thing.back, piece)
     Furnished(area, Parts(Random(thing.box.hashCode())).apply(piece.draw).shapes.map(Place(area, thing.back, piece)::put))
+}
+
+/** It lies on its face in front of its place, with all that was in it on the floor. */
+private fun fallen(area: Rect, back: Side, piece: Piece): Furnished {
+    val across = back == Side.LEFT || back == Side.RIGHT
+    val deep = 0.8f
+    val lies = when (back) {
+        Side.TOP -> Rect(area.left, area.bottom - 0.1f, area.right, area.bottom + deep)
+        Side.BOTTOM -> Rect(area.left, area.top - deep, area.right, area.top + 0.1f)
+        Side.LEFT -> Rect(area.right - 0.1f, area.top, area.right + deep, area.bottom)
+        Side.RIGHT -> Rect(area.left - deep, area.top, area.left + 0.1f, area.bottom)
+    }
+    val hand = Random(area.hashCode())
+    val boards = List(4) { index ->
+        val (start, end) = index / 4f + 0.02f to (index + 1) / 4f - 0.01f
+        val shift = (hand.nextFloat() - 0.5f) * 0.12f
+        val board = if (across) Rect(lies.left + lies.width * start, lies.top + shift, lies.left + lies.width * end, lies.bottom + shift) else Rect(lies.left + shift, lies.top + lies.height * start, lies.right + shift, lies.top + lies.height * end)
+        Shape.Block(board, if (index % 2 == 0) WOOD else DARK_WOOD, 0.02f, raised = true)
+    }
+    val goods = List((piece.width * 6).toInt()) {
+        val at = lies.topLeft + Offset(hand.nextFloat() * (lies.width - 0.12f), hand.nextFloat() * (lies.height - 0.12f))
+        Shape.Block(Rect(at, Size(0.11f, 0.11f)), GOODS[hand.nextInt(GOODS.size)], 0.02f, raised = false)
+    }
+    return Furnished(lies, boards + goods)
 }
 
 private const val POINTS = POINTS_PER_SQUARE.toFloat()

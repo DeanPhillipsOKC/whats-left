@@ -5,7 +5,9 @@ import dev.whatsleft.journal.Move
 import dev.whatsleft.journal.beginAt
 import dev.whatsleft.journal.markOf
 import dev.whatsleft.journal.toLine
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.storage.JournalFiles
 import kotlinx.serialization.Serializable
@@ -56,7 +58,7 @@ internal class Journal(
             val mark = markOf(after())
             val chosen = scene.options[action]
             lines += Move(
-                time, state.home.day, state.home.hour, state.turn, scene.saw, chosen?.name ?: action::class.java.simpleName, chosen?.odds, news,
+                time, state.home.day, state.home.hour, state.turn, scene.saw, chosen?.name ?: nameOf(action), chosen?.odds, news,
                 others = (scene.options - action).values.map(Option::toString), thought.inWholeSeconds.toInt(), action, mark,
             ).toLine()
             files.add(day, lines)
@@ -84,6 +86,12 @@ internal class Journal(
         val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
     }
+}
+
+/** Walking has no button, because the map is what is tapped. */
+private fun nameOf(action: GameAction): String = when {
+    action is FightAction.Walk -> if (action.pace == Pace.SNEAK) "Sneak" else "Walk"
+    else -> action::class.java.simpleName
 }
 
 /** What the screen shows of a move. An action that this version doesn't know can still be told. */

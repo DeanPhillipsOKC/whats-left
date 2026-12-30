@@ -60,16 +60,15 @@ internal fun DrawScope.survivorFigure(pose: Pose, outfit: Outfit = Outfit.COAT) 
     drawCircle(EDGE, 4f, lamp, style = Stroke(1.5f))
 }
 
-/** Every kind has a shape of its own, because in the dark there is little color. */
-internal fun DrawScope.deadFigure(pose: Pose, enemy: PlanEnemy) = figure(pose) {
-    val number = enemy.id.value
+/** Every kind has a shape of its own, because in the dark there is little color. The [number] picks its clothes. One that [lies] sleeps, or was knocked down. */
+internal fun DrawScope.deadFigure(pose: Pose, kind: EnemyKind, number: Int, lies: Boolean = false) = figure(pose) {
     val rags = RAGS[number % RAGS.size]
     val side = if (number % 2 == 0) 1f else -1f
     val out = pose.reach
     when {
-        !enemy.awake -> curledUp(rags)
+        lies -> curledUp(rags)
         // Lean, bent forward, with long steps.
-        enemy.kind == EnemyKind.RUNNER -> {
+        kind == EnemyKind.RUNNER -> {
             leg(-5f, 5f * side, -21f, 6f * side)
             leg(-3f, -4f * side, -11f, -10f * side)
             arm(-7f, 13f, -9f, 23 + out, -4f, rags, ROT, 5f)
@@ -79,7 +78,7 @@ internal fun DrawScope.deadFigure(pose: Pose, enemy: PlanEnemy) = figure(pose) {
             head(9f, 0f, 6f)
         }
         // The blanket it slept under still hangs on it.
-        enemy.kind == EnemyKind.SLEEPER -> {
+        kind == EnemyKind.SLEEPER -> {
             val blanket = Path().apply {
                 moveTo(2f, -13f); lineTo(-13f, -17f); lineTo(-20f, -8f); lineTo(-16f, 0f); lineTo(-21f, 9f); lineTo(-12f, 17f); lineTo(2f, 13f); close()
             }
@@ -92,7 +91,7 @@ internal fun DrawScope.deadFigure(pose: Pose, enemy: PlanEnemy) = figure(pose) {
             head(3f, 1.5f * side, 6.5f)
         }
         // Thin, with the head thrown back and the mouth wide open. Both hands are at its face.
-        enemy.kind == EnemyKind.SCREAMER -> {
+        kind == EnemyKind.SCREAMER -> {
             arm(-8f, 14f, -15f, 13 + out, -6f, PALE, PALE, 4.5f)
             arm(8f, 14f, 15f, 13 + out, 6f, PALE, PALE, 4.5f)
             oval(0f, 0f, 6.5f, 10f, rgb(0xC9BFA6))
@@ -103,7 +102,7 @@ internal fun DrawScope.deadFigure(pose: Pose, enemy: PlanEnemy) = figure(pose) {
             oval(9.5f, 0f, 3.4f, 4.2f, rgb(0x3A0A08), 1.4f)
         }
         // Black plates, a helmet with a visor, and what is left of a shield.
-        enemy.kind == EnemyKind.RIOT_DEAD -> {
+        kind == EnemyKind.RIOT_DEAD -> {
             arm(-12f, 10f, -17f, 17 + out, -9f, rgb(0x2B313B), rgb(0x1C2027), 8f)
             arm(12f, 9f, 17f, 16 + out, 9f, rgb(0x2B313B), rgb(0x1C2027), 8f)
             oval(0f, 0f, 10.5f, 16.5f, rgb(0x343C48))
@@ -114,7 +113,7 @@ internal fun DrawScope.deadFigure(pose: Pose, enemy: PlanEnemy) = figure(pose) {
             drawArc(rgb(0xA8C4D8), -55f, 110f, false, Offset(-3.5f, -6.5f), Size(13f, 13f), style = Stroke(3f))
         }
         // Mostly belly, stretched and full of boils.
-        enemy.kind == EnemyKind.BLOATER -> {
+        kind == EnemyKind.BLOATER -> {
             arm(-14f, 8f, -21f, 13 + out, -14f, rgb(0x8F9A6A), ROT, 7f)
             arm(14f, 8f, 21f, 12 + out, 14f, rgb(0x8F9A6A), ROT, 7f)
             oval(0f, 0f, 17f, 18.5f, rgb(0x9DA873))
@@ -126,7 +125,7 @@ internal fun DrawScope.deadFigure(pose: Pose, enemy: PlanEnemy) = figure(pose) {
             head(9f, 1.5f * side, 5.5f)
         }
         // Flat on the floor. It pulls itself along, and has no legs.
-        enemy.kind == EnemyKind.CRAWLER -> {
+        kind == EnemyKind.CRAWLER -> {
             for ((y, far) in listOf(-3f to -20f, 2f to -23f)) drawLine(BLOODY, Offset(-9f, y), Offset(far, y * 2.4f), 4f, StrokeCap.Round)
             oval(-5f, 0f, 9f, 7f, rags)
             blood(-11f, 1f)

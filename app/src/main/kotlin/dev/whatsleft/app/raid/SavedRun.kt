@@ -1,10 +1,13 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.GameJson
 import dev.whatsleft.model.Door as BuildingDoor
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.Snapshot
+import dev.whatsleft.worldgen.RaidGenerator
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -38,7 +41,13 @@ internal fun RaidGame.lineAfter(action: GameAction?): String =
  */
 internal fun resume(lines: List<String>, content: GameContent): RaidGame? {
     val first = lines.firstOrNull() ?: return null
-    val door = unlessChanged { RaidGame.at(GameJson.decodeFromJsonElement<Door>(withPeople(GameJson.parseToJsonElement(first).jsonObject)).also { it.requireKnown(content) }, content) } ?: return null
+    var isOld = false
+    val door = unlessChanged {
+        val written = GameJson.decodeFromJsonElement<Door>(withPeople(GameJson.parseToJsonElement(first).jsonObject)).also { it.requireKnown(content) }
+        isOld = written.snapshot.state.raid.crowd == null
+        RaidGame.at(if (isOld) written.withPlaces(content) else written, content)
+    } ?: return null
+    if (isOld) return door.saying(BACK_AT_THE_DOOR)
     val now = unlessChanged {
         lines.drop(1).map { GameJson.decodeFromString<Done>(it) }.fold(door) { game, done ->
             val next = if (done.action == null) game.goIn() else game.after(done.action)
@@ -47,6 +56,13 @@ internal fun resume(lines: List<String>, content: GameContent): RaidGame? {
         }
     }
     return now?.still() ?: door.saying(BACK_AT_THE_DOOR)
+}
+
+/** From before everybody had a place in the building. They get one now, and the rest is as it was when the survivor came to this door. */
+private fun Door.withPlaces(content: GameContent): Door {
+    val random = RandomStreams(snapshot.random)
+    val state = Engine(content, RaidGenerator(content)).withPlaces(snapshot.state, random)
+    return copy(snapshot = Snapshot(state, random.positions()))
 }
 
 /** Before there were people, the state had one survivor, and a home could have a herd. */

@@ -5,10 +5,14 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.director.BuildingStory
 import dev.whatsleft.director.StoryTeller
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.home.HomeEvent
+import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Pace
+import dev.whatsleft.model.Place
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
@@ -37,9 +41,21 @@ class RaidGame private constructor(
     val door: Door? = null,
     /** What the survivor just got home with, for the home. */
     internal val brought: List<ItemTypeId> = emptyList(),
+    /** Only for the journal. */
+    internal val notes: List<String> = emptyList(),
+    /** Something broke off what was going on, and nobody should choose by accident what comes now. */
+    val isStopped: Boolean = false,
 ) {
     /** How it ended, or null while they live. */
     val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, content, engine.isLost(snapshot.state)) else null
+
+    private val reaches = arrayOfNulls<Map<Place, Int>>(Pace.entries.size)
+
+    /** Every place to walk to at this [pace], and the actions it takes. */
+    fun reach(pace: Pace): Map<Place, Int> = reaches[pace.ordinal]
+        ?: (if (view.status == RaidStatus.ACTIVE) engine.reach(snapshot.state, snapshot.state.you, pace) else emptyMap()).also { reaches[pace.ordinal] = it }
+
+    fun walk(to: Place, pace: Pace): GameAction = FightAction.Walk(snapshot.state.you, to, pace)
 
     /** The survivor got out, and there is only the way home. */
     val isOut: Boolean get() = snapshot.state.isAtHome
@@ -49,7 +65,7 @@ class RaidGame private constructor(
 
     /** The same for the same moment only. */
     internal val mark: String
-        get() = with(snapshot) { "${state.turn} ${state.raid.room.value} ${state.survivor.health} ${state.survivor.energy} ${state.raid.noise} ${random.loot} ${random.combat} ${random.stories} ${opening != null}" }
+        get() = with(snapshot) { "${state.turn} ${state.raid.room.value} ${state.raid.crowd?.people?.get(state.you)?.run { "${at.x} ${at.y} $actions" }} ${state.survivor.health} ${state.survivor.energy} ${state.raid.noise} ${random.loot} ${random.combat} ${random.stories} ${opening != null}" }
 
     fun goIn() = if (opening == null) this else changed(opening = null)
 
@@ -65,7 +81,7 @@ class RaidGame private constructor(
     /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
     fun after(action: GameAction): RaidGame {
         val state = snapshot.state
-        if (action !in engine.legalActions(state)) return this
+        if (!engine.isLegal(state, action)) return this
         val random = RandomStreams(snapshot.random)
         val step = engine.reduce(state, action, random)
         val raid = step.state.raid
@@ -74,18 +90,21 @@ class RaidGame private constructor(
         val active = raid.status == RaidStatus.ACTIVE
         val noticed = if (active && moved) StoryTeller(content).notice(raid, random) else null
         val hungry = if (active && step.starves() && !tally.hungry) "You are running on nothing. Eat." else null
-        val news = listOfNotNull(hungry) + describe(state, step, content) + listOfNotNull(noticed)
+        val next = raidView(step.state, engine, content, last = view.plan.you)
+        val inView = (view.plan.enemies + next.plan.enemies).map { it.id }.toSet()
+        val news = describe(state, step, content, inView) + listOfNotNull(hungry, noticed)
         // The room's own line comes last, so it never pushes out something that matters more.
         val line = if (active && (firstVisit || news.isEmpty())) story.rooms.getValue(raid.room) else null
         val moment = Snapshot(step.state, random.positions())
         val tally = this.tally.after(state, step)
-        val next = raidView(step.state, engine, content)
         val (advice, met) = next.introduce(tally, content)
         return RaidGame(
             content, engine, next, moment, story, opening = null,
-            advice + news + listOfNotNull(line), met,
-            traces.after(state, step, view.plan, next.plan), motionOf(state, view.plan, traces, action, engine.cost(state, action).noise, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
-            brought = step.events.filterIsInstance<HomeEvent.ThingAdded>().map { it.item },
+            // What stopped it comes before anything else that is new.
+            news.take(1) + advice + news.drop(1) + listOfNotNull(line), met,
+            traces.after(state, step, inView, view.plan.you),
+            motionOf(state, view.plan, next.plan, traces, action, engine.cost(state, action).noise, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
+            brought = step.events.filterIsInstance<HomeEvent.ThingAdded>().map { it.item }, notes = notes(step), isStopped = step.events.any { it is IndoorEvent.Stopped },
         )
     }
 
@@ -110,7 +129,7 @@ class RaidGame private constructor(
             val isFirst = door.snapshot.state.home.run { day == 1 && former.isEmpty() }
             return RaidGame(
                 content, engine, view, door.snapshot, story, door.opening, listOfNotNull(FIRST_DAY.takeIf { isFirst }) + advice + door.news, met,
-                Traces(building.passages.first { it.id == building.frontDoor }.spot, visited = setOf(door.snapshot.state.raid.room)), motion = null, door,
+                Traces(visited = setOf(door.snapshot.state.raid.room)), motion = null, door,
             )
         }
 
@@ -119,7 +138,7 @@ class RaidGame private constructor(
         /** A line for each new kind of the dead that can be seen, and the tally with all of them in it. */
         private fun RaidView.introduce(tally: Tally, content: GameContent): Pair<List<String>, Tally> {
             val kinds = plan.enemies.map { it.kind }.toSet()
-            return (kinds - tally.met).mapNotNull(content.rules.enemies::advice) to tally.copy(met = tally.met + kinds)
+            return (kinds - tally.met).mapNotNull(content.rules.fight::about) to tally.copy(met = tally.met + kinds)
         }
 
         /** What the survivor notices, with the door named as the screen labels it. */

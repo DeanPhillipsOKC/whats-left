@@ -84,7 +84,6 @@ import dev.whatsleft.app.raid.Panel
 import dev.whatsleft.app.raid.Pick
 import dev.whatsleft.app.raid.Picture
 import dev.whatsleft.app.raid.PlainButton
-import dev.whatsleft.app.raid.PlanEnemy
 import dev.whatsleft.app.raid.Pose
 import dev.whatsleft.app.raid.RunOver
 import dev.whatsleft.app.raid.RunSummary
@@ -98,8 +97,6 @@ import dev.whatsleft.app.raid.plainDeed
 import dev.whatsleft.app.raid.survivorFigure
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
-import dev.whatsleft.model.Area
-import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
@@ -390,7 +387,7 @@ private fun visitorAt(side: FenceSide, index: Int): Offset = when (side) {
 
 private fun DrawScope.dead(frame: HomeFrame, at: Offset, toward: Offset, number: Int) {
     val angle = (toward - at).let { atan2(it.y, it.x) }
-    deadFigure(Pose(frame.screen(at), 0.42f * frame.unit, angle, alpha = 1f), PlanEnemy(EnemyId(number), "", Area(0, 0, 1, 1), awake = true, heading = null, EnemyKind.SHAMBLER))
+    deadFigure(Pose(frame.screen(at), 0.42f * frame.unit, angle, alpha = 1f), EnemyKind.SHAMBLER, number)
 }
 
 /** What a loud job sounds like from above: rings that go out over the fence. */

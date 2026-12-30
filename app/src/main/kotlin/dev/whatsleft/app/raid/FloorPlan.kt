@@ -1,5 +1,11 @@
 package dev.whatsleft.app.raid
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
@@ -22,6 +28,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -35,7 +42,9 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -50,6 +59,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.whatsleft.app.R
+import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Place
 import dev.whatsleft.model.WallSpot
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -64,77 +75,116 @@ private class Canvas(val layer: GraphicsLayer) {
 }
 
 /** Everything about the plan that stands still. While it is the same, so is the picture. */
-private fun PlanView.still(size: Size, area: Rect) = listOf(size, area, width, height, rooms.map { Triple(it.type, it.area, it.search) }, ways.map { it.spot to it.look }, below)
+private fun PlanView.still(square: Float) = listOf(square, width, height, rooms.map { listOf(it.type, it.area, it.search, it.furniture) }, ways.map { it.spot to it.look }, below)
+
+/** How the map is looked at, and what it answers to a finger. */
+internal class MapUse(
+    /** Every place to walk to, with the actions it takes. Only asked for when it is needed. */
+    val reach: () -> Map<Place, Int>,
+    val onPick: (Pick) -> Unit,
+    val onWalk: (Place) -> Unit,
+    /** For somebody who can't see the map: what is on it, and the way to choose it. */
+    val spoken: List<Pair<String, Pick>> = emptyList(),
+)
 
 /**
- * The building from above, at night. [now] is the moment of [motion] to show. It is only read while drawing, so a frame
- * draws the light and the people again and nothing else: the building itself is painted once, and again only when
- * something in it changes. [top] and [bottom] stay free of the building. [pack] is where loot goes, from the corner of the plan.
+ * The building from above, at night, from close by or [whole]. [now] is the moment of [motion] to show. It is only read while drawing, so a
+ * frame draws the light and the people again and nothing else: the building itself is painted once, and again only when something in it
+ * changes. [top] and [bottom] stay free of the building where they can. [fights] shows how far everybody gets. [pack] is where loot goes,
+ * from the corner of the plan.
  */
 @Composable
-fun FloorPlan(
-    plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, modifier: Modifier = Modifier, top: Dp = 0.dp, bottom: Dp = 0.dp,
-    chosen: Pick? = null, pack: () -> Offset? = { null }, onPick: (Pick) -> Unit = {},
+internal fun FloorPlan(
+    plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, use: MapUse, modifier: Modifier = Modifier, top: Dp = 0.dp, bottom: Dp = 0.dp,
+    chosen: Pick? = null, fights: Boolean = false, whole: Boolean = false, pack: () -> Offset? = { null },
 ) {
-    // Enough for every name in every size the layout tries, so a tap measures almost nothing.
-    val text = rememberTextMeasurer(cacheSize = 128)
+    val text = rememberTextMeasurer(cacheSize = 64)
     val resources = LocalResources.current
     val album = remember(resources) { Album(resources) }
     val here = plan.rooms.first { it.here }.name
-    val spilled = remember { mutableMapOf<Pair<Stain, Size>, Offset>() }
-    // Taps are worked out from the layout that was drawn last.
-    val drawn = remember { arrayOfNulls<PlanLayout>(1) }
-    val picked by rememberUpdatedState(onPick)
+    // Taps are worked out from the picture that was drawn last.
+    val seen = remember { arrayOfNulls<View>(1) }
+    val used by rememberUpdatedState(use)
     // Only read while drawing, so that choosing something paints nothing again.
     val ringed by rememberUpdatedState(chosen)
+    val closeness by animateFloatAsState(if (whole) 0f else 1f, tween(260), label = "zoom")
+    val beat = if (plan.enemies.any { it.bites }) rememberInfiniteTransition(label = "bite").animateFloat(0f, 1f, infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "bite") else null
     val arts = listOf(rememberGraphicsLayer(), rememberGraphicsLayer()).let { layers -> remember(layers) { layers.map(::Canvas) } }
     val sky = rememberGraphicsLayer().let { layer -> remember(layer) { Canvas(layer) } }
+    val spilled = rememberGraphicsLayer().let { layer -> remember(layer) { Canvas(layer) } }
+    val floor = rememberGraphicsLayer().let { layer -> remember(layer) { Canvas(layer) } }
+    val sight = remember { arrayOfNulls<Pair<Any, Shade>>(2) }
     Spacer(
-        modifier.pointerInput(Unit) { detectTapGestures { at -> drawn[0]?.pickAt(at)?.let(picked) } }.graphicsLayer().semantics { contentDescription = when (plan.fate) {
-        Fate.INSIDE -> "Floor plan. You are in the $here." + plan.marks.joinToString("") { " ${it.name}: ${it.where}." }
-        Fate.OUT -> "Floor plan. You got out."
-        Fate.DEAD -> "Floor plan. You lie in the $here, in the dark."
-    } }.drawWithCache {
-            val measure = Measure { name, size -> text.measure(name, nameStyle(size)).size.let { Size(it.width.toFloat(), it.height.toFloat()) } }
+        modifier.pointerInput(Unit) {
+            detectTapGestures { at ->
+                when (val tap = seen[0]?.tapAt(at, used.reach().keys)) {
+                    is Tap.Choose -> used.onPick(tap.pick)
+                    is Tap.Walk -> used.onWalk(tap.to)
+                    null -> {}
+                }
+            }
+        }.graphicsLayer().semantics {
+            contentDescription = when (plan.fate) {
+                Fate.INSIDE -> "Floor plan. You are in the $here." + plan.marks.joinToString("") { " ${it.name}: ${it.where}." }
+                Fate.OUT -> "Floor plan. You got out."
+                Fate.DEAD -> "Floor plan. You lie in the $here, in the dark."
+            }
+            customActions = use.spoken.map { (name, pick) -> CustomAccessibilityAction(name) { used.onPick(pick); true } }
+        }.drawWithCache {
             val area = Rect(0f, top.toPx(), size.width, size.height - bottom.toPx())
-            val whole = IntSize(size.width.toInt(), size.height.toInt())
-            fun layout(plan: PlanView) = PlanLayout(plan, area, density, measure)
-            fun Canvas.paint(what: Any, draw: DrawScope.() -> Unit) {
+            val square = size.width / Camera.ACROSS
+            fun Canvas.paint(what: Any, whole: IntSize, isPicture: Boolean = true, draw: DrawScope.() -> Unit) {
                 if (of == what) return
                 of = what
                 // Kept as one picture, so that showing it again costs next to nothing.
-                layer.compositingStrategy = CompositingStrategy.Offscreen
+                if (isPicture) layer.compositingStrategy = CompositingStrategy.Offscreen
                 layer.record(this@drawWithCache, layoutDirection, whole) { draw() }
             }
-            val layout = layout(plan)
-            drawn[0] = layout
-            val layoutBefore = if (motion == null || motion.before == plan) layout else layout(motion.before)
-            val stills = listOf(motion?.before ?: plan, plan).map { it.still(size, area) }
+            val old = motion?.before ?: plan
+            val layout = PlanLayout(plan, square, density)
+            val layoutBefore = if (old == plan) layout else PlanLayout(old, square, density)
+            val pixels = IntSize(layout.size.width.toInt(), layout.size.height.toInt())
+            val stills = listOf(old, plan).map { it.still(square) }
             fun art(index: Int, layout: PlanLayout, plan: PlanView): GraphicsLayer {
                 val canvas = arts.firstOrNull { it.of == stills[index] } ?: arts.first { it.of != stills[1 - index] }
-                canvas.paint(stills[index]) { RoomArt(this, layout).paint(plan) }
+                canvas.paint(stills[index], pixels) { RoomArt(this, layout).paint(plan) }
                 return canvas.layer
             }
-            val before = art(0, layoutBefore, motion?.before ?: plan)
+            fun shade(plan: PlanView, key: Any): Shade = sight.firstOrNull { it?.first == key }?.second ?: Shade(plan).also { made ->
+                sight[1] = sight[0]
+                sight[0] = key to made
+            }
+            val before = art(0, layoutBefore, old)
             val after = art(1, layout, plan)
-            sky.paint(size) { clouds() }
-            fun place(stain: Stain) = spilled.getOrPut(stain to size) {
-                val then = if (stain.plan == plan) layout else if (stain.plan == motion?.before) layoutBefore else layout(stain.plan)
-                val target = then.dead.firstOrNull { it.enemy.id == stain.enemy }
-                // On the far side of whoever was hit.
-                if (target == null) then.survivor.first + Offset(0.15f, 0.25f) * then.square else target.at + (target.at - then.survivor.first).unit() * (target.radius * 0.6f)
+            sky.paint(size, IntSize(size.width.toInt(), size.height.toInt())) { clouds() }
+            val dry = traces.stains.take(motion?.tracesBefore?.stains?.size ?: traces.stains.size).filter { it.spot.below == plan.below }
+            spilled.paint(dry to square, pixels) { for (stain in dry) stain(stain, layout.at(stain.spot.at), square, 1f) }
+            // How far everybody gets in this turn. It matters when time does.
+            val near = if (fights && plan.fate == Fate.INSIDE) use.reach().filterKeys { it.below == plan.below } else emptyMap()
+            floor.paint(near to square, pixels) {
+                val least = near.values.minOrNull()
+                for ((at, actions) in near) drawCircle(if (least == 1 && actions == 1) NEAR else FAR, square * 0.33f, layout.at(at.squares()))
             }
-            val stains = traces.stains.map { it to place(it) }
-            val dry = obtainGraphicsLayer().apply {
-                val old = motion?.tracesBefore?.stains?.size ?: stains.size
-                record(this@drawWithCache, layoutDirection, whole) { for ((stain, at) in stains.take(old)) if (stain.plan.below == plan.below) stain(stain, at, layout.square, 1f) }
-            }
-            val stage = Stage(layoutBefore, layout, traces, motion, density)
-            val light = Light(motion?.before ?: plan, plan, motion?.opened, stage)
-            onDrawBehind { Cast(this, text, layoutBefore, layout, stage, light, inks, album, ringed).draw(before, after, sky.layer, dry, stains, motion, now(), pack()) }
+            val stage = Stage(old, plan, motion, Scale(layout.corner, square, density))
+            val light = Light(layout, shade(old, stills[0]), shade(plan, stills[1]), motion?.opened, stage)
+            val camera = Camera(layout.size, area)
+            val view = View(layout, camera, { stage.survivor(AT_REST).at }) { closeness }
+            seen[0] = view
+            val art = Pictures(before, after, sky.layer, spilled.layer, floor.layer, near.isNotEmpty())
+            onDrawBehind { Cast(this, text, plan, traces, layoutBefore, layout, stage, light, inks, album, ringed, camera, closeness, beat?.value ?: 0f).draw(art, motion, now(), pack()) }
         },
     )
 }
+
+private val NEAR = Color(0xFFE9E4D8)
+private val FAR = Look.lamp
+
+/** The picture as it is on the screen while nothing moves. */
+private class View(private val layout: PlanLayout, private val camera: Camera, private val survivor: () -> Offset, private val closeness: () -> Float) {
+    fun tapAt(at: Offset, reach: Set<Place>): Tap? = camera.zoom(closeness()).let { zoom -> layout.tapAt((at - camera.corner(survivor(), closeness())) / zoom, reach, zoom) }
+}
+
+private class Pictures(val before: GraphicsLayer, val after: GraphicsLayer, val sky: GraphicsLayer, val dry: GraphicsLayer, val reach: GraphicsLayer, val hasReach: Boolean)
 
 /** The dark over everything, with clouds in it. */
 private fun DrawScope.clouds() {
@@ -146,18 +196,16 @@ private fun DrawScope.clouds() {
 }
 
 /** Where the light of the lamp falls at one moment. It is worked out again only when the survivor has moved. */
-private class Light(before: PlanView, private val after: PlanView, private val opened: WallSpot?, private val stage: Stage) {
-    private val shadeBefore = Shade(before)
-    private val shadeAfter = if (before.still(Size.Zero, Rect.Zero) == after.still(Size.Zero, Rect.Zero)) shadeBefore else Shade(after)
+private class Light(private val layout: PlanLayout, private val shadeBefore: Shade, private val shadeAfter: Shade, private val opened: WallSpot?, private val stage: Stage) {
     private var last: Any? = null
-    private var beams: List<List<Offset>> = emptyList()
+    private var beams: List<Path> = emptyList()
 
     /** Those to where nobody has been. */
     var doors: List<Wall> = emptyList()
         private set
 
-    /** One shape for each point of the lamp, in squares. Together they have soft edges. */
-    fun at(from: Offset, now: Int): List<List<Offset>> {
+    /** One shape for each point of the lamp. Together they have soft edges. */
+    fun at(from: Offset, now: Int): List<Path> {
         val inside = now >= stage.crossing
         val soaked = if (inside) stage.soaked(now) else 0f
         val key = Triple(from, inside, soaked)
@@ -166,11 +214,13 @@ private class Light(before: PlanView, private val after: PlanView, private val o
             // The room behind a door that was just opened comes out of the dark, and not all at once.
             val door = opened?.opening()?.takeIf { inside && soaked < 1f }
             val shade = if (inside) shadeAfter else shadeBefore
-            beams = LAMP.map { shift -> beam(from + shift, if (door == null) shade else shade.with(door)) { if (it == door) PEEK + soaked * 9 else PEEK } }
+            beams = LAMP.map { shift -> beam(from + shift, if (door == null) shade else shade.with(door)) { if (it == door) PEEK + soaked * 9 else PEEK }.let(::shape) }
             doors = shade.curtains
         }
         return beams
     }
+
+    private fun shape(corners: List<Offset>) = Path().apply { corners.forEachIndexed { index, to -> layout.at(to).let { if (index == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } } }
 
     companion object {
         /** How far light falls into a room nobody has seen, in squares. */
@@ -193,6 +243,8 @@ private fun nameStyle(size: Int, bold: Boolean = false) = TextStyle(
 private class Cast(
     private val scope: DrawScope,
     private val text: TextMeasurer,
+    private val plan: PlanView,
+    private val traces: Traces,
     private val layoutBefore: PlanLayout,
     private val layout: PlanLayout,
     private val stage: Stage,
@@ -200,96 +252,204 @@ private class Cast(
     private val inks: Inks,
     private val album: Album,
     private val chosen: Pick?,
+    private val camera: Camera,
+    private val closeness: Float,
+    /** Goes from 0 to 1 and back. */
+    private val beat: Float,
 ) {
     private val dp = scope.density
+    private val zoom = camera.zoom(closeness)
 
-    fun draw(before: GraphicsLayer, after: GraphicsLayer, sky: GraphicsLayer, dry: GraphicsLayer, stains: List<Pair<Stain, Offset>>, motion: Motion?, now: Int, pack: Offset?) {
-        val shaken = stage.shake(now)
+    /** Letters and badges stay large enough to read from far away. */
+    private val signs = 0.62f + 0.38f * closeness
+    private var corner = Offset.Zero
+
+    /** On the screen, from the picture of the building. */
+    private fun Offset.shown() = corner + this * zoom
+
+    private fun DrawScope.building(draw: DrawScope.() -> Unit) = withTransform({
+        translate(corner.x, corner.y)
+        scale(zoom, zoom, Offset.Zero)
+    }) { draw() }
+
+    fun draw(art: Pictures, motion: Motion?, now: Int, pack: Offset?) {
+        val survivor = stage.survivor(now)
+        corner = camera.corner(survivor.at, closeness)
         // The dark reaches past the edge, so that shaking never shows what is behind it.
-        scope.drawLayer(sky)
-        scope.translate(shaken.x, shaken.y) { drawAll(before, after, sky, dry, stains, motion, now) }
-        stage.loot(now)?.let { (loot, up, away) -> loot(loot, up, away, pack) }
+        scope.drawLayer(art.sky)
+        val shaken = stage.shake(now)
+        scope.translate(shaken.x, shaken.y) { drawAll(art, survivor, motion, now) }
+        stage.loot(now)?.let { (loot, up, away) -> loot(loot, survivor.at.shown(), up, away, pack) }
     }
 
-    private fun drawAll(before: GraphicsLayer, after: GraphicsLayer, sky: GraphicsLayer, dry: GraphicsLayer, stains: List<Pair<Stain, Offset>>, motion: Motion?, now: Int) {
+    private fun drawAll(art: Pictures, survivor: Pose, motion: Motion?, now: Int) {
         val still = motion == null || now >= motion.busy
-        val survivor = stage.survivor(now)
         val soaked = stage.soaked(now)
-        soak(before, after, motion?.opened, soaked)
-        scope.drawLayer(dry)
-        val old = motion?.tracesBefore?.stains?.size ?: stains.size
-        val wet = stage.stained(stains.size, now)
-        for (index in old until stains.size) if (wet[index] > 0f && stains[index].first.plan.below == layout.below) stains[index].let { (stain, at) -> scope.stain(stain, at, layout.square, wet[index]) }
-        for (print in stage.prints) print(print, now)
         val dead = stage.dead(now)
-        for ((enemy, pose) in dead) scope.deadFigure(pose, enemy)
-        night(sky, survivor.at, soaked, now)
+        val stains = traces.stains
+        scope.building {
+            soak(art.before, art.after, motion?.opened, soaked)
+            drawLayer(art.dry)
+            val wet = stage.stained(stains.size, now)
+            for (index in (motion?.tracesBefore?.stains?.size ?: stains.size) until stains.size) {
+                val stain = stains[index]
+                if (wet[index] > 0f && stain.spot.below == plan.below) stain(stain, layout.at(stain.spot.at), layout.square, wet[index])
+            }
+            stage.swing(now)?.let { (swing, open) -> swing(swing, open) }
+            for (print in stage.prints) print(print, now)
+        }
+        night(art.sky, survivor.at, soaked, now)
         for ((dread, share) in stage.dread(now)) edge(dread, share)
-        stage.fire(now)?.let { (room, passed) -> fire(layout.screen(room), passed) }
-        for ((ripple, at) in stage.ripples(now)) ripple(ripple, at, now)
+        stage.fire(now)?.let { (room, passed) -> scope.building { fire(layout.screen(room), passed) } }
         (if (now < stage.crossing) layoutBefore else layout).run {
-            names.forEach(::name)
+            for (room in rooms) if (!room.here) name(room, screen(room.area))
             alarms.forEach(::alarm)
             marks.forEach { mark(it, letterRadius) }
         }
         if (still) {
-            layout.dead.forEach(::heading)
+            if (art.hasReach) reach(art.reach)
+            scope.building { for (enemy in plan.enemies) if (enemy.walks.isNotEmpty()) walk(enemy) }
             layout.lures.forEach(::lure)
-            choice(survivor.at)
+            for (thing in plan.tall) tall(thing)
+            for (letter in layout.letters) (chosen == Pick.Way(letter.way)).let { badge(letter.label, letter.at.shown(), layout.letterRadius * signs * if (it) 1.15f else 1f, if (it) Look.lamp else Look.paper, Look.ink) }
         }
         val fallen = stage.night(now)
-        scope.survivorFigure(survivor.copy(alpha = survivor.alpha * (1 - fallen)), layout.outfit)
-        scope.fallenFigure(survivor.copy(alpha = survivor.alpha * fallen), layout.outfit)
-        stage.search(now)?.let { (at, passed) -> dig(at, passed) }
-        if (motion != null && motion.working && motion.digs.isEmpty() && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
-        if (still) for (letter in layout.letters) badge(letter.label, letter.at, layout.letterRadius, if (chosen == Pick.Way(letter.way)) Look.lamp else Look.paper, Look.ink)
-        for ((enemy, pose) in dead) number(enemy, pose)
-        stage.slashes(now).forEach(::slash)
+        scope.building {
+            for ((ripple, at) in stage.ripples(now)) ripple(ripple, at, now)
+            for ((enemy, pose) in dead) if (enemy.isDown) one(enemy, pose, still)
+            if (survivor.alpha > 0f && fallen < 1f && still && plan.fate == Fate.INSIDE) drawCircle(Color.White, survivor.radius * RING, survivor.at, 0.9f, Stroke(2.5f * dp))
+            survivorFigure(survivor.copy(alpha = survivor.alpha * (1 - fallen)), plan.outfit)
+            fallenFigure(survivor.copy(alpha = survivor.alpha * fallen), plan.outfit)
+            if (plan.you.guards && still) guard(survivor)
+            for ((enemy, pose) in dead) if (!enemy.isDown) one(enemy, pose, still)
+            for ((enemy, pose) in dead) health(enemy, pose)
+            motion?.digs?.firstOrNull { now >= it.start && now < it.start + it.length }?.let { dig(survivor.at, share(now, it.start, it.length)) }
+            if (still) for (enemy in plan.enemies) if (enemy.bites) bite(layout.at(enemy.at.squares()), survivor.at)
+            stage.slash(now)?.let { slash(it) }
+        }
+        if (motion != null && motion.strokes.size > 1 && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
+        for ((enemy, pose) in dead) tag(enemy, pose)
         stage.rising(now).forEach(::rise)
+    }
+
+    private fun DrawScope.one(enemy: PlanEnemy, pose: Pose, still: Boolean) {
+        if (still && chosen == Pick.Dead(enemy.id)) drawCircle(Look.alarm, pose.radius * RING, pose.at, style = Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
+        deadFigure(pose, enemy.kind, enemy.id.value, lies = enemy.isDown || enemy.mood == Mood.ASLEEP)
+    }
+
+    /** Everywhere that somebody gets to in this turn, as one soft light on the floor. */
+    private fun reach(layer: GraphicsLayer) = with(scope) {
+        layer.alpha = 0.3f
+        building { drawLayer(layer) }
+    }
+
+    /** Where it will walk, and where it will stand then. */
+    private fun DrawScope.walk(enemy: PlanEnemy) {
+        val path = (listOf(enemy.at) + enemy.walks).map { layout.at(it.squares()) }
+        val way = Path().apply { path.forEachIndexed { index, at -> if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y) } }
+        for ((color, wide) in listOf(Color(0xFF17181D) to 5f, WALKS to 2.8f)) {
+            drawPath(way, color, 0.85f, Stroke(wide * dp, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 7 * dp))))
+            drawCircle(color, layout.square * 0.19f, path.last(), 0.85f, Stroke((wide - 0.8f) * dp))
+        }
+    }
+
+    /** From whoever bites to whoever is bitten. */
+    private fun DrawScope.bite(from: Offset, to: Offset) {
+        val along = (to - from).unit()
+        val side = along.sideways()
+        val middle = between(from, to, 0.6f)
+        val long = layout.square * (0.2f + 0.03f * beat)
+        val arrow = Path().apply {
+            for ((index, at) in listOf(along * (long * 1.2f), along * (long * -0.5f) + side * long, along * (long * -0.1f), along * (long * -0.5f) - side * long).withIndex()) (middle + at).let { if (index == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }
+            close()
+        }
+        drawPath(arrow, Color.White, style = Stroke(4.5f * dp, join = StrokeJoin.Round))
+        drawPath(arrow, BITE)
+    }
+
+    private fun DrawScope.health(enemy: PlanEnemy, pose: Pose) {
+        val wide = layout.square * 0.13f
+        val high = layout.square * 0.11f
+        val start = pose.at + Offset(-enemy.most * wide / 2, pose.radius * 1.25f)
+        drawRect(Color(0xFF17181D), start - Offset(dp, dp), Size(enemy.most * wide + dp, high + 2 * dp), pose.alpha)
+        for (index in 0 until enemy.most) drawRect(if (index < enemy.health) Color(0xFFE4553C) else Color(0xFF4A4A50), start + Offset(index * wide, 0f), Size(wide - dp, high), pose.alpha)
+    }
+
+    /** It hasn't noticed anybody, or it sleeps. */
+    private fun tag(enemy: PlanEnemy, pose: Pose) {
+        val sign = if (enemy.mood == Mood.IDLE) "?" else if (enemy.mood == Mood.ASLEEP) "z" else return
+        badge(sign, (pose.at + Offset(pose.radius, -pose.radius) * 0.95f).shown(), 9.5f * dp * signs, Look.paper, Look.ink, pose.alpha)
+    }
+
+    private fun DrawScope.guard(pose: Pose) {
+        val side = layout.square * 0.42f
+        val at = pose.at + Offset(pose.radius * 1.1f, -pose.radius * 1.1f) - Offset(side, side) / 2f
+        drawImage(album[R.drawable.icon_board_armor], dstOffset = IntOffset(at.x.toInt(), at.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), filterQuality = FilterQuality.High)
+    }
+
+    /** It can be pulled over from where the survivor is. */
+    private fun tall(thing: PlanTall) {
+        val from = layout.at(thing.corner).shown()
+        val size = Size(thing.width, thing.height) * (layout.square * zoom)
+        scope.drawRoundRect(Look.lamp, from, size, CornerRadius(4 * dp), Stroke((if (chosen == thing.pick) 3.5f else 1.8f) * dp), if (chosen == thing.pick) 1f else 0.7f)
+    }
+
+    /** The leaf of a door, on its way to or from its frame. */
+    private fun DrawScope.swing(swing: Swing, open: Float) {
+        val gap = swing.spot.opening().let { layout.at(it.from) to layout.at(it.to) }
+        val inward = swing.spot.inward()
+        val along = (gap.second - gap.first)
+        val angle = open * PI.toFloat() / 2
+        val to = gap.first + along * cos(angle) + inward * (along.getDistance() * sin(angle))
+        drawLine(Color(0xFF2B1E14), gap.first, to, 0.13f * layout.square, StrokeCap.Round)
+        drawLine(Color(0xFF8A6238), gap.first, to, 0.08f * layout.square, StrokeCap.Round)
     }
 
     /** The dark, with the rooms that have been seen dim in it, and the light of the lamp cut out of it. */
     private fun night(sky: GraphicsLayer, at: Offset, soaked: Float, now: Int) = with(scope) {
-        val squares = (at - layout.corner) / layout.square
-        val beams = light.at(squares, now).map { beam -> Path().apply { beam.forEachIndexed { index, to -> (layout.corner + to * layout.square).let { if (index == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } } } }
+        val beams = light.at((at - layout.corner) / layout.square, now)
         val reach = REACH * layout.square * stage.lampSize(now)
         val lit = stage.light(now)
-        val canvas = drawContext.canvas
-        canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = NOON + (DARK - NOON) * layout.dusk })
-        drawLayer(sky)
-        val old = layoutBefore.rooms.map { it.area }
-        for (room in layout.rooms) {
-            val share = if (room.area in old) 1f else if (now < stage.crossing) 0f else soaked
-            if (share <= 0f) continue
-            val area = layout.screen(room.area).inflate(RoomArt.THICK * layout.square)
-            val dim = listOf(Color.Black.copy(alpha = 0.52f * share), Color.Black.copy(alpha = 0.3f * share))
-            drawRect(Brush.radialGradient(dim, area.center, maxOf(area.width, area.height) * 0.75f), area.topLeft, area.size, blendMode = BlendMode.DstOut)
-        }
-        // Each point of the lamp takes away its part of the dark, and where all of them shine almost nothing is left.
-        fun part(share: Float) = Color.Black.copy(alpha = 1 - (1 - share * lit).pow(1f / beams.size))
-        val glow = Brush.radialGradient(0f to part(0.99f), 0.45f to part(0.94f), 0.75f to part(0.5f), 1f to part(0f), center = at, radius = reach)
         // The rooms that light can be in, and the lit side of their walls.
         val seen = Path().apply { for (room in (if (now < stage.crossing) layoutBefore else layout).rooms) addRect(layout.screen(room.area).inflate(RoomArt.THICK * layout.square)) }
-        if (lit > 0f) {
-            clipPath(seen) { for (beam in beams) drawPath(beam, glow, blendMode = BlendMode.DstOut) }
-            // Behind a door to an unseen room it soon fades out, and never shows more than bare floor.
-            clipPath(seen, ClipOp.Difference) {
-                for (door in light.doors) {
-                    val middle = layout.corner + between(door.from, door.to, 0.5f) * layout.square
-                    val spill = Brush.radialGradient(0.2f to part(0.42f), 1f to part(0f), center = middle, radius = Light.PEEK * layout.square)
-                    for (beam in beams) drawPath(beam, spill, blendMode = BlendMode.DstOut)
+        val canvas = drawContext.canvas
+        canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = NOON + (DARK - NOON) * plan.dusk })
+        drawLayer(sky)
+        building {
+            val old = layoutBefore.rooms.map { it.area }
+            for (room in layout.rooms) {
+                val share = if (room.area in old) 1f else if (now < stage.crossing) 0f else soaked
+                if (share <= 0f) continue
+                val area = layout.screen(room.area).inflate(RoomArt.THICK * layout.square)
+                val dim = listOf(Color.Black.copy(alpha = 0.52f * share), Color.Black.copy(alpha = 0.3f * share))
+                drawRect(Brush.radialGradient(dim, area.center, maxOf(area.width, area.height) * 0.75f), area.topLeft, area.size, blendMode = BlendMode.DstOut)
+            }
+            // Each point of the lamp takes away its part of the dark, and where all of them shine almost nothing is left.
+            fun part(share: Float) = Color.Black.copy(alpha = 1 - (1 - share * lit).pow(1f / beams.size))
+            val glow = Brush.radialGradient(0f to part(0.99f), 0.45f to part(0.94f), 0.75f to part(0.5f), 1f to part(0f), center = at, radius = reach)
+            if (lit > 0f) {
+                clipPath(seen) { for (beam in beams) drawPath(beam, glow, blendMode = BlendMode.DstOut) }
+                // Behind a door to an unseen room it soon fades out, and never shows more than bare floor.
+                clipPath(seen, ClipOp.Difference) {
+                    for (door in light.doors) {
+                        val middle = layout.corner + between(door.from, door.to, 0.5f) * layout.square
+                        val spill = Brush.radialGradient(0.2f to part(0.42f), 1f to part(0f), center = middle, radius = Light.PEEK * layout.square)
+                        for (beam in beams) drawPath(beam, spill, blendMode = BlendMode.DstOut)
+                    }
                 }
             }
         }
         canvas.restore()
         if (lit <= 0f) return@with
         val warm = Brush.radialGradient(0f to Color(0x8CFFC45C), 0.5f to Color(0x42F4A03C), 1f to Color(0x00F4963C), center = at, radius = reach)
-        drawPath(beams[0], warm, lit, blendMode = BlendMode.Softlight)
-        clipPath(seen) { drawPath(beams[0], warm, lit * 0.35f) }
+        building {
+            drawPath(beams[0], warm, lit, blendMode = BlendMode.Softlight)
+            clipPath(seen) { drawPath(beams[0], warm, lit * 0.35f) }
+        }
     }
 
     /** A ring that fills around what is being searched, and a little dust. */
-    private fun dig(at: Offset, passed: Float) = with(scope) {
+    private fun DrawScope.dig(at: Offset, passed: Float) = run {
         val radius = layout.square * (0.42f + 0.06f * sin(passed * 4 * PI.toFloat()))
         val area = Rect(at, radius)
         drawCircle(Color.Black, radius, at, 0.35f, Stroke(5 * dp))
@@ -301,23 +461,6 @@ private class Cast(
         }
     }
 
-    /** A dotted line to the chosen way, or a ring around the chosen one of the dead. */
-    private fun choice(from: Offset) = with(scope) {
-        when (chosen) {
-            is Pick.Way -> layout.letters.firstOrNull { it.way == chosen.id }?.let { letter ->
-                fun dots(width: Float, color: Color) =
-                    drawLine(color, from, letter.at, width * dp, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(0.1f, 10 * dp)))
-                // Dark around the yellow, which is lost on a lit floor otherwise.
-                dots(6.5f, Look.ink)
-                dots(4f, Look.lamp)
-            }
-            is Pick.Dead -> layout.dead.firstOrNull { it.enemy.id == chosen.id }?.let { dead ->
-                drawCircle(Look.alarm, dead.radius * 1.45f, dead.at, style = Stroke(2.5f * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7 * dp, 5 * dp))))
-            }
-            else -> {}
-        }
-    }
-
     private fun badge(label: String, at: Offset, radius: Float, back: Color, front: Color, alpha: Float = 1f) = with(scope) {
         drawCircle(Color.Black, radius * 1.05f, at + Offset(1f, 3f) * dp, 0.45f * alpha)
         drawCircle(back, radius, at, alpha)
@@ -326,8 +469,9 @@ private class Cast(
     }
 
     /** Something here is rigged to make noise. */
-    private fun lure(at: Offset) = with(scope) {
-        val side = layout.square * 0.55f
+    private fun lure(spot: Offset) = with(scope) {
+        val at = spot.shown()
+        val side = layout.square * 0.5f * zoom
         val image = album[R.drawable.icon_duct_tape]
         val corner = at - Offset(side, side) / 2f
         drawCircle(Look.lamp, side * 0.62f, at, 0.9f, Stroke(2 * dp))
@@ -335,33 +479,44 @@ private class Cast(
     }
 
     /** Yellow, because it is worth finding. A broken ring means that nobody has seen it yet. */
-    private fun mark(spot: MarkSpot, radius: Float) = with(scope) {
+    private fun mark(spot: MarkSpot, letter: Float) = with(scope) {
+        val radius = letter * signs
+        val at = spot.at.shown()
         val side = radius * 1.7f
-        val corner = spot.at - Offset(side, side) / 2f
+        val corner = at - Offset(side, side) / 2f
         val alpha = if (spot.sure) 1f else 0.8f
-        drawCircle(Brush.radialGradient(listOf(Look.lamp.copy(alpha = 0.4f * alpha), Color.Transparent), spot.at, radius * 2), radius * 2, spot.at)
-        drawCircle(Look.night, radius * 1.05f, spot.at, alpha)
+        drawCircle(Brush.radialGradient(listOf(Look.lamp.copy(alpha = 0.4f * alpha), Color.Transparent), at, radius * 2), radius * 2, at)
+        drawCircle(Look.night, radius * 1.05f, at, alpha)
         drawImage(album[spot.mark.picture], dstOffset = IntOffset(corner.x.toInt(), corner.y.toInt()), dstSize = IntSize(side.toInt(), side.toInt()), alpha = alpha, filterQuality = FilterQuality.High)
-        drawCircle(Look.lamp, radius * 1.05f, spot.at, style = Stroke((if (spot.mark.pick != null && chosen == spot.mark.pick) 3.5f else 2f) * dp, pathEffect = if (spot.sure) null else PathEffect.dashPathEffect(floatArrayOf(4 * dp, 4 * dp))))
+        drawCircle(Look.lamp, radius * 1.05f, at, style = Stroke((if (spot.mark.pick != null && chosen == spot.mark.pick) 3.5f else 2f) * dp, pathEffect = if (spot.sure) null else PathEffect.dashPathEffect(floatArrayOf(4 * dp, 4 * dp))))
     }
 
-    private fun name(name: NameSpot) = with(scope) {
-        val style = nameStyle(name.size).copy(shadow = Shadow(Color.Black, Offset(0f, 1f) * dp, 7 * dp))
-        drawText(text.measure(name.text, style), Look.paper, name.area.topLeft, alpha = 0.85f)
+    /** Low in its room, on two lines if that lets it be larger. */
+    private fun name(room: PlanRoom, area: Rect) = with(scope) {
+        val style = nameStyle(16).copy(shadow = Shadow(Color.Black, Offset(0f, 1f) * dp, 7 * dp))
+        val wide = area.width * zoom - 0.5f * layout.square * zoom
+        val (drawn, size) = listOf(room.name, room.name.replaceFirst(' ', '\n')).map { text.measure(it, style) }.map { it to minOf(1f, wide / it.size.width) }.let { (one, two) -> if (two.second > one.second * 1.15f) two else one }
+        val at = Offset(area.center.x, area.bottom - 0.16f * layout.square).shown() - Offset(drawn.size.width / 2f, drawn.size.height.toFloat()) * size
+        withTransform({
+            translate(at.x, at.y)
+            scale(size, size, Offset.Zero)
+        }) { drawText(drawn, Look.paper, alpha = 0.85f) }
     }
 
-    private fun alarm(spot: AlarmSpot) = with(scope) {
-        val along = (spot.tip - spot.back).unit()
-        val side = along.sideways()
-        val neck = spot.tip - along * (7 * dp)
-        shape(
-            listOf(
-                spot.tip, neck + side * (6.5f * dp), neck + side * (2.4f * dp), spot.back + side * (2.4f * dp),
-                spot.back - side * (2.4f * dp), neck - side * (2.4f * dp), neck - side * (6.5f * dp),
-            ),
-            inks.danger,
-        )
-        spot.alarm.turns?.let { letter(text, "$it", spot.number, inks.danger, size = 14 * dp) }
+    private fun alarm(spot: AlarmSpot) {
+        scope.building {
+            val along = (spot.tip - spot.back).unit()
+            val side = along.sideways()
+            val neck = spot.tip - along * (8 * dp)
+            shape(
+                listOf(
+                    spot.tip, neck + side * (7.5f * dp), neck + side * (2.6f * dp), spot.back + side * (2.6f * dp),
+                    spot.back - side * (2.6f * dp), neck - side * (2.6f * dp), neck - side * (7.5f * dp),
+                ),
+                Look.alarm,
+            )
+        }
+        spot.alarm.turns?.let { scope.letter(text, "$it", spot.number.shown(), Look.alarm, size = 15 * dp * signs) }
     }
 
     /** The noise has drawn others, and red creeps in from the edge of the map. */
@@ -378,7 +533,7 @@ private class Cast(
     }
 
     /** Bright at once, and then it dies down. A little of it comes out through the doors. */
-    private fun fire(area: Rect, passed: Float) = with(scope) {
+    private fun DrawScope.fire(area: Rect, passed: Float) = run {
         val left = 1 - passed
         val glow = maxOf(area.width, area.height) * (0.75f + 0.35f * passed)
         drawCircle(Brush.radialGradient(listOf(Color(0xFFFF9A3C).copy(alpha = 0.7f * left), Color.Transparent), area.center, glow), glow, area.center)
@@ -394,9 +549,9 @@ private class Cast(
     }
 
     /** Two rings, one behind the other. Louder is wider. */
-    private fun ripple(ripple: Ripple, at: Offset, now: Int) = with(scope) {
+    private fun DrawScope.ripple(ripple: Ripple, at: Offset, now: Int) = run {
         val passed = share(now, ripple.at, Ms.RING)
-        inside(Rect(Offset.Zero, size)) {
+        inside(layout.whole) {
             for (behind in listOf(0f, 0.22f)) {
                 val out = passed - behind
                 if (out <= 0f) continue
@@ -407,7 +562,7 @@ private class Cast(
     }
 
     /** Thick and red when it hits, and thin and gray when it does not. */
-    private fun slash(slash: Slash) = with(scope) {
+    private fun DrawScope.slash(slash: Slash) = run {
         val way = slash.to - slash.from
         val angle = atan2(way.y, way.x)
         val color = if (slash.hits) inks.danger else inks.ink
@@ -416,18 +571,18 @@ private class Cast(
         val middle = slash.to - way.unit() * (27 * dp)
         val far = 2.2f * (slash.passed * 1.8f).coerceAtMost(1f)
         val points = List(9) { step -> (angle - 1.1f + far * step / 8).let { middle + Offset(cos(it), sin(it)) * (21 * dp) } }
-        if (far <= 0f) return@with
+        if (far <= 0f) return@run
         // Paper around it, or red would be lost on red.
         if (slash.hits) brush(Hand(3), points, 11 * dp, inks.paper, alpha, ends = 0.3f, step = 5 * dp)
         brush(Hand(3), points, (if (slash.hits) 7 else 3) * dp, color, alpha, ends = 0.1f, step = 5 * dp)
     }
 
     /** Its icon and name rise from the survivor, and then drop into the pack. */
-    private fun loot(loot: Loot, up: Float, away: Float, pack: Offset?) = with(scope) {
+    private fun loot(loot: Loot, survivor: Offset, up: Float, away: Float, pack: Offset?) = with(scope) {
         val side = 26 * dp
         val drawn = text.measure(loot.name, nameStyle(18, bold = true))
         val wide = side + 6 * dp + drawn.size.width
-        val from = stage.source(loot) - Offset(0f, (12 + 40 * (up * 2.2f).coerceAtMost(1f)) * dp)
+        val from = survivor - Offset(0f, (12 + 40 * (up * 2.2f).coerceAtMost(1f)) * dp)
         val least = wide / 2 + 8 * dp
         // Slow at first, like something that falls.
         val middle = between(from, pack ?: from, away * away).let { it.copy(x = it.x.coerceIn(least, maxOf(size.width - least, least))) }
@@ -446,13 +601,18 @@ private class Cast(
     private fun rise(rising: Rising) = with(scope) {
         val style = nameStyle(22, bold = true)
         val drawn = text.measure(rising.text, style)
-        val at = rising.from + Offset(-drawn.size.width / 2f, -(34 + 24 * rising.passed) * dp)
+        val at = rising.from.shown() + Offset(-drawn.size.width / 2f, -(34 + 24 * rising.passed) * dp)
         val alpha = 1 - (rising.passed - 0.5f).coerceAtLeast(0f) * 2
         drawText(drawn, inks.floor, at, alpha, drawStyle = haloStroke(5 * dp))
         drawText(drawn, if (rising.danger) inks.danger else inks.ink, at, alpha, drawStyle = Fill)
     }
 
     private companion object {
+        /** The ring around somebody, against how big they are. */
+        const val RING = 1.55f
+        val BITE = Color(0xFFD8301A)
+        val WALKS = Color(0xFFFF8A72)
+
         /** From this much noise on, the ring is red. */
         const val LOUD = 15
         val FOUND = Color(0xFFFFD27A)
@@ -467,11 +627,11 @@ private class Cast(
     }
 
     /** The new plan spreads through the paper from the door, over the old one. */
-    private fun soak(before: GraphicsLayer, after: GraphicsLayer, opened: WallSpot?, soaked: Float) = with(scope) {
-        if (soaked >= 1f) return@with drawLayer(after)
-        if (soaked <= 0f || opened == null) return@with drawLayer(before)
+    private fun DrawScope.soak(before: GraphicsLayer, after: GraphicsLayer, opened: WallSpot?, soaked: Float) {
+        if (soaked >= 1f) return drawLayer(after)
+        if (soaked <= 0f || opened == null) return drawLayer(before)
         val door = layout.middle(opened)
-        val farthest = Rect(Offset.Zero, size).corners().maxOf { (it - door).getDistance() }
+        val farthest = Rect(Offset.Zero, layout.size).corners().maxOf { (it - door).getDistance() }
         val wet = Path().apply { addOval(Rect(door, farthest * soaked)) }
         clipPath(wet, ClipOp.Difference) { drawLayer(before) }
         clipPath(wet) { drawLayer(after) }
@@ -479,12 +639,12 @@ private class Cast(
 
     /** A ring with a part for each turn. */
     private fun turns(around: Pose, count: Int, drawn: Float) = with(scope) {
-        val radius = around.radius + 9 * dp
-        val area = Rect(around.at, radius)
+        val radius = around.radius * zoom + 11 * dp
+        val area = Rect(around.at.shown(), radius)
         val gap = if (count == 1) 0f else 14f
         val part = 360f / count
         fun arc(index: Int, share: Float, alpha: Float) = drawArc(
-            inks.ink, -90 + index * part + gap / 2, (part - gap) * share, false, area.topLeft, area.size, alpha, Stroke(4.5f * dp, cap = StrokeCap.Round),
+            Look.lamp, -90 + index * part + gap / 2, (part - gap) * share, false, area.topLeft, area.size, alpha, Stroke(4.5f * dp, cap = StrokeCap.Round),
         )
         for (index in 0 until count) {
             arc(index, 1f, 0.18f)
@@ -492,29 +652,14 @@ private class Cast(
         }
     }
 
-    private fun print(print: Print, now: Int) = with(scope) {
+    private fun DrawScope.print(print: Print, now: Int) = run {
         val age = (now.toLong() - print.time).toFloat() / Ms.PRINT
-        if (age < 0f || age >= 1f) return@with
+        if (age < 0f || age >= 1f) return@run
         val side = Offset(cos(print.angle), sin(print.angle)).sideways() * ((if (print.left) -3.6f else 3.6f) * dp)
         withTransform({
             translate(print.at.x + side.x, print.at.y + side.y)
             rotate(print.angle * 180 / PI.toFloat(), Offset.Zero)
         }) { drawOval(Look.ink, Offset(-3.4f, -1.7f) * dp, Size(6.8f, 3.4f) * dp, alpha = 0.45f * (1 - age)) }
-    }
-
-    private fun heading(dead: DeadSpot) = with(scope) {
-        val door = layout.middle(dead.enemy.heading ?: return@with)
-        val along = (door - dead.at).unit()
-        val from = dead.at + along * (dead.radius * 1.4f)
-        val tip = door + along * (3 * dp)
-        dashes(from, tip - along * (5 * dp), 2 * dp, inks.danger, 4 * dp, 3 * dp)
-        val back = tip - along * (7 * dp)
-        shape(listOf(tip, back + along.sideways() * (4 * dp), back - along.sideways() * (4 * dp)), inks.danger)
-    }
-
-    private fun number(enemy: PlanEnemy, pose: Pose) {
-        val spot = layout.dead.firstOrNull { it.enemy.id == enemy.id } ?: return
-        badge(enemy.label, pose.at + (spot.number - spot.at), layout.numberRadius, Look.danger, Color.White, pose.alpha)
     }
 }
 

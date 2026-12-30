@@ -8,6 +8,7 @@ import dev.whatsleft.app.raid.RunSummary
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.journal.Rerun
 import dev.whatsleft.model.GameAction
+import java.util.Locale
 import dev.whatsleft.model.Snapshot
 
 /** A moment with what the player had in front of them, in words. */
@@ -33,16 +34,17 @@ internal fun HomeGame.scene(): Scene {
 
 internal fun RaidGame.scene(): Scene {
     summary?.let { return Scene(snapshot, "${snapshot.state.survivor.name} is dead.", afterDeath(it)) }
+    fun options(name: String, offer: Offer?) = offer?.deeds.orEmpty().mapNotNull { deed -> deed.choice?.let { it.action to Option("$name: ${deed.name}", it.chance) } }
     val options = with(view) {
-        (subjects + listOfNotNull(prize) + ways + lures + packItems + floorItems).flatMap { subject ->
-            val name = subject.label?.let { "${subject.title} $it" } ?: subject.title
-            subject.choices.map { it.action to Option("$name: ${it.name}", it.chance) }
-        }
+        listOfNotNull(end?.choice?.let { it.action to Option(checkNotNull(end).name, null) }) +
+            (subjects + packItems + floorItems).flatMap { subject -> options(subject.label?.let { "${subject.title} $it" } ?: subject.title, subject.offer) } +
+            plans.flatMap { options(it.offer.head, it.offer) }
     }
     val saw = with(view) {
-        val dead = subjects.filter { it.foe != null }.map { "${it.title} ${it.label.orEmpty()} (${it.foe!!.health} of ${it.foe.most}): ${it.foe.next}" }
+        val dead = subjects.mapNotNull { subject -> subject.foe?.let { "${subject.title} ${subject.label.orEmpty()} (${it.health} of ${it.most}), ${"%.1f".format(Locale.US, it.away)} squares away: ${it.next}" } }
         val here = plan.rooms.firstOrNull { it.here }?.name
-        (listOf("${listOfNotNull(building, here).joinToString(", ")}. ${body(health, energy)}, noise ${noise.value}, ${hour.left} turns to the hour") + dead + listOfNotNull(warning)).joinToString(". ") { it.trimEnd('.') } + "."
+        val turn = if (fighting) "${actions.value} of ${actions.max} actions left" else null
+        (listOf(listOfNotNull("${listOfNotNull(building, here).joinToString(", ")}. ${body(health, energy)}, noise ${noise.value}, ${hour.left} turns to the hour", turn).joinToString(", ")) + dead + listOfNotNull(warning)).joinToString(". ") { it.trimEnd('.') } + "."
     }
     return Scene(snapshot, saw, options.distinctBy { it.first }.toMap())
 }

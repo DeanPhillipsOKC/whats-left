@@ -17,15 +17,16 @@ import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.SleepingWard
-import dev.whatsleft.engine.combat.CombatAction
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.home.HomeAction
-import dev.whatsleft.engine.raid.RaidAction
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.JobId
 import dev.whatsleft.model.Pace
+import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SkillId
 
@@ -88,31 +89,44 @@ internal object Art {
     /** [weapon] is what a strike or shot is made with. Null means bare hands. */
     @DrawableRes
     fun of(action: GameAction, weapon: ItemTypeId? = null): Int = when (action) {
-        is RaidAction -> of(action, weapon)
-        is CombatAction -> of(action, weapon)
+        is FightAction -> of(action, weapon)
+        is IndoorAction -> of(action, weapon)
         is GearAction -> of(action)
         is HomeAction -> of(action, weapon)
         is TownAction -> of(action)
         else -> null
     } ?: R.drawable.icon_loot
 
-    private fun of(action: RaidAction, weapon: ItemTypeId?): Int? = when (action) {
-        is RaidAction.Move -> if (action.pace == Pace.SNEAK) R.drawable.icon_sneak else R.drawable.icon_walk
-        is RaidAction.Search -> if (action.care == SearchCare.CAREFUL) R.drawable.icon_search_slow else R.drawable.icon_search_fast
-        is RaidAction.LieLow -> R.drawable.icon_slip_past
-        is RaidAction.OpenPrize -> R.drawable.icon_loot
-        is RaidAction.UseFeature -> weapon?.let { of(it) } ?: R.drawable.icon_build
-        is RaidAction.UnlockDoor -> R.drawable.icon_key
-        is RaidAction.ForceDoor, is RaidAction.BreakWindow -> R.drawable.icon_force_door
-        is RaidAction.Leave -> R.drawable.icon_walk
-        is RaidAction.TakeDownBoards -> R.drawable.icon_boards
+    @DrawableRes
+    fun of(recipe: RecipeId): Int = recipes[recipe.value] ?: R.drawable.icon_build
+
+    private fun of(action: FightAction, weapon: ItemTypeId?): Int = when (action) {
+        is FightAction.Walk -> if (action.pace == Pace.SNEAK) R.drawable.icon_sneak else R.drawable.icon_walk
+        is FightAction.Strike, is FightAction.Shoot -> weapon?.let { of(it) } ?: R.drawable.icon_shove
+        is FightAction.Shove -> R.drawable.icon_shove
+        is FightAction.Guard -> R.drawable.icon_board_armor
+        is FightAction.EndTurn -> R.drawable.icon_sleep
     }
 
-    private fun of(action: CombatAction, weapon: ItemTypeId?): Int? = when (action) {
-        is CombatAction.Strike, is CombatAction.Shoot -> weapon?.let { of(it) } ?: R.drawable.icon_shove
-        is CombatAction.Shove -> R.drawable.icon_shove
-        is CombatAction.SlipPast -> R.drawable.icon_slip_past
-        is CombatAction.SprintPast -> R.drawable.icon_sprint
+    private fun of(action: IndoorAction, weapon: ItemTypeId?): Int? = when (action) {
+        is IndoorAction.Search -> if (action.care == SearchCare.CAREFUL) R.drawable.icon_search_slow else R.drawable.icon_search_fast
+        is IndoorAction.LieLow -> R.drawable.icon_slip_past
+        is IndoorAction.Wait -> R.drawable.icon_sleep
+        is IndoorAction.OpenPrize -> R.drawable.icon_loot
+        is IndoorAction.UseFeature -> weapon?.let { of(it) } ?: R.drawable.icon_build
+        is IndoorAction.Unlock -> R.drawable.icon_key
+        is IndoorAction.PickLock -> R.drawable.icon_screwdriver
+        is IndoorAction.Force, is IndoorAction.SmashWindow -> R.drawable.icon_force_door
+        is IndoorAction.Leave, is IndoorAction.Open -> R.drawable.icon_walk
+        is IndoorAction.Shut, is IndoorAction.PullOver -> R.drawable.icon_shove
+        is IndoorAction.TakeDownBoards, is IndoorAction.BoardUp -> R.drawable.icon_boards
+        is IndoorAction.Use -> of(action.item)
+        is IndoorAction.Hold -> of(action.item)
+        is IndoorAction.Wear -> of(action.item)
+        is IndoorAction.TakeOff -> of(action.item)
+        is IndoorAction.PickUp -> of(action.item)
+        is IndoorAction.Drop -> R.drawable.icon_drop
+        is IndoorAction.Make -> of(action.recipe)
     }
 
     private fun of(action: GearAction): Int? = when (action) {
@@ -120,10 +134,7 @@ internal object Art {
         is GearAction.HoldItem -> of(action.item)
         is GearAction.WearItem -> of(action.item)
         is GearAction.TakeOffItem -> of(action.item)
-        is GearAction.TakeItem -> of(action.item)
         is GearAction.PutAway, is GearAction.TakeAlong -> R.drawable.icon_pack
-        is GearAction.DropItem -> R.drawable.icon_drop
-        is GearAction.Craft -> recipes[action.recipe.value] ?: R.drawable.icon_build
     }
 
     private fun of(action: HomeAction, weapon: ItemTypeId?): Int? = when (action) {

@@ -4,7 +4,7 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Step
 import dev.whatsleft.engine.Toll
-import dev.whatsleft.engine.combat.CombatEvent
+import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.EnemyKind
@@ -33,17 +33,23 @@ data class Tally(
     val met: Set<EnemyKind> = emptySet(),
 ) {
     fun after(before: GameState, step: Step): Tally {
-        val hits = step.events.filterIsInstance<CombatEvent.SurvivorHurt>()
+        val hits = step.events.mapNotNull { event ->
+            when (event) {
+                is FightEvent.PersonBitten -> (event.by to event.damage).takeIf { event.who == before.you }
+                is FightEvent.PersonHurt -> (event.by to event.damage).takeIf { event.who == before.you }
+                else -> null
+            }
+        }
         val finds = step.events.filterIsInstance<RaidEvent.ItemFound>().map { it.found } +
             step.events.filterIsInstance<RaidEvent.ItemLeftBehind>().map { it.left }
-        val kinds = (before.raid.enemies + step.state.raid.enemies).associate { it.id to it.kind }
+        val kinds = kindsIn(before, step)
         val hungry = step.starves()
         return copy(
             peakNoise = maxOf(peakNoise, step.state.raid.noise),
-            damage = damage + hits.sumOf { it.damage },
+            damage = damage + hits.sumOf { it.second },
             hungry = this.hungry || hungry,
             found = finds.fold(found) { all, stack -> all + (stack.item to (all[stack.item] ?: 0) + stack.count) },
-            lastHitBy = if (step.events.any { it is RaidEvent.RoomBurned } && step.state.isOver) FIRE else if (hungry && step.state.isOver) HUNGER else hits.lastOrNull()?.let { kinds.getValue(it.by).title.lowercase() } ?: lastHitBy,
+            lastHitBy = if (step.events.any { it is RaidEvent.RoomBurned } && step.state.isOver) FIRE else if (hungry && step.state.isOver) HUNGER else hits.lastOrNull()?.let { kinds.getValue(it.first).title.lowercase() } ?: lastHitBy,
         )
     }
 }
