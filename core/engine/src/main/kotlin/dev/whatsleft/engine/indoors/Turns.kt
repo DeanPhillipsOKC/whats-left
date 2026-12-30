@@ -181,14 +181,14 @@ private fun Draft.arrive(arrival: Arrival, content: GameContent, random: RandomS
     repeat(count) { comeIn(arrival.at, content, random, certainly = EnemyKind.RUNNER.takeIf { arrival.kind == ArrivalKind.RUNNER }) }
 }
 
-/** Through a shut door or window if it has to. It knows already where everybody is. */
+/** Through a shut door or window if it has to. It knows already where everybody is. When they stand packed right up to the door, it stays outside. */
 private fun Draft.comeIn(exit: PassageId, content: GameContent, random: RandomStream, certainly: EnemyKind?) {
     if (!raid.passage(exit).isOpen()) breakOpen(exit)
     val kind = certainly ?: comingKind(content.rules.noise, random)
     val ground: Ground = content.groundOf(raid)
     val taken = crowd.everybody()
     val door = raid.passage(exit).spot.doorstep()
-    val at = checkNotNull(ground.waysFrom(door).nearest { ground.isFree(it, taken) }) { "The building is full" }
+    val at = ground.waysFrom(door).nearest { ground.isFree(it, taken) } ?: return
     val id = raid.nextEnemy
     val new = Dead(id, kind, at, Facing(0, 1), content.rules.fight.kinds.getValue(kind).health, Mood.HUNTING, after = null)
     val after = nearest(new, crowd.people, ground) ?: crowd.people.keys.first()

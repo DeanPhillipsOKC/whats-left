@@ -157,7 +157,7 @@ internal class OfferMaker(
         val saysMark = mark != null && choice.chance == null && action !is FightAction.ThrowTo && (action !is FightAction || engine.blow(state, action) == null)
         // In a fight there can be a walk before it, and nothing of the turn is left after that.
         val both = fighting && action !is FightAction.Walk && action !is FightAction.EndTurn && stand?.actions == rules.fight.actions && (isLong(action) || engine.placeFor(state, action).let { it != null && it != stand.at })
-        val shown = listOfNotNull(choice.chance?.let { "$it%." }, line.ifEmpty { null }, "Both actions".takeIf { both }).fold("") { all, part -> if (all.isEmpty()) part else if (all.endsWith("%.")) "$all $part" else "$all, ${part.replaceFirstChar { it.lowercase() }}" }
+        val shown = listOfNotNull(choice.chance?.let { "$it%." }, line.ifEmpty { null }, "${rules.fight.actions} actions".takeIf { both }).fold("") { all, part -> if (all.isEmpty()) part else if (all.endsWith("%.")) "$all $part" else "$all, ${part.replaceFirstChar { it.lowercase() }}" }
         return Deed(
             name, if (saysMark && !warning && !hold) mark else shown, Art.of(action, weapon), cost.turns, cost.noise, paid, choice,
             warning = warning || saysMark, hold = hold, noiseAfter = ahead.to, isLoud = mark != null,
@@ -231,7 +231,7 @@ internal class OfferMaker(
             enemy.mood == Mood.ASLEEP -> "It is asleep"
             else -> out
         }
-        return deed(action, if (action in legal && engine.placeFor(state, action) != stand?.at) "Go and hold" else "Hold it", "Can’t bite, easy to hit", blocked = if (action in legal) null else reason)
+        return deed(action, if (action in legal && engine.placeFor(state, action) != stand?.at) "Go hold it" else "Hold it", "Can’t bite, easy to hit", blocked = if (action in legal) null else reason)
     }
 
     private fun call(): Deed? = if (other == null || !fighting) null else FightAction.Call(you).let { action ->
@@ -394,7 +394,7 @@ internal class OfferMaker(
         fun blow(action: FightAction, name: String, weapon: ItemTypeId?, blocked: String): Deed {
             val blow = if (action in legal) engine.blow(state, action) else null
             val goes = blow != null && engine.placeFor(state, action) != stand?.at
-            return deed(action, if (goes && action !is FightAction.Special) "Go and ${name.lowercase()}" else name, blow?.words(enemy).orEmpty(), blocked = if (blow == null) blocked else null, weapon = weapon, warning = blow?.bursts(near = action !is FightAction.ThrowAt && (weapon != gun || touches(enemy.id))) == true)
+            return deed(action, if (goes && action !is FightAction.Special) "Go ${name.lowercase()}" else name, blow?.words(enemy).orEmpty(), blocked = if (blow == null) blocked else null, weapon = weapon, warning = blow?.bursts(near = action !is FightAction.ThrowAt && (weapon != gun || touches(enemy.id))) == true)
         }
         val kind = rules.fight.kinds.getValue(enemy.kind)
         val strike = blow(FightAction.Strike(you, enemy.id), "Strike", weapon, out)
@@ -475,7 +475,7 @@ internal class OfferMaker(
             val first = done.first()
             val others = done.drop(1)
             val health = if (first.damage == 0) null else if (first.healthLeft == 0) "Kills it" else "Health ${enemy.health} to ${first.healthLeft}"
-            val ends = if (first.falls) "it falls" else if (first.to != null) "it flies back" else null
+            val ends = (if (first.falls) "falls" else if (first.to != null) "flies back" else null)?.let { if (health == null) "It $it" else it }
             val more = if (others.isEmpty()) null else "${others.size} more ${if (others.any { it.damage > 0 }) "hit" else if (others.size == 1) "falls" else "fall"}"
             val bursts = done.sumOf { it.bursts }.let { if (it > 0) "bursts for $it" else null }
             listOfNotNull(health, ends, more, bursts).joinToString().replaceFirstChar { it.uppercase() }

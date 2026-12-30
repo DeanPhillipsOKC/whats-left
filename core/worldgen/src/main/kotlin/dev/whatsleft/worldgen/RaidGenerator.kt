@@ -117,10 +117,11 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         )
     }
 
-    /** In a room without any of the dead. Whoever is behind nothing but locked doors is locked in. Null when there is no such room. */
+    /** In a room without any of the dead, and mostly close by. Whoever is behind nothing but locked doors is locked in. Null when there is no such room. */
     private fun meeting(building: Building, entry: RoomId, taken: Set<RoomId>, random: RandomStream): Meeting? {
         val rooms = building.rooms.filter { it.id != entry && it.under == null && it.id !in taken }.ifEmpty { return null }
-        val room = random.pick(rooms).id
+        val near = rooms.filter { room -> building.passages.any { setOf(it.from, it.to) == setOf(entry, room.id) } }
+        val room = random.pick(if (near.isNotEmpty() && random.nextInt(100) < content.rules.meetings.nearPercent) near else rooms).id
         val isLocked = building.passages.filter { it.from == room || it.to == room }.all { it is Door && it.state == DoorState.LOCKED }
         val plight = if (isLocked) Plight.LOCKED_IN else random.pick(listOf(Plight.HURT, Plight.HIDING))
         val how = content.rules.meetings.plights.getValue(plight)

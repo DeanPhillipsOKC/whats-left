@@ -24,6 +24,9 @@ private val runs: Map<Style, List<RunResult>> by lazy { Style.entries.associateW
 
 private const val EACH = 170L
 
+/** The same games by bots that take nobody along. */
+private val alone: Map<Style, List<RunResult>> by lazy { Style.entries.associateWith { simulator.play(it, 1L..40L, days = 15, takesAlong = false) } }
+
 class SimulatorTest {
     @Test
     fun `every bot finishes all of its 170 games and always has a legal action`() {
@@ -32,6 +35,43 @@ class SimulatorTest {
             assertEquals(emptyList(), results.filter { it.isBroken }, style.name)
             assertEquals(content.buildings.keys, results.flatMap { it.raids }.map { it.building }.toSet())
         }
+    }
+
+    /** Done when, W-108: alone and with somebody, nothing wins every time, and nobody is bitten without having had a say (W-102). */
+    @Test
+    fun `no way to play always gets out, and every bite was shown before the choice that let it happen`() {
+        for ((style, results) in runs.entries + alone.entries) {
+            assertEquals(emptyList(), results.filter { it.isBroken }, style.name)
+            assertEquals(0, results.sumOf { run -> run.raids.sumOf { it.tally.unseenBites } }, style.name)
+        }
+        for ((style, results) in runs) assertTrue(results.any { it.ending == Ending.DIED }, style.name)
+        val raids = runs.values.flatten().flatMap { it.raids }
+        assertEquals(Out.entries.toSet(), raids.map { it.tally.out }.toSet())
+        assertTrue(alone.values.flatten().flatMap { it.raids }.all { it.tally.out == Out.ALONE || it.tally.out == Out.ALONE_DEAD })
+        // Whoever goes looking meets somebody within a few raids.
+        val met = runs.getValue(Style.FIGHTER).flatMap { it.raids }.map { "BringAlong" in it.tally.moves }
+        assertTrue(met.count { it } * 100 / met.size >= 25, "Met in ${met.count { it } * 100 / met.size}% of ${met.size} raids")
+    }
+
+    /** Done when, W-108. */
+    @Test
+    fun `the bots use what there is in a fight, finish their searches and wait, and the report counts it`() {
+        val tallies = runs.values.flatten().flatMap { it.raids }.map { it.tally }
+        val used = tallies.flatMap { it.moves.keys }.toSet()
+        assertEquals(emptySet(), setOf("Strike", "Shove", "Guard", "Special", "ThrowAt", "PullOver", "Shut", "Shoot", "Hold", "Walk", "Wait", "LieLow", "BringAlong") - used)
+        assertTrue(tallies.sumOf { it.finished } > 100)
+        assertTrue(tallies.flatMap { it.stops.keys }.toSet().size >= 4)
+        val text = report(runs.mapKeys { it.key.title }) { it.value }
+        for (part in listOf("How raids end", "Health lost in a raid", "Broken off in a raid", "Finished later", "Done in a raid", "Every run ended")) assertContains(text, part)
+    }
+
+    /** Nothing is balanced before P10. This only keeps any of them from being hopeless. */
+    @Test
+    fun `no type of building is far deadlier than the others`() {
+        val raids = runs.filterKeys { it != Style.RECKLESS }.values.flatten().flatMap { it.raids }
+        val deadly = raids.groupBy { it.building }.mapValues { (_, those) -> those.count { it.died } * 100.0 / those.size }
+        val usual = raids.count { it.died } * 100.0 / raids.size
+        assertTrue(deadly.values.all { it < 2.5 * usual }, "$deadly, and $usual for all")
     }
 
     /** The bots only go where a sensible player would. This one ends up everywhere else. */
@@ -43,13 +83,15 @@ class SimulatorTest {
             val dice = RandomStream(seed)
             val result = simulator.play(seed, { view ->
                 // Leaving at once would hide the later states, so some stay until nothing else is left. The others get home alive now and then.
-                val out = view.legal.firstOrNull { it is IndoorAction.Leave }.takeIf { seed % 4 > 0 && dice.nextInt(4) == 0 }
-                val places = if (out != null || view.isHome || dice.nextInt(3) > 0) emptyList() else view.reach(Pace.entries[dice.nextInt(2)]).keys.toList()
-                val staying = view.legal.filter { it !is IndoorAction.Leave && it !is IndoorAction.LieLow }.ifEmpty { view.legal }
-                // A locked door and a screwdriver seldom come together, so that chance is always taken.
-                val rare = view.legal.firstOrNull { it is IndoorAction.PickLock }
-                (rare ?: out ?: if (places.isEmpty()) staying[dice.nextInt(staying.size)] else FightAction.Walk(view.you, places[dice.nextInt(places.size)])).also { used += (it as? HomeAction.Work)?.job?.value ?: it::class.simpleName!!; (it as? IndoorAction.Make)?.let { craft -> made += craft.recipe } }
+                val out = view.all.firstOrNull { it is IndoorAction.Leave }.takeIf { seed % 4 > 0 && dice.nextInt(4) == 0 }
+                var walker = view.you
+                val places = if (out != null || view.isHome || dice.nextInt(3) > 0) emptyList() else (view.others + view).let { it[dice.nextInt(it.size)] }.also { walker = it.you }.reach(Pace.entries[dice.nextInt(2)]).keys.toList()
+                val staying = view.all.filter { it !is IndoorAction.Leave && it !is IndoorAction.LieLow }.ifEmpty { view.all }
+                // A locked door and a screwdriver seldom come together, and neither do a bench and a weapon that can still be improved. So those chances are always taken.
+                val rare = view.all.firstOrNull { it is IndoorAction.PickLock || it is HomeAction.Work && content.jobs.getValue(it.job).let { job -> job.result is Outcome.Improve && job.noise == 0 } }
+                (rare ?: out ?: if (places.isEmpty()) staying[dice.nextInt(staying.size)] else FightAction.Walk(walker, places[dice.nextInt(places.size)])).also { used += (it as? HomeAction.Work)?.job?.value ?: it::class.simpleName!!; (it as? IndoorAction.Make)?.let { craft -> made += craft.recipe } }
             }, days = 15, strangers = true)
+            assertEquals(0, result.raids.sumOf { it.tally.unseenBites }, "Seed $seed")
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }
         val all = setOf("Walk", "Strike", "Shove", "Shoot", "Special", "ThrowAt", "Guard", "EndTurn", "Search", "Use", "Make", "OpenPrize", "UseFeature", "Hold", "Wear", "TakeOff", "Drop", "PickUp", "Unlock", "PickLock", "Force", "SmashWindow", "Shut", "Open", "BringAlong", "LeaveBehind", "Call",
@@ -119,11 +161,11 @@ class SimulatorTest {
             RaidResult(BuildingTypeId("building.$building"), risky = false, died, turns, noise, found, foundForEnergy = 1, foundWithNoUse = 0, energySpent = 3, energyRestored = 2, ranDry = died)
         val text = report(
             mapOf(
-                Style.CAREFUL to listOf(
+                Style.CAREFUL.title to listOf(
                     RunResult(5, Ending.DIED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), days = 9, starved = true, bled = 2, setOf("Board up"), damageTaken = 4, damageBlocked = 1, woreArmor = true),
                     RunResult(6, Ending.ALIVE, listOf(raid(30, 40, 2, died = true)), days = 1, starved = false, bled = 0, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
                 ),
-                Style.GREEDY to listOf(
+                Style.GREEDY.title to listOf(
                     RunResult(5, Ending.DIED, listOf(raid(5, 6, 7)), days = 1, starved = false, bled = 1, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
                     RunResult(7, Ending.STUCK, listOf(raid(9, 9, 9), raid(3, 3, 3, building = "shop")), days = 2, starved = false, bled = 0, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
                 ),

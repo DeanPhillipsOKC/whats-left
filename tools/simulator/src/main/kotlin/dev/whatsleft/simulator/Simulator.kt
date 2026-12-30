@@ -5,16 +5,25 @@ import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Toll
+import dev.whatsleft.engine.fight.DeadMove
+import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.indoors.IndoorEvent
+import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.BuildingTypeId
+import dev.whatsleft.model.EnemyId
+import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.worldgen.RaidGenerator
+
+/** One of the dead can be held, and so can a thing. */
+internal val GameAction.title: String get() = if (this is IndoorAction.Hold) "HoldItem" else if (this is FightAction.Walk) "Walk" else this::class.simpleName!!
 
 enum class Ending {
     /** Killed by the dead. */
@@ -29,6 +38,31 @@ enum class Ending {
     /** Cut off after [Simulator.MOST_ACTIONS]. Always a bug in the bot or the rules. */
     NEVER_ENDED,
 }
+
+/** Who got out of a building. */
+enum class Out(val title: String) {
+    ALONE("Alone, out"),
+    ALONE_DEAD("Alone, dead"),
+    BOTH("Two, both out"),
+    YOU("Two, only you"),
+    OTHER("Two, only them"),
+    NOBODY("Two, nobody"),
+}
+
+/** What the fights and the interruptions of one raid were like. */
+data class Tally(
+    val out: Out = Out.ALONE,
+    /** The health of everybody that each thing took. */
+    val hurt: Map<String, Int> = emptyMap(),
+    /** How often each action was done. */
+    val moves: Map<String, Int> = emptyMap(),
+    /** How often each thing broke something off. */
+    val stops: Map<Interruption, Int> = emptyMap(),
+    /** Searches that went on after they were broken off. */
+    val finished: Int = 0,
+    /** Bites that weren't shown before the choice that let them happen. Always a bug in the rules. */
+    val unseenBites: Int = 0,
+)
 
 /** What happened in one building of a run. */
 data class RaidResult(
@@ -49,6 +83,7 @@ data class RaidResult(
     val energyRestored: Int,
     /** At some moment in it there was no energy left. */
     val ranDry: Boolean,
+    val tally: Tally = Tally(),
 )
 
 data class RunResult(
@@ -77,8 +112,8 @@ class Simulator(private val content: GameContent) {
     private val generator = RaidGenerator(content)
 
     /** One run for each seed. */
-    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true, days: Int = MOST_DAYS, goesOut: Boolean = true): List<RunResult> =
-        seeds.toList().parallelStream().map { play(it, Bot(style, content, usesFeatures, goesOut), days) }.toList()
+    fun play(style: Style, seeds: LongRange, usesFeatures: Boolean = true, days: Int = MOST_DAYS, goesOut: Boolean = true, takesAlong: Boolean = true): List<RunResult> =
+        seeds.toList().parallelStream().map { play(it, Bot(style, content, usesFeatures, goesOut, takesAlong), days) }.toList()
 
     /** One life, from the first morning to the death or the end of the last of [days]. With [strangers] it goes on until the home is lost. */
     fun play(seed: Long, player: Player, days: Int = MOST_DAYS, strangers: Boolean = false): RunResult {
@@ -90,8 +125,24 @@ class Simulator(private val content: GameContent) {
         var restored = 0
         var dry = false
         val found = mutableListOf<ItemStack>()
+        val hurt = mutableMapOf<String, Int>()
+        val moves = mutableMapOf<String, Int>()
+        val stops = mutableMapOf<Interruption, Int>()
+        var finished = 0
+        var unseen = 0
+        var two = false
+        var otherOut = false
         fun finishRaid() {
-            raids += resultOf(state, peakNoise, found, spent, restored, dry)
+            val lives = state.survivor.health > 0
+            val out = if (!two) (if (lives) Out.ALONE else Out.ALONE_DEAD) else if (lives) (if (otherOut) Out.BOTH else Out.YOU) else if (otherOut) Out.OTHER else Out.NOBODY
+            raids += resultOf(state, peakNoise, found, spent, restored, dry, Tally(out, hurt.toMap(), moves.toMap(), stops.toMap(), finished, unseen))
+            hurt.clear()
+            moves.clear()
+            stops.clear()
+            finished = 0
+            unseen = 0
+            two = false
+            otherOut = false
             peakNoise = 0
             spent = 0
             restored = 0
@@ -111,9 +162,9 @@ class Simulator(private val content: GameContent) {
             val view = View(state, engine)
             couldMake += view.legal.filterIsInstance<IndoorAction.Make>().map { content.recipes.getValue(it.recipe).name }
             ending = when {
-                state.isOver && (!strangers || view.legal.isEmpty()) -> Ending.DIED
+                state.isOver && (!strangers || view.all.isEmpty()) -> Ending.DIED
                 state.home.day > days -> Ending.ALIVE
-                view.legal.isEmpty() -> Ending.STUCK
+                view.all.isEmpty() -> Ending.STUCK
                 actions == MOST_ACTIONS -> Ending.NEVER_ENDED
                 else -> null
             }
@@ -132,6 +183,23 @@ class Simulator(private val content: GameContent) {
                 }
                 visitors += step.events.sumOf { (it as? HomeEvent.NightVisit)?.sides?.sumOf { side -> side.dead } ?: 0 }
                 val wasInside = !state.isAtHome && !state.isOver
+                if (wasInside) {
+                    moves.merge(action.title, 1, Int::plus)
+                    if (action is IndoorAction.Search && state.raid.building.rooms.any { it.id == view.here && it.searching != null }) finished++
+                    val shown by lazy { engine.deadMoves(state) }
+                    for (event in step.events) when (event) {
+                        is FightEvent.PersonBitten -> {
+                            hurt.merge(kindOf(event.by, state, step.state), event.damage, Int::plus)
+                            if ((shown[event.by] as? DeadMove.Bite)?.who != event.who) unseen++
+                        }
+                        is FightEvent.PersonHurt -> hurt.merge("Burst or fire", event.damage, Int::plus)
+                        is SharedEvent.EnergySpent -> if (event.health > 0) hurt.merge(if (event.toll == Toll.CLOCK) "The hour" else "No energy", event.health, Int::plus)
+                        is IndoorEvent.Stopped -> stops.merge(event.why, 1, Int::plus)
+                        is IndoorEvent.PersonJoined -> two = true
+                        is IndoorEvent.PersonLeft -> if (event.who != state.you) otherOut = true
+                        else -> Unit
+                    }
+                }
                 state = step.state
                 val isInside = !state.isAtHome
                 dry = dry || state.survivor.energy == 0 && isInside
@@ -146,7 +214,11 @@ class Simulator(private val content: GameContent) {
         return RunResult(seed, ending, raids, minOf(state.home.day, days), starved, bled, couldMake, damage, blocked, woreArmor, visitors)
     }
 
-    private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int, dry: Boolean) = RaidResult(
+    /** By the kind of what bit. One that dies of the same moment is only in one of the two. */
+    private fun kindOf(id: EnemyId, vararg states: GameState): String =
+        states.firstNotNullOf { state -> state.raid.crowd?.dead?.firstOrNull { it.id == id } }.kind.name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercase)
+
+    private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int, dry: Boolean, tally: Tally) = RaidResult(
         state.raid.building.type,
         risky = state.raid.risky,
         died = state.raid.status == RaidStatus.DIED,
@@ -158,6 +230,7 @@ class Simulator(private val content: GameContent) {
         energySpent = spent,
         energyRestored = restored,
         ranDry = dry,
+        tally = tally,
     )
 
     private fun countLoot(items: List<ItemStack>): Int =

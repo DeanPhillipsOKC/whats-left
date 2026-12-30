@@ -128,6 +128,10 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
   - A raid brings the bots 1 to 1.5 scrap, and less from day 4 on. Board armor costs 3.
   - Each of the dead does up to 3 damage, times everybody in the room.
   - "Seems way harder than before and laying low isn't always an option" (Dean, 2026-12-29, W-98). The rules had not changed. Danger only halves after a death, so whoever moves in on day 12 starts with 2 more of the dead in each building than on day 1. Lying low was offered on 6 of his 38 turns.
+  - The bat and the fire axe use so much energy that they do worst in long fights (W-106).
+  - Whoever is careful hardly ever dies: half of the careful bot's games reach day 60 (W-108).
+  - What bursts and burns costs the careful bots more health than any bite (W-108).
+  - "Call them" and "Wait" are almost never worth it for a bot (W-108).
 
 ## P9 Finish and sell
 

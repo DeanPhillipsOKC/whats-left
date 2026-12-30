@@ -769,6 +769,7 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
     at("meetings") {
         val meetings = rules.meetings
         range("percent", meetings.percent, percent)
+        range("nearPercent", meetings.nearPercent, percent)
         // Two of the same name would have the same face.
         if (meetings.names.isEmpty() || meetings.names.toSet().size != meetings.names.size || meetings.names.any { it in rules.home.names }) problem("names", "needs names that are all different, and none that is used at home")
         at("plights") {

@@ -25,8 +25,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 7 | [W-105](items/W-105.md) People who look like people | build | Done | 3 | 4 |
 | 8 | [W-106](items/W-106.md) Fun alone | build | Done | 5 | 5 |
 | 9 | [W-107](items/W-107.md) Somebody in the building | build | Done | 4 | 4 |
-| 10 | [W-108](items/W-108.md) Bots that walk and fight | build | Todo | 3 | 3 |
-| 11 | [W-109](items/W-109.md) Is it fun, alone? | playtest | Todo, waits for W-108 | 1 | 5 |
+| 10 | [W-108](items/W-108.md) Bots that walk and fight | build | Done | 3 | 3 |
+| 11 | [W-109](items/W-109.md) Is it fun, alone? | playtest | Todo | 1 | 5 |
 
 ## Later
 
@@ -39,4 +39,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-86 done, 15 dropped.
+87 done, 15 dropped.

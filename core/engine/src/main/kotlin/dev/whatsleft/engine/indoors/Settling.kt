@@ -33,7 +33,8 @@ internal fun GameContent.withPlaces(state: GameState, random: RandomStream): Gam
     val waiting = raid.meeting?.let { meeting ->
         // As far from the walls as it gets, so that they are easy to see and in nobody's way.
         val room = raid.room(meeting.room)
-        ground.placesIn(room).filter { place -> ground.isFree(place, people.map { it.second.at } + dead.map { it.at }) }.minByOrNull { it.squaredTo(ground.middleOf(room)) }
+        val middle = ground.middleOf(room)
+        ground.placesIn(room).filter { place -> ground.isFree(place, people.map { it.second.at } + dead.map { it.at }) }.minByOrNull { it.squaredTo(middle) }
     }
     val crowd = Crowd(people.toMap(), dead, waiting = waiting)
     val seen = crowd.inView(ground).map { it.id }.toSet()

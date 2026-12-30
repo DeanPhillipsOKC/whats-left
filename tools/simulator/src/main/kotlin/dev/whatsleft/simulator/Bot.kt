@@ -28,6 +28,7 @@ import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
+import dev.whatsleft.model.SurvivorId
 
 /** What a bot does about a sleeper in a room it wants to search. Searching wakes it. */
 enum class Sleepers { LEAVE_ALONE, ATTACK, IGNORE }
@@ -44,6 +45,18 @@ enum class Goal {
     PRIZE,
 }
 
+/** What a bot does in a fight. */
+enum class Fights {
+    /** Everything there is, see [Fighter]. */
+    WITH_EVERYTHING,
+
+    /** Strikes, and guards against the last bite. */
+    STRIKE_AND_GUARD,
+
+    /** Shoots and strikes until nobody is left. */
+    STRIKE,
+}
+
 /** How a bot plays. These describe players, not the game, so they are here and not in the content. */
 enum class Style(
     /** Used until it decides to leave. Every bot walks on the way out. */
@@ -52,8 +65,7 @@ enum class Style(
     val sleepers: Sleepers,
     val forcesDoors: Boolean,
     val breaksWindowsToLeave: Boolean,
-    /** Saves shoves and shots for an enemy that is about to hit. Without this it shoots or strikes every turn. */
-    val guards: Boolean,
+    val fights: Fights,
     /** Picks the risky building of the three when its health is above this share of the maximum. */
     val takesRisksAbovePercent: Int,
     /** Heads out once health is at or below this share of the maximum, or at one hit less than it came in with. */
@@ -67,44 +79,47 @@ enum class Style(
     /** Quiet and thorough, and gone at the first sign of trouble. */
     CAREFUL(
         Pace.SNEAK, SearchCare.CAREFUL, Sleepers.LEAVE_ALONE,
-        forcesDoors = false, breaksWindowsToLeave = false, guards = true,
+        forcesDoors = false, breaksWindowsToLeave = false, Fights.WITH_EVERYTHING,
         takesRisksAbovePercent = 100, leavesAtHealthPercent = 60, leavesAtAwake = 2, leavesAtNoise = { it.wakeSleepers.at },
     ),
 
     /** Wants everything in the building. Fights sensibly for it, and stays until a swarm is on its way. */
     GREEDY(
         Pace.WALK, SearchCare.CAREFUL, Sleepers.ATTACK,
-        forcesDoors = true, breaksWindowsToLeave = false, guards = true,
+        forcesDoors = true, breaksWindowsToLeave = false, Fights.WITH_EVERYTHING,
         takesRisksAbovePercent = 60, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.swarm.at },
     ),
 
     /** Fights whatever it meets, as somebody new to the game does. It searches everything, and no noise ever sends it home. */
     FIGHTER(
         Pace.WALK, SearchCare.CAREFUL, Sleepers.ATTACK,
-        forcesDoors = true, breaksWindowsToLeave = false, guards = true,
+        forcesDoors = true, breaksWindowsToLeave = false, Fights.STRIKE_AND_GUARD,
         takesRisksAbovePercent = 100, leavesAtHealthPercent = 30, leavesAtAwake = 4, leavesAtNoise = { null },
     ),
 
     /** Fast and loud. Only leaves when it is nearly dead, full, or out of rooms. */
     RECKLESS(
         Pace.WALK, SearchCare.FAST, Sleepers.IGNORE,
-        forcesDoors = true, breaksWindowsToLeave = true, guards = false,
+        forcesDoors = true, breaksWindowsToLeave = true, Fights.STRIKE,
         takesRisksAbovePercent = 0, leavesAtHealthPercent = 20, leavesAtAwake = Int.MAX_VALUE, leavesAtNoise = { null },
     ),
 
     /** Out again after two rooms. */
     QUICK(
         Pace.SNEAK, SearchCare.CAREFUL, Sleepers.ATTACK,
-        forcesDoors = true, breaksWindowsToLeave = false, guards = true,
+        forcesDoors = true, breaksWindowsToLeave = false, Fights.WITH_EVERYTHING,
         takesRisksAbovePercent = 100, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.drawGroup.at }, goal = Goal.TWO_ROOMS,
     ),
 
     /** The same as [QUICK] in every other way, so that the two can be compared. */
     PRIZE(
         Pace.SNEAK, SearchCare.CAREFUL, Sleepers.ATTACK,
-        forcesDoors = true, breaksWindowsToLeave = false, guards = true,
+        forcesDoors = true, breaksWindowsToLeave = false, Fights.WITH_EVERYTHING,
         takesRisksAbovePercent = 100, leavesAtHealthPercent = 40, leavesAtAwake = 3, leavesAtNoise = { it.drawGroup.at }, goal = Goal.PRIZE,
     ),
+    ;
+
+    val title: String get() = name.lowercase().replaceFirstChar(Char::uppercase)
 }
 
 /** Chooses the next action. It must be one of [View.legal], which is never empty when this is called. */
@@ -113,7 +128,10 @@ fun interface Player {
 }
 
 /** Plays one run in one style. It never rolls dice, so a run can be repeated from its seed. */
-class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true, private val goesOut: Boolean = true) : Player {
+class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true, private val goesOut: Boolean = true, private val takesAlong: Boolean = true) : Player {
+    private val fighter = Fighter(content)
+    private val guards = style.fights != Fights.STRIKE
+
     /** Stays true until the next building, so noise that settles does not lure the bot back in. */
     private var leaving = false
     private val leftAlone = mutableSetOf<RoomId>()
@@ -122,7 +140,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
     private val givenUp = mutableSetOf<PassageId>()
 
     /** Health at the door of this building, or null before the first look at it. */
-    private var cameInWith: Int? = null
+    private val cameInWith = mutableMapOf<SurvivorId, Int>()
 
     override fun choose(view: View): GameAction {
         if (HomeAction.MoveIn in view.legal) return HomeAction.MoveIn
@@ -130,16 +148,19 @@ class Bot(private val style: Style, private val content: GameContent, private va
             leaving = false
             leftAlone.clear()
             givenUp.clear()
-            cameInWith = null
+            cameInWith.clear()
             return atHome(view)
         }
-        cameInWith = cameInWith ?: view.survivor.health
+        for (one in view.others + view) cameInWith.getOrPut(one.you) { one.survivor.health }
         val sleeping = view.deadSeen.filter { it.mood == Mood.ASLEEP || it.mood == Mood.IDLE }
         if (style.sleepers == Sleepers.LEAVE_ALONE) leftAlone += sleeping.mapNotNull { view.ground.roomAt(it.at)?.id }
         if (view.isFight) {
             leaving = leaving || wantsOut(view)
-            return fight(view)
+            // Whoever is not bitten has a hand free for the other one, so they go first.
+            return (view.others + view).filter { it.actions > 0 }.sortedBy { it.bites.size }.firstNotNullOfOrNull { fight(it) } ?: FightAction.EndTurn
         }
+        view.legal.firstOrNull { if (takesAlong) it is IndoorAction.BringAlong else it is IndoorAction.LeaveBehind }?.let { return it }
+        view.others.firstNotNullOfOrNull { follow(it, view) }?.let { return it }
         val here = view.here ?: return view.walkTo(view.raidRoom, style.pace) ?: getThrough(view)
         makeRoom(view)?.let { return it }
         if (!leaving) lieLow(view)?.let { return it }
@@ -157,6 +178,10 @@ class Bot(private val style: Style, private val content: GameContent, private va
         if (view.feature is Alarm) view.legal.firstOrNull { it is IndoorAction.UseFeature }?.let { return it }
         return leave(view, here)
     }
+
+    /** Whoever came along looks after themselves, and stays in the same room as the one who goes ahead. */
+    private fun follow(other: View, ahead: View): GameAction? =
+        equip(other) ?: useItem(other) ?: ahead.here?.takeIf { it != other.here }?.let { other.walkTo(it, style.pace) }
 
     /** Learns and eats, leaves at home what is of no use outside, and goes out again while there is time and health for it. */
     private fun atHome(view: View): GameAction {
@@ -190,7 +215,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
     private fun lieLow(view: View): GameAction? {
         val marks = content.rules.noise.run { listOf(wakeSleepers.at, drawRunner.at, drawGroup.at, swarm.at) }
         val close = marks.any { view.noise in it - NOISE_OF_A_FIGHT..<it } || (view.deadWithTheHour > 0 && view.turnsToHour <= SOON)
-        return IndoorAction.LieLow.takeIf { style.guards && close && it in view.legal && view.hides }
+        return IndoorAction.LieLow.takeIf { guards && close && it in view.legal && view.hides }
     }
 
     private fun wantsOut(view: View): Boolean {
@@ -221,7 +246,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
      */
     private fun isSpent(view: View): Boolean {
         val health = view.survivor.health
-        return (health * 100 <= style.leavesAtHealthPercent * view.limits.health && health < checkNotNull(cameInWith)) || (hasEnough(view) && isFull(view))
+        return (health * 100 <= style.leavesAtHealthPercent * view.limits.health && health < cameInWith.getValue(view.you)) || (hasEnough(view) && isFull(view))
     }
 
     private fun hasEnough(view: View) = view.hasPrize || view.roomsSearched >= ENOUGH_ROOMS
@@ -293,24 +318,30 @@ class Bot(private val style: Style, private val content: GameContent, private va
         val best = view.survivor.pack.map { content.items.getValue(it.item) }
             .filter { item -> item.attack != null && (item.ammo == null || view.survivor.pack.any { it.item == item.ammo }) }
             .maxWithOrNull(
-                compareBy({ (it.ammo == null) == style.guards }, { it.attack!!.run { chance * hits } }, { it.id.value }),
+                compareBy({ (it.ammo == null) == guards }, { it.attack!!.run { chance * hits } }, { it.id.value }),
             )
         return best?.let { view.legal.firstOrNull { hold -> hold.held() == it.id } }
     }
 
-    /** Two actions, and what the dead will do after them is known. */
-    private fun fight(view: View): GameAction {
-        if (view.actions == 0) return FightAction.EndTurn
+    /** Two actions, and what the dead will do after them is known. Null when nothing more is worth doing. */
+    private fun fight(view: View): GameAction? {
         if (leaving) view.legal.firstOrNull { it is IndoorAction.Leave }?.let { return it }
+        if (style.fights == Fights.WITH_EVERYTHING) {
+            if (leaving && view.bites.isEmpty()) runAway(view)?.let { return it }
+            fighter.choose(view)?.let { return it }
+            // Nothing gets through to it.
+            if (view.bites.isNotEmpty()) leaving = true
+            return null
+        }
         // A screamer first, and whatever bursts last.
         val targets = view.deadSeen.sortedWith(compareBy({ it.kind != EnemyKind.SCREAMER }, { it.kind == EnemyKind.BLOATER }, { it.id !in view.bites }, { it.health }, { it.id.value }))
         for (dead in targets) {
             val shot = view.shot(dead)
-            if (shot != null && (!style.guards || dead.kind in SHOT_AT_ONCE) && !(view.feature is Gas && view.featureRoom == view.here)) return shot
+            if (shot != null && (!guards || dead.kind in SHOT_AT_ONCE) && !(view.feature is Gas && view.featureRoom == view.here)) return shot
         }
         val strikes = targets.mapNotNull { view.strike(it) }.filterNot { strike -> view.hit(strike).bursts >= view.survivor.health }
         // The last action is for whoever is about to bite, unless that one is dead first.
-        if (style.guards && view.actions == 1 && view.bites.isNotEmpty()) {
+        if (guards && view.actions == 1 && view.bites.isNotEmpty()) {
             view.bites.singleOrNull()?.let { biter -> strikes.firstOrNull { it.target == biter } }?.takeIf { view.hit(it).run { chance == SURE && healthLeft == 0 } }?.let { return it }
             view.legal.firstOrNull { it is FightAction.Guard && view.price(it).health == 0 }?.let { return it }
             view.legal.firstOrNull { it is FightAction.Shove && it.target in view.bites }?.let { return it }
@@ -322,7 +353,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
             leaving = true
             view.legal.firstOrNull { it is FightAction.Shove && it.target in view.bites }?.let { return it }
         }
-        return FightAction.EndTurn
+        return null
     }
 
     /** As near to the way out as they get in this turn. */

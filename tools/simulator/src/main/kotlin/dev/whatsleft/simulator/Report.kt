@@ -9,10 +9,14 @@ private val RAID_HEADINGS = listOf("Raids", "Died", "Turns", "Peak noise", "Loot
 private const val PLACES = 8
 
 /** The results as text: how long the runs lasted, and then each type of building. */
-fun report(results: Map<Style, List<RunResult>>, nameOf: (BuildingTypeId) -> String): String = buildString {
+fun report(results: Map<String, List<RunResult>>, nameOf: (BuildingTypeId) -> String): String = buildString {
     appendLine("${number(results.values.maxOf { it.size })} runs by each bot, on the same seeds")
     appendLine("Averages, with the middle 80% in brackets. Loot is items, not counting keys.")
     appendRuns(results)
+    appendEnds(results)
+    appendCounts("Health lost in a raid", results) { it.hurt }
+    appendCounts("Broken off in a raid", results) { tally -> tally.stops.mapKeys { (why, _) -> why.name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercase) } + ("Finished later" to tally.finished) }
+    appendCounts("Done in a raid", results) { it.moves }
     for (risky in listOf(false, true)) {
         appendRaids(if (risky) "Risky" else "Usual", results) { it.risky == risky }
     }
@@ -24,18 +28,20 @@ fun report(results: Map<Style, List<RunResult>>, nameOf: (BuildingTypeId) -> Str
 }
 
 /** The runs that should be impossible, with what is needed to play them again. */
-private fun problems(results: Map<Style, List<RunResult>>): String {
+private fun problems(results: Map<String, List<RunResult>>): String {
+    val unseen = results.values.flatten().sumOf { run -> run.raids.sumOf { it.tally.unseenBites } }
+    if (unseen > 0) return "PROBLEM: bites that nobody could see coming: $unseen"
     val broken = results.flatMap { (style, runs) -> runs.filter { it.isBroken }.map { style to it } }
     if (broken.isEmpty()) return "Every run ended or reached the last day, and none ran out of legal actions."
     return broken.joinToString("\n", prefix = "PROBLEM: runs that went wrong: ${number(broken.size)}\n") { (style, run) ->
-        "  ${run.ending} on day ${run.days} after ${run.turns} turns: ${style.name.lowercase()}, seed ${run.seed}"
+        "  ${run.ending} on day ${run.days} after ${run.turns} turns: ${style.lowercase()}, seed ${run.seed}"
     }
 }
 
 val RunResult.isBroken: Boolean get() = ending == Ending.STUCK || ending == Ending.NEVER_ENDED
 val RunResult.turns: Int get() = raids.sumOf { it.turns }
 
-private fun StringBuilder.appendRuns(results: Map<Style, List<RunResult>>) {
+private fun StringBuilder.appendRuns(results: Map<String, List<RunResult>>) {
     val most = minOf(PLACES, results.values.flatten().maxOf { it.raids.size })
     val recipes = results.values.flatten().flatMap { it.couldMake }.distinct().sorted()
     val headings = (2..most).map { "Entered $it" } + listOf("Entered", "Days", "Most days", "Alive", "Starved", "Health paid", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped") +
@@ -58,10 +64,31 @@ private fun StringBuilder.appendRuns(results: Map<Style, List<RunResult>>) {
     }
 }
 
+/** How the raids went for everybody in them. */
+private fun StringBuilder.appendEnds(results: Map<String, List<RunResult>>) =
+    appendTable(listOf("How raids end", "Raids", "With two") + Out.entries.map { it.title }, results.mapValues { (_, runs) -> runs.flatMap { it.raids } }) { raids ->
+        val two = raids.count { it.tally.out != Out.ALONE && it.tally.out != Out.ALONE_DEAD }
+        listOf(number(raids.size), percent(two, raids.size)) + Out.entries.map { out ->
+            // Of those that were alone, or of those with two.
+            val whole = if (out == Out.ALONE || out == Out.ALONE_DEAD) raids.size - two else two
+            if (whole == 0) "-" else percent(raids.count { it.tally.out == out }, whole)
+        }
+    }
+
+/** The average of each thing in a raid, one row for each thing and one column for each bot. */
+private fun StringBuilder.appendCounts(title: String, results: Map<String, List<RunResult>>, counts: (Tally) -> Map<String, Int>) {
+    val all = results.mapValues { (_, runs) -> runs.flatMap { it.raids }.map { counts(it.tally) } }.filterValues { it.isNotEmpty() }
+    val sums = all.mapValues { (_, raids) -> raids.flatMap { it.entries }.groupingBy { it.key }.fold(0) { sum, entry -> sum + entry.value } }
+    val names = sums.values.flatMap { it.keys }.distinct().sortedByDescending { name -> sums.values.sumOf { it[name] ?: 0 } }
+    appendTable(listOf(title) + all.keys, names.associateWith { listOf(it) }) { (name) ->
+        all.map { (bot, raids) -> "%.2f".format(Locale.ROOT, sums.getValue(bot).getOrDefault(name, 0).toDouble() / raids.size) }
+    }
+}
+
 /** Only the raids that [matches] picks. */
 private fun StringBuilder.appendRaids(
     title: String,
-    results: Map<Style, List<RunResult>>,
+    results: Map<String, List<RunResult>>,
     matches: (RaidResult) -> Boolean,
 ) = appendTable(
     listOf(title) + RAID_HEADINGS,
@@ -82,9 +109,9 @@ private fun StringBuilder.appendRaids(
 }
 
 /** One row for each bot that has any results. */
-private fun <T> StringBuilder.appendTable(headings: List<String>, results: Map<Style, List<T>>, cells: (List<T>) -> List<String>) {
+private fun <T> StringBuilder.appendTable(headings: List<String>, results: Map<String, List<T>>, cells: (List<T>) -> List<String>) {
     val rows = listOf(headings) + results.filterValues { it.isNotEmpty() }.map { (style, those) ->
-        listOf(style.name.lowercase().replaceFirstChar(Char::uppercase)) + cells(those)
+        listOf(style) + cells(those)
     }
     val widths = headings.indices.map { column -> rows.maxOf { it[column].length } }
     appendLine()

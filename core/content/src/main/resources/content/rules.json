@@ -42,6 +42,7 @@
   "lessonsOffered": 3,
   "meetings": {
     "percent": 65,
+    "nearPercent": 80,
     "names": [
       "Nora", "Ben", "Halima", "Viktor", "Clara", "Marcus", "Anika", "Hugo", "Esther", "Diego", "Freya", "Samuel",
       "Imani", "Pavel", "Greta", "Luis", "Tamsin", "Isaac", "Soledad", "Arne", "Bea", "Kwame", "Odette", "Ravi"

@@ -284,8 +284,8 @@ class RaidGameTest {
         assertTrue(Regex("\\d+%\\. (It falls|A step back)").matches(shove.line), shove.line)
         // One that is a few steps away takes a walk first, and with it the whole turn.
         val away = view(raidWith(dead(right = 12))).subjects.first { it.foe != null }.offer!!.deeds
-        assertEquals("Go and strike", away[0].name)
-        assertTrue(away[0].line.endsWith(", both actions"), away[0].line)
+        assertEquals("Go strike", away[0].name)
+        assertTrue(away[0].line.endsWith(", 2 actions"), away[0].line)
         assertEquals("Too heavy", view(raidWith(dead(EnemyKind.RIOT_DEAD))).subjects.first { it.foe != null }.offer!!.deeds.first { it.name == "Shove" }.line)
         // A gun could do more than there are buttons, so it depends on who is chosen.
         assertEquals(listOf("Take aim", "Shove", "Shoot", "Guard"), armed("pistol", "pistol_rounds").map { it.name })
@@ -302,9 +302,9 @@ class RaidGameTest {
     fun `the move of a weapon says what comes of it`() {
         fun line(weapon: String, vararg more: String, enemy: Dead = dead()) = armed(weapon, *more, enemy = enemy).let { deeds -> content.moves.getValue(content.items.getValue(ItemTypeId("item.$weapon")).move!!).let { move -> deeds.first { it.name == move.name }.line } }
         assertEquals("95%. It falls", line("crowbar"))
-        assertEquals("80%. Health 3 to 2, it flies back", line("baseball_bat"))
+        assertEquals("80%. Health 3 to 2, flies back", line("baseball_bat"))
         assertEquals("75%. Health 5 to 2", line("hammer", enemy = dead(EnemyKind.RIOT_DEAD)))
-        assertTrue(line("pistol", "pistol_rounds").endsWith("both actions"))
+        assertTrue(line("pistol", "pistol_rounds").endsWith("2 actions"))
         assertEquals("Does nothing to it", line("baseball_bat", enemy = dead(EnemyKind.RIOT_DEAD)))
         assertTrue("bursts for" in line("fire_axe", enemy = dead(EnemyKind.BLOATER)))
     }

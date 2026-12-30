@@ -232,7 +232,7 @@ internal fun SmallButton(deed: Deed, modifier: Modifier, ready: Boolean, show: S
         ) {
             Painted(deed.picture, Modifier.size(36.dp))
             Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                     Words(deed.name, Modifier.weight(1f), size = 17, bold = true, lines = 1, least = 8)
                     if (enabled) Price(deed, small = true)
                 }
@@ -286,23 +286,23 @@ internal fun EndRow(end: Deed?, sneaks: Boolean, steps: String, onPace: () -> Un
 /** A dot for each turn, or their number when there are many, the noise, the energy, and in red the health that pays for missing energy. Noise that draws somebody is red too. */
 @Composable
 private fun Price(deed: Deed, small: Boolean = false) {
-    Row((if (small) Modifier else Modifier.padding(start = 3.dp)).height(20.dp.grown()), Arrangement.spacedBy(if (small) 6.dp else if (deed.price.energy > 0 && deed.price.health > 0) 9.dp else 13.dp), Alignment.CenterVertically) {
+    Row((if (small) Modifier else Modifier.padding(start = 3.dp)).height(20.dp.grown()), Arrangement.spacedBy(if (small) 5.dp else if (deed.price.energy > 0 && deed.price.health > 0) 9.dp else 13.dp), Alignment.CenterVertically) {
         if (deed.turns > MOST_DOTS) Words(turns(deed.turns), bold = true, lines = 1, least = 11)
         if (deed.turns in 1..MOST_DOTS) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(deed.turns) { Spacer(Modifier.size(8.dp).background(Look.ink, CircleShape)) } }
-        if (deed.hours > 0) Amount(Icons.sun, "${deed.hours} h")
-        if (deed.scrap > 0) Amount(Icons.scrap, "−${deed.scrap}")
-        if (deed.quiet) Amount(Icons.hush, "Quiet", Look.quiet)
-        if (deed.noise > 0) Amount(Icons.sound, "+${deed.noise}", if (deed.isLoud) Look.danger else Look.ink)
-        if (deed.price.energy > 0) Amount(Icons.bolt, "−${deed.price.energy}")
-        if (deed.price.health > 0) Amount(Icons.heart, "−${deed.price.health}", Look.danger)
+        if (deed.hours > 0) Amount(Icons.sun, "${deed.hours} h", small = small)
+        if (deed.scrap > 0) Amount(Icons.scrap, "−${deed.scrap}", small = small)
+        if (deed.quiet) Amount(Icons.hush, "Quiet", Look.quiet, small = small)
+        if (deed.noise > 0) Amount(Icons.sound, "+${deed.noise}", if (deed.isLoud) Look.danger else Look.ink, small = small)
+        if (deed.price.energy > 0) Amount(Icons.bolt, "−${deed.price.energy}", small = small)
+        if (deed.price.health > 0) Amount(Icons.heart, "−${deed.price.health}", Look.danger, small = small)
     }
 }
 
 @Composable
-private fun Amount(icon: Icon, amount: String, color: Color = Look.ink) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Picture(icon, 17.dp, color)
-        Words(amount, color = color, bold = true, lines = 1, least = 11)
+private fun Amount(icon: Icon, amount: String, color: Color = Look.ink, small: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (small) 2.dp else 4.dp)) {
+        Picture(icon, if (small) 13.dp else 17.dp, color)
+        Words(amount, size = if (small) 13 else 15, color = color, bold = true, lines = 1, least = 11)
     }
 }
 

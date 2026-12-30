@@ -17,7 +17,8 @@ fun main(args: Array<String>) {
     }
     val content = loadContent()
     val simulator = Simulator(content)
-    val results = Style.entries.associateWith { simulator.play(it, firstSeed..<firstSeed + runs, usesFeatures = !plain) }
+    // Everybody plays the same games twice: with whoever they meet, and alone.
+    val results = listOf(true, false).flatMap { takes -> Style.entries.map { it.title + (if (takes) "" else ", alone") to simulator.play(it, firstSeed..<firstSeed + runs, usesFeatures = !plain, takesAlong = takes) } }.toMap()
     println(report(results) { content.buildings.getValue(it).name })
     if (results.values.flatten().any { it.isBroken }) exitProcess(1)
 }

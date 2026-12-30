@@ -9,6 +9,7 @@ import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.fight.FightPart
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.walking.isFree
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.*
@@ -315,4 +316,22 @@ class IndoorTest : TwoRooms() {
         .map { (id, count) -> ItemStack(ItemTypeId("item.$id"), count) }
 
     private fun List<GameAction>.random(random: RandomStream) = this[random.nextInt(size)]
+
+    /** It happened once in the first 12,000 lives of the simulator (W-108): a small room by a way in, packed with the dead. */
+    @Test
+    fun `whoever finds the way in packed stays outside`() {
+        val street = way.copy(to = null, spot = WallSpot(7, 1, Side.RIGHT), from = RoomId(1))
+        fun coming(count: Int): GameState {
+            // As close as they can stand, all of them asleep in the other room and in the way in.
+            val ground = engine.ground(rooms(Place(8, 12), door = street.copy(state = DoorState.BROKEN)))
+            val places = (33..66).flatMap { x -> (0..32).map { y -> Place(x, y) } }.fold(emptyList<Place>()) { all, place -> if (ground.isFree(place, all)) all + place else all }
+            val state = rooms(Place(8, 12), *places.take(count).mapIndexed { index, at -> dead(index + 10, at.x, at.y, mood = Mood.ASLEEP) }.toTypedArray(), door = street)
+            return state.copy(raid = state.raid.copy(nextEnemy = EnemyId(500), arrivals = listOf(Arrival(ArrivalKind.WANDERER, street.id, state.turn + 1))))
+        }
+        for ((count, comes) in listOf(0 to 1, 500 to 0)) {
+            val step = coming(count).does(IndoorAction.Wait)
+            assertTrue(step.events.any { it is RaidEvent.ArrivalReached })
+            assertEquals(comes, step.events.count { it is IndoorEvent.DeadCameIn })
+        }
+    }
 }

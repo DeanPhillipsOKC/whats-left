@@ -32,7 +32,13 @@ data class Rules(
 
 /** In [percent] of the buildings there is somebody alive, with one of these [names]. */
 @Serializable
-data class MeetingRules(val percent: Int, val names: List<String>, val plights: Map<Plight, PlightRules>)
+data class MeetingRules(
+    val percent: Int,
+    /** How often they are in a room next to the first one, when there is one without any of the dead. */
+    val nearPercent: Int,
+    val names: List<String>,
+    val plights: Map<Plight, PlightRules>,
+)
 
 /** How somebody in this plight is when they are found, and what they could say. */
 @Serializable
