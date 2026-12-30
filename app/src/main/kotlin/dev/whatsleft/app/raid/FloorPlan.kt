@@ -64,6 +64,7 @@ import dev.whatsleft.app.people.Gallery
 import dev.whatsleft.app.people.person
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Place
+import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.model.WallSpot
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -86,6 +87,7 @@ internal class MapUse(
     val reach: () -> Map<Place, Int>,
     val onPick: (Pick) -> Unit,
     val onWalk: (Place) -> Unit,
+    val onTurn: (SurvivorId) -> Unit = {},
     /** For somebody who can't see the map: what is on it, and the way to choose it. */
     val spoken: List<Pair<String, Pick>> = emptyList(),
 )
@@ -112,7 +114,7 @@ internal fun FloorPlan(
     // Only read while drawing, so that choosing something paints nothing again.
     val ringed by rememberUpdatedState(chosen)
     val closeness by animateFloatAsState(if (whole) 0f else 1f, tween(260), label = "zoom")
-    val beat = if (plan.enemies.any { it.bites }) rememberInfiniteTransition(label = "bite").animateFloat(0f, 1f, infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "bite") else null
+    val beat = if (plan.enemies.any { it.bites != null }) rememberInfiniteTransition(label = "bite").animateFloat(0f, 1f, infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "bite") else null
     val arts = listOf(rememberGraphicsLayer(), rememberGraphicsLayer()).let { layers -> remember(layers) { layers.map(::Canvas) } }
     val sky = rememberGraphicsLayer().let { layer -> remember(layer) { Canvas(layer) } }
     val spilled = rememberGraphicsLayer().let { layer -> remember(layer) { Canvas(layer) } }
@@ -124,6 +126,7 @@ internal fun FloorPlan(
                 when (val tap = seen[0]?.tapAt(at, used.reach().keys)) {
                     is Tap.Choose -> used.onPick(tap.pick)
                     is Tap.Walk -> used.onWalk(tap.to)
+                    is Tap.Turn -> used.onTurn(tap.to)
                     null -> {}
                 }
             }
@@ -172,12 +175,13 @@ internal fun FloorPlan(
                 clipPath(rooms) { for ((at, actions) in near) drawCircle(if (least == 1 && actions == 1) NEAR else FAR, square * 0.36f, layout.at(at.squares())) }
             }
             val stage = Stage(old, plan, motion, Scale(layout.corner, square, density))
-            val light = Light(layout, shade(old, stills[0]), shade(plan, stills[1]), motion?.opened, stage)
+            val shades = shade(old, stills[0]) to shade(plan, stills[1])
+            val lights = (old.people + plan.people).map { it.id }.distinct().associateWith { Light(layout, shades.first, shades.second, motion?.opened, stage) }
             val camera = Camera(layout.size, area)
-            val view = View(layout, camera, { stage.survivor(AT_REST).at }) { closeness }
+            val view = View(layout, camera, { stage.focus(AT_REST) }) { closeness }
             seen[0] = view
             val art = Pictures(before, after, sky.layer, spilled.layer, floor.layer, near.isNotEmpty())
-            onDrawBehind { Cast(this, text, plan, traces, layoutBefore, layout, stage, light, inks, album, gallery, ringed, camera, closeness, beat?.value ?: 0f).draw(art, motion, now(), pack()) }
+            onDrawBehind { Cast(this, text, plan, traces, layoutBefore, layout, stage, lights, inks, album, gallery, ringed, camera, closeness, beat?.value ?: 0f).draw(art, motion, now(), pack()) }
         },
     )
 }
@@ -202,7 +206,7 @@ private fun DrawScope.clouds() {
     }
 }
 
-/** Where the light of the lamp falls at one moment. It is worked out again only when the survivor has moved. */
+/** Where the light of one lamp falls at one moment. It is worked out again only when whoever carries it has moved. */
 private class Light(private val layout: PlanLayout, private val shadeBefore: Shade, private val shadeAfter: Shade, private val opened: WallSpot?, private val stage: Stage) {
     private var last: Any? = null
     private var beams: List<Path> = emptyList()
@@ -255,7 +259,8 @@ private class Cast(
     private val layoutBefore: PlanLayout,
     private val layout: PlanLayout,
     private val stage: Stage,
-    private val light: Light,
+    /** One for everybody who carries a lamp. */
+    private val lights: Map<SurvivorId, Light>,
     private val inks: Inks,
     private val album: Album,
     private val gallery: Gallery,
@@ -282,7 +287,7 @@ private class Cast(
 
     fun draw(art: Pictures, motion: Motion?, now: Int, pack: Offset?) {
         val survivor = stage.survivor(now)
-        corner = camera.corner(survivor.at, closeness)
+        corner = camera.corner(stage.focus(now), closeness)
         // The building goes on past the edge of the map, and only loot may leave it.
         scope.clipRect {
             // The dark reaches past the edge, so that shaking never shows what is behind it.
@@ -318,7 +323,7 @@ private class Cast(
             stage.swing(now)?.let { (swing, open) -> swing(swing, open) }
             for (print in stage.prints) print(print, now)
         }
-        night(art.sky, survivor.at, soaked, now)
+        night(art.sky, soaked, now)
         for ((dread, share) in stage.dread(now)) edge(dread, share)
         stage.fire(now)?.let { (room, passed) -> scope.building { fire(layout.screen(room), passed) } }
         (if (now < stage.crossing) layoutBefore else layout).run {
@@ -333,20 +338,22 @@ private class Cast(
             for (thing in plan.tall) tall(thing)
             for (letter in layout.letters) (chosen == Pick.Way(letter.way)).let { badge(letter.label, letter.at.shown(), layout.letterRadius * signs * if (it) 1.15f else 1f, if (it) Look.lamp else Look.paper, Look.ink) }
         }
-        val fallen = stage.night(now)
+        val people = stage.people(now)
+        val waiting = stage.waiting(now)
         scope.building {
             for ((ripple, at) in stage.ripples(now)) ripple(ripple, at, now)
             if (still && plan.fate == Fate.INSIDE) ring(survivor, Color.White, Stroke(2.5f * dp))
             if (still) for ((enemy, pose) in dead) if (chosen == Pick.Dead(enemy.id) || (chosen as? Pick.Throw)?.target == enemy.id) ring(pose, Look.alarm, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
             // Whoever stands lower on the screen is in front, and whoever lies on the floor is behind everybody.
-            val people = dead.map { (enemy, pose) -> enemy.figure to pose } + (plan.you.figure to survivor.copy(lies = fallen, reach = if (plan.you.guards && still) 1f else survivor.reach))
-            for ((figure, pose) in people.sortedWith(compareBy({ (_, pose) -> pose.lies < 0.5f }, { (_, pose) -> pose.at.y }))) {
+            val living = people.map { (person, pose) -> person.figure to if (still && (person.guards || person.holds)) pose.copy(reach = 1f) else pose } + listOfNotNull(waiting?.let { it.person.figure to it.pose })
+            if (still && chosen == Pick.Somebody && waiting != null) ring(waiting.pose, Look.lamp, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
+            for ((figure, pose) in (dead.map { (enemy, pose) -> enemy.figure to pose } + living).sortedWith(compareBy({ (_, pose) -> pose.lies < 0.5f }, { (_, pose) -> pose.at.y }))) {
                 person(gallery, figure, pose.at + Offset(0f, FEET * layout.square), TALL * layout.square, pose.angle, pose.step, pose.busy, pose.lies, pose.alpha)
             }
-            if (plan.you.guards && still) guard(survivor)
+            if (still) for ((person, pose) in people) if (person.guards) guard(pose)
             for ((enemy, pose) in dead) health(enemy, pose)
             motion?.digs?.firstOrNull { now >= it.start && now < it.start + it.length }?.let { dig(survivor.at, share(now, it.start, it.length)) }
-            if (still) for (enemy in plan.enemies) if (enemy.bites) bite(layout.at(enemy.at.squares()) - up, survivor.at - up)
+            if (still) for (enemy in plan.enemies) people.firstOrNull { it.person.id == enemy.bites }?.let { bite(layout.at(enemy.at.squares()) - up, it.pose.at - up) }
             stage.slashes(now).forEach { slash(it) }
             stage.flying(now)?.let { flying(it) }
             if (still) (chosen as? Pick.Throw)?.to?.let { landing(it) }
@@ -355,6 +362,9 @@ private class Cast(
         for ((enemy, pose) in dead) tag(enemy, pose)
         stage.rising(now).forEach(::rise)
     }
+
+    /** A lamp: where it is, how far it shines, and how much of it is left. */
+    private class Lamp(val at: Offset, val reach: Float, val lit: Float, val light: Light, val beams: List<Path>)
 
     /** From the feet of somebody to the middle of them. */
     private val up = Offset(0f, 0.38f * layout.square)
@@ -433,11 +443,13 @@ private class Cast(
         drawLine(Color(0xFF8A6238), gap.first, to, 0.08f * layout.square, StrokeCap.Round)
     }
 
-    /** The dark, with the rooms that have been seen dim in it, and the light of the lamp cut out of it. */
-    private fun night(sky: GraphicsLayer, at: Offset, soaked: Float, now: Int) = with(scope) {
-        val beams = light.at((at - layout.corner) / layout.square, now)
-        val reach = REACH * layout.square * stage.lampSize(now)
-        val lit = stage.light(now)
+    /** The dark, with the rooms that have been seen dim in it, and the light of every lamp cut out of it. */
+    private fun night(sky: GraphicsLayer, soaked: Float, now: Int) = with(scope) {
+        val lamps = stage.people(now).mapNotNull { (person, pose) ->
+            val lit = stage.light(now, person.id)
+            val light = lights.getValue(person.id)
+            if (lit <= 0f) null else Lamp(pose.at, REACH * layout.square * stage.lampSize(now, person.id), lit, light, light.at((pose.at - layout.corner) / layout.square, now))
+        }
         // The rooms that light can be in, and the lit side of their walls.
         val seen = Path().apply { for (room in (if (now < stage.crossing) layoutBefore else layout).rooms) addRect(layout.screen(room.area).inflate(RoomArt.THICK * layout.square)) }
         val canvas = drawContext.canvas
@@ -453,13 +465,14 @@ private class Cast(
                 drawRect(Brush.radialGradient(dim, area.center, maxOf(area.width, area.height) * 0.75f), area.topLeft, area.size, blendMode = BlendMode.DstOut)
             }
             // Each point of the lamp takes away its part of the dark, and where all of them shine almost nothing is left.
-            fun part(share: Float) = Color.Black.copy(alpha = 1 - (1 - share * lit).pow(1f / beams.size))
-            val glow = Brush.radialGradient(0f to part(0.99f), 0.45f to part(0.94f), 0.75f to part(0.5f), 1f to part(0f), center = at, radius = reach)
-            if (lit > 0f) {
+            for (lamp in lamps) {
+                val beams = lamp.beams
+                fun part(share: Float) = Color.Black.copy(alpha = 1 - (1 - share * lamp.lit).pow(1f / beams.size))
+                val glow = Brush.radialGradient(0f to part(0.99f), 0.45f to part(0.94f), 0.75f to part(0.5f), 1f to part(0f), center = lamp.at, radius = lamp.reach)
                 clipPath(seen) { for (beam in beams) drawPath(beam, glow, blendMode = BlendMode.DstOut) }
                 // Behind a door to an unseen room it soon fades out, and never shows more than bare floor.
                 clipPath(seen, ClipOp.Difference) {
-                    for (door in light.doors) {
+                    for (door in lamp.light.doors) {
                         val middle = layout.corner + between(door.from, door.to, 0.5f) * layout.square
                         val spill = Brush.radialGradient(0.2f to part(0.42f), 1f to part(0f), center = middle, radius = Light.PEEK * layout.square)
                         for (beam in beams) drawPath(beam, spill, blendMode = BlendMode.DstOut)
@@ -468,11 +481,12 @@ private class Cast(
             }
         }
         canvas.restore()
-        if (lit <= 0f) return@with
-        val warm = Brush.radialGradient(0f to Color(0x8CFFC45C), 0.5f to Color(0x42F4A03C), 1f to Color(0x00F4963C), center = at, radius = reach)
-        building {
-            drawPath(beams[0], warm, lit, blendMode = BlendMode.Softlight)
-            clipPath(seen) { drawPath(beams[0], warm, lit * 0.35f) }
+        for (lamp in lamps) {
+            val warm = Brush.radialGradient(0f to Color(0x8CFFC45C), 0.5f to Color(0x42F4A03C), 1f to Color(0x00F4963C), center = lamp.at, radius = lamp.reach)
+            building {
+                drawPath(lamp.beams[0], warm, lamp.lit, blendMode = BlendMode.Softlight)
+                clipPath(seen) { drawPath(lamp.beams[0], warm, lamp.lit * 0.35f) }
+            }
         }
     }
 

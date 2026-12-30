@@ -20,6 +20,15 @@ sealed interface FightEvent : GameEvent {
     @SerialName("person_guards")
     data class PersonGuards(val who: SurvivorId) : FightEvent
 
+    @Serializable
+    @SerialName("dead_held")
+    data class DeadHeld(val target: EnemyId, val who: SurvivorId) : FightEvent
+
+    /** Those who come for them now, and went for somebody else before. */
+    @Serializable
+    @SerialName("person_called")
+    data class PersonCalled(val who: SurvivorId, val targets: List<EnemyId>) : FightEvent
+
     /** Out of the hand or the pack, and to where it came down. [target] is who it was meant for. */
     @Serializable
     @SerialName("thrown")

@@ -12,6 +12,8 @@ data class Crowd(
     val known: Set<EnemyId> = emptySet(),
     /** Those who were ever in view. */
     val met: Set<EnemyId> = emptySet(),
+    /** Where somebody waits who hasn't been talked to. The dead don't look for them. */
+    val waiting: Place? = null,
 )
 
 /** A direction, as so many points along each side. Only the angle counts, and not how long it is. */
@@ -48,6 +50,10 @@ data class Dead(
     val isDown: Boolean = false,
     /** It has just walked past somebody it didn't see. Until its next turn, it is as open as from behind. */
     val isSurprised: Boolean = false,
+    /** Somebody has a hold of it. It can do nothing until its next turn is over, and it is open for everybody else. */
+    val heldBy: SurvivorId? = null,
+    /** Somebody has called it, so it doesn't go for the nearest in its next turn. */
+    val isCalled: Boolean = false,
 ) {
     /** Nobody knows that it is there until its room is searched, so nothing may tell the player about it. */
     val isHidden: Boolean get() = kind == EnemyKind.CRAWLER && mood == Mood.ASLEEP

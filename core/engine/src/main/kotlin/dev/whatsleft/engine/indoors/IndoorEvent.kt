@@ -3,6 +3,7 @@ package dev.whatsleft.engine.indoors
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameEvent
+import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RoomId
@@ -46,6 +47,25 @@ sealed interface IndoorEvent : GameEvent {
     @Serializable
     @SerialName("person_left")
     data class PersonLeft(val who: SurvivorId, val through: PassageId) : IndoorEvent
+
+    /** Somebody else is in this room, alive. */
+    @Serializable
+    @SerialName("person_found")
+    data class PersonFound(val name: String, val room: RoomId) : IndoorEvent
+
+    /** From now on they do what the player says. */
+    @Serializable
+    @SerialName("person_joined")
+    data class PersonJoined(val who: SurvivorId) : IndoorEvent
+
+    @Serializable
+    @SerialName("person_left_behind")
+    data class PersonLeftBehind(val name: String) : IndoorEvent
+
+    /** Outside, whoever came along goes their own way. What they found in there is [given] to you. */
+    @Serializable
+    @SerialName("said_goodbye")
+    data class SaidGoodbye(val name: String, val given: List<ItemStack>) : IndoorEvent
 
     /** One of the dead came in from the street. */
     @Serializable

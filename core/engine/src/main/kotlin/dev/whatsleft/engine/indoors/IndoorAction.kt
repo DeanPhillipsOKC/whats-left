@@ -111,6 +111,16 @@ sealed interface IndoorAction : GameAction {
     @SerialName("leave")
     data class Leave(override val who: SurvivorId, override val door: PassageId) : AtDoor
 
+    /** Whoever was found in here comes along. They walk up to them first. */
+    @Serializable
+    @SerialName("bring_along")
+    data class BringAlong(override val who: SurvivorId) : Deed
+
+    /** Whoever was found in here has to manage without them, and is gone. */
+    @Serializable
+    @SerialName("leave_behind")
+    data class LeaveBehind(override val who: SurvivorId) : Deed
+
     /** Pulls over what stands at this [index] in the [room], onto whoever is in front of it. */
     @Serializable
     @SerialName("pull_over")

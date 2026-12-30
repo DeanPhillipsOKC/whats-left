@@ -16,6 +16,7 @@ import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.journal.Rerun
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.storage.BestScore
 import dev.whatsleft.storage.HomeFile
 import dev.whatsleft.storage.JournalFiles
@@ -79,6 +80,11 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
         raid = next
         run.add(next.lineAfter(action))
         next.record?.let { log(it, checkNotNull(next.summary).days) }
+    }
+
+    /** The player moves somebody else from now on. Nothing happens in the game, so nothing is written down. */
+    fun turnTo(who: SurvivorId) {
+        raid = raid?.turnTo(who)
     }
 
     private fun log(life: String, days: Int) {

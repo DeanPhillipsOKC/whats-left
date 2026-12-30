@@ -10,16 +10,17 @@ import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Draft
-import dev.whatsleft.engine.gear.loadedAmmo
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.changeDead
 import dev.whatsleft.engine.fight.crowd
+import dev.whatsleft.engine.fight.everybody
 import dev.whatsleft.engine.fight.goDown
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.gear.loadedAmmo
+import dev.whatsleft.engine.gear.takeOneFromPack
 import dev.whatsleft.engine.home.canImprove
 import dev.whatsleft.engine.home.improve
-import dev.whatsleft.engine.gear.takeOneFromPack
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.raid.featureOf
 import dev.whatsleft.engine.raid.forcedPrize
@@ -89,7 +90,7 @@ internal fun Draft.useFeature(who: SurvivorId, content: GameContent, random: Ran
             }
         }
         is Lever -> repeat(feature.cells) {
-            val free = settle(EnemyKind.SLEEPER, raid.nextEnemy, raid.room(raid.roomOf(feature.frees)), Mood.ASLEEP, content, content.groundOf(raid), crowd.dead.map { it.at } + crowd.people.values.map { it.at }, random)
+            val free = settle(EnemyKind.SLEEPER, raid.nextEnemy, raid.room(raid.roomOf(feature.frees)), Mood.ASLEEP, content, content.groundOf(raid), crowd.everybody(), random)
                 ?: return@repeat
             changeRaid { it.copy(nextEnemy = EnemyId(free.id.value + 1)) }
             changeCrowd { it.copy(dead = it.dead + free) }
@@ -120,7 +121,7 @@ internal fun Draft.burn(content: GameContent, ground: Ground) {
     gone.forEach { record(FightEvent.DeadHurt(it.id, it.health, dies = true)) }
     for (who in crowd.people.filterValues { ground.roomAt(it.at)?.id == room }.keys) {
         changePerson(who) { it.copy(health = 0) }
-        goDown(who)
+        goDown(who, content)
     }
 }
 

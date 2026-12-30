@@ -55,10 +55,11 @@ internal fun Modifier.choice(words: String, picked: Boolean, onPick: () -> Unit)
 
 /** Out of the building: what is in the pack now, and how much of the day is left. */
 @Composable
-internal fun GotOut(view: RaidView, state: GameState) = Night {
+internal fun GotOut(view: RaidView, state: GameState, farewell: String? = null) = Night {
     Words("You got out.", size = 28, bold = true, color = Look.paper)
     val hours = view.hour.light
     Words(if (hours == 0) "It is dark. You walk home by the back yards." else "You will be home with $hours ${if (hours == 1) "hour" else "hours"} of light left.", size = 19, color = DIM)
+    farewell?.let { Words(it, size = 19, color = Look.paper) }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         Health(view.health, Modifier.weight(1f))
         Energy(view.energy, Modifier.weight(1f))

@@ -37,7 +37,8 @@ internal class Look(state: GameState, ground: Ground) {
 internal fun Crowd.inView(ground: Ground): List<Dead> = dead.filter { one -> !one.isHidden && people.values.any { ground.canSee(it.at, one.at) } }
 
 private fun Crowd.comingFrom(seen: Collection<Dead>, ground: Ground): Set<EnemyId> =
-    seen.filter { dead -> dead.mood == Mood.HUNTING && people[dead.after].let { it != null && ground.connects(it.at, dead.at) } }.map { it.id }.toSet()
+    // Whoever it was after can be gone. Then it comes for somebody else.
+    seen.filter { dead -> dead.mood == Mood.HUNTING && (people[dead.after] ?: people.values.firstOrNull()).let { it != null && ground.connects(it.at, dead.at) } }.map { it.id }.toSet()
 
 /** One of the dead who is after somebody, and can get there, is in view. Then everything goes one turn at a time. */
 internal fun isFight(state: GameState, content: GameContent): Boolean = state.raid.crowd != null && Look(state, content.groundOf(state.raid)).coming.isNotEmpty()

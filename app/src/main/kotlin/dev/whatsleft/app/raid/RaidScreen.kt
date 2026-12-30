@@ -46,6 +46,7 @@ import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.SurvivorId
 
 /** With this much health or less, it is shown as danger. */
 internal const val LOW = 3
@@ -115,7 +116,7 @@ private fun GameAction?.sortsPack(): Boolean = this is IndoorAction.Drop || this
 /** The map takes everything above the dock, and every button is within reach of a thumb. */
 @Composable
 fun RaidScreen(
-    game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onGoHome: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit, speaker: Speaker = Silence,
+    game: RaidGame, onGoIn: () -> Unit, onChoose: (Choice) -> Unit, onGoHome: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit, speaker: Speaker = Silence, onTurn: (SurvivorId) -> Unit = {},
 ) {
     val show = play(game, speaker)
     var map by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -139,6 +140,11 @@ fun RaidScreen(
         seat.acted = choice.action
         onChoose(choice)
     }
+    fun turn(who: SurvivorId) {
+        if (!playing || !ready || aiming != null) return
+        seat.acted = null
+        onTurn(who)
+    }
     Column(Modifier.fillMaxSize().background(Look.night).flashes(show).tapFinishes(show)) {
         // Loot falls from the map into the pack, in front of the dock.
         Box(Modifier.fillMaxWidth().weight(1f).zIndex(1f)) {
@@ -147,6 +153,7 @@ fun RaidScreen(
                 // A second tap on what is chosen already lets go of it.
                 onPick = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(shown.aim(aiming, it)) else if (view.offerFor(it) != null) seat.choose(if (it == seat.pick) Pick.Here else it) },
                 onWalk = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(aiming.copy(to = it)) else act(Choice(shown.walk(it, pace))) },
+                onTurn = ::turn,
                 spoken = if (playing) view.subjects.filter { aiming == null || it.foe != null }.map { subject -> (listOfNotNull(subject.title.takeIf { subject.pick != Pick.Here } ?: "This room", subject.label, subject.detail).joinToString()) to subject.pick } else emptyList(),
             )
             FloorPlan(
@@ -158,11 +165,12 @@ fun RaidScreen(
             if (playing && panel == null) Whole(whole, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown(), end = 10.dp)) { whole = !whole }
             val covered = panel != null || (!playing && shown.opening == null)
             if (!covered) Hud(view, show, touched?.noiseAfter, Modifier.statusBarsPadding())
+            if (playing && panel == null && view.people.isNotEmpty()) Party(view.people, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = HUD.grown(), start = 10.dp), ::turn)
             if (!covered) News(if (shown.opening != null) shown.opening else if (!show.busy && playing) game.news.joinToString(" ") else "", Modifier.align(Alignment.BottomCenter))
             when {
                 panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose)
                 panel == Panel.BUILD -> BuildSheet(view.plans, seat.pick, seat::choose) { view.lures.forEach { Words("${it.title}. ${it.detail}.", color = Look.soft) } }
-                shown.isOut && !show.busy -> GotOut(view, shown.snapshot.state)
+                shown.isOut && !show.busy -> GotOut(view, shown.snapshot.state, shown.farewell)
                 shown.summary != null && !show.busy -> RunOver(shown.summary)
             }
         }

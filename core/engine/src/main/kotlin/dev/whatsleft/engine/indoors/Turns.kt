@@ -2,7 +2,6 @@ package dev.whatsleft.engine.indoors
 
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.NoiseRules
-import dev.whatsleft.content.Rules
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.Toll
 import dev.whatsleft.engine.distancesFrom
@@ -10,6 +9,7 @@ import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.changeDead
 import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.deadTurn
+import dev.whatsleft.engine.fight.everybody
 import dev.whatsleft.engine.fight.facingTo
 import dev.whatsleft.engine.fight.goDown
 import dev.whatsleft.engine.fight.groundOf
@@ -62,7 +62,7 @@ internal fun Draft.passTurn(content: GameContent, random: RandomStream, before: 
     // Whoever gets up in this turn has no breath left for more.
     val upright = crowd.dead.filter { !it.isDown }.map { it.id }
     if (hide) restUp(content) else deadTurn(content, content.groundOf(raid))
-    if (raid.status == RaidStatus.ACTIVE) feelTheHour(content.rules)
+    if (raid.status == RaidStatus.ACTIVE) feelTheHour(content)
     if (raid.status != RaidStatus.ACTIVE) return null
     val heard = done + (if (hide) emptyList() else screams(upright, content)) + listOfNotNull(ring(content))
     val rules = content.rules.noise
@@ -95,11 +95,13 @@ private fun Draft.surprise(before: Look, quiet: Set<SurvivorId>, hunted: Map<Ene
 /** Where you are now, and what can be seen from there for the first time. */
 internal fun Draft.lookAround(content: GameContent) {
     val ground = content.groundOf(raid)
-    crowd.people[state.you]?.let { you -> ground.roomAt(you.at) }?.let { room -> changeRaid { it.copy(room = room.id) } }
+    // When you have fallen, it is where the others are.
+    (crowd.people[state.you] ?: crowd.people.values.firstOrNull())?.let { ground.roomAt(it.at) }?.let { room -> changeRaid { it.copy(room = room.id) } }
     for (stand in crowd.people.values) ground.roomAt(stand.at)?.let { room ->
         if (!raid.room(room.id).seen) {
             changeRoom(room.id) { it.copy(seen = true) }
             record(RaidEvent.RoomSeen(room.id))
+            meet(room.id)
         }
     }
 }
@@ -108,12 +110,13 @@ private fun Draft.restUp(content: GameContent) =
     changeCrowd { crowd -> crowd.copy(people = crowd.people.mapValues { (_, stand) -> stand.copy(actions = content.rules.fight.actions, guards = false, noise = 0, hasWalked = false) }) }
 
 /** It wears everybody down, and whoever has nothing left dies of it. */
-private fun Draft.feelTheHour(rules: Rules) {
+private fun Draft.feelTheHour(content: GameContent) {
+    val rules = content.rules
     if ((state.turn - raid.startedAt) % rules.hour.turns != 0) return
     for (who in crowd.people.keys) {
         val person = state.people.getValue(who)
         asSomebody(who) { pay(priceOf(rules.hour.energy, person).let { it.copy(health = it.health.coerceAtMost(person.health)) }, Toll.CLOCK) }
-        if (state.people.getValue(who).health == 0) goDown(who)
+        if (state.people.getValue(who).health == 0) goDown(who, content)
     }
 }
 
@@ -183,7 +186,7 @@ private fun Draft.comeIn(exit: PassageId, content: GameContent, random: RandomSt
     if (!raid.passage(exit).isOpen()) breakOpen(exit)
     val kind = certainly ?: comingKind(content.rules.noise, random)
     val ground: Ground = content.groundOf(raid)
-    val taken = crowd.dead.map { it.at } + crowd.people.values.map { it.at }
+    val taken = crowd.everybody()
     val door = raid.passage(exit).spot.doorstep()
     val at = checkNotNull(ground.waysFrom(door).nearest { ground.isFree(it, taken) }) { "The building is full" }
     val id = raid.nextEnemy

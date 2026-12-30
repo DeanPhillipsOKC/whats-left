@@ -108,6 +108,44 @@ class ScreensTest : Drawn() {
     @Test
     fun wholeBuilding() = picture("whole-building", before = { compose.onNodeWithContentDescription("See the whole building").performClick() }) { Raid(crowd) }
 
+    /** Whoever waits in a building, with what they say and both answers. */
+    @Test
+    fun somebody() {
+        val game = firstMoment { !it.view.fighting && it.view.plan.waiting != null && it.view.plan.rooms.size >= 3 }
+        picture("somebody") { Raid(game) }
+    }
+
+    /** Two people inside, and both can be played. */
+    @Test
+    fun company() {
+        val game = firstMoment { !it.view.fighting && it.view.plan.others.size == 1 && it.view.plan.rooms.size >= 4 && it.view.plan.enemies.isEmpty() && it.view.plan.run { others.single().at.squares() - you.at.squares() }.run { x in 1f..2.5f && y in -1f..1.5f } }
+        picture("company") { Raid(game) }
+    }
+
+    private val together by lazy {
+        firstMoment { it.view.fighting && it.view.plan.others.size == 1 && it.view.people.all { person -> person.actions!! > 0 } && it.view.dead.size >= 2 && it.view.dead.first().offer!!.deeds.any { deed -> deed.choice?.action is FightAction.Hold } }
+    }
+
+    @Test
+    fun companyFight() = picture("company-fight") { Raid(together) }
+
+    /** Done when, W-107: one of them holds it. */
+    @Test
+    fun companyHold() {
+        val hold = together.view.dead.first().offer!!.deeds.first { it.choice?.action is FightAction.Hold }
+        picture("company-hold") { Raid(together.after(hold.choice!!.action).still()) }
+    }
+
+    @Test
+    fun `a tap on the face of the other one plays them`() {
+        var game by mutableStateOf(together.still())
+        val other = game.view.people.first { !it.isPlayed }
+        show { RaidScreen(game, onGoIn = {}, onChoose = {}, {}, {}, {}, onTurn = { game = game.turnTo(it) }) }
+        compose.onNode(hasContentDescription("${other.name}, health", substring = true)).performClick()
+        compose.waitForIdle()
+        assertEquals(other.id, game.view.plan.you.id)
+    }
+
     /** Something came in, and the picture stopped on it. What is left of the search is on the button. */
     @Test
     fun stopped() {
@@ -304,7 +342,7 @@ class ScreensTest : Drawn() {
     /** The clock is red, and says what the hour brings. */
     @Test
     fun hour() {
-        val game = firstMoment { !it.view.fighting && it.view.hour.left == 2 && it.view.hour.dead > 0 && it.view.plan.rooms.size >= 4 && it.view.plan.alarms.isNotEmpty() && it.view.plan.enemies.isEmpty() }
+        val game = firstMoment { !it.view.fighting && it.view.plan.waiting == null && it.view.hour.left == 2 && it.view.hour.dead > 0 && it.view.plan.rooms.size >= 4 && it.view.plan.alarms.isNotEmpty() && it.view.plan.enemies.isEmpty() }
         picture("hour") { Raid(game) }
     }
 
@@ -402,7 +440,7 @@ class ScreensTest : Drawn() {
     /** The prize is in this room, and the big button opens it. */
     @Test
     fun prize() {
-        val game = firstMoment { it.view.offerFor(Pick.Prize)?.left?.choice != null && !it.view.fighting && it.view.plan.rooms.size >= 4 && it.view.hour.left > 5 }
+        val game = firstMoment { it.view.plan.waiting == null && it.view.offerFor(Pick.Prize)?.left?.choice != null && !it.view.fighting && it.view.plan.rooms.size >= 4 && it.view.hour.left > 5 }
         picture("prize") { Raid(game) }
     }
 
@@ -439,7 +477,7 @@ class ScreensTest : Drawn() {
 
     @Test
     fun ward() {
-        val game = firstMoment { game -> game.view.building == "Clinic" && game.view.plan.enemies.count { it.mood == Mood.ASLEEP } >= 3 && !game.view.fighting }
+        val game = firstMoment { game -> game.view.building == "Clinic" && game.view.plan.waiting == null && game.view.plan.enemies.count { it.mood == Mood.ASLEEP } >= 3 && !game.view.fighting }
         picture("ward") { Raid(game) }
     }
 

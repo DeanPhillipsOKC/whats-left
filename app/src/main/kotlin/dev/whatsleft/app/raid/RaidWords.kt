@@ -32,9 +32,11 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.PassageId
+import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.Stats
 import dev.whatsleft.model.Survivor
+import dev.whatsleft.model.SurvivorId
 
 internal fun turns(count: Int) = if (count == 1) "1 turn" else "$count turns"
 
@@ -106,18 +108,18 @@ internal fun FightRules.about(kind: EnemyKind): String? = kinds.getValue(kind).l
 }
 
 /** What stopped something that takes longer than a turn. It never says what to do about it. */
-private fun Interruption.words(who: String?, walked: Boolean): String? = when (this) {
+private fun Interruption.words(who: String?, walked: Boolean, whom: String): String? = when (this) {
     // It may have been there all along.
     Interruption.CAME_INTO_VIEW -> if (walked) "A ${who ?: return null} comes in." else "You see a ${who ?: return null}."
     Interruption.WOKE -> if (who == "crawler") "It crawls out." else "The ${who ?: return null} wakes."
-    Interruption.COMES -> "The ${who ?: return null} comes for you."
+    Interruption.COMES -> "The ${who ?: return null} comes for $whom."
     // The bite itself says it.
     Interruption.HURT, Interruption.FIGHT -> null
     Interruption.BLOCKED -> "Something is in the way."
 }
 
 /**
- * What the player notices of one action: first what stopped it, then the damage taken, then the rest in order. Those of the dead that nobody
+ * Whoever is you in the state [before] did it, and anybody else goes by name. What the player notices of one action: first what stopped it, then the damage taken, then the rest in order. Those of the dead that nobody
  * sees go unmentioned.
  */
 fun describe(before: GameState, step: Step, content: GameContent, inView: Set<EnemyId>): List<String> {
@@ -131,9 +133,12 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
         enemies.groupBy(::name).map { (name, same) -> if (same.size == 1) one(name) else more("${same.size} $name${if (name == EnemyKind.RIOT_DEAD.title.lowercase()) "" else "s"}") }
             .joinToString(" ")
 
+    fun nameOf(who: SurvivorId) = (step.state.people[who] ?: before.people.getValue(who)).name
+    fun victim(who: SurvivorId) = if (who == before.you) null else nameOf(who)
+
     val stopped = step.events.filterIsInstance<IndoorEvent.Stopped>().lastOrNull()
     val arrived = step.events.mapNotNull { (it as? IndoorEvent.DeadCameIn)?.target ?: (it as? FightEvent.DeadWalked)?.target }.toSet()
-    val stop = stopped?.let { stop -> stop.why.words(stop.by?.takeIf { it in inView }?.let(::name), walked = stop.by in arrived) }
+    val stop = stopped?.let { stop -> stop.why.words(stop.by?.takeIf { it in inView }?.let(::name), walked = stop.by in arrived, whom = after.crowd?.dead?.firstOrNull { it.id == stop.by }?.after?.let(::victim) ?: "you") }
     val told = stopped?.by.takeIf { stop != null }
     val gotIn = step.events.filterIsInstance<IndoorEvent.DeadCameIn>().map { it.target }.filter { it in inView && it != told }
     val asleep = before.raid.crowd?.dead.orEmpty().filter { it.mood == Mood.ASLEEP }.map { it.id }
@@ -173,7 +178,14 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             is FightEvent.DeadFell -> if (event.target == fell.firstOrNull() && hurt.none { it.target == event.target && it.dies }) counted(fell, { "The $it falls." }, { "$it fall." }) else null
             is FightEvent.DeadBurst -> "It bursts."
             is FightEvent.PersonGuards -> "You are on guard."
-            is FightEvent.BiteStopped -> "You throw off the ${name(event.by)}."
+            is FightEvent.BiteStopped -> victim(event.who)?.let { "$it throws off the ${name(event.by)}." } ?: "You throw off the ${name(event.by)}."
+            is FightEvent.PersonFell -> after.crowd?.people?.keys?.firstOrNull()?.takeIf { after.status == RaidStatus.ACTIVE }?.let { left -> "${nameOf(event.who)} goes down." + if (event.who == before.you) " You go on as ${nameOf(left)}." else "" }
+            is FightEvent.DeadHeld -> "You get a hold of the ${name(event.target)}."
+            is FightEvent.PersonCalled -> event.targets.filter { it in inView }.ifEmpty { null }?.let { called -> counted(called, { "The $it comes for you." }, { "$it come for you." }) }
+            is IndoorEvent.PersonFound -> "Somebody is in here: ${event.name}."
+            is IndoorEvent.PersonJoined -> "${nameOf(event.who)} comes along. Tap either of you to play them."
+            is IndoorEvent.PersonLeftBehind -> "You leave ${event.name} behind."
+            is IndoorEvent.PersonLeft -> after.crowd?.people?.keys?.firstOrNull()?.takeIf { after.status == RaidStatus.ACTIVE }?.let { left -> "${nameOf(event.who)} is out. You go on as ${nameOf(left)}." }
             is IndoorEvent.PulledOver -> "It comes crashing down."
             is SharedEvent.SurvivorRestored -> "That helps: ${givesBack(event.health, event.energy)}."
             is GearEvent.ItemHeld -> "In hand: ${content.items.getValue(event.item).name}."
@@ -202,7 +214,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
                 is Bell -> "It rings through the whole building."
                 is Lever -> "Somewhere a lock clicks. ${feature.cells} cells slide open."
                 is Alarm -> "The alarm dies."
-                is Bench -> "The ${content.items.getValue(checkNotNull(step.state.survivor.inHand)).name.lowercase()} hits harder now."
+                is Bench -> "The ${content.items.getValue(checkNotNull(step.state.people.getValue(before.you).inHand)).name.lowercase()} hits harder now."
                 is Gas, is SleepingWard, is Cellar -> null
             }
             is RaidEvent.RoomBurned -> "The ${roomName(event.room)} goes up in flames." + if (event.room in seen) hurt.count { it.dies }.let { if (it == 0) "" else " It takes $it of the dead with it." } else ""
@@ -230,11 +242,22 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
     )
     return listOfNotNull(
         stop,
-        damageTaken(step.events.filterIsInstance<FightEvent.PersonBitten>().filter { it.who == before.you }.map { Hit(it.by, it.damage, it.blocked) }, "bites", ::name),
-        damageTaken(step.events.filterIsInstance<FightEvent.PersonHurt>().filter { it.who == before.you }.map { Hit(it.by, it.damage, it.blocked) }, "hurts", ::name),
-        step.events.filterIsInstance<SharedEvent.EnergySpent>().filter { it.who == before.you }.sumOf { it.health }.let { if (it == 0) null else "Out of energy, so it takes $it health." },
+    ) + (listOf(before.you) + (before.people.keys - before.you)).flatMap { who ->
+        listOfNotNull(
+            damageTaken(step.events.filterIsInstance<FightEvent.PersonBitten>().filter { it.who == who }.map { Hit(it.by, it.damage, it.blocked) }, "bites", victim(who), ::name),
+            damageTaken(step.events.filterIsInstance<FightEvent.PersonHurt>().filter { it.who == who }.map { Hit(it.by, it.damage, it.blocked) }, "hurts", victim(who), ::name),
+            step.events.filterIsInstance<SharedEvent.EnergySpent>().filter { it.who == who }.sumOf { it.health }.let { if (it == 0) null else "${victim(who)?.let { name -> "$name is out" } ?: "Out"} of energy, so it takes $it health." },
+        )
         // A swarm is expected at every exit, which is still one piece of news.
-    ) + (lines + things).filterIndexed { index, line -> line != swarmNews || index == lines.indexOf(swarmNews) }
+    } + (lines + things).filterIndexed { index, line -> line != swarmNews || index == lines.indexOf(swarmNews) }
+}
+
+/** How whoever came along goes their own way, or doesn't. Null when nobody was with you, or somebody is still inside. */
+internal fun farewell(before: GameState, step: Step, content: GameContent): String? {
+    if (step.state.raid.status != RaidStatus.LEFT) return null
+    val companion = before.raid.companion ?: return null
+    val goodbye = step.events.filterIsInstance<IndoorEvent.SaidGoodbye>().singleOrNull() ?: return "${companion.name} didn’t make it."
+    return goodbye.name + if (goodbye.given.isEmpty()) " says goodbye." else " leaves you ${goodbye.given.joinToString { content.nameOf(it) }}."
 }
 
 /** What the journal has to know and the screen doesn't have to say: what broke off a long action, and how much of it was left. */
@@ -258,12 +281,12 @@ internal fun kindsIn(before: GameState, step: Step): Map<EnemyId, EnemyKind> =
 
 private class Hit(val by: EnemyId, val damage: Int, val blocked: Int)
 
-/** Every hit, and what they add up to. */
-private fun damageTaken(hits: List<Hit>, does: String, name: (EnemyId) -> String): String? {
+/** Every hit, and what they add up to. The [victim] is you when that is null. */
+private fun damageTaken(hits: List<Hit>, does: String, victim: String?, name: (EnemyId) -> String): String? {
     val blocked = hits.sumOf { it.blocked }.let { if (it == 0) "" else " Armor stopped $it." }
     return when (hits.size) {
         0 -> null
-        1 -> "The ${name(hits.single().by)} $does you for ${hits.single().damage}.$blocked"
-        else -> "You lose ${hits.sumOf { it.damage }} health: ${hits.joinToString { "${name(it.by)} ${it.damage}" }}.$blocked"
+        1 -> "The ${name(hits.single().by)} $does ${victim ?: "you"} for ${hits.single().damage}.$blocked"
+        else -> "${victim?.let { "$it loses" } ?: "You lose"} ${hits.sumOf { it.damage }} health: ${hits.joinToString { "${name(it.by)} ${it.damage}" }}.$blocked"
     }
 }

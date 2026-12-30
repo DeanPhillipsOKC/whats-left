@@ -353,18 +353,19 @@ class EngineTest : RaidTest() {
         val gear = listOf("kitchen_knife", "leather_jacket", "hammer", "boards", "nails", "screwdriver", "duct_tape", "glass_bottle").map { ItemStack(ItemTypeId("item.$it"), 1) }
         val kinds = mutableSetOf<Class<out GameAction>>()
         val shelf = content.furniture.values.first { it.topples }.id
-        for (seed in 1L..200L) {
+        for (seed in 1L..260L) {
             val dead = listOf(sleeper(1, 2), dead(2, 3), dead(3, 4))
             val opening = Snapshot(
                 start(room = (seed % 5).toInt(), pack = pistol + gear, worn = setOf(gear[1].item), loot = loot, dead = dead, places = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true))),
                 RandomStreams.fromSeed(seed).positions(),
-            ).let { it.copy(state = it.state.withFeature("hardware_store", room = 1).withFurniture(shelf).let { state -> state.copy(people = state.people.withPerson(state.survivor.copy(prizes = 1)), home = state.home.copy(stash = state.home.stash + ItemStack(rules.home.scrap.item, 20))) }) }
+            ).let { it.copy(state = it.state.withFeature("hardware_store", room = 1).withFurniture(shelf).let { state -> state.copy(people = state.people.withPerson(state.survivor.copy(prizes = 1)), home = state.home.copy(stash = state.home.stash + ItemStack(rules.home.scrap.item, 20))) }.let { state -> if (seed <= 200) state else state.withSomebody() }) }
             val bot = Random(seed)
             val actions = mutableListOf<GameAction>()
             val played = play(opening) { state ->
                 if (actions.size == 90) return@play null
-                val walks = if (state.isOver || state.isAtHome) emptyList() else engine.reach(state, state.you, Pace.entries.random(bot)).keys.toList()
-                val action = if (walks.isNotEmpty() && bot.nextInt(3) == 0) walks.random(bot).let { to -> if (bot.nextInt(8) == 0) FightAction.ThrowTo(state.you, gear.last().item, to) else FightAction.Walk(state.you, to) }.takeIf { engine.isLegal(state, it) } else null
+                val who = if (state.isOver || state.isAtHome) null else state.raid.crowd?.people?.keys?.let { it.singleOrNull() ?: it.random(bot) }
+                val walks = if (who == null) emptyList() else engine.reach(state, who, Pace.entries.random(bot)).keys.toList()
+                val action = if (walks.isNotEmpty() && bot.nextInt(3) == 0) walks.random(bot).let { to -> if (bot.nextInt(8) == 0) FightAction.ThrowTo(who!!, gear.last().item, to) else FightAction.Walk(who!!, to) }.takeIf { engine.isLegal(state, it) } else null
                 // At home there is so much else to do that nobody would ever eat or dress.
                 val gears = if (state.isAtHome && bot.nextInt(3) == 0) engine.legalActions(state).filterIsInstance<GearAction>().randomOrNull(bot) else null
                 (gears ?: action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
@@ -377,5 +378,12 @@ class EngineTest : RaidTest() {
             assertEquals(played, replayed, "Seed $seed")
         }
         assertEquals(emptySet<Any>(), everyAction - kinds)
+    }
+
+    /** Somebody waits in the room where it starts. */
+    private fun GameState.withSomebody(): GameState {
+        val meeting = Meeting(survivor.copy(id = SurvivorId(0), name = "Nora"), Plight.HIDING, raid.room, "Hello.", isKnown = true)
+        val at = engine.reach(this, you, Pace.WALK).keys.last { engine.ground(this).roomAt(it)?.id == raid.room }
+        return copy(raid = raid.copy(meeting = meeting, crowd = raid.crowd!!.copy(waiting = at)))
     }
 }

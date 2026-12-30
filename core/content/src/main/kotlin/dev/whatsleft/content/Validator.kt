@@ -2,6 +2,7 @@ package dev.whatsleft.content
 
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Plight
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.Stats
 
@@ -639,6 +640,7 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("walkNoise", fight.walkNoise, 0..noiseMax)
         range("hearsSteps", fight.hearsSteps, 0..100)
         range("throwSteps", fight.throwSteps, 1..100)
+        range("callNoise", fight.callNoise, 0..noiseMax)
         attack("strikeUnarmed", fight.strikeUnarmed)
         range("shutDoorHolds", fight.shutDoorHolds, 1..20)
         at("topple") {
@@ -764,6 +766,27 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
     }
     if (rules.home.names.isEmpty() || rules.home.names.toSet().size != rules.home.names.size) problem("home.names", "needs names that are all different")
     range("lessonsOffered", rules.lessonsOffered, 1..4)
+    at("meetings") {
+        val meetings = rules.meetings
+        range("percent", meetings.percent, percent)
+        // Two of the same name would have the same face.
+        if (meetings.names.isEmpty() || meetings.names.toSet().size != meetings.names.size || meetings.names.any { it in rules.home.names }) problem("names", "needs names that are all different, and none that is used at home")
+        at("plights") {
+            for (plight in Plight.entries - meetings.plights.keys) problem("", "$plight is missing")
+            for ((plight, how) in meetings.plights) at(plight.name.lowercase()) {
+                range("health", how.health, 1..rules.survivor.health)
+                range("energy", how.energy, 0..energyMax)
+                at("pack") {
+                    each(how.pack) { part ->
+                        range("count", part.count, 1..10)
+                        if (items != null && items.none { it.id == part.item }) problem("item", "is no item: \"${part.item.value}\"")
+                    }
+                }
+                if (how.pack.none { it.item == how.inHand } || items != null && items.none { it.id == how.inHand && it.attack != null }) problem("inHand", "has to be a weapon in the pack")
+                if (how.lines.isEmpty() || how.lines.any { it.isBlank() || it.length > LONGEST_CLUE }) problem("lines", "needs lines of up to $LONGEST_CLUE letters")
+            }
+        }
+    }
     at("noise") {
         val noise = rules.noise
         range("max", noise.max, 4..1000)

@@ -41,12 +41,15 @@ import dev.whatsleft.model.POINTS_PER_SQUARE
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
+import dev.whatsleft.model.Plight
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Stats
+import dev.whatsleft.model.Survivor
+import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.model.WallSpot
 import dev.whatsleft.model.Window
 import dev.whatsleft.model.doorstep
@@ -104,9 +107,14 @@ data class RaidView(
     val plans: List<BuildPlan>,
     /** Ends the turn, or lets time pass when there is no fight. Null once it is over. */
     val end: Deed?,
+    /** Everybody who can be played. Empty while there is only you. */
+    val people: List<PersonView> = emptyList(),
 ) {
     val pack get() = PackView(health, energy, packItems, packSlots, floorItems, "On the floor", stats, learned)
 }
+
+/** Somebody inside who can be played. [risk] is the health that bites take from them if the turn ends now, and [actions] what they have left of it, or null when there is no fight. */
+data class PersonView(val id: SurvivorId, val name: String, val figure: Figure, val health: Meter, val risk: Int, val actions: Int?, val isPlayed: Boolean)
 
 /** What the pack shows, in a building and at home. */
 data class PackView(
@@ -164,8 +172,6 @@ data class PlanView(
     val alarms: List<PlanAlarm> = emptyList(),
     /** Where something is rigged to make noise. */
     val lures: List<Place> = emptyList(),
-    /** The survivor has little health left, and their lamp shines less far. */
-    val weak: Boolean = false,
     val dread: Dread = Dread.CALM,
     /** How much of the day is over, from 0 to 1. */
     val dusk: Float = 0f,
@@ -176,10 +182,21 @@ data class PlanView(
     val tall: List<PlanTall> = emptyList(),
     /** The survivor is in the cellar, which is drawn in place of the room above it. */
     val below: Boolean = false,
-)
+    /** Whoever else can be played, on the floor that is drawn. */
+    val others: List<PlanPerson> = emptyList(),
+    /** Somebody who hasn't been talked to. */
+    val waiting: PlanPerson? = null,
+) {
+    /** The one who is played comes first. */
+    val people get() = listOf(you) + others
+}
 
-/** Where somebody alive stands. [angle] is where they face, in radians, with 0 to the right. */
-data class PlanPerson(val at: Place, val angle: Float, val figure: Figure, val guards: Boolean = false)
+/** Where somebody alive stands. [angle] is where they face, in radians, with 0 to the right. Whoever is [weak] has little health left, and their lamp shines less far. */
+data class PlanPerson(
+    val id: SurvivorId, val at: Place, val angle: Float, val figure: Figure, val weak: Boolean = false, val guards: Boolean = false,
+    /** Has a hold of one of the dead. */
+    val holds: Boolean = false,
+)
 
 /** Something in this building that can be used. In a [room] that has been seen, or else about at [near], in squares, with [where] in words. */
 data class PlanMark(
@@ -237,7 +254,8 @@ data class PlanEnemy(
     val mood: Mood = Mood.HUNTING,
     /** It lies on the floor, and has to get up first. */
     val isDown: Boolean = false,
-    val bites: Boolean = false,
+    /** Whom it bites. */
+    val bites: SurvivorId? = null,
     val walks: List<Place> = emptyList(),
 )
 
@@ -282,9 +300,19 @@ data class Foe(
 /** [chance] is a percentage, or null when it always works. */
 data class Choice(val action: GameAction, val chance: Int? = null)
 
-/** [last] is where the survivor was before, for the time after they are gone. */
-fun raidView(state: GameState, engine: Engine, content: GameContent, last: PlanPerson? = null): RaidView =
-    RaidViewBuilder(state, engine, content, last).build()
+/**
+ * As it is for the one who is you in this [state], see [playing]. [yours] is who you really are. [last] is who was played before, for the time
+ * after everybody is gone, and [fell] says that this is how they went.
+ */
+fun raidView(state: GameState, engine: Engine, content: GameContent, last: PlanPerson? = null, yours: SurvivorId = state.you, fell: Boolean = false): RaidView =
+    RaidViewBuilder(state, engine, content, last, yours, fell).build()
+
+/** The same moment with [who] in your place. Nothing in the rules changes with that, but everything on the screen is about them. */
+internal fun GameState.playing(who: SurvivorId, engine: Engine): GameState {
+    if (who == you) return this
+    val room = raid.crowd?.people?.get(who)?.let { engine.ground(this).roomAt(it.at)?.id } ?: raid.room
+    return copy(you = who, raid = raid.copy(room = room))
+}
 
 private fun waysHere(raid: Raid): List<Passage> =
     raid.building.passages.filter { it.from == raid.room || it.to == raid.room }
@@ -304,6 +332,8 @@ private class RaidViewBuilder(
     private val engine: Engine,
     private val content: GameContent,
     private val last: PlanPerson?,
+    private val yours: SurvivorId,
+    private val fell: Boolean,
 ) {
     private val raid = state.raid
     private val rules = content.rules
@@ -322,9 +352,10 @@ private class RaidViewBuilder(
 
     /** The dead that somebody sees. The rest stay unknown. */
     private val enemies: List<Dead> = if (isOn) engine.deadInView(state).sortedBy { it.id.value } else emptyList()
-    private val moves = if (enemies.isEmpty()) emptyMap() else engine.deadMoves(state)
-    private val risk = enemies.sumOf { bite(it) ?: 0 }
-    private val offers = OfferMaker(state, engine, content, if (isOn) engine.legalActions(state).toSet() else emptySet(), fighting, enemies)
+    private val moves = if (enemies.isEmpty()) emptyMap() else engine.deadMoves(state.copy(you = yours))
+    private val risks: Map<SurvivorId, Int> = enemies.mapNotNull { moves[it.id] as? DeadMove.Bite }.groupBy { it.who }.mapValues { (_, bites) -> bites.sumOf { it.damage } }
+    private val risk = risks[state.you] ?: 0
+    private val offers = OfferMaker(state, engine, content, if (isOn) engine.legalActions(state).toSet() else emptySet(), fighting, enemies, yours)
 
     private val feature = engine.feature(state)
     private val featureRoom = raid.building.feature?.room
@@ -385,8 +416,18 @@ private class RaidViewBuilder(
         rule = content.buildings.getValue(raid.building.type).feature.line,
         status = raid.status,
         plans = if (isOn) offers.plans(wayLabels) else emptyList(),
-        end = if (isOn) offers.end(risk) else null,
+        end = if (isOn) offers.end(risks) else null,
+        people = people(),
     )
+
+    private fun people(): List<PersonView> {
+        val inside = raid.crowd?.people.orEmpty().takeIf { isOn && (it.size > 1 || state.you != yours) }.orEmpty()
+        return inside.map { (id, stand) ->
+            val person = state.people.getValue(id)
+            val most = engine.limits(state.copy(you = id)).health
+            PersonView(id, person.name, figureOf(person), Meter(person.health, most), (risks[id] ?: 0).coerceAtMost(person.health), stand.actions.takeIf { fighting }, isPlayed = id == state.you)
+        }
+    }
 
     private fun floorItems() = floor.map { stack ->
         val purpose = engine.purposeOf(state, stack.item, content)
@@ -449,10 +490,23 @@ private class RaidViewBuilder(
     }
 
     /** Once the survivor is gone, they are drawn where they were last. */
-    private fun you(): PlanPerson {
-        val figure = state.survivor.figure(if (fighting || state.survivor.health <= LOW) Feeling.AFRAID else Feeling.WARY)
-        return stand?.let { PlanPerson(it.at, it.facing.angle, figure, it.guards) } ?: last?.copy(figure = figure)
-            ?: PlanPerson(raid.building.passages.first { it.id == raid.building.frontDoor }.spot.doorstep(), angle = 0f, figure)
+    private fun you(): PlanPerson = person(state.you)
+        ?: last?.let { if (it.id == state.you) it.copy(figure = figureOf(state.survivor), weak = state.survivor.health <= LOW, guards = false, holds = false) else it }
+        ?: PlanPerson(state.you, raid.building.passages.first { it.id == raid.building.frontDoor }.spot.doorstep(), angle = 0f, figureOf(state.survivor))
+
+    private fun figureOf(person: Survivor) = person.figure(if (fighting || person.health <= LOW) Feeling.AFRAID else Feeling.WARY)
+
+    private fun person(id: SurvivorId): PlanPerson? = raid.crowd?.people?.get(id)?.let { stand ->
+        val person = state.people.getValue(id)
+        PlanPerson(id, stand.at, stand.facing.angle, figureOf(person), weak = person.health <= LOW, stand.guards, holds = raid.crowd!!.dead.any { it.heldBy == id })
+    }
+
+    /** They look at whoever is nearest. */
+    private fun waiting(): PlanPerson? {
+        val at = engine.waitingInView(state)?.takeIf { isOn && it.below == below } ?: return null
+        val person = checkNotNull(raid.meeting).person
+        val to = raid.crowd!!.people.values.minBy { (it.at.squares() - at.squares()).getDistance() }.at
+        return PlanPerson(person.id, at, atan2((to.y - at.y).toFloat(), (to.x - at.x).toFloat()), figureOf(person))
     }
 
     private fun plan(): PlanView {
@@ -469,20 +523,17 @@ private class RaidViewBuilder(
                 val move = moves[dead.id]
                 PlanEnemy(
                     dead.id, dead.kind, state.figure(dead.id, dead.kind), dead.at, dead.facing.angle, dead.health, maxOf(dead.health, engine.healthOf(dead.kind)), dead.mood, dead.isDown,
-                    bites = move is DeadMove.Bite, walks = (move as? DeadMove.Walk)?.path.orEmpty(),
+                    bites = (move as? DeadMove.Bite)?.who, walks = (move as? DeadMove.Walk)?.path.orEmpty(),
                 )
             },
             you = you(),
+            others = if (isOn) raid.crowd?.people.orEmpty().filter { (id, stand) -> id != state.you && stand.at.below == below }.keys.mapNotNull(::person) else emptyList(),
+            waiting = waiting(),
             alarms = if (isOn) alarms() else emptyList(),
             lures = raid.lures.filter { it.until > state.turn && it.noise > 0 && it.room != offMap }.map(::placeOf).distinct(),
-            fate = when (raid.status) {
-                RaidStatus.ACTIVE -> Fate.INSIDE
-                RaidStatus.LEFT -> Fate.OUT
-                RaidStatus.DIED -> Fate.DEAD
-            },
+            fate = if (isOn) Fate.INSIDE else if (fell || last == null && raid.status == RaidStatus.DIED) Fate.DEAD else Fate.OUT,
             marks = marks(width, height),
             tall = tall(),
-            weak = state.survivor.health <= LOW,
             dusk = 1 - engine.lightLeft(state) / rules.day.light.toFloat(),
             below = below,
             dread = when {
@@ -498,11 +549,23 @@ private class RaidViewBuilder(
     /** The nearest of the dead come first, and those that bite before all others. */
     private fun subjects(): List<Subject> = buildList {
         addAll(enemies.map { it.mood to enemy(it) }.sortedWith(compareBy({ (_, enemy) -> enemy.foe!!.bites == null }, { (mood, _) -> mood != Mood.HUNTING }, { (_, enemy) -> enemy.foe!!.away })).map { it.second })
+        somebody()?.let(::add)
         add(room())
         feature()?.let(::add)
         if (!raid.building.prize.opened && raid.building.prize.room == raid.room) add(prize())
         addAll(waysHere(raid).map(::wayOut))
         for (pull in offers.pulls()) add(Subject(null, nameOf(pull), "Tall enough to pull over", pick = Pick.Tall(pull.room, pull.index), offer = offers.pull(pull, nameOf(pull))))
+    }
+
+    private fun somebody(): Subject? {
+        val meeting = raid.meeting?.takeIf { engine.waitingInView(state) != null } ?: return null
+        val plight = when (meeting.plight) {
+            Plight.LOCKED_IN -> "Locked in here"
+            Plight.HURT -> "Hurt"
+            Plight.HIDING -> "Hiding in here"
+        }
+        val detail = "$plight · ${meeting.person.health} health"
+        return Subject(null, meeting.person.name, detail, pick = Pick.Somebody, offer = offers.somebody(meeting))
     }
 
     private fun thing(pull: IndoorAction.PullOver) = rooms.getValue(pull.room).furniture[pull.index]
@@ -528,7 +591,11 @@ private class RaidViewBuilder(
     private fun enemy(dead: Dead): Subject {
         val move = moves[dead.id]
         val bites = bite(dead)
+        val other = (move as? DeadMove.Bite)?.who?.let { state.people.getValue(it).name }
         val next = when {
+            dead.heldBy == state.you -> "You have a hold of it"
+            dead.heldBy != null -> "${state.people.getValue(dead.heldBy!!).name} has a hold of it"
+            other != null && bites == null -> if (move.damage == 0) "$other’s guard stops it" else "Bites $other for ${move.damage}"
             bites == 0 -> "Your guard stops it"
             bites != null -> if (dead.isSurprised) "Caught off guard, then bites for $bites" else "Bites you for $bites"
             dead.isSurprised -> "Caught off guard"
@@ -536,6 +603,7 @@ private class RaidViewBuilder(
             dead.isDown -> "On the floor"
             dead.mood == Mood.ASLEEP -> "Asleep"
             dead.mood == Mood.IDLE -> "Hasn’t noticed you"
+            dead.after != null && dead.after != state.you && dead.after in raid.crowd!!.people -> "After ${state.people.getValue(dead.after!!).name}"
             else -> "After you"
         }
         return Subject(

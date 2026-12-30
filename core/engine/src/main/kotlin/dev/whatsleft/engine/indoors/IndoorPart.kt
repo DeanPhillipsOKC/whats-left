@@ -16,6 +16,7 @@ import dev.whatsleft.engine.fight.changeStand
 import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.goAllTheWay
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.letGo
 import dev.whatsleft.engine.fight.walk
 import dev.whatsleft.engine.gear.GearEvent
 import dev.whatsleft.engine.gear.canMake
@@ -48,6 +49,7 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Lure
+import dev.whatsleft.model.MOST_IN_A_TEAM
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
@@ -113,6 +115,10 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             val scene = Scene(state, content, ground, who, fights)
             room.furniture.forEachIndexed { index, _ -> if (scene.standToPull(room, index, checkNotNull(state.raid.crowd), content, ground) != null) add(IndoorAction.PullOver(who, room.id, index)) }
         }
+        if (Scene(state, content, ground, who, fights).standToTalk(checkNotNull(state.raid.crowd), ground) != null && state.raid.team.size < MOST_IN_A_TEAM) {
+            add(IndoorAction.BringAlong(who))
+            add(IndoorAction.LeaveBehind(who))
+        }
         if (fights) return@buildList
         for (stack in person.pack) add(IndoorAction.Drop(who, stack.item))
         for (stack in room?.floor.orEmpty()) if (content.roomFor(person, stack.item) > 0) add(IndoorAction.PickUp(who, stack.item))
@@ -148,7 +154,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             is IndoorAction.UseFeature -> content.featureCost(state.raid)
             is IndoorAction.Wear -> costs.wear
             is IndoorAction.TakeOff -> costs.takeOff
-            is IndoorAction.Hold, is IndoorAction.Drop, is IndoorAction.PickUp -> nothing
+            is IndoorAction.Hold, is IndoorAction.Drop, is IndoorAction.PickUp, is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> nothing
             is IndoorAction.PullOver -> ActionCost(turns = 0, content.rules.fight.topple.noise)
             is IndoorAction.AtDoor -> content.doorCost(action, state.raid, person)
         }
@@ -171,6 +177,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             return if (action is IndoorAction.LieLow) work(turns, who = null, content, random, hides(state, content), content.rules.noise.fallsLyingLow) {} else work(turns, who = null, content, random) {}
         }
         val who = action.who
+        if (action !is IndoorAction.Drop) letGo(who)
         if (!goThere(action, content, ground, random)) return
         val cost = cost(action, state, content)
         val isLong = cost.turns > 0
@@ -205,6 +212,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
         val to = when (action) {
             is IndoorAction.AtDoor -> scene.standAt(raid.passage(action.door), action.isQuick(), fights, ground)
             is IndoorAction.PullOver -> scene.standToPull(raid.room(action.room), action.index, crowd, content, ground)
+            is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> scene.standToTalk(crowd, ground)
             else -> return true
         }
         if (to == null || to == scene.stand.at) return to != null
@@ -219,6 +227,8 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             is IndoorAction.Drop -> inTheirRoom(action.who, content) { drop(action.item) }
             is IndoorAction.PickUp -> inTheirRoom(action.who, content) { take(action.item, content) }
             is IndoorAction.PullOver -> pullOver(action, content)
+            is IndoorAction.BringAlong -> bringAlong(content)
+            is IndoorAction.LeaveBehind -> leaveBehind()
             is IndoorAction.UseFeature -> shootIntoTheGas(action.who, content)
             is IndoorAction.AtDoor -> workAtDoor(action, isLast = true, content)
             else -> error("$action takes whole turns")

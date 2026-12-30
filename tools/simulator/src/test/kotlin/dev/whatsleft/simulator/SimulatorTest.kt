@@ -52,7 +52,7 @@ class SimulatorTest {
             }, days = 15, strangers = true)
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }
-        val all = setOf("Walk", "Strike", "Shove", "Shoot", "Special", "ThrowAt", "Guard", "EndTurn", "Search", "Use", "Make", "OpenPrize", "UseFeature", "Hold", "Wear", "TakeOff", "Drop", "PickUp", "Unlock", "PickLock", "Force", "SmashWindow", "Shut", "Open",
+        val all = setOf("Walk", "Strike", "Shove", "Shoot", "Special", "ThrowAt", "Guard", "EndTurn", "Search", "Use", "Make", "OpenPrize", "UseFeature", "Hold", "Wear", "TakeOff", "Drop", "PickUp", "Unlock", "PickLock", "Force", "SmashWindow", "Shut", "Open", "BringAlong", "LeaveBehind", "Call",
             "BoardUp", "TakeDownBoards", "PullOver", "Wait", "Learn", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "GoOut", "PutAway", "TakeAlong", "Sleep", "MoveIn")
         // Making armor takes more scrap than somebody who does anything at all ever saves up.
         val jobs = content.jobs.values.filter { it.result !is Outcome.Make }.map { it.id.value }

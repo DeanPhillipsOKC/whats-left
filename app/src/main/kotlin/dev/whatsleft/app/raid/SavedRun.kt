@@ -93,7 +93,7 @@ private fun Door.requireKnown(content: GameContent) {
     require(content.buildings.keys.containsAll(raids.map { it.building.type }))
     require(content.skills.keys.containsAll(state.survivor.skills))
     require(content.rooms.keys.containsAll(rooms.map { it.type }))
-    require(content.items.keys.containsAll((rooms.flatMap { it.loot + it.floor } + raids.flatMap { it.building.prize.holds } + state.survivor.pack + state.home.stash).map { it.item } + keys + tally.found.keys))
+    require(content.items.keys.containsAll((rooms.flatMap { it.loot + it.floor } + raids.flatMap { it.meeting?.person?.pack.orEmpty() } + raids.flatMap { it.building.prize.holds } + state.survivor.pack + state.home.stash).map { it.item } + keys + tally.found.keys))
 }
 
 /** An older version may have saved anything at all: unknown fields, items that are gone, or impossible values. */

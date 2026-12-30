@@ -42,6 +42,7 @@ import dev.whatsleft.engine.indoors.isQuick
 import dev.whatsleft.engine.indoors.noiseAhead
 import dev.whatsleft.engine.indoors.standAt
 import dev.whatsleft.engine.indoors.standToPull
+import dev.whatsleft.engine.indoors.standToTalk
 import dev.whatsleft.engine.indoors.withPlaces
 import dev.whatsleft.engine.movement.lightUp
 import dev.whatsleft.engine.raid.deadWithTheHour
@@ -133,6 +134,9 @@ class Engine internal constructor(private val content: GameContent, private val 
             is FightAction.ThrowAt -> scene(action.who).stand.at
             is FightAction.ThrowTo -> scene(action.who).stand.at
             is FightAction.Guard -> scene(action.who).stand.at
+            is FightAction.Call -> scene(action.who).stand.at
+            is FightAction.Hold -> scene(action.who).standTo(action.target)
+            is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> scene(action.who).standToTalk(checkNotNull(state.raid.crowd), ground)
             is IndoorAction.AtDoor -> scene(action.who).standAt(state.raid.passage(action.door), action.isQuick(), fights, ground)
             is IndoorAction.PullOver -> scene(action.who).standToPull(state.raid.room(action.room), action.index, checkNotNull(state.raid.crowd), content, ground)
             is IndoorAction.Deed -> scene(action.who).stand.at
@@ -241,6 +245,9 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     /** The dead that somebody sees now. A screen shows no others. */
     fun deadInView(state: GameState): List<Dead> = checkNotNull(state.raid.crowd).inView(content.groundOf(state.raid))
+
+    /** Where whoever can be talked to waits, when somebody sees them. */
+    fun waitingInView(state: GameState): Place? = state.raid.crowd?.run { waiting?.takeIf { at -> people.values.any { ground(state).canSee(it.at, at) } } }
 
     /** What each of this [kind] starts with. */
     fun healthOf(kind: EnemyKind): Int = content.rules.fight.kinds.getValue(kind).health

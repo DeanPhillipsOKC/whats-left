@@ -3,9 +3,11 @@ package dev.whatsleft.engine.fight
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.gear.armorOf
+import dev.whatsleft.engine.indoors.endWhenEmpty
 import dev.whatsleft.engine.movement.isBoarded
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.movement.strikeBoards
+import dev.whatsleft.engine.plusStack
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.room
 import dev.whatsleft.engine.walking.Ground
@@ -19,8 +21,8 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
-import dev.whatsleft.model.Stand
 import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.Stand
 import dev.whatsleft.model.SurvivorId
 
 /** What one of the dead does if the turn ends now. */
@@ -76,12 +78,14 @@ private const val UNHURT = 10_000
 internal fun Draft.deadTurn(content: GameContent, ground: Ground) {
     // Whoever is thrown off in this turn stays on the floor for the next one.
     changeCrowd { crowd -> if (crowd.dead.none { it.isSurprised }) crowd else crowd.copy(dead = crowd.dead.map { it.copy(isSurprised = false) }) }
+    val held = crowd.dead.filter { it.heldBy != null }.map { it.id }.toSet()
     val wasDown = crowd.dead.filter { it.isDown }.map { it.id }.toSet()
     for (id in crowd.dead.map { it.id }) {
         if (crowd.people.isEmpty()) break
         val dead = crowd.dead.first { it.id == id }
         val target = dead.after?.let(crowd.people::get)
         when {
+            id in held -> Unit
             dead.isDown -> if (id in wasDown) {
                 changeDead(id) { it.copy(isDown = false) }
                 record(FightEvent.DeadGotUp(id))
@@ -101,6 +105,7 @@ internal fun Draft.deadTurn(content: GameContent, ground: Ground) {
         }
     }
     if (crowd.people.isEmpty()) return
+    if (held.isNotEmpty()) changeCrowd { crowd -> crowd.copy(dead = crowd.dead.map { it.copy(heldBy = null) }) }
     chooseWhomToFollow(ground)
     changeCrowd { crowd -> crowd.copy(people = crowd.people.mapValues { (_, stand) -> stand.copy(actions = content.rules.fight.actions, guards = false, noise = 0, hasWalked = false) }) }
 }
@@ -134,16 +139,26 @@ internal fun Draft.hurt(who: SurvivorId, amount: Int, content: GameContent, even
     val damage = left.coerceAtMost(person.health)
     changePerson(who) { it.copy(health = it.health - damage) }
     record(event(damage, amount - left))
-    if (person.health == damage) goDown(who)
+    if (person.health == damage) goDown(who, content)
 }
 
-/** Nothing is left of them. When nobody else stands, that is the end of the raid. */
-internal fun Draft.goDown(who: SurvivorId) {
+/** Nothing is left of them. When nobody else stands, that is the end of the raid. If not, what they had lies on the floor. */
+internal fun Draft.goDown(who: SurvivorId, content: GameContent) {
+    val room = content.groundOf(raid).roomAt(crowd.people.getValue(who).at)?.id ?: raid.room
+    letGo(who)
     changeCrowd { it.copy(people = it.people - who) }
     record(FightEvent.PersonFell(who))
-    if (crowd.people.isNotEmpty()) return
-    changeRaid { it.copy(status = RaidStatus.DIED) }
-    record(RaidEvent.SurvivorDied(who, raid.room))
+    if (crowd.people.isNotEmpty()) {
+        val pack = state.people.getValue(who).pack
+        changePerson(who) { it.copy(pack = emptyList(), inHand = null, worn = emptySet()) }
+        changeRoom(room) { it.copy(floor = pack.fold(it.floor) { floor, stack -> floor.plusStack(stack) }) }
+    }
+    endWhenEmpty(content)
+}
+
+/** Whoever has a hold of one of them needs both hands for anything else. */
+internal fun Draft.letGo(who: SurvivorId) {
+    if (crowd.dead.any { it.heldBy == who }) changeCrowd { crowd -> crowd.copy(dead = crowd.dead.map { if (it.heldBy == who) it.copy(heldBy = null) else it }) }
 }
 
 /** Where the nearest loud thing is that it can walk to. */
@@ -183,15 +198,15 @@ private fun Draft.breakThrough(dead: Dead, goal: Place, content: GameContent, gr
     if (ground.canTouch(dead.at, before)) strikeBoards(door.id, dead.id) else comeCloser(dead, before, content, ground)
 }
 
-/** Everybody hunts the nearest, and stays with the same one when two are as near. */
+/** Everybody hunts the nearest or whoever has called, and stays with the same one when two are as near. */
 private fun Draft.chooseWhomToFollow(ground: Ground) {
     if (crowd.people.size == 1) {
         val only = crowd.people.keys.single()
-        return changeCrowd { crowd -> crowd.copy(dead = crowd.dead.map { if (it.mood == Mood.HUNTING) it.copy(after = only) else it }) }
+        return changeCrowd { crowd -> crowd.copy(dead = crowd.dead.map { if (it.mood == Mood.HUNTING) it.copy(after = only, isCalled = false) else it }) }
     }
     for (dead in crowd.dead.filter { it.mood == Mood.HUNTING }) {
-        val who = nearest(dead, crowd.people, ground) ?: dead.after?.takeIf { it in crowd.people } ?: crowd.people.keys.first()
-        changeDead(dead.id) { it.copy(after = who, facing = it.at.facingTo(crowd.people.getValue(who).at, it.facing)) }
+        val who = dead.after?.takeIf { dead.isCalled && it in crowd.people } ?: nearest(dead, crowd.people, ground) ?: dead.after?.takeIf { it in crowd.people } ?: crowd.people.keys.first()
+        changeDead(dead.id) { it.copy(after = who, isCalled = false, facing = it.at.facingTo(crowd.people.getValue(who).at, it.facing)) }
     }
 }
 
@@ -204,9 +219,15 @@ internal fun nearest(dead: Dead, people: Map<SurvivorId, Stand>, ground: Ground)
 }
 
 /** Where everybody else is. */
-internal fun Crowd.others(dead: Dead): List<Place> = this.dead.filter { it.id != dead.id && !it.isHidden }.map { it.at } + people.values.map { it.at }
+internal fun Crowd.others(dead: Dead): List<Place> = this.dead.filter { it.id != dead.id && !it.isHidden }.map { it.at } + people.values.map { it.at } + listOfNotNull(waiting)
 
-internal fun Crowd.others(who: SurvivorId): List<Place> = dead.filter { !it.isHidden }.map { it.at } + people.filterKeys { it != who }.values.map { it.at }
+internal fun Crowd.others(who: SurvivorId): List<Place> = dead.filter { !it.isHidden }.map { it.at } + livingBut(who)
+
+/** Where everybody alive is, but for [who]. */
+internal fun Crowd.livingBut(who: SurvivorId): List<Place> = people.filterKeys { it != who }.values.map { it.at } + listOfNotNull(waiting)
+
+/** Every place that is taken. */
+internal fun Crowd.everybody(): List<Place> = dead.map { it.at } + people.values.map { it.at } + listOfNotNull(waiting)
 
 internal val Draft.crowd: Crowd get() = checkNotNull(raid.crowd)
 
@@ -218,6 +239,6 @@ internal fun Draft.changeDead(id: EnemyId, change: (Dead) -> Dead) = changeCrowd
 
 /** Whoever slept is awake after that. */
 internal fun Draft.fall(id: EnemyId) {
-    changeDead(id) { it.copy(isDown = true, mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood) }
+    changeDead(id) { it.copy(isDown = true, heldBy = null, mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood) }
     record(FightEvent.DeadFell(id))
 }

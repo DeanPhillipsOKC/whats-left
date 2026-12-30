@@ -40,6 +40,33 @@
     ]
   },
   "lessonsOffered": 3,
+  "meetings": {
+    "percent": 65,
+    "names": [
+      "Nora", "Ben", "Halima", "Viktor", "Clara", "Marcus", "Anika", "Hugo", "Esther", "Diego", "Freya", "Samuel",
+      "Imani", "Pavel", "Greta", "Luis", "Tamsin", "Isaac", "Soledad", "Arne", "Bea", "Kwame", "Odette", "Ravi"
+    ],
+    "plights": {
+      "locked_in": {
+        "health": 10, "energy": 5, "pack": [{ "item": "item.kitchen_knife", "count": 1 }], "inHand": "item.kitchen_knife",
+        "lines": [
+          "The lock clicked behind me two days ago.", "I knocked until they started knocking back.", "Whoever has the key isn’t coming back."
+        ]
+      },
+      "hurt": {
+        "health": 5, "energy": 7, "pack": [{ "item": "item.hammer", "count": 1 }], "inHand": "item.hammer",
+        "lines": [
+          "It’s not a bite. I fell down the stairs.", "I can walk. Just not on my own.", "I ran out of bandages before I ran out of blood."
+        ]
+      },
+      "hiding": {
+        "health": 9, "energy": 8, "pack": [{ "item": "item.baseball_bat", "count": 1 }], "inHand": "item.baseball_bat",
+        "lines": [
+          "Keep your voice down. They’re everywhere.", "You walk too loud to be one of them.", "I counted four of them. Then I stopped counting."
+        ]
+      }
+    }
+  },
   "noise": {
     "max": 100,
     "fallsBy": 1,
@@ -80,7 +107,7 @@
     "cityLostAtAverage": 8
   },
   "fight": {
-    "actions": 2, "walkSteps": 3, "sneakSteps": 1, "hitsOpen": 5, "shoveChance": 85, "guardEnergy": 1, "walkNoise": 2, "hearsSteps": 3, "throwSteps": 14,
+    "actions": 2, "walkSteps": 3, "sneakSteps": 1, "hitsOpen": 5, "shoveChance": 85, "guardEnergy": 1, "walkNoise": 2, "hearsSteps": 3, "throwSteps": 14, "callNoise": 10,
     "strikeUnarmed": { "noise": 7, "chance": 65, "hits": 1 }, "shutDoorHolds": 2,
     "topple": { "damage": 3, "noise": 15, "reach": 8 },
     "kinds": {

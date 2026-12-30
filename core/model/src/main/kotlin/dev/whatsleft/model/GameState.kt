@@ -28,8 +28,8 @@ data class GameState(
     val isAtHome: Boolean
         get() = raid.status == RaidStatus.LEFT || you !in raid.team
 
-    /** You are dead. Somebody else can still move in, as long as there is a home. */
-    val isOver: Boolean get() = raid.status == RaidStatus.DIED && you in raid.team || survivor.health <= 0
+    /** You are dead, and nobody who was with you is still inside. Somebody else can still move in, as long as there is a home. */
+    val isOver: Boolean get() = raid.status == RaidStatus.DIED && you in raid.team || survivor.health <= 0 && (isAtHome || raid.crowd?.people.isNullOrEmpty())
 
     companion object {
         /** A home with only you in it. In a [raid] that has begun, you are the one inside. */
@@ -155,6 +155,10 @@ data class Raid(
     val team: List<SurvivorId> = emptyList(),
     /** Where everybody is, once the raid is played with places. */
     val crowd: Crowd? = null,
+    /** Somebody who can be found in here. Null when there is nobody, or once they have been talked to. */
+    val meeting: Meeting? = null,
+    /** Whoever was found in here and came along, as they were then. They go their own way once everybody is out. */
+    val companion: Survivor? = null,
 ) {
     init {
         require(team.size <= MOST_IN_A_TEAM && team.distinct().size == team.size) { "Not a team: $team" }

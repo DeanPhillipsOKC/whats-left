@@ -75,6 +75,10 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
                     for (move in content.movesOf(scene.person)) FightAction.Special(who, move.id, dead.id).let { if (scene.blow(it) != null) add(it) }
                     for (stack in scene.person.pack) FightAction.ThrowAt(who, stack.item, dead.id).let { if (scene.blow(it) != null) add(it) }
                 }
+                if (scene.fights) {
+                    for (dead in crowd.dead) if (scene.canHold(dead)) add(FightAction.Hold(who, dead.id))
+                    if (scene.called().isNotEmpty()) add(FightAction.Call(who))
+                }
                 if (scene.fights && !scene.stand.guards && canPay(content.rules.fight.guardEnergy, scene.person)) add(FightAction.Guard(who))
             }
         } + listOfNotNull(FightAction.EndTurn.takeIf { moment == Moment.FIGHT })
@@ -110,7 +114,8 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
                 is FightAction.Special -> content.asDoneBy(state.people.getValue(action.who), content.moves.getValue(action.move)).noise
                 is FightAction.ThrowAt -> checkNotNull(content.items.getValue(action.item).throws).noise
                 is FightAction.ThrowTo -> checkNotNull(content.items.getValue(action.item).throws).noise
-                is FightAction.Walk, is FightAction.Guard, is FightAction.EndTurn -> 0
+                is FightAction.Call -> rules.fight.callNoise
+                is FightAction.Walk, is FightAction.Hold, is FightAction.Guard, is FightAction.EndTurn -> 0
             },
         )
     }
@@ -119,7 +124,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
         is FightAction.Strike -> state.people.getValue(action.who).let { priceOf(content.strikeOf(it).energy, it) }
         is FightAction.Guard -> priceOf(content.rules.fight.guardEnergy, state.people.getValue(action.who))
         is FightAction.Special -> priceOf(content.moves.getValue(action.move).energy, state.people.getValue(action.who))
-        is FightAction.Walk, is FightAction.Shove, is FightAction.Shoot, is FightAction.ThrowAt, is FightAction.ThrowTo, is FightAction.EndTurn -> Price(energy = 0, health = 0)
+        is FightAction.Walk, is FightAction.Shove, is FightAction.Shoot, is FightAction.ThrowAt, is FightAction.ThrowTo, is FightAction.Hold, is FightAction.Call, is FightAction.EndTurn -> Price(energy = 0, health = 0)
     }
 
     /** Whoever does it pays for it, and that isn't always you. */
@@ -133,6 +138,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
         val price = price(action, state, content)
         val before = Look(state, ground)
         loseSight(before)
+        action.doer?.let(::letGo)
         when (action) {
             is FightAction.Walk -> if (isFight(state, content)) {
                 val scene = Scene(state, content, ground, action.who, fights = true)
@@ -151,6 +157,23 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
                 asSomebody(action.who) { pay(price, Toll.DEED) }
                 changeStand(action.who) { it.copy(actions = it.actions - 1, guards = true) }
                 record(FightEvent.PersonGuards(action.who))
+            }
+            is FightAction.Hold -> {
+                val scene = Scene(state, content, ground, action.who, fights = true)
+                val to = checkNotNull(scene.standTo(action.target))
+                if (to != scene.stand.at) walk(action.who, scene.ways(Pace.WALK).pathTo(to), Pace.WALK, actions = 1, content)
+                val at = crowd.dead.first { it.id == action.target }.at
+                changeStand(action.who) { it.copy(actions = it.actions - 1, guards = false, facing = it.at.facingTo(at, it.facing)) }
+                changeDead(action.target) { it.copy(heldBy = action.who) }
+                record(FightEvent.DeadHeld(action.target, action.who))
+            }
+            is FightAction.Call -> {
+                val called = Scene(state, content, ground, action.who, fights = true).called()
+                val at = crowd.people.getValue(action.who).at
+                changeStand(action.who) { it.copy(actions = it.actions - 1, guards = false) }
+                makeNoise(action.who, content.rules.fight.callNoise)
+                for (id in called) changeDead(id) { it.copy(after = action.who, isCalled = true, facing = it.at.facingTo(at, it.facing)) }
+                record(FightEvent.PersonCalled(action.who, called))
             }
             is FightAction.EndTurn -> {
                 passTurn(content, turn.random.combat)?.let(::record)
@@ -210,7 +233,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
 
     private fun Draft.push(dead: Dead, to: Place) {
         if (to == dead.at) return
-        changeDead(dead.id) { it.copy(at = to) }
+        changeDead(dead.id) { it.copy(at = to, heldBy = null) }
         record(FightEvent.DeadPushed(dead.id, to))
     }
 
@@ -245,6 +268,21 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
     }
 }
 
+/** Whoever does it. Everybody ends a turn together. */
+val FightAction.doer: SurvivorId? get() = when (this) {
+    is FightAction.Walk -> who
+    is FightAction.Strike -> who
+    is FightAction.Shove -> who
+    is FightAction.Shoot -> who
+    is FightAction.Special -> who
+    is FightAction.ThrowAt -> who
+    is FightAction.ThrowTo -> who
+    is FightAction.Hold -> who
+    is FightAction.Call -> who
+    is FightAction.Guard -> who
+    is FightAction.EndTurn -> null
+}
+
 /** What a blow of any kind does if it works. Null for anything else, and when it isn't possible. */
 internal fun blow(action: FightAction, state: GameState, content: GameContent): Blow? {
     val who = when (action) {
@@ -253,7 +291,7 @@ internal fun blow(action: FightAction, state: GameState, content: GameContent): 
         is FightAction.Shoot -> action.who
         is FightAction.Special -> action.who
         is FightAction.ThrowAt -> action.who
-        is FightAction.Walk, is FightAction.ThrowTo, is FightAction.Guard, is FightAction.EndTurn -> return null
+        is FightAction.Walk, is FightAction.ThrowTo, is FightAction.Hold, is FightAction.Call, is FightAction.Guard, is FightAction.EndTurn -> return null
     }
     return Scene(state, content, content.groundOf(state.raid), who, fights = true).blow(action)
 }
@@ -303,6 +341,14 @@ internal class Scene(state: GameState, private val content: GameContent, private
         stand.actions < 2 || isCaught -> null
         else -> walks.nearest(isGood)?.takeIf { walks.lengthTo(it)!! <= steps(rules.walkSteps * (stand.actions - 1)) }
     }
+
+    /** Only worth it while somebody else can use it. Nobody holds a heavy one. */
+    fun canHold(dead: Dead): Boolean = fights && crowd.people.size > 1 && !dead.isDown && dead.mood != Mood.ASLEEP && dead.heldBy == null && !rules.of(dead).isHeavy && standTo(dead.id) != null
+
+    /** Those in view who are after somebody else, and can get here. */
+    fun called(): List<EnemyId> = if (stand.actions < 1 || crowd.people.size < 2) emptyList() else crowd.dead.filter { dead ->
+        dead.canBite() && dead.heldBy == null && dead.after != who && crowd.people.values.any { ground.canSee(it.at, dead.at) } && ground.connects(dead.at, stand.at)
+    }.map { it.id }
 
     fun blow(action: FightAction): Blow? = when (action) {
         is FightAction.Strike -> blowAt(action.target) { from, dead -> content.hit(person, from, dead).takeIf { it.damage > 0 && canPay(content.strikeOf(person).energy, person) } }

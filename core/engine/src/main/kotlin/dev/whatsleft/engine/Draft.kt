@@ -49,6 +49,16 @@ internal class Draft(state: GameState) {
     /** Nobody is in the building any more. */
     fun endRaid(next: Raid = raid) = changeRaid { next.copy(status = RaidStatus.LEFT, team = emptyList()) }
 
+    /** Somebody [new] is in the building with the others. */
+    fun join(new: Survivor) {
+        state = state.copy(people = state.people.withPerson(new), raid = raid.copy(team = raid.team + new.id))
+    }
+
+    /** Somebody who never lived here isn't one of the people of this home any more. */
+    fun part(who: SurvivorId) {
+        state = state.copy(people = state.people - who, raid = raid.copy(team = raid.team - who, companion = null))
+    }
+
     /** The dead one is gone, and you are somebody [new] in this home. */
     fun replaceYou(new: Survivor) {
         state = state.copy(people = (state.people - state.you).withPerson(new), you = new.id, raid = raid.copy(team = emptyList()))

@@ -24,7 +24,7 @@ import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
 
 /** Why a blow can't miss. */
-enum class Opening { ON_THE_FLOOR, ASLEEP, FROM_BEHIND, SURPRISED }
+enum class Opening { ON_THE_FLOOR, ASLEEP, FROM_BEHIND, SURPRISED, HELD }
 
 /** What a strike or a shove does if it works. It is never a matter of chance how much. */
 sealed interface Blow {
@@ -51,6 +51,8 @@ internal fun openingOf(dead: Dead, who: SurvivorId, from: Place): Opening? = whe
     dead.isDown -> Opening.ON_THE_FLOOR
     dead.mood == Mood.ASLEEP -> Opening.ASLEEP
     dead.isSurprised -> Opening.SURPRISED
+    // Whoever has a hold of it has no hand free.
+    dead.heldBy != null && dead.heldBy != who -> Opening.HELD
     (dead.mood == Mood.IDLE || dead.after != who) && isBehind(from, dead) -> Opening.FROM_BEHIND
     else -> null
 }
@@ -96,7 +98,7 @@ private fun FightRules.goesBack(who: SurvivorId, from: Place, dead: Dead, far: I
     for (point in 1..far) {
         val next = dead.at.copy(x = dead.at.x + rounded(100L * dx * point, length), y = dead.at.y + rounded(100L * dy * point, length))
         if (next == last) continue
-        if (crowd.people.any { (id, stand) -> id != who && stand.at.squaredTo(next) < Ground.CLOSEST }) return null
+        if (crowd.livingBut(who).any { it.squaredTo(next) < Ground.CLOSEST }) return null
         val hit = others.filter { it.at.squaredTo(next) < Ground.CLOSEST && it.at.squaredTo(next) <= it.at.squaredTo(dead.at) }
         if (hit.isNotEmpty()) return last to (listOf(dead.id) + hit.filter { !it.isDown && !of(it).isHeavy }.map { it.id })
         if (!ground.fits(next)) return last to listOf(dead.id)
@@ -117,7 +119,7 @@ internal fun GameContent.special(move: Move, person: Survivor, from: Place, dead
     val attack = asDoneBy(person, move)
     val rest = crowd.dead.filter { it.id != dead.id && !it.isHidden }
     fun Place.isAround() = squaredTo(dead.at) <= move.around * move.around && ground.canSee(dead.at, this)
-    if (move.also == Also.AROUND && crowd.people.any { (who, stand) -> who != person.id && stand.at.isAround() }) return null
+    if (move.also == Also.AROUND && crowd.livingBut(person.id).any { it.isAround() }) return null
     val others = when (move.also) {
         Also.NOBODY -> emptyList()
         Also.NEXT -> rest.filter { ground.canTouch(from, it.at) }.sortedWith(compareBy({ it.at.squaredTo(dead.at) }, { it.id.value })).take(1)

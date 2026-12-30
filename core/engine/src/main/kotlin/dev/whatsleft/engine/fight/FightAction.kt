@@ -48,6 +48,16 @@ sealed interface FightAction : GameAction {
     @SerialName("throw_to")
     data class ThrowTo(val who: SurvivorId, val item: ItemTypeId, val to: Place) : FightAction
 
+    /** Gets a hold of it, for somebody else to strike. It does nothing in its next turn, unless they let go before. */
+    @Serializable
+    @SerialName("grip")
+    data class Hold(val who: SurvivorId, val target: EnemyId) : FightAction
+
+    /** All of the dead in view go for them, and not for whoever is with them. */
+    @Serializable
+    @SerialName("call")
+    data class Call(val who: SurvivorId) : FightAction
+
     /** Throws off the next one that bites. */
     @Serializable
     @SerialName("guard")

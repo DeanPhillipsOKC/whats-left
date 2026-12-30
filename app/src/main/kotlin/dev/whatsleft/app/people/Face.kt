@@ -1,6 +1,9 @@
 package dev.whatsleft.app.people
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.cos
@@ -316,4 +319,13 @@ internal class Face(private val pen: Pen, features: Features, private val facing
         const val WHITE = 7
         val FRECKLES = listOf(146f to 186f, 154f to 190f, 150f to 196f, 162f to 187f, 200f to 187f, 208f to 190f, 214f to 186f, 205f to 196f)
     }
+}
+
+/** Only the face, straight on, as large as it fits. */
+internal fun DrawScope.portrait(figure: Figure) {
+    val scale = size.minDimension / 190f
+    withTransform({
+        translate(size.width / 2 - 180 * scale, size.height / 2 - 150 * scale)
+        scale(scale, scale, Offset.Zero)
+    }) { Face(Pen(this, 3f), figure.features, Facing.TOWARD, figure.mood, dead = false).draw() }
 }

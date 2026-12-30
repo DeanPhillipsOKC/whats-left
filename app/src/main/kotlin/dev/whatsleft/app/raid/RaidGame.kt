@@ -6,7 +6,10 @@ import dev.whatsleft.director.BuildingStory
 import dev.whatsleft.director.StoryTeller
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.fight.FightEvent
+import dev.whatsleft.engine.fight.doer
 import dev.whatsleft.engine.home.HomeEvent
+import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
@@ -19,7 +22,15 @@ import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.Snapshot
+import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.worldgen.RaidGenerator
+
+/** Whoever does it, or null when it is done by everybody together. */
+internal val GameAction.doer: SurvivorId? get() = when (this) {
+    is FightAction -> doer
+    is IndoorAction.Deed -> who
+    else -> null
+}
 
 /** One moment in a building, ready to show. Playing an action gives the next one. */
 class RaidGame private constructor(
@@ -46,7 +57,16 @@ class RaidGame private constructor(
     internal val notes: List<String> = emptyList(),
     /** Something broke off what was going on, and nobody should choose by accident what comes now. */
     val isStopped: Boolean = false,
+    /** Whoever the player moves now. */
+    private val played: SurvivorId = snapshot.state.you,
+    /** How whoever came along went their own way, once everybody is out. */
+    val farewell: String? = null,
+    /** The line in the news that names a door of the room somebody is in. */
+    private val notice: String? = null,
 ) {
+    /** The moment as it is for whoever is played. The rules only ever see the real one. */
+    internal val state: GameState = snapshot.state.playing(played, engine)
+
     /** How it ended, or null while they live. */
     val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, content, engine.isLost(snapshot.state)) else null
 
@@ -54,15 +74,15 @@ class RaidGame private constructor(
 
     /** Every place to walk to at this [pace], and the actions it takes. */
     fun reach(pace: Pace): Map<Place, Int> = reaches[pace.ordinal]
-        ?: (if (view.status == RaidStatus.ACTIVE) engine.reach(snapshot.state, snapshot.state.you, pace) else emptyMap()).also { reaches[pace.ordinal] = it }
+        ?: (if (view.status == RaidStatus.ACTIVE) engine.reach(state, played, pace) else emptyMap()).also { reaches[pace.ordinal] = it }
 
     /** What the buttons do with this chosen. Null when it is not there any more. */
     fun offerFor(pick: Pick): Offer? = if (pick is Pick.Throw) offers.throwing(pick) else view.offerFor(pick)
 
-    private val offers by lazy { snapshot.state.let { OfferMaker(it, engine, content, engine.legalActions(it).toSet(), view.fighting, engine.deadInView(it)) } }
+    private val offers by lazy { OfferMaker(state, engine, content, engine.legalActions(state).toSet(), view.fighting, engine.deadInView(state), snapshot.state.you) }
 
     /** Every place where this can be made to break. */
-    fun throws(item: ItemTypeId): Map<Place, Int> = thrown.getOrPut(item) { engine.throwsTo(snapshot.state, snapshot.state.you, item).associateWith { 1 } }
+    fun throws(item: ItemTypeId): Map<Place, Int> = thrown.getOrPut(item) { engine.throwsTo(state, played, item).associateWith { 1 } }
 
     private val thrown = mutableMapOf<ItemTypeId, Map<Place, Int>>()
 
@@ -70,13 +90,13 @@ class RaidGame private constructor(
     fun aim(from: Pick.Throw, at: Pick): Pick.Throw {
         val id = (at as? Pick.Dead)?.id ?: return from
         if (content.items.getValue(from.item).throws?.draws != true) return if (id in offers.targets(from.item)) from.copy(target = id) else from
-        val place = snapshot.state.raid.crowd?.dead?.firstOrNull { it.id == id }?.at ?: return from
-        return if (engine.isLegal(snapshot.state, FightAction.ThrowTo(snapshot.state.you, from.item, place))) from.copy(to = place) else from
+        val place = state.raid.crowd?.dead?.firstOrNull { it.id == id }?.at ?: return from
+        return if (engine.isLegal(state, FightAction.ThrowTo(played, from.item, place))) from.copy(to = place) else from
     }
 
     /** Everything that can be done to one of the dead, with its odds. A gun and a full pack can do more than there are buttons for. */
     internal val blows: List<Pair<FightAction, Int?>> get() = if (view.status != RaidStatus.ACTIVE) emptyList() else
-        engine.legalActions(snapshot.state).filter { it is FightAction && engine.blow(snapshot.state, it) != null }.map { it as FightAction to engine.chance(snapshot.state, it) }
+        engine.legalActions(state).filter { it is FightAction && it.doer == played && engine.blow(state, it) != null }.map { it as FightAction to engine.chance(state, it) }
 
     internal fun nameOf(move: MoveId) = content.moves.getValue(move).name
     internal fun nameOf(item: ItemTypeId) = content.items.getValue(item).name.lowercase()
@@ -84,7 +104,7 @@ class RaidGame private constructor(
     /** It is thrown to a place, and not at somebody. */
     fun draws(item: ItemTypeId) = content.items.getValue(item).throws?.draws == true
 
-    fun walk(to: Place, pace: Pace): GameAction = FightAction.Walk(snapshot.state.you, to, pace)
+    fun walk(to: Place, pace: Pace): GameAction = FightAction.Walk(played, to, pace)
 
     /** The survivor got out, and there is only the way home. */
     val isOut: Boolean get() = snapshot.state.isAtHome
@@ -94,7 +114,7 @@ class RaidGame private constructor(
 
     /** The same for the same moment only. */
     internal val mark: String
-        get() = with(snapshot) { "${state.turn} ${state.raid.room.value} ${state.raid.crowd?.people?.get(state.you)?.run { "${at.x} ${at.y} $actions" }} ${state.survivor.health} ${state.survivor.energy} ${state.raid.noise} ${random.loot} ${random.combat} ${random.stories} ${opening != null}" }
+        get() = with(snapshot) { "${state.turn} ${state.raid.room.value} ${state.raid.crowd?.people?.get(state.you)?.run { "${at.x} ${at.y} $actions" }} ${state.survivor.health} ${state.survivor.energy} ${state.raid.noise} ${random.loot} ${random.combat} ${random.stories} ${opening != null}" + state.raid.crowd?.people.orEmpty().filterKeys { it != state.you }.map { (id, stand) -> " ${stand.at.x} ${stand.at.y} ${stand.actions} ${state.people.getValue(id).run { "$health $energy" }}" }.joinToString("") }
 
     fun goIn() = if (opening == null) this else changed(opening = null)
 
@@ -102,30 +122,57 @@ class RaidGame private constructor(
     internal fun still() = changed()
 
     /** The same moment, with [line] in front of the news. */
-    internal fun saying(line: String) = RaidGame(content, engine, view, snapshot, story, opening, listOf(line) + news, tally, traces, motion = null, door)
+    internal fun saying(line: String) = RaidGame(content, engine, view, snapshot, story, opening, listOf(line) + news, tally, traces, motion = null, door, played = played, notice = notice)
 
     private fun changed(opening: String? = this.opening) =
-        RaidGame(content, engine, view, snapshot, story, opening, news, tally, traces, motion = null)
+        RaidGame(content, engine, view, snapshot, story, opening, news, tally, traces, motion = null, played = played, farewell = farewell, notice = notice)
+
+    /** From now on the player moves [who]. No time passes, and the rules never hear of it. */
+    fun turnTo(who: SurvivorId): RaidGame {
+        if (who == played || view.people.none { it.id == who }) return this
+        val next = raidView(snapshot.state.playing(who, engine), engine, content, yours = snapshot.state.you)
+        val kinds = snapshot.state.raid.crowd?.dead.orEmpty().associate { it.id to it.kind }
+        // The letter of a door only means something in its own room.
+        val left = if (next.plan.rooms.firstOrNull { it.here }?.id == view.plan.rooms.firstOrNull { it.here }?.id) news else news.filter { it != notice }
+        return RaidGame(content, engine, next, snapshot, story, opening, left, tally, traces, turning(view.plan, traces, kinds), played = who, notice = notice)
+    }
+
+    /** The same moment, with whoever does [action] played. A game that is played again from its actions only knows by them who that was. */
+    internal fun playing(action: GameAction): RaidGame = action.doer?.let(::turnTo) ?: this
+
+    /** The same moment for everybody who can be played, for the journal. */
+    internal fun forEverybody(): List<RaidGame> = listOf(this) + view.people.filter { it.id != played }.map { turnTo(it.id) }
+
+    /** Whoever still has something to do in this turn, and [who] when that says nothing. */
+    private fun nextAfter(who: SurvivorId, state: GameState): SurvivorId {
+        val people = state.raid.crowd?.people.orEmpty()
+        if (state.raid.status != RaidStatus.ACTIVE || people.isEmpty()) return state.you
+        val stand = people[who] ?: return people.keys.first()
+        return if (stand.actions == 0 && engine.isFight(state)) people.entries.firstOrNull { it.value.actions > 0 }?.key ?: who else who
+    }
 
     /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
     fun after(action: GameAction): RaidGame {
-        val state = snapshot.state
-        if (!engine.isLegal(state, action)) return this
+        if (!engine.isLegal(snapshot.state, action)) return this
+        playing(action).let { if (it !== this) return it.after(action) }
         val random = RandomStreams(snapshot.random)
-        val step = engine.reduce(state, action, random)
+        val real = engine.reduce(snapshot.state, action, random)
+        val step = if (played in real.state.people) real.copy(state = real.state.playing(played, engine)) else real
         val raid = step.state.raid
         val moved = raid.room != state.raid.room
         val firstVisit = raid.room !in traces.visited
         val active = raid.status == RaidStatus.ACTIVE
         val noticed = if (active && moved) StoryTeller(content).notice(raid, random) else null
-        val hungry = if (active && step.starves() && !tally.hungry) "You are running on nothing. Eat." else null
-        val next = raidView(step.state, engine, content, last = view.plan.you)
+        // Whoever comes into a new room can look around first.
+        val then = if (played in real.state.raid.crowd?.people.orEmpty() && (noticed != null || firstVisit)) played else nextAfter(played, real.state)
+        val hungry = if (active && step.starves(played) && !tally.hungry) "You are running on nothing. Eat." else null
+        val next = raidView(real.state.playing(then, engine), engine, content, last = view.plan.you, yours = real.state.you, fell = step.events.any { it is FightEvent.PersonFell && it.who == played })
         val inView = (view.plan.enemies + next.plan.enemies).map { it.id }.toSet()
         val news = describe(state, step, content, inView) + listOfNotNull(hungry, noticed)
         // The room's own line comes last, so it never pushes out something that matters more.
         val line = if (active && (firstVisit || news.isEmpty())) story.rooms.getValue(raid.room) else null
-        val moment = Snapshot(step.state, random.positions())
-        val tally = this.tally.after(state, step)
+        val moment = Snapshot(real.state, random.positions())
+        val tally = this.tally.after(snapshot.state, real)
         val (advice, met) = next.introduce(tally, content)
         return RaidGame(
             content, engine, next, moment, story, opening = null,
@@ -134,6 +181,7 @@ class RaidGame private constructor(
             traces.after(state, step, inView, view.plan.you),
             motionOf(state, view.plan, next.plan, traces, action, engine.cost(state, action).noise, shoots = action is FightAction.Shoot || action is FightAction.Special && state.survivor.inHand?.let { content.items.getValue(it).ammo } != null, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
             brought = step.events.filterIsInstance<HomeEvent.ThingAdded>().map { it.item }, notes = notes(step), isStopped = step.events.any { it is IndoorEvent.Stopped },
+            played = then, farewell = farewell(snapshot.state, real, content), notice = noticed,
         )
     }
 

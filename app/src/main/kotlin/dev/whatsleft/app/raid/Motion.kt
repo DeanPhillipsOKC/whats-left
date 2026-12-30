@@ -22,6 +22,7 @@ import dev.whatsleft.model.Pace
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.model.WallSpot
 
 /** How long everything takes, in milliseconds. */
@@ -73,6 +74,9 @@ internal object Ms {
     const val OUTSIDE = 420
     const val LAMP_OUT = 900
 
+    /** From one of two people to the other. */
+    const val GLIDE = 260
+
     /** At the end of a walk, everybody turns to where they look while they stand. */
     const val TURN = 90
 }
@@ -103,7 +107,7 @@ data class Loot(val at: Int, val item: ItemTypeId, val name: String)
 data class Dig(val start: Int, val length: Int)
 
 /** The survivor's own blow. [others] are hit by it too. */
-data class Attack(val at: Int, val target: EnemyId, val lands: Boolean, val shove: Boolean, val shot: Boolean, val thrown: Boolean = false, val others: List<EnemyId> = emptyList())
+data class Attack(val at: Int, val target: EnemyId, val lands: Boolean, /** It hurts nobody. */ val shove: Boolean, val shot: Boolean, val thrown: Boolean = false, val others: List<EnemyId> = emptyList())
 
 /** Something in the air. It [breaks] where it lands. */
 data class Flight(val start: Int, val length: Int, val item: ItemTypeId, val from: Spot, val to: Spot, val breaks: Boolean) {
@@ -121,11 +125,13 @@ data class Swing(val at: Int, val spot: WallSpot, val shuts: Boolean)
  * skipping it changes nothing. Whatever nobody sees is left out.
  */
 data class Motion(
-    val action: GameAction,
+    /** Null when only somebody else is played now. */
+    val action: GameAction?,
     val before: PlanView,
     val tracesBefore: Traces,
     /** One for each turn. Each is followed by what happened on that turn. */
     val strokes: List<Stroke>,
+    /** The way of whoever did it, who is you in the plan [before]. Nobody else alive ever walks. */
     val survivor: List<Leg>,
     val dead: Map<EnemyId, Walker>,
     val attack: Attack?,
@@ -157,9 +163,10 @@ data class Motion(
     /** How red the edge of the screen is after a hit. */
     fun flash(now: Int): Float = beats.filter { it.event.wounds() > 0 && it.at <= now }.maxOfOrNull { 1 - share(now, it.at, Ms.FLASH) } ?: 0f
 
-    fun damageTaken(now: Int): Int = beats.filter { it.at <= now }.sumOf { it.event.wounds() }
+    /** By whoever did it, as everything on top of the map is about them. */
+    fun damageTaken(now: Int): Int = beats.filter { it.at <= now && it.event.victim() == before.you.id }.sumOf { it.event.wounds() }
 
-    fun energySpent(now: Int): Int = beats.filter { it.at <= now }.sumOf { (it.event as? SharedEvent.EnergySpent)?.energy ?: 0 }
+    fun energySpent(now: Int): Int = beats.filter { it.at <= now && it.event.victim() == before.you.id }.sumOf { (it.event as? SharedEvent.EnergySpent)?.energy ?: 0 }
 }
 
 /** The health it takes, whoever did it. */
@@ -169,6 +176,21 @@ internal fun GameEvent.wounds(): Int = when (this) {
     is SharedEvent.EnergySpent -> health
     else -> 0
 }
+
+/** Whom it hurts, helps or tires. */
+internal fun GameEvent.victim(): SurvivorId? = when (this) {
+    is FightEvent.PersonBitten -> who
+    is FightEvent.PersonHurt -> who
+    is FightEvent.BiteStopped -> who
+    is SharedEvent.EnergySpent -> who
+    is SharedEvent.SurvivorRestored -> who
+    else -> null
+}
+
+/** Nothing happens but that somebody else is played now. */
+internal fun turning(from: PlanView, traces: Traces, kinds: Map<EnemyId, EnemyKind>) = Motion(
+    action = null, from, traces, emptyList(), emptyList(), emptyMap(), attack = null, opened = null, changes = 0, emptyList(), emptyList(), busy = 1, weakens = null, emptyList(), emptyList(), emptyList(), kinds,
+)
 
 /** How much of [length] is over, from 0 to 1. */
 internal fun share(now: Int, start: Int, length: Int) = if (length <= 0) (if (now >= start) 1f else 0f) else ((now.toLong() - start).toFloat() / length).coerceIn(0f, 1f)
@@ -202,7 +224,8 @@ internal fun Traces.after(before: GameState, step: Step, inView: Set<EnemyId>, l
             val at = dead.at.squares() + (dead.at.squares() - from.squares()).unit() * 0.2f
             Stain(Spot(at, dead.at.below), if (!event.dies) 0.12f else if (dead.kind == EnemyKind.BLOATER) 0.6f else 0.3f, seed)
         } else {
-            Stain(Spot(you.squares() + Offset(0.12f, 0.2f), you.below), 0.13f, seed)
+            val at = crowd.people[event.victim()]?.at?.takeIf { event.victim() != before.you } ?: you
+            Stain(Spot(at.squares() + Offset(0.12f, 0.2f), at.below), 0.13f, seed)
         }
     }
     return Traces(stains + new, visited + raid.room)
@@ -301,7 +324,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             if (index < parts.lastIndex) work(rest)
             pass(rest)
         }
-        if (action is IndoorAction.Hold || action is IndoorAction.Drop || action is IndoorAction.PickUp || action is FightAction.Guard) tail = maxOf(tail, now + Ms.HANDY)
+        if (action is IndoorAction.Hold || action is IndoorAction.Drop || action is IndoorAction.PickUp || action is IndoorAction.BringAlong || action is IndoorAction.LeaveBehind || action is FightAction.Guard) tail = maxOf(tail, now + Ms.HANDY)
         settle()
         now = maxOf(now, stowed)
         beats.sortBy { it.at }
@@ -316,6 +339,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
     private fun GameEvent.isDone() = when (this) {
         is FightEvent.PersonWalked, is RaidEvent.ItemFound, is RaidEvent.ItemLeftBehind, is RaidEvent.RoomSearched, is RaidEvent.PrizeOpened, is GearEvent, is SharedEvent.SurvivorRestored,
         is IndoorEvent.BoardsPutUp, is RaidEvent.BoardsTakenDown, is RaidEvent.DoorShut, is IndoorEvent.PersonLeft, is IndoorEvent.PulledOver, is RaidEvent.FeatureUsed, is RaidEvent.RoomBurned, is SharedEvent.OddsRolled, is FightEvent.Thrown,
+        is FightEvent.DeadHeld, is FightEvent.PersonCalled, is IndoorEvent.PersonJoined, is IndoorEvent.PersonLeftBehind,
         -> true
         // Whoever gets in from the street breaks it too.
         is RaidEvent.DoorChanged, is RaidEvent.WindowBroken -> events.none { it is RaidEvent.ArrivalReached }
@@ -423,7 +447,13 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
                 settle()
                 tail = now + Ms.HIT
             }
-            is RaidEvent.SurvivorDied -> {
+            is FightEvent.DeadHeld -> strike(true)
+            is FightEvent.PersonCalled -> {
+                settle()
+                ripple(noise)
+                tail = now + Ms.CROSS
+            }
+            is FightEvent.PersonFell -> {
                 settle()
                 tail = now + Ms.LAMP_OUT
             }
@@ -460,6 +490,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
         val target = when (action) {
             is FightAction.Strike -> action.target
             is FightAction.Shove -> action.target
+            is FightAction.Hold -> action.target
             is FightAction.Shoot -> action.target
             is FightAction.Special -> action.target
             is FightAction.ThrowAt -> action.target
@@ -473,7 +504,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
         }
         ripple(noise)
         val others = if (action is FightAction.Special) events.filterIsInstance<FightEvent.DeadHurt>().map { it.target }.filter { it != target && it in inView } else emptyList()
-        attack = Attack(now, target, lands, shove = action is FightAction.Shove, shot = shoots, thrown, others)
+        attack = Attack(now, target, lands, shove = action is FightAction.Shove || action is FightAction.Hold, shot = shoots, thrown, others)
         tail = now + Ms.HIT
     }
 
@@ -517,6 +548,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
         var health = healthBefore
         for (beat in beats) {
             val event = beat.event
+            if (event.victim() != you) continue
             if (event is SharedEvent.SurvivorRestored) health += event.health
             if (event.wounds() > 0) {
                 val was = health
@@ -534,9 +566,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
     private fun isNoticed(event: GameEvent): Boolean = when (event) {
         is RaidEvent.ArrivalReached -> false
         is IndoorEvent.Stopped, is RaidEvent.BoardsStruck -> true
-        is FightEvent.PersonBitten -> event.who == you
-        is FightEvent.PersonHurt -> event.who == you
-        is SharedEvent.EnergySpent -> event.who == you
+        is FightEvent.PersonBitten, is FightEvent.PersonHurt -> true
         else -> event.dead().let { it == null || it in inView }
     }
 
@@ -559,7 +589,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
 
     /** The floor plan looks different after it. */
     private fun GameEvent.redraws() = when (this) {
-        is RaidEvent.PrizeOpened, is RaidEvent.FeatureUsed, is RaidEvent.DoorChanged, is RaidEvent.DoorShut, is RaidEvent.WindowBroken, is IndoorEvent.BoardsPutUp, is RaidEvent.BoardsTakenDown, is IndoorEvent.PulledOver -> true
+        is RaidEvent.PrizeOpened, is RaidEvent.FeatureUsed, is RaidEvent.DoorChanged, is RaidEvent.DoorShut, is RaidEvent.WindowBroken, is IndoorEvent.BoardsPutUp, is RaidEvent.BoardsTakenDown, is IndoorEvent.PulledOver, is IndoorEvent.PersonJoined, is IndoorEvent.PersonLeftBehind -> true
         is RaidEvent.BoardsStruck -> left == 0
         else -> false
     }
@@ -575,6 +605,7 @@ internal fun GameEvent.dead(): EnemyId? = when (this) {
     is FightEvent.DeadHurt -> target
     is FightEvent.DeadPushed -> target
     is FightEvent.DeadFell -> target
+    is FightEvent.DeadHeld -> target
     is FightEvent.DeadGotUp -> target
     is FightEvent.DeadNoticed -> target
     is FightEvent.DeadWalked -> target

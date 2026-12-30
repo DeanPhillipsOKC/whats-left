@@ -40,12 +40,18 @@ internal fun RaidView.deeds(): List<Deed> = offers().flatMap { it.deeds }.flatMa
 
 /** What somebody does who taps anywhere: mostly a button, and now and then a place on the floor. One who never leaves sees more. */
 internal fun RaidGame.tap(dice: RandomStream, leaves: Boolean = true): GameAction? {
+    // With somebody else inside, now and then it is their turn.
+    if (view.people.size > 1 && dice.nextInt(3) == 0) return turnTo(view.people.first { !it.isPlayed }.id).tapped(dice, leaves)
+    return tapped(dice, leaves)
+}
+
+private fun RaidGame.tapped(dice: RandomStream, leaves: Boolean): GameAction? {
     // Nobody plays on without a thought for their health, and whoever never hits back sees little of the later days.
     if (view.fighting && dice.nextInt(3) != 0) view.offerFor(view.startPick(null))?.left?.choice?.let { return it.action }
     if (leaves && view.health.value <= 4) view.deeds().firstOrNull { it.choice?.action is IndoorAction.Leave }?.let { return it.choice!!.action }
     if (dice.nextInt(12) == 0) view.packItems.firstOrNull { it.offer?.deeds.orEmpty().any { deed -> deed.choice?.action is FightAction.ThrowTo } }?.let { bottle ->
         val places = throws(bottle.item!!).keys.toList()
-        if (places.isNotEmpty()) return FightAction.ThrowTo(snapshot.state.you, bottle.item, places[dice.nextInt(places.size)])
+        if (places.isNotEmpty()) return FightAction.ThrowTo(view.plan.you.id, bottle.item, places[dice.nextInt(places.size)])
     }
     val all = view.choices().map { it.action }
     val actions = if (leaves) all else all.filter { it !is IndoorAction.Leave }.ifEmpty { all }

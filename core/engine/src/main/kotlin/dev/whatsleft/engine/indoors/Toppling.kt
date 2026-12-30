@@ -9,6 +9,7 @@ import dev.whatsleft.engine.fight.changeDead
 import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.fall
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.livingBut
 import dev.whatsleft.engine.fight.of
 import dev.whatsleft.engine.room
 import dev.whatsleft.engine.walking.Ground
@@ -26,7 +27,7 @@ internal fun Scene.standToPull(room: Room, index: Int, crowd: Crowd, content: Ga
     if (thing.fallen || !content.furniture.getValue(thing.type).topples) return null
     val landing = thing.landing(content)
     fun isUnder(place: Place) = landing.has(place) && ground.roomAt(place)?.id == room.id
-    if (crowd.dead.none { !it.isHidden && isUnder(it.at) } || crowd.people.any { (who, stand) -> who != person.id && isUnder(stand.at) }) return null
+    if (crowd.dead.none { !it.isHidden && isUnder(it.at) } || crowd.livingBut(person.id).any(::isUnder)) return null
     return standWhere { ground.roomAt(it)?.id == room.id && thing.box.isBeside(it) && !isUnder(it) }
 }
 

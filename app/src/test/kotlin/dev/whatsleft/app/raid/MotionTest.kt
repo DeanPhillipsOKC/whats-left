@@ -17,7 +17,15 @@ import kotlin.test.assertTrue
 class MotionTest {
     private val content = loadContent()
 
-    private class Played(val before: RaidGame, val action: GameAction, val after: RaidGame)
+    private class Played(val before: RaidGame, val action: GameAction, val after: RaidGame) {
+        /** Whoever did it. Somebody else may be played afterwards. */
+        val who = before.view.plan.you.id
+
+        /** What they have left, or null when they are out and gone. */
+        val health = after.snapshot.state.people[who]?.health
+
+        fun PlanView.actor() = people.firstOrNull { it.id == who }
+    }
 
     /** Every action of random runs that hardly ever leave. */
     private val played: List<Played> by lazy {
@@ -28,6 +36,7 @@ class MotionTest {
                 while (game.summary == null && size < 150) {
                     if (game.isOut) game = game.onward(content).goIn()
                     val action = checkNotNull(game.tap(dice, leaves = seed % 3 == 0L))
+                    game = game.playing(action)
                     val next = game.after(action)
                     add(Played(game, action, next))
                     game = next
@@ -83,7 +92,7 @@ class MotionTest {
             assertEquals(1f to 1f, stage.survivor(0).alpha to stage.light(0))
         }
         for (one in died) {
-            val at = one.after.motion!!.beats.single { it.event is RaidEvent.SurvivorDied }.at
+            val at = one.after.motion!!.beats.last { it.event is FightEvent.PersonFell }.at
             assertEquals(listOf(0f, 1f), listOf(at, at + Ms.LAMP_OUT).map(stage(one)::night))
             assertEquals(0f, stage(one).light(AT_REST))
         }
@@ -91,10 +100,10 @@ class MotionTest {
 
     @Test
     fun `the heart is heard once, when health gets low`() {
-        for ((one, motion) in moving.filter { (one, _) -> one.after.view.health.value > 0 }) {
+        for ((one, motion) in moving.filter { (one, _) -> (one.health ?: 0) > 0 }) {
             // Somebody who heals and is hurt on the same turn may get there twice.
             if (motion.beats.any { (it.event as? SharedEvent.SurvivorRestored)?.let { restored -> restored.health > 0 } == true }) continue
-            val low = one.before.view.health.value > LOW && one.after.view.health.value in 1..LOW
+            val low = one.before.view.health.value > LOW && one.health!! in 1..LOW
             assertEquals(if (low) 1 else 0, soundsOf(motion, one.after.view.noiseMarks).count { it.moment == Moment.WEAK })
         }
     }
@@ -107,8 +116,9 @@ class MotionTest {
             for (walk in listOf(motion.survivor) + motion.dead.values.map { it.legs }) {
                 for ((leg, next) in walk.zipWithNext()) assertTrue(leg.end <= next.start && leg.path.last() == next.path.first(), "$walk")
             }
+            assertEquals(one.before.view.plan, motion.before)
             motion.survivor.firstOrNull()?.let { assertEquals(one.before.view.plan.you.at.squares(), it.path.first().at) }
-            if (one.after.view.plan.fate == Fate.INSIDE) motion.survivor.lastOrNull()?.let { assertEquals(one.after.view.plan.you.at.squares(), it.path.last().at) }
+            with(one) { after.view.plan.actor() }?.takeIf { one.after.view.plan.fate == Fate.INSIDE }?.let { actor -> motion.survivor.lastOrNull()?.let { assertEquals(actor.at.squares(), it.path.last().at) } }
             for ((id, walker) in motion.dead) {
                 if (walker.appears == null) assertEquals(one.before.view.plan.enemies.first { it.id == id }.at.squares(), walker.legs.first().path.first().at)
                 one.after.view.plan.enemies.firstOrNull { it.id == id }?.let { assertEquals(it.at.squares(), walker.legs.last().path.last().at) }
@@ -122,14 +132,14 @@ class MotionTest {
     fun `nobody jumps`() {
         for ((one, motion) in moving) {
             val stage = stage(one)
-            var last = stage.survivor(0).at to stage.dead(0).associate { it.enemy.id to it.pose.at }
+            fun actor(now: Int) = stage.people(now).firstOrNull { it.person.id == one.who }?.pose
+            var last = actor(0)!!.at to stage.dead(0).associate { it.enemy.id to it.pose.at }
             for (now in 8..motion.busy step 8) {
-                val next = stage.survivor(now).at to stage.dead(now).associate { it.enemy.id to it.pose.at }
+                val next = (actor(now) ?: break).at to stage.dead(now).associate { it.enemy.id to it.pose.at }
                 val steps = next.second.mapNotNull { (id, at) -> last.second[id]?.let { (at - it).getDistance() } } + (next.first - last.first).getDistance()
                 // Down through a hatch is one step, and on the plan it is none.
                 assertTrue(steps.all { it < 20f }, "A step of ${steps.max()} at $now of ${one.action}: $motion")
                 last = next
-                if (stage.survivor(now + 8).alpha == 0f) break
             }
         }
     }
@@ -167,7 +177,7 @@ class MotionTest {
             val hits = motion.beats.filter { it.event is FightEvent.PersonBitten || it.event is FightEvent.BiteStopped }.map { it.at }
             assertTrue(hits.zipWithNext().all { (first, second) -> second - first >= Ms.HIT })
             if (hits.size > 1) pairs++
-            assertEquals(one.after.view.health.value, (one.before.view.health.value - motion.damageTaken(motion.busy) + motion.beats.sumOf { (it.event as? SharedEvent.SurvivorRestored)?.health ?: 0 }).coerceAtLeast(0))
+            if (one.health != null) assertEquals(one.health, (one.before.view.health.value - motion.damageTaken(motion.busy) + motion.beats.sumOf { (it.event as? SharedEvent.SurvivorRestored)?.takeIf { restored -> restored.who == one.who }?.health ?: 0 }).coerceAtLeast(0))
         }
         assertTrue(partway > 50 && pairs > 10, "$partway partway and $pairs pairs of hits")
     }
@@ -205,8 +215,8 @@ class MotionTest {
         for ((one, motion) in moving) for (beat in motion.beats.filter { it.event is FightEvent.PersonBitten }) {
             val stage = stage(one)
             val by = beat.event.dead()!!
-            val poses = listOf(beat.at - Ms.LUNGE, beat.at).map { now -> stage.dead(now).firstOrNull { it.enemy.id == by }?.pose?.at to stage.survivor(now).at }
-            val far = poses.mapNotNull { (at, you) -> at?.let { (it - you).getDistance() } }
+            val poses = listOf(beat.at - Ms.LUNGE, beat.at).map { now -> stage.dead(now).firstOrNull { it.enemy.id == by }?.pose?.at to stage.people(now).firstOrNull { it.person.id == beat.event.victim() }?.pose?.at }
+            val far = poses.mapNotNull { (at, you) -> if (at == null || you == null) null else (at - you).getDistance() }
             if (far.size == 2) assertTrue(far[1] < far[0], "Nobody lunges in $motion")
         }
     }

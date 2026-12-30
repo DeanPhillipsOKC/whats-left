@@ -172,7 +172,7 @@ internal fun Draft.changeHomeNoise(by: Int, content: GameContent) {
 }
 
 /** What was carried here for the home gets its place, the scrap goes to the stash, and no other building has the same any more. */
-internal fun Draft.unpackForHome(content: GameContent, neighborhood: Neighborhood) {
+internal fun Draft.unpackForHome(content: GameContent, neighborhood: Neighborhood, more: List<ItemStack> = emptyList()) {
     val before = state.home.things
     for (stack in state.survivor.pack.filter { ItemTag.HOME in content.items.getValue(it.item).tags }) {
         changeSurvivor { it.copy(pack = it.pack - stack) }
@@ -182,6 +182,10 @@ internal fun Draft.unpackForHome(content: GameContent, neighborhood: Neighborhoo
     state.survivor.pack.firstOrNull { it.item == content.rules.home.scrap.item }?.let { scrap ->
         changeSurvivor { it.copy(pack = it.pack - scrap) }
         changeHome { it.copy(stash = it.stash.plusStack(scrap)) }
+    }
+    for (stack in more) {
+        if (ItemTag.HOME !in content.items.getValue(stack.item).tags) changeHome { it.copy(stash = it.stash.plusStack(stack)) }
+        else if (stack.item !in state.home.things) addThing(stack.item)
     }
     if (state.home.things != before) changeHome { it.copy(places = neighborhood.placesFor(it)) }
 }

@@ -3,6 +3,7 @@ package dev.whatsleft.content
 import dev.whatsleft.model.BookId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Plight
 import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.Stats
 import kotlinx.serialization.Serializable
@@ -16,6 +17,7 @@ data class Rules(
     val home: HomeRules,
     /** A prize teaches one of so many skills. */
     val lessonsOffered: Int,
+    val meetings: MeetingRules,
     val noise: NoiseRules,
     val actions: ActionRules,
     val survivor: SurvivorRules,
@@ -27,6 +29,14 @@ data class Rules(
     val horde: HordeRules,
     val fight: FightRules,
 )
+
+/** In [percent] of the buildings there is somebody alive, with one of these [names]. */
+@Serializable
+data class MeetingRules(val percent: Int, val names: List<String>, val plights: Map<Plight, PlightRules>)
+
+/** How somebody in this plight is when they are found, and what they could say. */
+@Serializable
+data class PlightRules(val health: Int, val energy: Int, val pack: List<ItemCount>, val inHand: ItemTypeId, val lines: List<String>)
 
 /**
  * The only clock. An hour has this many [turns], counted from the door of the building. Each time it strikes it costs
@@ -242,6 +252,8 @@ data class FightRules(
     val hearsSteps: Int,
     /** How far anything can be thrown. */
     val throwSteps: Int,
+    /** How loud it is to call the dead over. */
+    val callNoise: Int,
     /** With bare hands. */
     val strikeUnarmed: AttackRules,
     /** The blows that a door takes when somebody shut it. */

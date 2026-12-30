@@ -13,6 +13,8 @@ import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -31,6 +33,8 @@ data class Tally(
     val hungry: Boolean = false,
     /** The kinds of the dead that were seen in this run. */
     val met: Set<EnemyKind> = emptySet(),
+    /** Where you fell, while somebody else went on. */
+    val fellIn: RoomId? = null,
 ) {
     fun after(before: GameState, step: Step): Tally {
         val hits = step.events.mapNotNull { event ->
@@ -43,19 +47,21 @@ data class Tally(
         val finds = step.events.filterIsInstance<RaidEvent.ItemFound>().map { it.found } +
             step.events.filterIsInstance<RaidEvent.ItemLeftBehind>().map { it.left }
         val kinds = kindsIn(before, step)
-        val hungry = step.starves()
+        val hungry = step.starves(before.you)
+        val fell = step.state.survivor.health == 0 && before.survivor.health > 0
         return copy(
             peakNoise = maxOf(peakNoise, step.state.raid.noise),
             damage = damage + hits.sumOf { it.second },
             hungry = this.hungry || hungry,
+            fellIn = fellIn ?: before.raid.room.takeIf { fell },
             found = finds.fold(found) { all, stack -> all + (stack.item to (all[stack.item] ?: 0) + stack.count) },
-            lastHitBy = if (step.events.any { it is RaidEvent.RoomBurned } && step.state.isOver) FIRE else if (hungry && step.state.isOver) HUNGER else hits.lastOrNull()?.let { kinds.getValue(it.first).title.lowercase() } ?: lastHitBy,
+            lastHitBy = if (fell && step.events.any { it is RaidEvent.RoomBurned }) FIRE else if (fell && hungry) HUNGER else hits.lastOrNull()?.let { kinds.getValue(it.first).title.lowercase() } ?: lastHitBy,
         )
     }
 }
 
 /** Time took health, because there was no energy left. */
-internal fun Step.starves() = events.any { it is SharedEvent.EnergySpent && it.toll == Toll.CLOCK && it.health > 0 }
+internal fun Step.starves(who: SurvivorId) = events.any { it is SharedEvent.EnergySpent && it.who == who && it.toll == Toll.CLOCK && it.health > 0 }
 
 /** What killed somebody whose last health went to the clock. */
 private const val HUNGER = "hunger"
@@ -92,7 +98,7 @@ internal fun summaryOf(state: GameState, tally: Tally, content: GameContent, isL
     val days = home.day - state.survivor.movedIn + 1
     val inside = raid.status == RaidStatus.DIED
     val building = if (inside) content.buildings.getValue(raid.building.type).name else "Home"
-    val room = if (inside) content.rooms.getValue(raid.building.rooms.first { it.id == raid.room }.type).name else "house"
+    val room = if (inside) content.rooms.getValue(raid.building.rooms.first { it.id == (tally.fellIn ?: raid.room) }.type).name else "house"
     fun names(stacks: List<ItemStack>) = stacks.joinToString { content.nameOf(it) }.ifEmpty { "nothing" }
     val found = names(tally.found.map { (item, count) -> ItemStack(item, count) })
     val pack = names(state.survivor.pack)

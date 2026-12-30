@@ -27,7 +27,7 @@ class RaidGameTest {
     private val engine = Engine(content, RaidGenerator(content))
 
     /** Random runs, which start in every building type. [check] sees each moment of them. */
-    private fun forEveryMoment(runs: Long = 150, check: (state: GameState, view: RaidView) -> Unit) = play(runs) { _, now -> if (now.view.status == RaidStatus.ACTIVE) check(now.snapshot.state, now.view) }
+    private fun forEveryMoment(runs: Long = 150, check: (state: GameState, view: RaidView) -> Unit) = play(runs) { _, now -> if (now.view.status == RaidStatus.ACTIVE) check(now.state, now.view) }
 
     /** Plays a run by tapping anything. [check] sees each step. */
     private fun playToTheEnd(seed: Long, check: (before: RaidGame, now: RaidGame) -> Unit = { _, _ -> }): RaidGame {
@@ -48,7 +48,9 @@ class RaidGameTest {
             var game = RaidGame.start(content, seed)
             check(null, game)
             while (game.summary == null && game.view.turn < 200) {
-                val next = if (game.isOut) game.onward(content) else game.after(checkNotNull(game.tap(dice, leaves = false)))
+                val action = if (game.isOut) null else checkNotNull(game.tap(dice, leaves = false))
+                if (action != null) game = game.playing(action)
+                val next = if (action == null) game.onward(content) else game.after(action)
                 check(game, next)
                 game = next
             }
@@ -91,7 +93,9 @@ class RaidGameTest {
         var bled = 0
         for (seed in 1L..150L) playToTheEnd(seed) { before, now ->
             for (deed in before.view.deeds().filter { it.choice != null }.take(4)) {
-                val after = before.after(deed.choice!!.action)
+                val after = before.after(deed.choice!!.action).turnTo(before.view.plan.you.id)
+                // They are out, and somebody else is played.
+                if (after.state.you != before.state.you) continue
                 // The clock and what helps come on top, so only a moment without them can be compared. A long action can also be broken off.
                 if (deed.turns >= before.view.hour.left || after.view.turn - before.view.turn >= before.view.hour.left || deed.choice.action is IndoorAction.Use || after.isStopped) continue
                 if (deed.choice.action == IndoorAction.Wait || deed.choice.action == IndoorAction.LieLow) continue
@@ -136,7 +140,7 @@ class RaidGameTest {
         val deeds = view.deeds()
         val buttons = deeds.mapNotNull { it.choice?.action }
         // Walks are taps on the map, but for those through a door.
-        val (throws, rest) = engine.legalActions(state).filter { it != HomeAction.MoveIn }.partition { it is FightAction.ThrowAt }
+        val (throws, rest) = engine.legalActions(state).filter { it != HomeAction.MoveIn && it.doer.let { who -> who == null || who == state.you } }.partition { it is FightAction.ThrowAt }
         val (thrown, shown) = buttons.filter { it !is FightAction.Walk && it !is FightAction.ThrowTo }.partition { it is FightAction.ThrowAt }
         // The pack asks for who it is, so there is one button for each thing.
         assertEquals(throws.map { (it as FightAction.ThrowAt).item }.toSet(), thrown.map { (it as FightAction.ThrowAt).item }.toSet())
@@ -155,8 +159,72 @@ class RaidGameTest {
         }
     }
 
+    private fun RaidGame.isTogether() = view.status == RaidStatus.ACTIVE && view.people.size == 2
+
+    /** Done when, W-107: both are played by you, each with actions, a pack and health of their own. */
     @Test
-    fun `whatever nobody has seen stays hidden`() = forEveryMoment { state, view ->
+    fun `with somebody along, both can be played, and turning to the other changes nothing in the game`() {
+        var both = 0
+        var byItself = 0
+        play(runs = 150) { before, now ->
+            if (before != null && before.isTogether() && now.isTogether() && before.view.plan.you.id != now.view.plan.you.id) byItself++
+            if (!now.isTogether()) return@play
+            both++
+            val (one, other) = now.view.people.partition { it.isPlayed }.let { it.first.single() to it.second.single() }
+            val turned = now.turnTo(other.id)
+            assertEquals(now.snapshot, turned.snapshot)
+            assertEquals(now.mark, turned.mark)
+            assertEquals(other.id, turned.view.plan.you.id)
+            assertEquals(now.view.people.map { it.copy(isPlayed = !it.isPlayed) }, turned.view.people)
+            assertEquals(listOf(other.health, now.snapshot.state.people.getValue(other.id).pack.size), listOf(turned.view.health, turned.view.packItems.size))
+            assertEquals(now.view, turned.turnTo(one.id).view)
+            // Whoever stands on the same floor is on the map of the other.
+            assertEquals(now.view.plan.others.map { it.id }, listOf(other.id).filter { turned.view.plan.below == now.view.plan.below })
+        }
+        assertTrue(both > 200 && byItself > 10, "$both moments, and $byItself times the other had actions left")
+    }
+
+    /** Done when, W-107: nobody is a riddle. You see who it is, how they are, what they say and what the two answers do. */
+    @Test
+    fun `whoever waits can be taken along or left, and what they say is on the screen`() {
+        val answers = mutableMapOf<String, Int>()
+        play(runs = 150) { _, now ->
+            val somebody = now.view.subjects.firstOrNull { it.pick == Pick.Somebody } ?: return@play
+            assertTrue(now.view.plan.waiting != null)
+            assertTrue(somebody.offer!!.head.isNotBlank() && somebody.offer.line!!.startsWith("“"), "$somebody")
+            for (deed in somebody.offer.deeds.take(2).filter { it.choice != null }) {
+                val after = now.after(deed.choice!!.action)
+                if (after.isStopped || after.view.status != RaidStatus.ACTIVE) continue
+                assertEquals(null, after.view.subjects.firstOrNull { it.pick == Pick.Somebody })
+                assertEquals(if (deed.name == "Take along") 2 else 0, after.view.people.size)
+                assertTrue(after.news.any { somebody.title in it }, "${after.news}")
+                answers.merge(deed.name, 1, Int::plus)
+            }
+        }
+        assertTrue(answers.keys == setOf("Take along", "Leave") && answers.values.all { it > 10 }, "$answers")
+    }
+
+    /** Done when, W-107: if one falls, the other goes on, and outside they say goodbye. */
+    @Test
+    fun `the last one inside goes on, and how it ended is told`() {
+        val told = mutableSetOf<String>()
+        for (seed in 1L..200L) playToTheEnd(seed) { before, now ->
+            if (before.isTogether() && now.view.status == RaidStatus.ACTIVE && now.snapshot.state.raid.crowd!!.people.size == 1) {
+                val left = now.snapshot.state.raid.crowd!!.people.keys.single()
+                assertEquals(left, now.view.plan.you.id)
+                val name = now.state.survivor.name
+                assertTrue(now.news.any { "go on as $name" in it || it.endsWith(" goes down.") || it.endsWith(" is out.") }, "${now.news}")
+                told += if (left == now.snapshot.state.you) "they are gone" else "you are gone"
+            }
+            now.farewell?.let { line -> told += if ("didn’t make it" in line) "they fell" else if ("leaves you" in line) "gift" else "goodbye" }
+        }
+        assertEquals(setOf("they are gone", "you are gone", "they fell", "gift", "goodbye"), told)
+    }
+
+    @Test
+    fun `whatever nobody has seen stays hidden`() = play(runs = 150) { _, now ->
+        val (state, view) = now.state to now.view
+        if (view.status != RaidStatus.ACTIVE) return@play
         val rooms = state.raid.building.rooms
         // From a cellar the room above is hidden, and from anywhere else the cellar is.
         val cellar = rooms.firstOrNull { it.under != null }
@@ -179,7 +247,7 @@ class RaidGameTest {
                 ),
             ),
         )
-        assertEquals(view, raidView(hidden, engine, content))
+        assertEquals(view, raidView(hidden, engine, content, yours = now.snapshot.state.you))
     }
 
     /** Done when, W-104: red arrows for bites, dotted lines for walks. Nothing hurts that wasn't shown. */
@@ -191,11 +259,11 @@ class RaidGameTest {
             val action = now.motion?.action
             if (before == null || before.view.status != RaidStatus.ACTIVE) return@play
             val risk = before.view.risk
-            assertEquals(before.view.plan.enemies.any { it.bites } && risk > 0, risk > 0)
+            assertEquals(before.view.plan.enemies.any { it.bites == before.view.plan.you.id } && risk > 0, risk > 0)
             if (action != FightAction.EndTurn) return@play
-            val taken = now.motion.beats.sumOf { (it.event as? FightEvent.PersonBitten)?.damage ?: 0 }
+            val taken = now.motion.beats.sumOf { (it.event as? FightEvent.PersonBitten)?.takeIf { bite -> bite.who == before.view.plan.you.id }?.damage ?: 0 }
             assertEquals(risk, taken.coerceAtMost(before.view.health.value))
-            assertTrue(if (risk >= before.view.health.value) before.view.end!!.run { line == "The bites kill you" && warning && hold } else if (risk > 0) before.view.end!!.run { line == "You lose $risk" && warning && !hold } else "You lose" !in before.view.end!!.line, "$risk: ${before.view.end}")
+            assertTrue(if (risk >= before.view.health.value) before.view.end!!.run { line == "The bites kill you" && warning && hold } else if (before.view.people.any { it.risk >= it.health.value }) before.view.end!!.run { line.startsWith("The bites kill ") && warning && hold } else if (risk > 0) before.view.end!!.run { line.startsWith("You lose $risk") && warning && !hold } else "You lose" !in before.view.end!!.line, "$risk: ${before.view.end}")
             if (risk > 0) bites++
             for (enemy in before.view.plan.enemies.filter { it.walks.isNotEmpty() }) {
                 val after = now.view.plan.enemies.firstOrNull { it.id == enemy.id } ?: continue
@@ -270,7 +338,7 @@ class RaidGameTest {
             names += now.view.end!!.name
             assertEquals(if (now.view.fighting) "End turn" else "Wait", now.view.end.name)
             val finish = now.view.offerFor(Pick.Here)!!.left?.takeIf { it.name == "Finish searching" } ?: return@play
-            val left = now.snapshot.state.raid.let { raid -> raid.building.rooms.first { it.id == raid.room }.searching!!.finds.size }
+            val left = now.state.raid.let { raid -> raid.building.rooms.first { it.id == raid.room }.searching!!.finds.size }
             if (finish.choice == null) return@play
             assertTrue(finish.line.startsWith("${turns(left)} left"), finish.line)
             assertEquals(left, finish.turns)
@@ -365,7 +433,7 @@ class RaidGameTest {
             val stop = now.motion!!.beats.mapNotNull { it.event as? IndoorEvent.Stopped }.last()
             assertEquals(1, now.notes.size)
             if (stop.why in setOf(Interruption.CAME_INTO_VIEW, Interruption.WOKE, Interruption.COMES)) {
-                assertTrue(Regex("(A [a-z ]+ comes in|You see a [a-z ]+|The [a-z ]+ wakes|It crawls out|The [a-z ]+ comes for you)\\.").matches(now.news.first()), "$stop: ${now.news}")
+                assertTrue(Regex("(A [a-z ]+ comes in|You see a [a-z ]+|The [a-z ]+ wakes|It crawls out|The [a-z ]+ comes for ([A-Z][a-z]+|you))\\.").matches(now.news.first()), "$stop: ${now.news}")
             }
             lines[stop.why] = now.news.first()
         }
@@ -399,8 +467,8 @@ class RaidGameTest {
         var warned = 0
         play(runs = 150) { before, now ->
             val action = now.motion?.action ?: return@play
-            if (now.view.status != RaidStatus.ACTIVE || before == null || action is FightAction.Walk) return@play
-            val deed = before.view.deeds().first { it.choice?.action == action }
+            if (now.view.status != RaidStatus.ACTIVE || before == null || action is FightAction.Walk || action is FightAction.ThrowTo) return@play
+            val deed = before.view.deeds().firstOrNull { it.choice?.action == action } ?: error("No button for $action")
             // Others make noise too, and a long action can be broken off.
             if (deed.turns == 0) return@play
             if ((before.view.plan.enemies + now.view.plan.enemies).any { it.kind == EnemyKind.SCREAMER } || now.view.turn - before.view.turn != deed.turns) return@play
@@ -490,7 +558,7 @@ class RaidGameTest {
             val end = playToTheEnd(seed) { before, now ->
                 assertEquals(null, before.record)
                 peak = maxOf(peak, now.view.noise.value)
-                damage += now.motion?.beats.orEmpty().sumOf { (it.event as? FightEvent.PersonBitten)?.damage ?: (it.event as? FightEvent.PersonHurt)?.damage ?: 0 }
+                damage += now.motion?.beats.orEmpty().filter { it.event.victim() == before.snapshot.state.you }.sumOf { (it.event as? FightEvent.PersonBitten)?.damage ?: (it.event as? FightEvent.PersonHurt)?.damage ?: 0 }
             }
             val record = checkNotNull(end.record)
             assertTrue(record.startsWith("${end.view.building} · died in the "), record)

@@ -6,6 +6,8 @@ import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.BuildingTypeId
+import dev.whatsleft.model.Door
+import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
@@ -14,7 +16,9 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Home
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Meeting
 import dev.whatsleft.model.Neighborhood
+import dev.whatsleft.model.Plight
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
@@ -93,6 +97,8 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
 
     private fun raid(id: BuildingId, type: BuildingTypeId, seed: Long, day: Int, risky: Boolean, random: RandomStreams): Raid {
         val rules = content.rules.danger
+        // Its own chances, or everything else in the building would change with it.
+        val chance = RandomStream(RandomStream(random.city.position xor MEETING).nextLong())
         val building = buildings.generate(id, type, random, moreFinds = if (risky) rules.risky.moreFinds else 0)
         val entry = building.passages.first { it.id == building.frontDoor }.from
         val enemies = placeEnemies(building, entry, rules.moreDead(day, risky), List(rules.strangers.count(day)) { stranger(seed, day) }, random.combat)
@@ -107,7 +113,19 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
             arrivals = emptyList(),
             lures = emptyList(),
             status = RaidStatus.ACTIVE,
+            meeting = if (chance.nextInt(100) < content.rules.meetings.percent) meeting(building, entry, enemies.map { it.room }.toSet(), chance) else null,
         )
+    }
+
+    /** In a room without any of the dead. Whoever is behind nothing but locked doors is locked in. Null when there is no such room. */
+    private fun meeting(building: Building, entry: RoomId, taken: Set<RoomId>, random: RandomStream): Meeting? {
+        val rooms = building.rooms.filter { it.id != entry && it.under == null && it.id !in taken }.ifEmpty { return null }
+        val room = random.pick(rooms).id
+        val isLocked = building.passages.filter { it.from == room || it.to == room }.all { it is Door && it.state == DoorState.LOCKED }
+        val plight = if (isLocked) Plight.LOCKED_IN else random.pick(listOf(Plight.HURT, Plight.HIDING))
+        val how = content.rules.meetings.plights.getValue(plight)
+        val person = Survivor(SurvivorId(0), random.pick(content.rules.meetings.names), how.health, how.energy, content.rules.survivor.stats, how.pack.map { ItemStack(it.item, it.count) }, how.inHand, worn = emptySet())
+        return Meeting(person, plight, room, random.pick(how.lines))
     }
 
     /** The new kind of this [day]. The order is another around each home, and starts over after the last. */
@@ -137,6 +155,9 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
 
 /** Keeps the order of the new kinds apart from everything else that a seed decides. */
 private const val STRANGERS = 0x5CEA4L
+
+/** Keeps whoever can be met apart as well. */
+private const val MEETING = 0x3EE71L
 
 /** Keeps the numbers of places apart from those of days. */
 private const val PLACES = 1_000_000

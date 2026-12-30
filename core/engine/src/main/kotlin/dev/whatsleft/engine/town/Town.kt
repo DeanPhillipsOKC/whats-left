@@ -7,6 +7,7 @@ import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.home.changeHomeNoise
 import dev.whatsleft.engine.home.passHours
 import dev.whatsleft.engine.home.unpackForHome
+import dev.whatsleft.engine.indoors.sayGoodbye
 import dev.whatsleft.engine.indoors.withPlaces
 import dev.whatsleft.engine.raid.hoursInside
 import dev.whatsleft.model.GameState
@@ -45,5 +46,5 @@ internal fun Draft.comeHome(content: GameContent, neighborhood: Neighborhood) {
     val followed = if (isLoud && state.home.loudRaids == 0) noise.afterLoudRaid else 0
     if (isLoud) changeHome { it.copy(loudRaids = it.loudRaids + 1) }
     changeHomeNoise(followed + if (isLate) noise.afterDark else 0, content)
-    unpackForHome(content, neighborhood)
+    unpackForHome(content, neighborhood, more = sayGoodbye(content))
 }

@@ -10,6 +10,7 @@ import dev.whatsleft.engine.canPay
 import dev.whatsleft.engine.fight.Scene
 import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.crowd
+import dev.whatsleft.engine.fight.livingBut
 import dev.whatsleft.engine.gear.canMake
 import dev.whatsleft.engine.gear.quietened
 import dev.whatsleft.engine.gear.takeOneFromPack
@@ -40,7 +41,7 @@ internal fun GameContent.doorDeeds(way: Passage, person: Survivor, crowd: Crowd,
     when (way) {
         is Window -> if (!way.broken) add(IndoorAction.SmashWindow(who, id))
         is Door -> {
-            val isFree = (crowd.people.filterKeys { it != who }.values.map { it.at } + crowd.dead.map { it.at }).none { ground.isInDoorway(it, way) }
+            val isFree = (crowd.livingBut(who) + crowd.dead.map { it.at }).none { ground.isInDoorway(it, way) }
             if (way.to != null && way.state == DoorState.UNLOCKED && way.isOpen() && isFree) add(IndoorAction.Shut(who, id))
             if (way.shut) add(IndoorAction.Open(who, id))
             val hasKey = person.pack.any { it.item == way.key }
@@ -109,7 +110,7 @@ internal fun Draft.workAtDoor(action: IndoorAction.AtDoor, isLast: Boolean, cont
                 changePassage(id) { door.copy(boards = (door.boards + 1) / 2, halfBoarded = true) }
             }
         }
-        is IndoorAction.Leave -> goOut(action.who, id)
+        is IndoorAction.Leave -> goOut(action.who, id, content)
     }
 }
 
@@ -124,14 +125,11 @@ private fun Draft.boardHalf(who: SurvivorId, id: PassageId, content: GameContent
 }
 
 /** The raid is over when nobody is left inside. */
-private fun Draft.goOut(who: SurvivorId, through: PassageId) {
+private fun Draft.goOut(who: SurvivorId, through: PassageId, content: GameContent) {
     // What they did in this turn was heard all the same.
     val noise = raid.noise + crowd.people.getValue(who).noise
     changeRaid { it.copy(noise = noise, loudest = maxOf(it.loudest, noise)) }
     changeCrowd { it.copy(people = it.people - who) }
     record(IndoorEvent.PersonLeft(who, through))
-    if (raid.building.prize.opened) changePerson(who) { it.copy(prizes = it.prizes + 1) }
-    if (crowd.people.isNotEmpty()) return
-    endRaid()
-    record(RaidEvent.SurvivorLeft(through))
+    endWhenEmpty(content, through)
 }

@@ -105,7 +105,8 @@ internal object Art {
     private fun of(action: FightAction, weapon: ItemTypeId?): Int = when (action) {
         is FightAction.Walk -> if (action.pace == Pace.SNEAK) R.drawable.icon_sneak else R.drawable.icon_walk
         is FightAction.Strike, is FightAction.Shoot, is FightAction.Special -> weapon?.let { of(it) } ?: R.drawable.icon_shove
-        is FightAction.Shove -> R.drawable.icon_shove
+        is FightAction.Shove, is FightAction.Hold -> R.drawable.icon_shove
+        is FightAction.Call -> R.drawable.icon_bell
         is FightAction.ThrowAt -> of(action.item) ?: R.drawable.icon_throw
         is FightAction.ThrowTo -> of(action.item) ?: R.drawable.icon_throw
         is FightAction.Guard -> R.drawable.icon_guard
@@ -130,6 +131,8 @@ internal object Art {
         is IndoorAction.TakeOff -> of(action.item)
         is IndoorAction.PickUp -> of(action.item)
         is IndoorAction.Drop -> R.drawable.icon_drop
+        is IndoorAction.BringAlong -> R.drawable.icon_walk
+        is IndoorAction.LeaveBehind -> R.drawable.icon_slip_past
         is IndoorAction.Make -> of(action.recipe)
     }
 
