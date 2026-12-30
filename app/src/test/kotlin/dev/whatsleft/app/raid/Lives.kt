@@ -6,11 +6,9 @@ import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.home.HomeAction
-import dev.whatsleft.engine.goal.GoalAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RandomStream
 
 /** At the door of the first building on the first day. */
@@ -37,36 +35,24 @@ internal fun RaidView.choices(): List<Choice> = deeds().mapNotNull { it.choice }
 
 internal fun RaidView.offers(): List<Offer> = (subjects + packItems + floorItems).mapNotNull { it.offer } + plans.map { it.offer }
 
-internal fun RaidView.deeds(): List<Deed> = offers().flatMap { it.all }.flatMap { listOfNotNull(it, it.sneaking) } + listOfNotNull(guard, end)
-
-/** With the one that has a place of its own. */
-internal val Offer.all get() = deeds + listOfNotNull(guard)
-
-/** What it is for, when it is only the way there. */
-internal val GameAction.wants: GameAction get() = (this as? GoalAction.GoFor)?.what ?: this
+internal fun RaidView.deeds(): List<Deed> = offers().flatMap { it.deeds } + listOfNotNull(guard, end)
 
 /** What somebody does who taps anywhere: mostly a button, and now and then a place on the floor. One who never leaves sees more. */
 internal fun RaidGame.tap(dice: RandomStream, leaves: Boolean = true): GameAction? {
-    // With somebody else inside, now and then it is their turn.
-    if (view.people.size > 1 && dice.nextInt(3) == 0) return turnTo(view.people.first { !it.isPlayed }.id).tapped(dice, leaves)
-    return tapped(dice, leaves)
-}
-
-private fun RaidGame.tapped(dice: RandomStream, leaves: Boolean): GameAction? {
     // Nobody plays on without a thought for their health, and whoever never hits back sees little of the later days.
     if (view.fighting && dice.nextInt(3) != 0) view.offerFor(view.startPick(null))?.left?.choice?.let { return it.action }
     if (leaves && view.health.value <= 4) view.subjects.mapNotNull { it.offer }.flatMap { it.deeds }.firstOrNull { it.choice?.action is IndoorAction.Leave }?.let { return it.choice!!.action }
     if (dice.nextInt(12) == 0) view.packItems.firstOrNull { it.offer?.deeds.orEmpty().any { deed -> deed.choice?.action is FightAction.ThrowTo } }?.let { bottle ->
-        val places = throws(bottle.item!!).keys.toList()
+        val places = throws(bottle.item!!).toList()
         if (places.isNotEmpty()) return FightAction.ThrowTo(view.plan.you.id, bottle.item, places[dice.nextInt(places.size)])
     }
-    if (dice.nextInt(6) == 0) reach(Pace.WALK).keys.toList().let { if (it.isNotEmpty()) return walk(it[dice.nextInt(it.size)], Pace.WALK) }
+    if (dice.nextInt(6) == 0) near.toList().let { if (it.isNotEmpty()) return walk(it[dice.nextInt(it.size)]) }
     // One thing is tapped and then one of its buttons, so nothing else has to be worked out.
-    val things: MutableList<() -> List<Deed>> = ((view.subjects + view.packItems + view.floorItems).map { { it.offer?.all.orEmpty() } } + view.plans.map { { it.offer.deeds } } + { listOfNotNull(view.guard, view.end) }).toMutableList()
+    val things: MutableList<() -> List<Deed>> = ((view.subjects + view.packItems + view.floorItems).map { { it.offer?.deeds.orEmpty() } } + view.plans.map { { it.offer.deeds } } + { listOfNotNull(view.guard, view.end) }).toMutableList()
     var out: GameAction? = null
     while (things.isNotEmpty()) {
-        val actions = things.removeAt(dice.nextInt(things.size))().flatMap { listOfNotNull(it, it.sneaking) }.mapNotNull { it.choice?.action }
-        val staying = if (leaves) actions else actions.filter { it !is IndoorAction.Leave && it.wants !is IndoorAction.Leave }
+        val actions = things.removeAt(dice.nextInt(things.size))().mapNotNull { it.choice?.action }
+        val staying = if (leaves) actions else actions.filter { it !is IndoorAction.Leave }
         if (staying.isNotEmpty()) return staying[dice.nextInt(staying.size)]
         out = out ?: actions.firstOrNull()
     }

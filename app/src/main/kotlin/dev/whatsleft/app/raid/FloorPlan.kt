@@ -95,10 +95,9 @@ internal class MapUse(
     /** Everywhere on the floor that can be walked to, also when it takes longer. */
     val floor: () -> Set<Place> = { emptySet() },
     /** Every place to walk to, with the actions it takes. Only asked for when it is needed. */
-    val reach: () -> Map<Place, Int>,
+    val reach: () -> Set<Place>,
     val onPick: (Pick) -> Unit,
     val onWalk: (Place) -> Unit,
-    val onTurn: (SurvivorId) -> Unit = {},
     /** For somebody who can't see the map: what is on it, and the way to choose it. */
     val spoken: List<Pair<String, Pick>> = emptyList(),
 )
@@ -138,10 +137,9 @@ internal fun FloorPlan(
     Spacer(
         modifier.pointerInput(Unit) {
             detectTapGestures { at ->
-                when (val tap = seen[0]?.tapAt(at, used.reach().keys, used.floor())) {
+                when (val tap = seen[0]?.tapAt(at, used.reach(), used.floor())) {
                     is Tap.Choose -> used.onPick(tap.pick)
                     is Tap.Walk -> used.onWalk(tap.to)
-                    is Tap.Turn -> used.onTurn(tap.to)
                     null -> {}
                 }
             }
@@ -189,13 +187,13 @@ internal fun FloorPlan(
             val dry = traces.stains.take(motion?.tracesBefore?.stains?.size ?: traces.stains.size).filter { it.spot.below == plan.below }
             spilled.paint(dry to square, pixels, grain) { for (stain in dry) stain(stain, layout.at(stain.spot.at), square, 1f) }
             // How far everybody gets in this turn. It matters when time does.
-            val near = if (fights && plan.fate == Fate.INSIDE) use.reach().filterKeys { it.below == plan.below } else emptyMap()
+            val near = if (fights && plan.fate == Fate.INSIDE) use.reach().filter { it.below == plan.below } else emptyList()
             floor.paint(near to square, pixels, grain) {
                 // Nobody knows the floor of a room that they haven't seen.
                 val rooms = Path().apply { for (room in plan.rooms) addRect(layout.screen(room.area)) }
                 clipPath(rooms) {
                     // One shape with an edge around it. What is painted later replaces what is under it, so nothing adds up.
-                    for ((color, less) in listOf(EDGE to 0f, REACHED to 2.2f * density)) for (at in near.keys) drawCircle(color, square * 0.21f - less, layout.at(at.squares()), blendMode = BlendMode.Src)
+                    for ((color, less) in listOf(EDGE to 0f, REACHED to 2.2f * density)) for (at in near) drawCircle(color, square * 0.21f - less, layout.at(at.squares()), blendMode = BlendMode.Src)
                 }
             }
             val stage = Stage(old, plan, motion, Scale(layout.corner, square, density))
@@ -392,7 +390,6 @@ private class Cast(
             scope.building { for (enemy in plan.enemies) if (enemy.walks.isNotEmpty()) walk(enemy) }
             layout.lures.forEach(::lure)
             for (thing in plan.tall + plan.things.filter { it.pick == chosen && plan.tall.none { tall -> tall.pick == it.pick } }) tall(thing)
-            scope.building { for (goal in plan.goals) goal(goal) }
             for (letter in layout.letters) (chosen == Pick.Way(letter.way)).let { badge(letter.label, letter.at.shown(), layout.letterRadius * signs * if (it) 1.15f else 1f, if (it) Look.lamp else Look.paper, Look.ink) }
         }
         val people = stage.people(now)
@@ -403,7 +400,7 @@ private class Cast(
             if (still) for ((enemy, pose) in dead) if (enemy.bites != null) bites(pose)
             if (still) for ((enemy, pose) in dead) if (chosen == Pick.Dead(enemy.id) || (chosen as? Pick.Throw)?.target == enemy.id) ring(pose, Look.alarm, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
             // Whoever stands lower on the screen is in front, and whoever lies on the floor is behind everybody.
-            val living = people.map { (person, pose) -> person.figure to if (still && (person.guards || person.holds)) pose.copy(reach = 1f) else pose } + listOfNotNull(waiting?.let { it.person.figure to it.pose })
+            val living = people.map { (person, pose) -> person.figure to if (still && person.guards) pose.copy(reach = 1f) else pose } + listOfNotNull(waiting?.let { it.person.figure to it.pose })
             if (still && chosen == Pick.Somebody && waiting != null) ring(waiting.pose, Look.lamp, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
             val arrows = if (still) layout.bites.toMutableList() else mutableListOf()
             for ((figure, pose) in (dead.map { (enemy, pose) -> enemy.figure to pose } + living).sortedWith(compareBy({ (_, pose) -> pose.lies < 0.5f }, { (_, pose) -> pose.at.y }))) {
@@ -447,17 +444,6 @@ private class Cast(
         for ((color, wide) in listOf(Color(0xFF17181D) to 5f, WALKS to 2.8f)) {
             drawPath(way, color, 0.85f, Stroke(wide * dp, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 7 * dp))))
             drawCircle(color, layout.square * 0.13f, path.last(), 0.85f, Stroke((wide - 0.8f) * dp))
-        }
-    }
-
-    /** From somebody to what they are on their way to do, by the way they will walk. */
-    private fun DrawScope.goal(goal: PlanGoal) {
-        val points = (goal.way + goal.to).map(layout::at)
-        val way = Path().apply { points.forEachIndexed { index, at -> if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y) } }
-        val size = Size(0.64f, 0.36f) * layout.square
-        for ((color, wide) in listOf(Color(0xFF17181D) to 5f, Look.lamp to 2.8f)) {
-            drawPath(way, color, 0.9f, Stroke(wide * dp, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(9 * dp, 8 * dp))))
-            drawOval(color, points.last() + Offset(0f, PlanLayout.FEET * layout.square * 0.8f) - Offset(size.width, size.height) / 2f, size, 0.95f, Stroke(wide * dp))
         }
     }
 

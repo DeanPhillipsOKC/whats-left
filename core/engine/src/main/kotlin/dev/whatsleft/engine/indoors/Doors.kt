@@ -57,13 +57,6 @@ internal fun GameContent.doorDeeds(way: Passage, person: Survivor, crowd: Crowd,
 
 private fun Survivor.hasTool(recipe: Recipe) = recipe.tools.isEmpty() || pack.any { it.item in recipe.tools }
 
-/** These take one action. Everything else at a door takes whole turns. */
-internal fun IndoorAction.AtDoor.isQuick(): Boolean = this is IndoorAction.Shut || this is IndoorAction.Open || this is IndoorAction.Unlock || this is IndoorAction.Leave
-
-/** Where to stand for it. Null when nobody gets there in time. */
-internal fun Scene.standAt(way: Passage, isQuick: Boolean, isFight: Boolean, ground: Ground): Place? =
-    if (isQuick || !isFight) standWhere { ground.reachesDoor(it, way) } else stand.at.takeIf { ground.reachesDoor(it, way) }
-
 /** The turns that are left of it, and their noise. */
 internal fun GameContent.doorCost(action: IndoorAction.AtDoor, raid: Raid, person: Survivor): ActionCost {
     val costs = rules.actions
@@ -88,7 +81,7 @@ internal fun GameContent.doorCost(action: IndoorAction.AtDoor, raid: Raid, perso
 
 private fun GameContent.barricade(): Recipe = recipes.values.first { it.makes is Product.Barricade }
 
-/** One turn of it, or all of it when it is quick. */
+/** One turn of it. */
 internal fun Draft.workAtDoor(action: IndoorAction.AtDoor, isLast: Boolean, content: GameContent) {
     val id = action.door
     when (action) {
@@ -124,12 +117,12 @@ private fun Draft.boardHalf(who: SurvivorId, id: PassageId, content: GameContent
     record(IndoorEvent.BoardsPutUp(id, half = !door.halfBoarded))
 }
 
-/** The raid is over when nobody is left inside. */
+/** Whoever is with you comes along. */
 private fun Draft.goOut(who: SurvivorId, through: PassageId, content: GameContent) {
     // What they did in this turn was heard all the same.
     val noise = raid.noise + crowd.people.getValue(who).noise
     changeRaid { it.copy(noise = noise, loudest = maxOf(it.loudest, noise)) }
-    changeCrowd { it.copy(people = it.people - who) }
+    changeCrowd { it.copy(people = emptyMap()) }
     record(IndoorEvent.PersonLeft(who, through))
-    endWhenEmpty(content, through)
+    end(content, through)
 }

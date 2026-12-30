@@ -171,7 +171,7 @@ class DayTest : RaidTest() {
         val due = 41 + hour.deadFrom * hour.turns
         assertEquals(41 + hour.turns, engine.nextHour(state))
         while (state.turn < due) {
-            val step = state.after(FightAction.EndTurn)
+            val step = state.passes()
             val expected = if (step.state.turn == due - hour.noticedTurnsAhead) 1 else 0
             assertEquals(expected, step.all<RaidEvent.ArrivalExpected>().size, "turn ${step.state.turn}")
             assertEquals(if (step.state.turn == due) 1 else 0, step.all<RaidEvent.ArrivalReached>().size)
@@ -182,7 +182,7 @@ class DayTest : RaidTest() {
 
     @Test
     fun `nothing but moving in can be done once the survivor is dead`() {
-        val dead = start(health = 1, dead = listOf(dead(1, room = 0, at = Place(9, 26)))).after(FightAction.EndTurn).state
+        val dead = start(health = 1, dead = listOf(dead(1, room = 0, at = Place(9, 26)))).passes().state
         assertEquals(RaidStatus.DIED to true, dead.raid.status to dead.isOver)
         assertEquals(listOf<GameAction>(HomeAction.MoveIn), engine.legalActions(dead.copy(home = dead.home.copy(things = listOf(rules.home.bench.item)))))
         assertEquals(emptyList(), engine.legalActions(dead.copy(home = dead.home.copy(things = emptyList(), boards = emptyMap()))))

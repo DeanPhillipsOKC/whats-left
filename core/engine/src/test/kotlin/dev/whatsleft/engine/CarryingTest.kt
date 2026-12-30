@@ -35,8 +35,7 @@ class CarryingTest : RaidTest() {
         val taken = dropped.state.after(IndoorAction.PickUp(you, officeKey)).state
         assertEquals(listOf(ItemStack(beans, 11), ItemStack(officeKey, 1)), taken.survivor.pack)
         assertEquals(listOf(ItemStack(beans, 1)), taken.floor())
-        // One action, and no whole turn.
-        assertEquals(dropped.state.turn to rules.fight.actions - 1, taken.turn to taken.crowd().people.getValue(you).actions)
+        assertEquals(dropped.state.turn + 1, taken.turn)
     }
 
     @Test

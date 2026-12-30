@@ -5,82 +5,73 @@ import dev.whatsleft.content.Gas
 import dev.whatsleft.engine.fight.Blow
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.Mood
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
 
-/** Uses everything there is in a fight: a shut door, something thrown, furniture, the weapon's own move, somebody to hold one of them, and a guard for the last moment. */
+/** Uses everything there is in a fight: a step back, a shut door, something thrown, furniture, the weapon's own move, a shove, and a guard when nothing else helps. */
 class Fighter(private val content: GameContent) {
-    private class Option(val action: FightAction, blow: Blow, view: View) {
-        val price = view.price(action)
-        val chance = blow.chance
-        val kills = view.kills(action)
-        val falls = when (blow) { is Blow.Push -> blow.falls.size; is Blow.Many -> blow.done.count { it.falls }; is Blow.Hit -> 0 }
-        val damage = when (blow) { is Blow.Push -> 0; is Blow.Many -> blow.done.sumOf { it.damage }; is Blow.Hit -> blow.damage }
-        val goes = view.goes(action)
-        val bursts = when (blow) { is Blow.Push -> 0; is Blow.Many -> blow.done.sumOf { it.bursts }; is Blow.Hit -> blow.bursts }
-    }
+    private class Option(val action: GameAction, val worth: Double)
 
-    /** Null when there is nothing worth doing for whoever is played. */
+    /** Null when there is nothing worth doing. */
     fun choose(view: View): GameAction? {
-        if (view.actions == 0) return null
-        val energy = view.survivor.energy
         val dead = view.deadSeen
-        val loses = view.survivor.inHand?.let { content.items.getValue(it).move }?.let(content.moves::getValue)?.flies == true && dead.size > 1
-        // About two for each of them: one to kill it, and one for a guard.
-        val needed = 2 * (dead.size - 1)
-        val options = view.legal.filterIsInstance<FightAction>().mapNotNull { action -> view.blow(action)?.let { Option(action, it, view) } }
-            // Nobody strikes themselves dead, burns, or throws away what they still need. What may fail and costs energy has to be worth it.
-            .filter { it.price.health == 0 && it.bursts < view.survivor.health && !(view.feature is Gas && (it.action is FightAction.Shoot || it.action is FightAction.Special)) && !(loses && it.action is FightAction.Special) }
-            .filter { it.price.energy == 0 || it.chance == SURE && it.kills > 0 || energy - it.price.energy >= needed || it.kills + it.falls > it.price.energy && energy - it.price.energy >= 2 }
-        val guard = FightAction.Guard(view.you).takeIf { it in view.legal && view.price(it).health == 0 }
-        val last = view.actions == 1
-        val bites = view.bites
-        val bitten = bites.isNotEmpty()
-        options.filter { it.chance == SURE && it.kills > 0 && !(it.goes && bitten) }.maxWithOrNull(compareBy({ it.kills }, { -it.price.energy }, { !it.goes }))?.let { return it.action }
-        // One goes down and a guard stops the next. Any more than that, and it is time to go.
-        if (!last && bites.size > if (guard != null) 2 else 1) getAway(view)?.let { return it }
-        view.legal.filterIsInstance<IndoorAction.PullOver>().firstOrNull { !(view.goes(it) && bitten) }?.let { return it }
-        if (last) helpEachOther(view)?.let { return it }
-        if (last && bitten) {
-            // A shove costs nothing, so it saves what little is left.
-            if (energy <= 3) options.firstOrNull { !it.goes && it.action is FightAction.Shove && bites.size == 1 && it.action.target in bites }?.let { return it.action }
-            guard?.let { return it }
-            options.filter { !it.goes }.maxWithOrNull(compareBy({ it.kills + it.falls }, { it.chance }))?.let { return it.action }
+        val hunting = dead.filter { it.mood == Mood.HUNTING }
+        // Nobody can follow through it.
+        if (hunting.size >= 2) view.legal.filterIsInstance<IndoorAction.Shut>().firstOrNull { view.turns(it) == 1 && view.endsTheFight(it) && view.risk(it) == 0 }?.let { return it }
+        val options = buildList {
+            for (action in view.legal.filterIsInstance<FightAction.Blow>()) blow(view, action)?.let(::add)
+            view.legal.filterIsInstance<IndoorAction.PullOver>().filter { view.turns(it) == 1 }.forEach { add(option(view, it, gain = KILL)) }
+            if (view.bites.isNotEmpty()) {
+                view.legal.firstOrNull { it is FightAction.Guard && view.price(it).health == 0 }?.let { add(option(view, it, gain = FALL - ENERGY)) }
+                getAway(view)?.let { add(option(view, it, gain = if (hunting.any { one -> one.kind == EnemyKind.RUNNER }) 0.0 else AWAY)) }
+            }
         }
-        // Nothing gets through to it, so they stay out of its way.
-        if (!last && bitten && options.none { !it.goes && (it.damage > 0 || it.falls > 0) }) getAway(view)?.let { return it }
-        if (!last || !bitten) {
-            // Several at once: the more it gets, the better. One: down it goes, and then nobody misses it.
-            options.filter { !it.goes && (it.falls > 0 && !last || it.kills > 0 || it.damage > 2) }.maxWithOrNull(compareBy({ it.kills * 3 + it.falls * 2 + it.damage }, { it.chance }, { -it.price.energy }))?.let { return it.action }
-        }
-        if (!bitten && view.others.isEmpty() && dead.count { it.mood == Mood.HUNTING } >= 2) view.legal.filterIsInstance<IndoorAction.Shut>().firstOrNull(view::endsTheFight)?.let { return it }
-        return options.filter { !it.goes && it.damage > 0 }.maxWithOrNull(compareBy({ it.damage }, { it.chance }))?.action
+        return options.maxByOrNull { it.worth }?.takeIf { it.worth > -NEVER }?.action
     }
 
-    /** One of two: a hold stops a bite for nothing, whomever it is for. When that can't be, they call it over before the other one falls. */
-    private fun helpEachOther(view: View): GameAction? {
-        val other = view.others.firstOrNull() ?: return null
-        if (view.bites.size > 1) return null
-        val bites = view.bites.ifEmpty { other.bites }
-        view.legal.filterIsInstance<FightAction.Hold>().firstOrNull { it.target in bites && !(view.goes(it) && view.bites.isNotEmpty()) }?.let { return it }
-        return FightAction.Call(view.you).takeIf { it in view.legal && view.bites.isEmpty() && other.actions == 0 && other.risk >= other.survivor.health && view.risk + other.risk < view.survivor.health }
+    private fun option(view: View, action: GameAction, gain: Double) = Option(action, gain - BITE * view.risk(action))
+
+    /** What it does to them, as often as it works, less what it takes from you. */
+    private fun blow(view: View, action: FightAction.Blow): Option? {
+        val blow = view.blow(action) ?: return null
+        val turns = view.turns(action)
+        if (turns > 1 && view.bites.isNotEmpty()) return null
+        val price = view.price(action)
+        val isShot = action is FightAction.Shoot || action is FightAction.Special
+        val move = view.survivor.inHand?.let { content.items.getValue(it).move }?.let(content.moves::getValue)
+        val bursts = when (blow) { is Blow.Push -> 0; is Blow.Many -> blow.done.sumOf { it.bursts }; is Blow.Hit -> blow.bursts }
+        // Nobody strikes themselves dead, burns, or throws away what they still need.
+        if (price.health > 0 || bursts >= view.survivor.health || view.feature is Gas && isShot || action is FightAction.Special && move?.flies == true && view.deadSeen.size > 1) return null
+        val falls = when (blow) { is Blow.Push -> blow.falls.size; is Blow.Many -> blow.done.count { it.falls && it.healthLeft > 0 }; is Blow.Hit -> 0 }
+        val damage = when (blow) { is Blow.Push -> 0; is Blow.Many -> blow.done.sumOf { it.damage }; is Blow.Hit -> blow.damage }
+        if (damage == 0 && falls == 0) return null
+        val gain = blow.chance / SURE * (view.kills(action) * KILL + falls * FALL + damage) - price.energy * ENERGY - bursts * BITE
+        return option(view, action, gain / turns)
     }
 
     /** As far from all of them as they get, if that is far enough. */
     private fun getAway(view: View): GameAction? {
         val dead = view.deadSeen.filter { !it.isDown && it.mood == Mood.HUNTING }.map { it.at }.ifEmpty { return null }
-        val to = view.reach(Pace.WALK).keys.maxByOrNull { place -> dead.minOf { it.away(place) } } ?: return null
+        val to = view.near.maxByOrNull { place -> dead.minOf { it.away(place) } } ?: return null
         return FightAction.Walk(view.you, to).takeIf { dead.minOf { it.away(to) } > FAR }
     }
 
     private companion object {
         /** In percent. */
-        const val SURE = 100
+        const val SURE = 100.0
 
-        /** Squared, in points: nearly a square. */
+        /** Squared, in points: so far away that nobody bites right after the next turn. */
         const val FAR = 60
+
+        /** What each thing is worth, with a point of damage as 1. */
+        const val KILL = 3.0
+        const val FALL = 1.5
+        const val AWAY = 1.0
+        const val BITE = 2.0
+        const val ENERGY = 0.5
+        const val NEVER = 1_000.0
     }
 }
 

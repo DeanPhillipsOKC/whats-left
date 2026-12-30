@@ -72,8 +72,7 @@ An hour is 10 turns, counted from the door of the building, and it is the only c
 
 | Action | Turns | Noise |
 | --- | --- | --- |
-| Sneak to the next room | 3 | 1 |
-| Walk to the next room | 1 | 3 |
+| Walk three steps | 1 | 0 |
 | Search carefully | 3 | 2 |
 | Search fast (finds half) | 1 | 8 |
 | Lie low in a searched room | Until the hour | Falls by 3 more each turn |
@@ -87,7 +86,6 @@ An hour is 10 turns, counted from the door of the building, and it is the only c
 | Fire a gun | 1 | 45 for a pistol, 60 for a shotgun |
 | Shove | 1 | 5 |
 | Open a door that was shut on the dead | 1 | 1 |
-| Slip past | 1 | 3 |
 | Take a weapon in hand | 1 | 0 |
 | Put on gear, or take off armor | 1 | 0 |
 | Drop an item | 0 | 0 |
@@ -143,7 +141,7 @@ Until there is a city, there is one home with raids around it ([ADR 0051](adr/00
 - **Pack:** 12 slots. Heavy items take 2. What does not fit lies on the floor of the room. Anything can be dropped or picked up, except while an enemy is in the way.
 - **Using items:** first aid and sleep give health, and food and drink give energy. Nothing gives both. Each takes turns, and none can be used while an enemy is in the way. A flashlight in the pack shows every room behind an open door.
 - **Stats:** Strength, Aim and Stealth, each 3 at the start. A point of Strength adds 1 damage to strikes, a point of Aim adds 10% to hit with any weapon, and a point of Stealth takes 25% off the noise of every action. Points below 3 do the opposite. All other numbers here are for a survivor with 3 in each.
-- **Equipment:** one weapon is in hand, and only that one counts. Changing it takes a turn, even in a fight. Gear such as work gloves, a headlamp or running shoes raises a stat by 1 once it is worn. Armor takes 1 or 2 off each hit, which still does at least 1, and makes every way of moving louder by 1 or 3. Only one piece of armor is worn at a time. All of it still takes pack slots.
+- **Equipment:** one weapon is in hand, and only that one counts. Changing it takes a turn, even in a fight. Gear such as work gloves, a headlamp or running shoes raises a stat by 1 once it is worn. Armor stops the first 2 to 4 damage in every building. Only one piece of armor is worn at a time. All of it still takes pack slots.
 - **Traits:** two per survivor, drawn from a preset list. There is no experience grind; progress lives in the home and the city.
 - **Bites:** a bite starts a six-step clock that advances each dawn. Medicine turns it back 2 steps. At step 6 the survivor turns, so a bitten player gets to choose how to spend the days left.
 
@@ -167,32 +165,20 @@ Six buildings in ten hold everything one recipe needs, together in one room.
 
 ### Fights
 
-Each enemy shows its next move, and each choice shows its odds before you commit. The options are strike, sure strike, shove, shoot and slip past. The dead always head for the survivor by the shortest open way, or through boards or a shut door if there is none. Something loud draws them away unless the survivor is in the same room. Their hits always land unless they are stopped first.
+**One choice a turn.** You choose one thing, whoever is with you does something, and then all the dead move at once ([ADR 0075](adr/0075-one-choice-a-turn.md)). Walking there is part of the choice: three steps and a blow fit in one turn. What is farther away takes more turns, which run by themselves until something stops them: one of the dead gets hold of you, somebody is hurt, or a new one comes into view.
 
-| Choice | Chance | If it works |
-| --- | --- | --- |
-| Strike, unarmed | 60% | 1 damage |
-| Strike, kitchen knife | 85% | 1 damage |
-| Strike, baseball bat | 75% | 2 damage |
-| Strike, hammer | 70% | 2 damage |
-| Strike, crowbar | 80% | 2 damage |
-| Strike, fire axe | 65% | 3 damage |
-| Shoot, pistol | 85% | 3 damage; uses a round either way |
-| Shoot, shotgun | 95% | 5 damage; uses a shell either way |
-| Sure strike | Always | The most damage the weapon can do, for 2 energy more |
-| Shove through an open door | 80% | It stands in the next room, and the door is shut and takes 2 hits. Never through the only way out that the survivor knows |
-| Shove, with no such door | 80% | Staggers it for 2 turns, counting the shove |
-| Slip past | 75%, less 15 for each further enemy | Through the door, or out |
+| Choice | What it does |
+| --- | --- |
+| Strike | The damage of the weapon |
+| Shove | It goes back and falls, and takes down whoever is behind it |
+| The move of the weapon | Each weapon has its own ([ADR 0070](adr/0070-a-move-for-each-weapon.md)) |
+| Guard | Nobody bites you in this turn, and the first one that would have falls. It takes energy |
+| Shoot, throw, pull something over, shut a door | As far as you can see, or right there |
+| Wait | Nothing. The dead come to you |
 
-| Enemy | Health | Hit | Behavior |
-| --- | --- | --- | --- |
-| Shambler | 3 | 2 | Moves one room every 2 turns |
-| Sleeper | 3 | 2 | A shambler that lies still until noise reaches 30 or its room is searched |
-| Runner | 2 | 2 | Moves every turn; one comes at noise 45, and others join a group at 70 or more |
-| Screamer | 2 | 1 | Makes 20 noise on every turn it sees the survivor |
-| Riot dead | 5 | 2 | Its armor takes 1 off every hit |
-| Bloater | 3 | 1.5 | Bursts for 2 damage if it is killed up close; moves every 3 turns |
-| Crawler | 2 | 2 | Not shown until its room is searched; moves every 4 turns |
+**The dead.** One that touches you has hold of you, and bites in the next turn. So every bite is shown before the choice that lets it happen. With one of them on you, you still get two steps far, with two one and a half, and with three none. One that hasn't noticed you can't be missed, takes more damage and dies with hardly a sound. Their numbers are in `rules.json`, and their moves in `engine/fight/DeadTurn.kt`.
+
+**Whoever is with you** acts by fixed rules, which are in `engine/indoors/Companion.kt`: what has hold of you comes first, then what has hold of them, then what comes near.
 
 ### Words and clues
 
@@ -250,9 +236,9 @@ The prototype uses no game engine, because a turn-based map does not need physic
 
 **Places.** Inside a building they are whole points, 8 to a square of the plan and 4 to a step. The player chooses on the map ([ADR 0068](adr/0068-the-fight-on-the-screen.md)). The furniture is part of the building, and the app only draws it ([ADR 0063](adr/0063-furniture-is-part-of-the-building.md)).
 
-**People.** Up to two are inside. Every action says who does it, and `GameState.you` is who the player is at home. Who is played right now is only known to the app ([ADR 0071](adr/0071-somebody-in-the-building.md)).
+**People.** Up to two are inside. The player is always `GameState.you`. Whoever is with them acts by rules of the engine ([ADR 0071](adr/0071-somebody-in-the-building.md), [ADR 0075](adr/0075-one-choice-a-turn.md)).
 
-**Goals.** `Stand.goal` is what somebody is on their way to do, however far it is. `GoalAction.GoFor` walks one more turn of it in a fight, and all of it without one. `Engine.bitesAfter` says what bites follow a button ([ADR 0072](adr/0072-what-somebody-is-after.md)).
+**Choices.** An action is a whole choice, with the way there. `engine/order` walks it and says what stops it. `Engine.bitesAfter` says what bites follow a button ([ADR 0075](adr/0075-one-choice-a-turn.md)).
 
 **Searches.** A search has a round: where each of its turns goes. It is worked out once, from the room and the start ([ADR 0073](adr/0073-a-search-goes-somewhere.md)).
 

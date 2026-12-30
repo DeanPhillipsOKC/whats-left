@@ -18,14 +18,15 @@ data class Move(
     /** The health it takes. With 0, it only does whatever else it does. */
     val hits: Int,
     val energy: Int = 0,
-    val actions: Int = 1,
     val reach: Reach = Reach.HAND,
     val also: Also = Also.NOBODY,
     /** For [Also.AROUND], how far from the one that is hit, in points. */
     val around: Int = 0,
+    /** The health that it takes from everybody else, when that isn't the same. */
+    val others: Int? = null,
     /** Whoever it hits falls, however heavy. */
     val trips: Boolean = false,
-    /** How far back the one that is hit goes, in points, unless it is too heavy. */
+    /** How far back the one that is hit goes, in points, unless it is too heavy. Everybody in its way falls too, and takes what [others] take. */
     val pushes: Int = 0,
     /** Armor stops nothing of it. */
     val pierces: Boolean = false,

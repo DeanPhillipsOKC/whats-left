@@ -111,7 +111,6 @@ internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checke
         item.armor?.let { armor ->
             at("armor") {
                 range("blocks", armor.blocks, 1..100)
-                range("moreNoise", armor.moreNoise, 0..100)
             }
             if (!isClothing) problem("armor", "is only for clothing")
         }
@@ -144,7 +143,7 @@ internal fun validateMoves(moves: List<Move>, items: List<ItemType>?): List<Cont
         range("chance", move.chance, 1..100)
         range("hits", move.hits, 0..100)
         range("energy", move.energy, 0..100)
-        range("actions", move.actions, 1..4)
+        move.others?.let { range("others", it, 0..100) }
         range("pushes", move.pushes, 0..40)
         range("rounds", move.rounds, 1..10)
         if (move.also == Also.AROUND) range("around", move.around, 1..40) else if (move.around != 0) problem("around", "is only for a move that hits everybody around")
@@ -631,13 +630,14 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
 
     at("fight") {
         val fight = rules.fight
-        range("actions", fight.actions, 1..4)
-        range("walkSteps", fight.walkSteps, 1..10)
-        range("sneakSteps", fight.sneakSteps, 1..fight.walkSteps.coerceIn(1, 10))
+        range("walk", fight.walk, 1..40)
+        fight.held.forEachIndexed { index, points -> range("held[$index]", points, 1..fight.walk.coerceIn(1, 40)) }
         range("hitsOpen", fight.hitsOpen, health)
         range("shoveChance", fight.shoveChance, percent)
+        range("quietNoise", fight.quietNoise, 0..noiseMax)
+        range("shoves", fight.shoves, 1..40)
+        range("downTurns", fight.downTurns, 1..10)
         range("guardEnergy", fight.guardEnergy, 0..energyMax)
-        range("walkNoise", fight.walkNoise, 0..noiseMax)
         range("hearsSteps", fight.hearsSteps, 0..100)
         range("throwSteps", fight.throwSteps, 1..100)
         range("callNoise", fight.callNoise, 0..noiseMax)
@@ -652,7 +652,7 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
             for (kind in EnemyKind.entries - fight.kinds.keys) problem("", "$kind is missing")
             for ((kind, dead) in fight.kinds) at(kind.name.lowercase()) {
                 range("health", dead.health, health)
-                range("steps", dead.steps, 1..20)
+                range("points", dead.points, 1..40)
                 range("bite", dead.bite, health)
                 range("blocks", dead.blocks, 0..10)
                 range("screams", dead.screams, 0..noiseMax)
@@ -836,15 +836,15 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         search("searchCarefully", actions.searchCarefully)
         search("searchFast", actions.searchFast)
         cost("openPrize", actions.openPrize)
-        cost("unlockDoor", actions.unlockDoor, inTurns = 0..0)
+        cost("unlockDoor", actions.unlockDoor, inTurns = 1..1)
         cost("pickLock", actions.pickLock)
         cost("forceDoor", actions.forceDoor)
         cost("breakWindow", actions.breakWindow)
-        cost("shove", actions.shove, inTurns = 0..0)
-        cost("leave", actions.leave, inTurns = 0..0)
+        cost("shove", actions.shove, inTurns = 1..1)
+        cost("leave", actions.leave, inTurns = 1..1)
         cost("wear", actions.wear)
         cost("takeOff", actions.takeOff)
-        cost("openDoor", actions.openDoor, inTurns = 0..0)
+        cost("openDoor", actions.openDoor, inTurns = 1..1)
         cost("takeDownBoards", actions.takeDownBoards)
         // They come down in halves.
         if (actions.takeDownBoards.turns != 2) problem("takeDownBoards", "takes ${actions.takeDownBoards.turns} turns, expected 2, one for each half")

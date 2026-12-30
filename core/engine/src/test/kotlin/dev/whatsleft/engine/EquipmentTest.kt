@@ -36,7 +36,7 @@ class EquipmentTest : RaidTest() {
         fun strikeWith(item: ItemTypeId?) = start(pack = packOf(listOf(knife, axe, gun)), inHand = item, dead = fight).shown(strike)
         assertEquals(listOf(65, 1, 7), strikeWith(null))
         assertEquals(listOf(85, 2, 4), strikeWith(knife))
-        assertEquals(listOf(65, 4, 14), strikeWith(axe))
+        assertEquals(listOf(75, 4, 14), strikeWith(axe))
         assertEquals(strikeWith(null), strikeWith(gun))
     }
 
@@ -50,7 +50,7 @@ class EquipmentTest : RaidTest() {
             val step = with(energy = 0, health = need + 1).after(strike, seed)
             assertEquals(listOf(SharedEvent.EnergySpent(0, need, Toll.DEED, you)), step.all<SharedEvent.EnergySpent>())
             // The strike that takes nearly everything is still one with the axe.
-            assertEquals(65, step.all<SharedEvent.OddsRolled>().single().chance)
+            assertEquals(75, step.all<SharedEvent.OddsRolled>().single().chance)
             step.all<FightEvent.DeadHurt>().forEach { assertEquals(4, it.damage) }
         }
         val weak = with(energy = 0, health = need)
@@ -68,7 +68,7 @@ class EquipmentTest : RaidTest() {
         val held = state.after(IndoorAction.Hold(you, gun))
         assertTrue(shoot in engine.legalActions(held.state))
         assertEquals(listOf(GearEvent.ItemHeld(gun)), held.all<GearEvent.ItemHeld>())
-        assertEquals(0 to rules.fight.actions - 1, held.state.turn to held.state.crowd().people.getValue(you).actions)
+        assertEquals(1, held.state.turn)
         assertEquals(state.survivor.pack, held.state.survivor.pack)
     }
 
@@ -112,15 +112,20 @@ class EquipmentTest : RaidTest() {
     }
 
     @Test
-    fun `armor takes damage off each hit, which still does at least 1`() {
-        for ((item, health) in listOf(null to 8, jacket to 9, vest to 9)) {
-            val armor = item?.let { content.items.getValue(it).armor!!.blocks } ?: 0
-            val step = start(pack = packOf(listOfNotNull(item)), worn = setOfNotNull(item), dead = fight).after(FightAction.EndTurn)
-            val bite = step.all<FightEvent.PersonBitten>().single()
-            val whole = rules.fight.kinds.getValue(EnemyKind.SHAMBLER).bite
-            assertEquals((whole - armor).coerceAtLeast(1), bite.damage)
-            assertEquals(whole, bite.damage + bite.blocked)
-            assertEquals(health, step.state.survivor.health)
+    fun `armor stops as much as it says in each building, and then no more`() {
+        for (item in listOf(null, jacket, vest)) {
+            val stops = item?.let { content.items.getValue(it).armor!!.blocks } ?: 0
+            var state = start(pack = packOf(listOfNotNull(item)), worn = setOfNotNull(item), dead = fight)
+            assertEquals(stops, engine.armor(state))
+            var bitten = 0
+            repeat(stops + 2) {
+                val step = state.after(IndoorAction.Wait)
+                bitten += step.all<FightEvent.PersonBitten>().sumOf { it.damage + it.blocked }
+                state = step.state
+                assertEquals((stops - bitten).coerceAtLeast(0), engine.armor(state))
+                assertEquals(10 - (bitten - stops).coerceAtLeast(0), state.survivor.health)
+            }
+            assertTrue(bitten > stops)
         }
     }
 
@@ -139,16 +144,6 @@ class EquipmentTest : RaidTest() {
     }
 
     @Test
-    fun `armor makes moving louder, and nothing else`() {
-        val bare = start(pack = packOf(listOf(vest)))
-        val worn = bare.copy(people = bare.people.withPerson(bare.survivor.copy(worn = setOf(vest))))
-        val more = content.items.getValue(vest).armor!!.moreNoise
-        val walk = FightAction.Walk(you, theirPlace(0))
-        assertEquals(engine.cost(bare, walk).noise + more, engine.cost(worn, walk).noise)
-        for (action in listOf(IndoorAction.Search(you, SearchCare.CAREFUL), walk.copy(pace = Pace.SNEAK))) assertEquals(engine.cost(bare, action), engine.cost(worn, action), "$action")
-    }
-
-    @Test
     fun `empty hands take the first weapon found, and full hands keep theirs`() {
         val search = IndoorAction.Search(you, SearchCare.CAREFUL)
         assertEquals(knife, start(loot = packOf(listOf(gloves, knife, axe))).after(search).state.survivor.inHand)
@@ -162,7 +157,7 @@ class EquipmentTest : RaidTest() {
         val state = start(pack = packOf(listOf(knife, gloves, headlamp)), worn = setOf(gloves, headlamp), dead = fight)
         val random = RandomStreams.fromSeed(3)
         val hits = (1..10_000).flatMap { engine.reduce(state, strike, random).all<FightEvent.DeadHurt>() }
-        assertTrue(abs(hits.size / 100.0 - 95) <= 2, "${hits.size} of 10,000 hit")
+        assertTrue(abs(hits.size / 100.0 - checkNotNull(engine.chance(state, strike))) <= 2, "${hits.size} of 10,000 hit")
         assertEquals(setOf(3), hits.map { it.damage }.toSet())
     }
 }

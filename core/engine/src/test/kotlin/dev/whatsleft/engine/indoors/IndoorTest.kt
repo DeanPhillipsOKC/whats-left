@@ -26,18 +26,12 @@ class IndoorTest : TwoRooms() {
     // One clock
 
     @Test
-    fun `a turn takes a walk of six steps in a fight or out of it, and two of sneaking`() {
+    fun `a turn takes a walk of three steps, in a fight or out of it`() {
         val alone = rooms(Place(4, 28))
-        for ((steps, turns) in listOf(3 to 0, 6 to 1)) assertEquals(turns, alone.does(FightAction.Walk(YOU, Place(4, 28 - 4 * steps))).turns(), "$steps steps")
-        assertEquals(3, alone.does(FightAction.Walk(YOU, Place(4, 4), Pace.SNEAK)).turns())
-        // What is left of a turn is there for the next walk.
-        val half = alone.does(FightAction.Walk(YOU, Place(4, 16))).state
-        assertEquals(1, half.crowd().people.getValue(YOU).actions)
-        assertEquals(1, half.does(FightAction.Walk(YOU, Place(4, 4))).turns())
+        for ((steps, turns) in listOf(3 to 1, 4 to 2, 6 to 2)) assertEquals(turns, alone.does(FightAction.Walk(YOU, Place(4, 28 - 4 * steps))).turns(), "$steps steps")
         val fight = rooms(Place(4, 28), dead(1, 28, 4))
         assertTrue(engine.isFight(fight))
-        assertFalse(engine.isLegal(fight, FightAction.Walk(YOU, Place(60, 12))))
-        assertTrue(engine.isLegal(alone, FightAction.Walk(YOU, Place(60, 12))))
+        assertTrue(engine.isLegal(fight, FightAction.Walk(YOU, Place(60, 12))) && engine.isLegal(alone, FightAction.Walk(YOU, Place(60, 12))))
     }
 
     @Test
@@ -66,13 +60,13 @@ class IndoorTest : TwoRooms() {
     }
 
     @Test
-    fun `walking is heard by those who stand near, also behind a shut door, and sneaking by nobody`() {
-        val state = rooms(Place(28, 20), dead(1, 38, 12, mood = Mood.IDLE), door = way.copy(state = DoorState.LOCKED))
-        val walked = state.does(FightAction.Walk(YOU, Place(28, 16))).state.does(IndoorAction.Wait)
-        assertEquals(Mood.HUNTING, walked.state.dead(1).mood)
-        assertEquals(Mood.IDLE, state.does(FightAction.Walk(YOU, Place(28, 16), Pace.SNEAK)).state.dead(1).mood)
+    fun `nobody hears anybody walk, and a blow is heard behind a shut door`() {
+        val state = rooms(Place(28, 20), dead(1, 38, 12, mood = Mood.IDLE), dead(2, 24, 20), door = way.copy(state = DoorState.LOCKED))
+        assertEquals(Mood.IDLE, state.with { crowd -> crowd.copy(dead = crowd.dead.take(1)) }.does(FightAction.Walk(YOU, Place(28, 16))).state.dead(1).mood)
+        val struck = state.does(FightAction.Strike(YOU, EnemyId(2)))
+        assertEquals(Mood.HUNTING, struck.state.dead(1).mood)
         // A stop would tell that there is somebody.
-        assertNull(walked.stop()?.by)
+        assertNull(struck.stop()?.by)
     }
 
     // What stops you
@@ -90,11 +84,11 @@ class IndoorTest : TwoRooms() {
         for (mood in listOf(Mood.IDLE, Mood.ASLEEP)) {
             // It looks away, and nobody makes a noise.
             val state = rooms(Place(26, 28), dead(1, 60, 12, mood = mood, facing = Facing(1, 0)))
-            val first = state.does(FightAction.Walk(YOU, Place(26, 12), Pace.SNEAK))
+            val first = state.does(FightAction.Walk(YOU, Place(26, 12)))
             assertEquals(Interruption.CAME_INTO_VIEW, first.stop()?.why)
-            val back = first.state.does(FightAction.Walk(YOU, Place(26, 28), Pace.SNEAK))
+            val back = first.state.does(FightAction.Walk(YOU, Place(26, 28)))
             assertNull(back.stop())
-            val again = back.state.does(FightAction.Walk(YOU, Place(26, 12), Pace.SNEAK))
+            val again = back.state.does(FightAction.Walk(YOU, Place(26, 12)))
             assertNull(again.stop())
             assertEquals(Place(26, 12), again.state.crowd().people.getValue(YOU).at)
         }
@@ -128,16 +122,17 @@ class IndoorTest : TwoRooms() {
     }
 
     @Test
-    fun `with one coming, a search goes one turn at a time`() {
-        val state = rooms(Place(4, 28), dead(1, 60, 12)).does(FightAction.Walk(YOU, Place(4, 12))).state
+    fun `with one coming, a search goes on until it has hold of them`() {
+        val state = rooms(Place(4, 4), dead(1, 28, 28, EnemyKind.CRAWLER))
         assertTrue(engine.isFight(state))
-        val one = state.does(careful)
-        assertEquals(1 to 2, one.turns() to one.stop()?.turnsLeft)
-        assertTrue(careful in engine.legalActions(one.state))
-        // Half a turn is not enough for it.
-        val at = one.state.crowd().people.getValue(YOU).at
-        val half = one.state.does(FightAction.Walk(YOU, at.copy(x = if (at.x > 16) at.x - 4 else at.x + 4))).state
-        assertFalse(careful in engine.legalActions(half))
+        val step = state.does(careful)
+        assertEquals(3, step.turns())
+        assertNull(step.stop())
+        // One that is there before they are done stops them.
+        val near = rooms(Place(4, 12), dead(1, 16, 12)).does(careful)
+        assertEquals(Interruption.CAUGHT, near.stop()?.why)
+        assertTrue(near.stop()!!.turnsLeft > 0 && near.bites().isEmpty(), "${near.stop()} ${near.bites()}")
+        assertTrue(careful in engine.legalActions(near.state))
     }
 
     // What is left of it
@@ -161,14 +156,6 @@ class IndoorTest : TwoRooms() {
     }
 
     @Test
-    fun `a second person can finish what the first began`() {
-        val begun = rooms(Place(4, 28), dead(1, 24, 4, EnemyKind.SLEEPER, Mood.ASLEEP), mara = Place(4, 20)).does(careful).state.with { it.copy(dead = emptyList()) }
-        val done = begun.does(IndoorAction.Search(MARA, SearchCare.CAREFUL)).state
-        assertEquals(SearchState.SEARCHED_CAREFULLY, done.room().search)
-        assertEquals(3, listOf(YOU, MARA).sumOf { id -> done.people.getValue(id).pack.filter { it.item == BEANS || it.item == PEACHES }.sumOf { it.count } })
-    }
-
-    @Test
     fun `whoever is stopped on the way stands on the spot they had reached`() {
         val step = rooms(Place(4, 28), dead(1, 60, 28)).does(FightAction.Walk(YOU, Place(60, 4)))
         val stop = assertNotNull(step.stop())
@@ -189,8 +176,8 @@ class IndoorTest : TwoRooms() {
         val coming = hurt.with { it.copy(dead = listOf(dead(1, 40, 12))) }.does(use)
         assertNotNull(coming.stop())
         assertEquals(hurt.survivor, coming.state.survivor)
-        // In a fight it could never be finished.
-        assertFalse(use in engine.legalActions(coming.state))
+        // In a fight there is only time for what takes a turn.
+        assertEquals(engine.cost(hurt, use).turns <= 1, use in engine.legalActions(coming.state))
     }
 
     // Waiting
@@ -205,12 +192,9 @@ class IndoorTest : TwoRooms() {
         }
         val step = rooms(Place(4, 28), dead(1, 60, 28)).does(IndoorAction.Wait)
         assertEquals(Interruption.CAME_INTO_VIEW, step.stop()?.why)
-        // It gives nothing: no better chance to hit, and no guard.
-        assertTrue(step.state.crowd().people.getValue(YOU).run { !guards && actions == rules.actions && noise == 0 })
-        // In a fight there is the end of the turn instead.
-        assertFalse(IndoorAction.Wait in engine.legalActions(step.state))
-        assertTrue(FightAction.EndTurn in engine.legalActions(step.state))
-        assertFalse(FightAction.EndTurn in engine.legalActions(rooms(Place(4, 28))))
+        // In a fight it is one turn, for when nothing else makes sense.
+        assertTrue(engine.isFight(step.state))
+        assertEquals(1, step.state.does(IndoorAction.Wait).turns())
     }
 
     @Test
@@ -230,9 +214,9 @@ class IndoorTest : TwoRooms() {
     // His two moments of day 14
 
     @Test
-    fun `a slow search with a runner one turn away, and a sneak into a room that one is about to enter`() {
+    fun `a slow search with a runner one turn away, and a walk into a room that one is about to enter`() {
         val search = rooms(Place(4, 28), dead(1, 48, 12, EnemyKind.RUNNER)).does(careful)
-        val sneak = rooms(Place(26, 16), dead(1, 60, 28)).does(FightAction.Walk(YOU, Place(44, 12), Pace.SNEAK))
+        val sneak = rooms(Place(26, 16), dead(1, 60, 28)).does(FightAction.Walk(YOU, Place(44, 12)))
         for (step in listOf(search, sneak)) {
             assertNotNull(step.stop())
             assertEquals(emptyList(), step.bites())
@@ -261,7 +245,7 @@ class IndoorTest : TwoRooms() {
             Dead(EnemyId(index), kind, at, Facing(random.nextInt(7) - 3, 1), rules.kinds.getValue(kind).health, mood, YOU.takeIf { mood == Mood.HUNTING })
         }
         val person = state.survivor.copy(pack = PACK, inHand = KNIFE)
-        val crowd = Crowd(mapOf(YOU to Stand(door, Facing(0, 1), rules.actions)), dead)
+        val crowd = Crowd(mapOf(YOU to Stand(door, Facing(0, 1))), dead)
         return state.copy(people = mapOf(YOU to person), raid = state.raid.copy(building = building, enemies = emptyList(), nextEnemy = EnemyId(dead.size), crowd = crowd))
     }
 
@@ -278,10 +262,10 @@ class IndoorTest : TwoRooms() {
                 if (state.isOver || state.isAtHome) break
                 val can = engine.legalActions(state)
                 val action = if (random.nextInt(2) == 0) {
-                    val pace = Pace.entries[random.nextInt(2)]
-                    engine.reach(state, YOU, pace).keys.toList().let { if (it.isEmpty()) can.random(random) else FightAction.Walk(YOU, it[random.nextInt(it.size)], pace) }
+                    val places = engine.ways(state, YOU).places
+                    FightAction.Walk(YOU, places[random.nextInt(places.size)]).takeIf { engine.isLegal(state, it) } ?: can.random(random)
                 } else can.random(random)
-                val shown = engine.bitesAfter(state, action).filterValues { it.damage > 0 }
+                val shown = engine.bitesAfter(state, action)
                 val fights = engine.isFight(state)
                 val ground = content.groundOf(state.raid)
                 val seen = state.crowd().inView(ground).map { it.id }
@@ -297,17 +281,20 @@ class IndoorTest : TwoRooms() {
                     if (bite.damage < before.damage) assertEquals(0, step.state.people.getValue(bite.who).health, name)
                     assertTrue(fights && bite.by in seen, name)
                 }
-                if (fights) assertTrue(step.turns() <= 1, name)
                 bites += step.bites().size
                 if (step.stop() != null) stops++
                 // Whatever goes on by itself ends where a fight begins.
-                if (!fights && engine.isFight(step.state) && !step.state.isOver && step.turns() > 0) assertNotNull(step.stop(), name)
+                if (!fights && action !is FightAction.Blow && !step.state.isOver && engine.isFight(step.state) && step.turns() > 0) {
+                    // One that they have met before only stops what takes both hands.
+                    val new = step.state.crowd().inView(content.groundOf(step.state.raid)).any { it.mood == Mood.HUNTING && it.id !in state.crowd().met }
+                    if (new || action !is FightAction.Walk && action !is IndoorAction.AtDoor && action !is IndoorAction.PullOver) assertNotNull(step.stop(), name)
+                }
                 state = step.state
             }
             bites to stops
         }.toList()
         // Everything has come up, but for what needs a key or clothes.
-        val everything = "Walk Strike Shove Shoot Guard EndTurn Search Use Make OpenPrize UseFeature Hold Drop PickUp PickLock Force SmashWindow Shut Open BoardUp TakeDownBoards Leave PullOver LieLow Wait"
+        val everything = "Walk Strike Shove Shoot Guard Search Use Make OpenPrize UseFeature Hold Drop PickUp PickLock Force SmashWindow Shut Open BoardUp TakeDownBoards Leave PullOver LieLow Wait"
         assertEquals(emptySet(), everything.split(" ").toSet() - used)
         assertTrue(counts.sumOf { it.first } > 500 && counts.sumOf { it.second } > 1_000, "${counts.sumOf { it.first }} bites, ${counts.sumOf { it.second }} stops")
     }

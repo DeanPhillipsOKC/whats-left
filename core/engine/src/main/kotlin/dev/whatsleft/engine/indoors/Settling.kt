@@ -24,7 +24,7 @@ internal fun GameContent.withPlaces(state: GameState, random: RandomStream): Gam
     val ways = ground.waysFrom(raid.passage(raid.building.frontDoor).spot.doorstep())
     val people = raid.team.fold(emptyList<Pair<SurvivorId, Stand>>()) { all, who ->
         val at = checkNotNull(ways.nearest { place -> ground.isFree(place, all.map { it.second.at }) }) { "The way in is blocked" }
-        all + (who to Stand(at, Facing(0, 1), rules.fight.actions))
+        all + (who to Stand(at, Facing(0, 1)))
     }
     val dead = raid.enemies.fold(emptyList<Dead>()) { all, enemy ->
         val taken = people.map { it.second.at } + all.map { it.at }
@@ -38,5 +38,5 @@ internal fun GameContent.withPlaces(state: GameState, random: RandomStream): Gam
     }
     val crowd = Crowd(people.toMap(), dead, waiting = waiting)
     val seen = crowd.inView(ground).map { it.id }.toSet()
-    return state.copy(raid = raid.copy(enemies = emptyList(), crowd = crowd.copy(known = seen, met = seen), meeting = raid.meeting?.takeIf { waiting != null }))
+    return state.copy(raid = raid.copy(enemies = emptyList(), crowd = crowd.copy(met = seen), meeting = raid.meeting?.takeIf { waiting != null }))
 }

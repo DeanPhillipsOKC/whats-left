@@ -18,35 +18,24 @@ class NoiseTest : TwoRooms() {
 
     private fun Step.crossed() = events.filterIsInstance<RaidEvent.NoiseThresholdCrossed>()
 
-    /** What Dean ran into on 2026-12-30: he lay low, then his companion struck, and the dead came. */
     @Test
-    fun `one lies low, then the other strikes, and every step of it can be seen`() {
-        val searched = rooms(Place(4, 28), mara = Place(12, 28), search = SearchState.SEARCHED_CAREFULLY).loud(80)
-        val low = searched.does(IndoorAction.LieLow)
-        assertEquals(emptyList(), low.made())
-        val falls = low.state.raid.noise
-        assertEquals(falls, low.events.filterIsInstance<RaidEvent.NoiseChanged>().last().to)
-
-        // Loud enough that her blow is what draws the group.
-        val state = low.state.with { it.copy(dead = listOf(dead(1, 16, 28)), known = setOf(EnemyId(1))) }.loud(noise.drawGroup.at - 1)
-        val blow = state.does(FightAction.Strike(MARA, EnemyId(1)))
-        assertEquals(listOf(MARA to Sound.BLOW), blow.made().map { it.who to it.what })
-        // The building hasn't heard it yet, and it is hers.
-        assertEquals(state.raid.noise, blow.state.raid.noise)
-        assertEquals(blow.made().single().noise, blow.state.crowd().people.getValue(MARA).noise)
-        assertEquals(0, blow.state.crowd().people.getValue(YOU).noise)
-
-        val over = blow.state.does(FightAction.EndTurn)
-        assertEquals(listOf(RaidEvent.NoiseThresholdCrossed(noise.drawGroup.at, Noise(Sound.BLOW, MARA))), over.crossed())
-        assertNull(over.state.crowd().lastNoise)
+    fun `whoever draws a group is named, also when it isn't you`() {
+        val state = rooms(Place(4, 28), dead(1, 8, 28), mara = Place(12, 28)).loud(noise.drawGroup.at - 1)
+        val both = state.does(FightAction.Strike(YOU, EnemyId(1)))
+        val made = both.made()
+        assertEquals(YOU to Sound.BLOW, made.first().run { who to what })
+        // The last one who made a noise is named.
+        assertEquals(RaidEvent.NoiseThresholdCrossed(noise.drawGroup.at, Noise(made.last().what, made.last().who)), both.crossed().single())
+        assertNull(both.state.crowd().lastNoise)
+        val hers = state.does(IndoorAction.Wait)
+        assertEquals(Noise(Sound.BLOW, MARA), hers.crossed().single().by)
     }
 
     @Test
-    fun `the last one who made a noise is named`() {
-        val state = rooms(Place(4, 28), dead(1, 16, 28), mara = Place(12, 28)).loud(noise.drawRunner.at - 1)
-        val both = state.does(FightAction.Strike(MARA, EnemyId(1))).state.does(FightAction.Walk(YOU, Place(4, 20))).state
-        assertEquals(Noise(Sound.STEPS, YOU), both.crowd().lastNoise)
-        assertEquals(Noise(Sound.STEPS, YOU), both.does(FightAction.EndTurn).crossed().single().by)
+    fun `lying low makes no noise at all`() {
+        val low = rooms(Place(4, 28), search = SearchState.SEARCHED_CAREFULLY).loud(80).does(IndoorAction.LieLow)
+        assertEquals(emptyList(), low.made())
+        assertEquals(low.state.raid.noise, low.events.filterIsInstance<RaidEvent.NoiseChanged>().last().to)
     }
 
     @Test

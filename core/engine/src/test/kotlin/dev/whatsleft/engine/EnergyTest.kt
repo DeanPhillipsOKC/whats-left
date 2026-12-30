@@ -1,8 +1,8 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ItemTag
-import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.*
 import kotlin.test.Test
@@ -11,7 +11,6 @@ import kotlin.test.assertTrue
 
 class EnergyTest : RaidTest() {
     private val hour = rules.hour
-    private val turn = FightAction.EndTurn
 
     /** The hour has its own price, which nobody pays on tapping. */
     private fun GameAction.lastsUntilTheHour() = this is IndoorAction.Wait || this is IndoorAction.LieLow
@@ -23,7 +22,7 @@ class EnergyTest : RaidTest() {
         var state = start().let { it.copy(turn = 7, raid = it.raid.copy(startedAt = 7)) }
         for (turn in 8..60) {
             assertEquals(7 + (turn - 8) / hour.turns * hour.turns + hour.turns, engine.nextHour(state))
-            val step = state.copy(raid = state.raid.copy(noise = 0, arrivals = emptyList())).changed { it.copy(dead = emptyList()) }.after(this.turn)
+            val step = state.copy(raid = state.raid.copy(noise = 0, arrivals = emptyList())).changed { it.copy(dead = emptyList()) }.passes()
             assertEquals(if ((turn - 7) % hour.turns == 0) 1 else 0, step.tolls().size, "turn $turn")
             state = step.state
         }
@@ -42,10 +41,10 @@ class EnergyTest : RaidTest() {
 
     @Test
     fun `without energy the clock takes health, also the last of it`() {
-        val worn = start(turn = 9, energy = 0, health = 2).after(turn)
+        val worn = start(turn = 9, energy = 0, health = 2).passes()
         assertEquals(listOf(SharedEvent.EnergySpent(0, 1, Toll.CLOCK, SurvivorId(1))), worn.tolls())
         assertEquals(1 to RaidStatus.ACTIVE, worn.state.survivor.health to worn.state.raid.status)
-        val dead = start(turn = 9, energy = 0, health = 1).after(turn)
+        val dead = start(turn = 9, energy = 0, health = 1).passes()
         assertEquals(0 to RaidStatus.DIED, dead.state.survivor.health to dead.state.raid.status)
         assertEquals(RaidEvent.SurvivorDied(SurvivorId(1), RoomId(0)), dead.events.last())
         // Whoever gets out in that turn is out.
@@ -61,7 +60,10 @@ class EnergyTest : RaidTest() {
             for (action in engine.legalActions(state).filter { !it.lastsUntilTheHour() }) {
                 val price = engine.price(state, action)
                 assertEquals(Price(0, price.energy), engine.price(empty, action))
-                assertEquals(price.energy, empty.after(action).all<SharedEvent.EnergySpent>().sumOf { it.health }, "$action")
+                val step = empty.after(action)
+                // They didn't get to it.
+                if (step.all<IndoorEvent.Stopped>().any { it.turnsLeft > 0 }) continue
+                assertEquals(price.energy, step.all<SharedEvent.EnergySpent>().sumOf { it.health }, "$action")
             }
         }
     }

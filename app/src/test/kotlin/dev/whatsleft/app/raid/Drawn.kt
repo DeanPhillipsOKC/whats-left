@@ -28,14 +28,14 @@ import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.worldgen.RaidGenerator
+import java.io.File
+import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import kotlin.math.abs
 
 /** Two machines can round a blended edge differently. No eye can see this much, out of 255. */
 private const val ROUNDING = 3
@@ -80,22 +80,22 @@ abstract class Drawn {
 
     protected fun tab(name: String) = compose.onNode(hasText(name, substring = true) and isSelectable()).performClick()
 
-    /** Every moment of one run that is played by tapping any button. The same seed always gives the same run. One that is [careful] always opens the prize, and never pays with health if there is anything else to do. */
-    protected fun play(seed: Long, drops: Boolean = true, careful: Boolean = false): Sequence<RaidGame> {
+    /** Every moment of one run that is played by tapping any button. The same seed always gives the same run, and it can go on [from] a moment. One that is [careful] always opens the prize, and never pays with health if there is anything else to do. */
+    protected fun play(seed: Long, drops: Boolean = true, careful: Boolean = false, from: RaidGame? = null): Sequence<RaidGame> {
         val dice = RandomStream(seed)
-        return generateSequence(RaidGame.start(content, seed).goIn()) { game ->
+        return generateSequence(from ?: RaidGame.start(content, seed).goIn()) { game ->
             val view = game.view
             if (game.isOut) return@generateSequence game.onward(content).goIn()
             fun tap() = game.tap(dice)?.takeIf { drops || it !is IndoorAction.Drop }
-            val wise = if (!careful) null else view.subjects.firstOrNull { it.pick == Pick.Prize }?.offer?.deeds.orEmpty().mapNotNull { it.choice?.action }.firstOrNull { it.wants is IndoorAction.OpenPrize }
+            val wise = if (!careful) null else view.subjects.firstOrNull { it.pick == Pick.Prize }?.offer?.deeds.orEmpty().mapNotNull { it.choice?.action }.firstOrNull { it is IndoorAction.OpenPrize }
                 ?: generateSequence(::tap).take(8).firstOrNull { engine.price(game.state, it).health == 0 }
             (wise ?: tap() ?: view.choices().firstOrNull { drops || it.action !is IndoorAction.Drop }?.action)?.let(game::after)
         }
     }
 
     /** Searching from seed 1 always ends at the same moment, and still finds one after the game's numbers change. */
-    protected fun firstMoment(drops: Boolean = true, careful: Boolean = false, wanted: (RaidGame) -> Boolean): RaidGame =
-        (1L..5_000L).asSequence().flatMap { play(it, drops, careful) }.first(wanted)
+    protected fun firstMoment(drops: Boolean = true, careful: Boolean = false, from: RaidGame? = null, wanted: (RaidGame) -> Boolean): RaidGame =
+        (1L..5_000L).asSequence().flatMap { play(it, drops, careful, from) }.first(wanted)
 
     protected fun picture(moment: String, before: () -> Unit = {}, screen: @Composable () -> Unit) {
         show(screen)

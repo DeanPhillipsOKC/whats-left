@@ -49,11 +49,11 @@ class AloneTest {
             if (dead.size < count) continue
             val weapon = weapons[random.nextInt(weapons.size)]
             val pack = listOfNotNull(weapon.id to 1, weapon.ammo?.let { it to 4 }, ItemTypeId("item.brick") to 1, ItemTypeId("item.glass_bottle") to 1).map { (item, many) -> ItemStack(item, many) }
-            val crowd = Crowd(mapOf(YOU to Stand(you, Facing(0, 1), rules.actions)), dead)
-            val seen = with(crowd) { copy(known = this.dead.filter { ground.canSee(it.at, you) }.map { it.id }.toSet()) }
+            val crowd = Crowd(mapOf(YOU to Stand(you, Facing(0, 1))), dead)
+            val met = dead.filter { ground.canSee(it.at, you) }.map { it.id }.toSet()
             return state.copy(
                 people = mapOf(YOU to state.survivor.copy(id = YOU, pack = pack, inHand = weapon.id)),
-                raid = raid.copy(room = yours.id, enemies = emptyList(), arrivals = emptyList(), nextEnemy = EnemyId(count), crowd = seen.copy(met = seen.known), team = listOf(YOU), building = raid.building.copy(rooms = raid.building.rooms.map { if (it.id == yours.id || it.id == theirs.id) it.copy(seen = true) else it })),
+                raid = raid.copy(room = yours.id, enemies = emptyList(), arrivals = emptyList(), nextEnemy = EnemyId(count), crowd = crowd.copy(met = met), team = listOf(YOU), building = raid.building.copy(rooms = raid.building.rooms.map { if (it.id == yours.id || it.id == theirs.id) it.copy(seen = true) else it })),
             )
         }
     }
@@ -74,47 +74,43 @@ class AloneTest {
         return End(died, start.survivor.health - state.survivor.health, used)
     }
 
-    private fun View.end(): GameAction = if (isFight) FightAction.EndTurn else IndoorAction.Wait
-
     private fun View.strikes(state: GameState) = legal.filterIsInstance<FightAction.Strike>().sortedBy { strike -> state.raid.crowd!!.dead.first { it.id == strike.target }.at.away(at) }
 
-    /** Goes for the nearest, and keeps the last action for a guard. */
+    /** Goes for the nearest, and guards when more than one bites. */
     private fun guardAndStrike(state: GameState, now: View): GameAction =
-        FightAction.Guard(YOU).takeIf { now.bites.isNotEmpty() && now.actions == 1 && it in now.legal && now.price(it).health == 0 } ?: now.strikes(state).firstOrNull() ?: search(state, now) ?: now.end()
+        FightAction.Guard(YOU).takeIf { now.bites.size > 1 && it in now.legal && now.price(it).health == 0 } ?: now.strikes(state).firstOrNull() ?: search(state, now) ?: IndoorAction.Wait
 
     /** Nothing but what their weapon does best, for as long as there is energy for it. */
     private fun ownMove(state: GameState, now: View): GameAction =
-        now.legal.firstOrNull { it is FightAction.Special && now.price(it).health == 0 } ?: now.strikes(state).firstOrNull() ?: search(state, now) ?: now.end()
+        now.legal.firstOrNull { it is FightAction.Special && now.price(it).health == 0 } ?: now.strikes(state).firstOrNull() ?: search(state, now) ?: IndoorAction.Wait
 
     /** Lets them come, and strikes whoever is there. */
-    private fun waitAndStrike(state: GameState, now: View): GameAction = now.strikes(state).firstOrNull { !now.goes(it) } ?: now.end()
+    private fun waitAndStrike(state: GameState, now: View): GameAction = now.strikes(state).firstOrNull { now.turns(it) == 1 } ?: IndoorAction.Wait
 
     /** The nearest place next to a door where nobody sees them. */
-    private fun ambush(state: GameState, now: View): GameAction = now.strikes(state).firstOrNull { !now.goes(it) } ?: hide(state, now) ?: now.end()
+    private fun ambush(state: GameState, now: View): GameAction = now.strikes(state).firstOrNull { now.turns(it) == 1 } ?: hide(state, now) ?: IndoorAction.Wait
 
     private fun hide(state: GameState, now: View): GameAction? {
         fun isGood(place: Place) = state.raid.crowd!!.dead.none { now.ground.canSee(it.at, place) } && state.raid.building.passages.any { way ->
             way.to != null && now.ground.doorsteps(way).any { now.ground.roomAt(it)?.id == now.ground.roomAt(place)?.id && it != place && now.ground.canTouch(it, place) } && !now.ground.isInDoorway(place, way)
         }
         if (isGood(now.at)) return null
-        val pace = if (now.isFight) Pace.WALK else Pace.SNEAK
-        return now.reach(pace).keys.filter(::isGood).minByOrNull { it.away(now.at) }?.let { FightAction.Walk(YOU, it, pace) }
+        return now.near.filter(::isGood).minByOrNull { it.away(now.at) }?.let { FightAction.Walk(YOU, it) }
     }
 
     /** Nobody is in view, so they go where somebody is. */
     private fun search(state: GameState, now: View): GameAction? {
         if (now.deadSeen.isNotEmpty() && now.isFight) return null
         val ways = now.ground.waysFrom(state.raid.crowd!!.dead.minBy { it.at.away(now.at) }.at)
-        val pace = if (now.isFight) Pace.WALK else Pace.SNEAK
         val here = ways.lengthTo(now.at) ?: return null
-        return now.reach(pace).keys.filter { (ways.lengthTo(it) ?: here) < here }.minByOrNull { ways.lengthTo(it)!! }?.let { FightAction.Walk(YOU, it, pace) }
+        return now.near.filter { (ways.lengthTo(it) ?: here) < here }.minByOrNull { ways.lengthTo(it)!! }?.let { FightAction.Walk(YOU, it) }
     }
 
     private val fighter = Fighter(content)
 
     /** The good bot of the simulator, which hides or goes looking when nobody is there to fight. */
     private fun everything(state: GameState, now: View): GameAction = fighter.choose(now)
-        ?: (if (now.isFight) null else if (state.raid.crowd!!.dead.any { it.mood == Mood.HUNTING }) hide(state, now) else search(state, now)) ?: now.end()
+        ?: (if (now.isFight) null else if (state.raid.crowd!!.dead.any { it.mood == Mood.HUNTING }) hide(state, now) else search(state, now)) ?: IndoorAction.Wait
 
     private fun table(): Map<String, Map<Int, List<End>>> {
         val bots = mapOf<String, (GameState, View) -> GameAction>("guard and strike" to ::guardAndStrike, "wait and strike" to ::waitAndStrike, "ambush" to ::ambush, "own move and strike" to ::ownMove, EVERYTHING to ::everything)

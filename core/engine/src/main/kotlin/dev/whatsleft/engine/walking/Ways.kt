@@ -34,7 +34,10 @@ class Ways internal constructor(private val map: PointMap, val from: Place, priv
 }
 
 /** The length of so many steps in a straight line. */
-fun steps(count: Int): Int = count * POINTS_PER_STEP * STRAIGHT
+fun steps(count: Int): Int = stepsOf(count * POINTS_PER_STEP)
+
+/** The length of so many [points] in a straight line. */
+fun stepsOf(points: Int): Int = points * STRAIGHT
 
 /** All ways [from] here that are no longer than [atMost], around [others] who stand in them. Whoever starts too close to somebody can walk away. */
 fun Ground.waysFrom(from: Place, others: Collection<Place> = emptyList(), atMost: Int = FARTHEST): Ways =

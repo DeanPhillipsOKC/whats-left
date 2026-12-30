@@ -22,10 +22,6 @@ import dev.whatsleft.model.Room
 import dev.whatsleft.model.Side
 import dev.whatsleft.model.SurvivorId
 
-/** Where to stand to pull over what stands there. Null when that would hit none of the dead, or one of the living. */
-internal fun Scene.standToPull(room: Room, index: Int, crowd: Crowd, content: GameContent, ground: Ground): Place? =
-    placesToPull(person.id, room, index, crowd, content, ground)?.let { standWhere(isGood = it) }
-
 /** Everywhere that somebody can pull it over from. Null when that would hit none of the dead, or one of the living. */
 internal fun placesToPull(who: SurvivorId, room: Room, index: Int, crowd: Crowd, content: GameContent, ground: Ground): ((Place) -> Boolean)? {
     val thing = room.furniture.getOrNull(index) ?: return null
@@ -74,7 +70,7 @@ internal fun Draft.pullOver(action: IndoorAction.PullOver, content: GameContent)
             changeCrowd { crowd -> crowd.copy(dead = crowd.dead.filter { it.id != dead.id }) }
         } else {
             changeDead(dead.id) { it.copy(health = it.health - damage) }
-            if (!dead.isDown) fall(dead.id)
+            fall(dead.id, content.rules.fight.downTurns)
         }
     }
 }

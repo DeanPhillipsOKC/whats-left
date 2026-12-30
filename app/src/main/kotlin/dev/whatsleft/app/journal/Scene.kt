@@ -41,7 +41,7 @@ private fun RaidGame.name(blow: FightAction): String {
         is FightAction.Shoot -> blow.target to "Shoot"
         is FightAction.Special -> blow.target to nameOf(blow.move)
         is FightAction.ThrowAt -> blow.target to "Throw ${nameOf(blow.item)}"
-        is FightAction.Walk, is FightAction.ThrowTo, is FightAction.Hold, is FightAction.Call, is FightAction.Guard, is FightAction.EndTurn -> null to ""
+        is FightAction.Walk, is FightAction.ThrowTo, is FightAction.Call, is FightAction.Guard -> null to ""
     }
     return view.subjects.firstOrNull { it.foe?.id == target }?.let { "${it.title} ${it.label}: $does" } ?: does
 }
@@ -49,20 +49,15 @@ private fun RaidGame.name(blow: FightAction): String {
 internal fun RaidGame.scene(): Scene {
     summary?.let { return Scene(snapshot, "${snapshot.state.survivor.name} is dead.", afterDeath(it)) }
     // What only asks for a target is no choice yet.
-    fun RaidGame.options(who: String, name: String, offer: Offer?) = (offer?.deeds.orEmpty() + listOfNotNull(offer?.guard)).filter { it.aims == null }.mapNotNull { deed -> deed.choice?.let { it.action to Option("$who$name: ${deed.name}", it.chance) } }
-    // With two people inside, each of them has their own.
-    val options = forEverybody().flatMap { game -> with(game.view) {
-        val who = people.firstOrNull { it.isPlayed }?.let { "${it.name}, " }.orEmpty()
-        listOfNotNull(end?.choice?.let { it.action to Option(checkNotNull(end).name, null) }, guard?.choice?.let { it.action to Option("${people.firstOrNull { one -> one.isPlayed }?.name ?: game.snapshot.state.survivor.name}: ${checkNotNull(guard).name}", it.chance) }) +
-            (subjects + packItems + floorItems).flatMap { subject -> game.options(who, subject.label?.let { "${subject.title} $it" } ?: subject.title, subject.offer) } +
-            plans.flatMap { game.options(who, it.offer.head, it.offer) } + game.blows.map { (blow, odds) -> blow to Option(who + game.name(blow), odds) }
-    } }
+    fun Offer?.options(name: String) = this?.deeds.orEmpty().filter { it.aims == null }.mapNotNull { deed -> deed.choice?.let { it.action to Option("$name: ${deed.name}", it.chance) } }
+    val options = listOfNotNull(view.end, view.guard).mapNotNull { deed -> deed.choice?.let { it.action to Option(deed.name, it.chance) } } +
+        (view.subjects + view.packItems + view.floorItems).flatMap { subject -> subject.offer.options(subject.label?.let { "${subject.title} $it" } ?: subject.title) } +
+        view.plans.flatMap { it.offer.options(it.offer.head) } + blows.map { (blow, odds) -> blow to Option(name(blow), odds) }
     val saw = with(view) {
         val dead = subjects.mapNotNull { subject -> subject.foe?.let { "${subject.title} ${subject.label.orEmpty()} (${it.health} of ${it.most}), ${"%.1f".format(Locale.US, it.away)} squares away: ${it.next}" } }
         val here = plan.rooms.firstOrNull { it.here }?.name
-        val turn = if (fighting) "${actions.value} of ${actions.max} actions left" else null
-        val others = people.filter { !it.isPlayed }.map { other -> "${other.name}: health ${other.health.value} of ${other.health.max}" + (other.actions?.let { ", $it of ${actions.max} actions left" } ?: "") }
-        (listOf(listOfNotNull("${listOfNotNull(building, here).joinToString(", ")}. ${body(health, energy)}, noise ${noise.value}, ${hour.left} turns to the hour", turn).joinToString(", ")) + others + dead + listOfNotNull(warning)).joinToString(". ") { it.trimEnd('.') } + "."
+        val others = people.filter { !it.isYou }.map { other -> "${other.name}: health ${other.health.value} of ${other.health.max}" }
+        (listOf("${listOfNotNull(building, here).joinToString(", ")}. ${body(health, energy)}, noise ${noise.value}, ${hour.left} turns to the hour") + others + dead + listOfNotNull(warning)).joinToString(". ") { it.trimEnd('.') } + "."
     }
     return Scene(snapshot, saw, options.distinctBy { it.first }.toMap())
 }

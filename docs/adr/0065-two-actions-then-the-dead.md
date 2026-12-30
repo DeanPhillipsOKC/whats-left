@@ -1,7 +1,7 @@
 # 0065: Two actions, then the dead
 
 Date: 2026-12-29
-Status: Accepted
+Status: Replaced by [0075](0075-one-choice-a-turn.md)
 
 **Context.** The new fight needs to know where everybody is, what they have left of their turn, and whom each of the dead is after.
 

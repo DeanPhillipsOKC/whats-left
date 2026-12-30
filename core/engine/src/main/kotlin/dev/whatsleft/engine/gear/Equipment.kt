@@ -92,10 +92,6 @@ internal fun GameContent.strikeOf(survivor: Survivor): AttackRules = attackWith(
 internal fun GameContent.isTooHeavy(weapon: ItemTypeId, survivor: Survivor): Boolean =
     !canPay(items.getValue(weapon).attack?.energy ?: 0, survivor)
 
-/** Moving about in armor makes more noise. */
-internal fun GameContent.moving(cost: ActionCost, survivor: Survivor): ActionCost =
-    quietened(cost.copy(noise = cost.noise + (armorOf(survivor)?.moreNoise ?: 0)), survivor)
-
 internal fun GameContent.quietened(cost: ActionCost, survivor: Survivor): ActionCost =
     cost.copy(noise = quietened(cost.noise, survivor))
 

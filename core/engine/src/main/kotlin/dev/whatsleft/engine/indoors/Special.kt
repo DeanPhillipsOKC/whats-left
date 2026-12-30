@@ -61,13 +61,13 @@ internal fun GameContent.canUseFeature(state: GameState, who: SurvivorId, ground
     }
 }
 
-/** A shot into the gas is as quick as any other. Everything else takes whole turns, and a bench keeps what was done. */
+/** A shot into the gas is as quick as any other. A bench keeps what was done. */
 internal fun GameContent.featureCost(raid: Raid): ActionCost = when (val feature = checkNotNull(featureOf(raid))) {
     is Bell -> feature.use
     is Lever -> feature.use
     is Alarm -> feature.use
     is Bench -> feature.use.less(checkNotNull(raid.building.feature).worked)
-    is Gas -> ActionCost(turns = 0, feature.noise)
+    is Gas -> ActionCost(turns = 1, feature.noise)
     is SleepingWard, is Cellar -> error("There is nothing to use")
 }
 

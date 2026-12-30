@@ -13,13 +13,11 @@ import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyKind
-import dev.whatsleft.model.Pace
 import kotlin.random.Random
 
 /** Everything that has a sound. [id] starts the names of its files, and [volume] is its place in the mix. */
 enum class Moment(val id: String, val volume: Float) {
     STEP("step", 0.4f),
-    SNEAK("soft", 0.35f),
     SEARCH("rustle", 0.55f),
     BREAK("slam", 1f),
     GLASS("glass", 0.9f),
@@ -62,11 +60,10 @@ fun soundsOf(motion: Motion, marks: List<NoiseMark>): List<Cue> {
     val cues = buildList {
         if (motion.action !is IndoorAction.AtDoor) for (dig in motion.digs) add(Cue(dig.start, Moment.SEARCH))
         for (leg in motion.survivor) {
-            val sneaks = (motion.action as? FightAction.Walk)?.pace == Pace.SNEAK
             // One for each step of half a square, but not faster than anybody walks.
-            for (at in leg.start until leg.end step if (sneaks) 260 else 170) add(Cue(at, if (sneaks) Moment.SNEAK else Moment.STEP))
+            for (at in leg.start until leg.end step 170) add(Cue(at, Moment.STEP))
         }
-        motion.attack?.let { attack ->
+        for (attack in motion.attacks) {
             add(Cue(attack.at, if (attack.shot) Moment.SHOT else if (!attack.lands) Moment.MISS else if (attack.shove) Moment.SHOVE else Moment.HIT))
         }
         for (flight in motion.flights) if (flight.breaks) add(Cue(flight.end, Moment.GLASS))
@@ -117,7 +114,6 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     is FightEvent.BiteStopped -> listOf(Moment.SHOVE)
     is FightEvent.PersonFell -> listOf(Moment.DEATH)
     is IndoorEvent.PersonLeft -> listOf(Moment.ESCAPE)
-    is FightEvent.DeadHeld -> emptyList()
     is FightEvent.PersonCalled -> listOf(Moment.SHOVE)
     is RaidEvent.NoiseThresholdCrossed -> listOf(Moment.DANGER)
     is RaidEvent.ItemFound, is GearEvent.ItemTaken, is SharedEvent.SurvivorRestored, is GearEvent.ItemHeld, is GearEvent.ItemWorn, is GearEvent.ItemTakenOff -> listOf(Moment.FIND)

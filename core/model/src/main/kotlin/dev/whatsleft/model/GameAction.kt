@@ -10,12 +10,6 @@ interface GameAction
 interface GameEvent
 
 @Serializable
-enum class Pace {
-    @SerialName("sneak") SNEAK,
-    @SerialName("walk") WALK,
-}
-
-@Serializable
 enum class SearchCare {
     @SerialName("careful") CAREFUL,
     @SerialName("fast") FAST,

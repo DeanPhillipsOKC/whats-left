@@ -37,7 +37,6 @@ class MotionTest {
                 while (game.summary == null && size < 150) {
                     if (game.isOut) game = game.onward(content).goIn()
                     val action = checkNotNull(game.tap(dice, leaves = seed % 3 == 0L))
-                    game = game.playing(action)
                     val next = game.after(action)
                     add(Played(game, action, next))
                     game = next
@@ -71,8 +70,8 @@ class MotionTest {
             val cues = soundsOf(motion, one.after.view.noiseMarks)
             heard += cues.map { it.moment }
             for (cue in cues) {
-                val walks = (cue.moment == Moment.STEP || cue.moment == Moment.SNEAK) && motion.survivor.any { cue.at in it.start..it.end }
-                val seen = motion.beats.map { it.at } + motion.strokes.map { it.start } + motion.digs.map { it.start } + motion.flights.map { it.end } + listOfNotNull(motion.attack?.at)
+                val walks = cue.moment == Moment.STEP && motion.survivor.any { cue.at in it.start..it.end }
+                val seen = motion.beats.map { it.at } + motion.strokes.map { it.start } + motion.digs.map { it.start } + motion.flights.map { it.end } + motion.attacks.map { it.at }
                 assertTrue(walks || cue.at in seen, "$cue")
                 assertTrue(cue.moment != Moment.DANGER || cue.level in 1..3, "$cue")
             }
@@ -139,7 +138,7 @@ class MotionTest {
                 val next = (actor(now) ?: break).at to stage.dead(now).associate { it.enemy.id to it.pose.at }
                 val steps = next.second.mapNotNull { (id, at) -> last.second[id]?.let { (at - it).getDistance() } } + (next.first - last.first).getDistance()
                 // Down through a hatch is one step, and on the plan it is none.
-                assertTrue(steps.all { it < 0.28f * SQUARE }, "A step of ${steps.max()} at $now of ${one.action}: $motion")
+                assertTrue(steps.all { it < 0.28f * SQUARE }, "From $last to $next at $now of ${one.action}: $motion")
                 last = next
             }
         }
@@ -216,19 +215,11 @@ class MotionTest {
         assertTrue(steps > 500, "Only $steps")
     }
 
-    /** Done when, W-113: there is one noise, whoever is played. */
-    @Test
-    fun `the noise is the same whoever is played`() {
-        val together = played.map { it.after }.filter { game -> game.view.people.size > 1 && game.view.noiseNew > 0 }
-        for (game in together) for (person in game.view.people) assertEquals(game.view.run { listOf(noise, noiseNew, drawn, noiseMarks) }, game.turnTo(person.id).view.run { listOf(noise, noiseNew, drawn, noiseMarks) })
-        assertTrue(together.size > 5, "Only ${together.size}")
-    }
-
     /** Done when, W-112: searching is something you see, and no turn of it takes longer than before. */
     @Test
     fun `whoever searches works at one thing after the other, and every find comes out of one of them`() {
         var walks = 0
-        for ((one, motion) in moving.filter { (one, _) -> one.action.wants is IndoorAction.Search }) {
+        for ((one, motion) in moving.filter { (one, _) -> one.action is IndoorAction.Search }) {
             val digs = motion.digs.filter { it.at != null }.ifEmpty { continue }
             assertTrue(digs.size >= motion.strokes.count { stroke -> digs.any { it.start in stroke.start..<stroke.end } })
             // Whoever had to come there first takes longer in that turn.
@@ -244,7 +235,7 @@ class MotionTest {
     @Test
     fun `strikes, falls, bites and doors can be seen`() {
         val all = moving.map { it.second }
-        for ((_, motion) in moving.filter { (one, _) -> one.action is FightAction.Strike || one.action is FightAction.Shove }) assertTrue(motion.attack != null || motion.survivor.isNotEmpty(), "$motion")
+        for ((_, motion) in moving.filter { (one, _) -> one.action is FightAction.Strike || one.action is FightAction.Shove }) assertTrue(motion.attacks.isNotEmpty() || motion.survivor.isNotEmpty(), "$motion")
         assertTrue(all.any { it.swings.any { swing -> swing.shuts } } && all.any { motion -> motion.beats.any { it.event is FightEvent.DeadFell } } && all.any { motion -> motion.beats.any { it.event is FightEvent.DeadGotUp } })
         for ((one, motion) in moving) for (beat in motion.beats.filter { it.event is FightEvent.PersonBitten }) {
             val stage = stage(one)

@@ -91,10 +91,9 @@ class StoryTellerTest {
                 if (state.isOver || state.isAtHome || state.turn > 100) break
                 val actions = engine.legalActions(state).let { all -> all.filter { it !is IndoorAction.Leave }.ifEmpty { all } }
                 // Half of the time somewhere else, or it would never see much of the building.
-                // You can be out, or down, while somebody else is still inside.
-                val who = raid.crowd!!.people.keys.let { inside -> if (state.you in inside) state.you else inside.first() }
-                val places = if (dice.nextInt(2) == 0) emptyList() else engine.reach(state, who, Pace.WALK).keys.toList()
-                val action = if (places.isEmpty()) actions[dice.nextInt(actions.size)] else FightAction.Walk(who, places[dice.nextInt(places.size)])
+                val places = if (dice.nextInt(2) == 0) emptyList() else engine.ways(state, state.you).places.toList()
+                val walk = if (places.isEmpty()) null else FightAction.Walk(state.you, places[dice.nextInt(places.size)])
+                val action = walk?.takeIf { engine.isLegal(state, it) } ?: actions[dice.nextInt(actions.size)]
                 val step = engine.reduce(state, action, random)
                 entered = step.state.raid.room != raid.room
                 state = step.state

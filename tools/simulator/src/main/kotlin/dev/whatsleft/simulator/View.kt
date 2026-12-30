@@ -8,7 +8,6 @@ import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.fight.Blow
 import dev.whatsleft.engine.fight.DeadMove
 import dev.whatsleft.engine.fight.FightAction
-import dev.whatsleft.engine.fight.doer
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.town.TownAction
@@ -19,7 +18,6 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Mood
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RoomId
@@ -29,35 +27,17 @@ import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
 import kotlin.math.hypot
 
-private fun GameState.inside(): Set<SurvivorId> = if (isAtHome) emptySet() else raid.crowd?.people?.keys.orEmpty()
-
-private val GameAction.doer: SurvivorId? get() = when (this) {
-    is FightAction -> doer
-    is IndoorAction.Deed -> who
-    else -> null
-}
-
 /**
  * What a player could know: the rooms seen so far, with their doors and windows and the dead in them.
  * A bot is only ever given this, so it cannot win by looking through walls.
  */
-class View private constructor(private val real: GameState, private val engine: Engine, val you: SurvivorId, val all: List<GameAction>) {
-    /** You, or whoever is still inside when you aren't. */
-    constructor(state: GameState, engine: Engine) : this(state, engine, state.inside().let { if (it.isEmpty() || state.you in it) state.you else it.first() }, engine.legalActions(state))
-
-    /** With whoever this is about in your place. */
-    private val state: GameState = if (you == real.you) real else real.copy(you = you, raid = real.raid.copy(room = real.raid.crowd?.people?.get(you)?.let { engine.ground(real).roomAt(it.at)?.id } ?: real.raid.room))
-
-    /** The same moment, for everybody else inside. */
-    val others: List<View> by lazy { real.inside().filter { it != you }.map { View(real, engine, it, all) } }
-
+class View(private val state: GameState, private val engine: Engine) {
+    val you: SurvivorId = state.you
+    val legal: List<GameAction> = engine.legalActions(state)
     val survivor: Survivor get() = state.survivor
     val noise: Int get() = state.raid.noise
 
-    /** What they can do, or everybody together. */
-    val legal: List<GameAction> = all.filter { action -> action.doer.let { it == null || it == you } }
-
-    val isHome: Boolean = real.isAtHome
+    val isHome: Boolean = state.isAtHome
     val stash: List<ItemStack> get() = state.home.stash
     val lightLeft: Int = engine.lightLeft(state)
 
@@ -68,7 +48,6 @@ class View private constructor(private val real: GameState, private val engine: 
     private val stand: Stand? = state.raid.crowd?.people?.get(you).takeIf { !isHome }
     val ground: Ground by lazy { engine.ground(state) }
     val at: Place get() = checkNotNull(stand).at
-    val actions: Int = stand?.actions ?: 0
     val isFight: Boolean = stand != null && engine.isFight(state)
 
     /** Null in a doorway. */
@@ -80,25 +59,24 @@ class View private constructor(private val real: GameState, private val engine: 
     /** All that a player sees of the dead. */
     val deadSeen: List<Dead> = if (stand == null) emptyList() else engine.deadInView(state)
 
-    /** Those of them who bite you if the turn ends now, as their arrows say. */
+    /** Those of them who bite you if nobody does anything, as the mark at their feet says. */
     val bites: Set<EnemyId> by lazy { biting.keys }
 
-    /** The health that they take. */
-    val risk: Int get() = biting.values.sum()
-
     private val biting: Map<EnemyId, Int> by lazy {
-        val moves = engine.deadMoves(real)
+        val moves = engine.deadMoves(state)
         deadSeen.mapNotNull { dead -> (moves[dead.id] as? DeadMove.Bite)?.takeIf { it.who == you && it.damage > 0 }?.let { dead.id to it.damage } }.toMap()
     }
 
-    /** Every place to walk to, and the actions it takes. */
-    fun reach(pace: Pace): Map<Place, Int> = if (stand == null || real.isOver) emptyMap() else engine.reach(state, you, pace)
+    private val ways by lazy { engine.ways(state, you) }
 
-    /** The nearest place that [isGood], when there is one that isn't right here. */
-    fun walkWhere(pace: Pace, isGood: (Place) -> Boolean): GameAction? =
-        reach(pace).entries.filter { it.key != at }.firstOrNull { isGood(it.key) }?.let { FightAction.Walk(you, it.key, pace) }
+    /** Every place that they get to in this turn. */
+    val near: List<Place> by lazy { if (stand == null || state.isOver) emptyList() else engine.reach(state, you).let { reach -> ways.places.filter { place -> place != at && checkNotNull(ways.lengthTo(place)) <= reach } } }
 
-    fun walkTo(room: RoomId, pace: Pace): GameAction? = walkWhere(pace) { ground.roomAt(it)?.id == room }
+    /** The nearest place that [isGood], however far away it is, when there is one that isn't right here. */
+    fun walkWhere(isGood: (Place) -> Boolean): GameAction? =
+        if (stand == null || state.isOver) null else ways.nearest { it != at && isGood(it) }?.let { FightAction.Walk(you, it) }?.takeIf { engine.isLegal(state, it) }
+
+    fun walkTo(room: RoomId): GameAction? = walkWhere { ground.roomAt(it)?.id == room }
 
     fun strike(dead: Dead): FightAction.Strike? = FightAction.Strike(you, dead.id).takeIf { it in legal }
 
@@ -116,8 +94,11 @@ class View private constructor(private val real: GameState, private val engine: 
         else -> 0
     }
 
-    /** They walk first. */
-    fun goes(action: GameAction): Boolean = engine.placeFor(state, action) != at
+    /** The turns that it takes with the way there. */
+    fun turns(action: GameAction): Int = engine.cost(state, action).turns
+
+    /** The health that the dead take if this [action] is chosen, at worst. */
+    fun risk(action: GameAction): Int = engine.bitesAfter(state, action).values.filter { it.who == you }.sumOf { it.damage }
 
     /** Everybody who comes is on the other side of this door. */
     fun endsTheFight(shut: IndoorAction.Shut): Boolean {

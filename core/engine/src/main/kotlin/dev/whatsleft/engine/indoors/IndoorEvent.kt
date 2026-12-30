@@ -58,7 +58,7 @@ sealed interface IndoorEvent : GameEvent {
     @SerialName("person_found")
     data class PersonFound(val name: String, val room: RoomId) : IndoorEvent
 
-    /** From now on they do what the player says. */
+    /** From now on they are with you. */
     @Serializable
     @SerialName("person_joined")
     data class PersonJoined(val who: SurvivorId) : IndoorEvent
@@ -92,8 +92,8 @@ enum class Interruption {
 
     @SerialName("hurt") HURT,
 
-    /** It was a fight when this turn began, and in a fight nothing goes on by itself. */
-    @SerialName("fight") FIGHT,
+    /** One of the dead has hold of somebody. */
+    @SerialName("caught") CAUGHT,
 
     /** There is no way there any more. */
     @SerialName("blocked") BLOCKED,

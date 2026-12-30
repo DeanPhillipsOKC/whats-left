@@ -2,8 +2,11 @@ package dev.whatsleft.engine.fight
 
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.Engine
+import dev.whatsleft.engine.SharedEvent
+import dev.whatsleft.engine.Step
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.order.doneBy
 import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.indoors.MARA
 import dev.whatsleft.engine.indoors.TwoRooms
@@ -11,6 +14,7 @@ import dev.whatsleft.engine.indoors.YOU
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.*
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,10 +34,6 @@ class CompanyTest : TwoRooms() {
         it.copy(raid = it.raid.copy(meeting = Meeting(nora, Plight.HURT, RoomId(0), "Hello."), crowd = it.crowd().copy(waiting = at)))
     }
 
-    private fun GameState.next(id: Int) = engine.deadMoves(this)[EnemyId(id)]
-
-    private fun GameState.actions(who: SurvivorId) = crowd().people.getValue(who).actions
-
     @Test
     fun `whoever is found comes along, or stays and is gone`() {
         val state = waiting(Place(28, 28))
@@ -42,9 +42,10 @@ class CompanyTest : TwoRooms() {
         val new = step.state.raid.team.last()
         assertEquals(SurvivorId(2), new)
         assertEquals("Nora", step.state.people.getValue(new).name)
-        assertEquals(Place(28, 28), step.state.crowd().people.getValue(new).at)
+        assertEquals(engine.cost(state, IndoorAction.BringAlong(YOU)).turns, step.turns())
         assertEquals(listOf(null, null), listOf(step.state.raid.meeting, step.state.crowd().waiting))
-        assertTrue(engine.legalActions(step.state).any { it is IndoorAction.Search && it.who == new })
+        // Dean plays one person, and whoever is with him acts by the rules.
+        assertTrue(engine.legalActions(step.state).none { it.doneBy == new })
         assertFalse(engine.legalActions(step.state).any { it is IndoorAction.BringAlong })
 
         val alone = state.does(IndoorAction.LeaveBehind(YOU))
@@ -52,114 +53,87 @@ class CompanyTest : TwoRooms() {
         assertNull(alone.state.crowd().waiting)
         assertTrue(alone.events.any { it is IndoorEvent.PersonLeftBehind })
         // Nobody talks to somebody that they can't see.
-        assertFalse(engine.isLegal(waiting(Place(40, 12)), IndoorAction.BringAlong(YOU)).let { it && engine.waitingInView(waiting(Place(40, 12))) == null })
+        assertTrue(waiting(Place(40, 28)).let { engine.waitingInView(it) == null && !engine.isLegal(it, IndoorAction.BringAlong(YOU)) })
     }
 
     @Test
     fun `nobody walks through whoever waits, and the dead leave them alone`() {
         val state = waiting(Place(20, 12), dead(1, 24, 12))
         assertFalse(engine.isLegal(state, FightAction.Walk(YOU, Place(20, 12))))
-        val after = state.does(FightAction.EndTurn)
+        val after = state.passes()
         assertEquals(emptyList(), after.bites())
         assertEquals(YOU, after.state.dead(1).after)
-        // In a fight they can still be taken along, and then it goes for the nearest.
-        val both = state.does(IndoorAction.BringAlong(YOU)).state
-        assertEquals(SurvivorId(2), both.does(FightAction.EndTurn).state.dead(1).after)
+        // In a fight they can still be taken along.
+        assertTrue(engine.isFight(state))
+        assertEquals(2, state.does(IndoorAction.BringAlong(YOU)).state.crowd().people.size)
     }
 
+    // What somebody does who is with you
+
+    private fun GameState.at(who: SurvivorId) = crowd().people.getValue(who).at
+
+    private fun Step.odds() = events.filterIsInstance<SharedEvent.OddsRolled>().map { it.action }
+
     @Test
-    fun `one that is held does nothing, and is open for the other`() {
+    fun `whoever is with you hits what has hold of you, and does it after you`() {
         val state = rooms(Place(12, 12), dead(1, 16, 12), mara = Place(20, 12))
-        assertIs<DeadMove.Bite>(state.next(1))
-        assertTrue(engine.chance(state, FightAction.Strike(MARA, EnemyId(1))) == null || state.dead(1).after == YOU)
-        val held = state.does(FightAction.Hold(YOU, EnemyId(1))).state
-        assertNull(held.next(1))
-        assertEquals(Opening.HELD, assertIs<Blow.Hit>(engine.blow(held.with { crowd -> crowd.copy(dead = crowd.dead.map { it.copy(after = MARA) }) }, FightAction.Strike(MARA, EnemyId(1)))).opening)
-        assertNull(engine.chance(held, FightAction.Strike(MARA, EnemyId(1))))
-        // Whoever has a hold of it gets nothing out of that, and lets go for anything else.
-        assertNotNull(engine.chance(held, FightAction.Strike(YOU, EnemyId(1))))
-        assertNull(held.does(FightAction.Guard(YOU)).state.dead(1).heldBy)
-        assertEquals(YOU, held.does(FightAction.Guard(MARA)).state.dead(1).heldBy)
-        val after = held.does(FightAction.EndTurn)
-        assertEquals(emptyList(), after.bites())
-        assertNull(after.state.dead(1).heldBy)
-        assertIs<DeadMove.Bite>(after.state.next(1))
+        val step = state.does(IndoorAction.Wait)
+        assertEquals(listOf<GameAction>(FightAction.Strike(MARA, EnemyId(1))), step.odds())
+        // They walk up to it if they have to, in the same turn.
+        val far = rooms(Place(12, 12), dead(1, 16, 12), mara = Place(26, 12)).does(IndoorAction.Wait)
+        assertEquals(MARA, far.events.filterIsInstance<FightEvent.PersonWalked>().single().who)
+        assertEquals(listOf<GameAction>(FightAction.Strike(MARA, EnemyId(1))), far.odds())
     }
 
     @Test
-    fun `nobody holds one alone, or a heavy one, or one on the floor`() {
-        fun can(dead: Dead, mara: Place? = Place(28, 28)) = engine.isLegal(rooms(Place(12, 12), dead, dead(9, 16, 16), mara = mara), FightAction.Hold(YOU, dead.id))
-        assertTrue(can(dead(1, 16, 12)))
-        assertFalse(can(dead(1, 16, 12), mara = null))
-        assertFalse(can(dead(1, 16, 12, EnemyKind.RIOT_DEAD)))
-        assertFalse(can(dead(1, 16, 12).copy(isDown = true)))
+    fun `with more than one on you they shove, and with too many on themselves they guard`() {
+        val state = rooms(Place(12, 12), dead(1, 16, 12), dead(2, 12, 16), mara = Place(18, 16))
+        assertIs<FightAction.Shove>(state.does(IndoorAction.Wait).odds().first())
+        val hers = listOf(dead(1, 24, 12), dead(2, 16, 12), dead(3, 20, 16)).map { it.copy(after = MARA) }
+        val held = rooms(Place(4, 28), *hers.toTypedArray(), mara = Place(20, 12)).does(IndoorAction.Wait)
+        assertTrue(FightEvent.PersonGuards(MARA) in held.events)
+        assertEquals(emptyList(), held.bites())
+    }
+
+    @Test
+    fun `they stay close to you, and never walk off alone`() {
+        var state = rooms(Place(4, 4), mara = Place(28, 28))
+        repeat(4) { state = state.passes().state }
+        fun apart() = hypot((state.at(YOU).x - state.at(MARA).x).toDouble(), (state.at(YOU).y - state.at(MARA).y).toDouble())
+        assertTrue(apart() <= 7.0)
+        // Also through the door.
+        state = state.does(FightAction.Walk(YOU, Place(60, 28))).state
+        repeat(4) { state = state.passes().state }
+        assertTrue(apart() <= 7.0)
+        // One that hasn't noticed anybody is left alone.
+        val calm = rooms(Place(4, 4), dead(1, 28, 28, mood = Mood.IDLE, facing = Facing(1, 0)), mara = Place(8, 4)).passes()
+        assertEquals(emptyList(), calm.odds())
     }
 
     @Test
     fun `whoever calls has all of them on them, and it is loud`() {
-        val state = rooms(Place(12, 12), dead(1, 16, 12), dead(2, 12, 16), mara = Place(28, 12))
-        assertEquals(2, listOf(1, 2).count { state.next(it) is DeadMove.Bite })
-        val called = state.does(FightAction.Call(MARA))
-        assertEquals(listOf(MARA, MARA), called.state.crowd().dead.map { it.after })
-        assertEquals(rules.callNoise, called.state.crowd().people.getValue(MARA).noise)
-        assertTrue(listOf(1, 2).all { called.state.next(it) is DeadMove.Walk })
-        val after = called.state.does(FightAction.EndTurn)
-        assertEquals(emptyList(), after.bites())
-        // They stay with who called for that one turn, however near you are.
-        assertEquals(listOf(MARA, MARA), after.state.crowd().dead.map { it.after })
-        assertTrue(after.state.crowd().dead.none { it.isCalled })
+        val state = rooms(Place(28, 12), dead(1, 16, 12), dead(2, 12, 16), mara = Place(12, 12)).with { crowd -> crowd.copy(dead = crowd.dead.map { it.copy(after = MARA) }) }
+        val called = state.does(FightAction.Call(YOU))
+        assertEquals(emptyList(), called.bites())
+        assertEquals(listOf(EnemyId(1), EnemyId(2)), called.events.filterIsInstance<FightEvent.PersonCalled>().single().targets)
+        assertEquals(1, called.turns())
+        assertTrue(called.state.raid.noise >= rules.callNoise)
+        assertTrue(called.state.crowd().dead.all { it.after == YOU && !it.isCalled })
         // Nobody is left to call, and nobody to call them from.
-        assertFalse(engine.isLegal(called.state, FightAction.Call(MARA)))
+        assertFalse(engine.isLegal(called.state, FightAction.Call(YOU)))
         assertFalse(engine.isLegal(rooms(Place(12, 12), dead(1, 16, 12)), FightAction.Call(YOU)))
-    }
-
-    @Test
-    fun `one goes on searching while the other fights, and either finishes it`() {
-        val state = rooms(Place(4, 28), dead(1, 28, 12), mara = Place(24, 12))
-        assertTrue(engine.isFight(state))
-        val first = state.does(careful)
-        assertEquals(0, first.turns())
-        assertEquals(listOf(0, 2), listOf(first.state.actions(YOU), first.state.actions(MARA)))
-        val left = assertNotNull(first.state.room().searching).finds.size
-        assertEquals(careful.let { content.rules.actions.searchCarefully.turns } - 1, left)
-        // Mara fights on, and the turn ends for both.
-        val second = first.state.does(FightAction.Guard(MARA)).state.does(FightAction.EndTurn).state
-        assertEquals(listOf(2, 2), listOf(second.actions(YOU), second.actions(MARA)))
-        val third = second.does(IndoorAction.Search(MARA, SearchCare.CAREFUL)).state
-        assertEquals(left - 1, third.room().searching?.finds?.size ?: 0)
-        assertEquals(2, third.actions(YOU))
-    }
-
-    @Test
-    fun `what comes into view of one stops the other`() {
-        val shut = way.copy(shut = true, boards = 1)
-        val state = rooms(Place(4, 28), dead(1, 38, 12), mara = Place(28, 20), door = shut)
-        val step = state.does(careful)
-        val stop = assertNotNull(step.stop())
-        assertEquals(EnemyId(1), stop.by)
-        assertEquals(emptyList(), step.bites())
     }
 
     private fun GameState.inside(change: (Raid) -> Raid) = copy(raid = change(raid))
 
     @Test
-    fun `when you fall you go on as whoever is left, until they are out`() {
+    fun `when you fall it is over for both, and a home goes on as after any other death`() {
         val weak = rooms(Place(12, 12), dead(1, 16, 12), mara = Place(28, 28), door = front).let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 1))) }.inside { it.copy(companion = nora.copy(id = MARA)) }
-        val fallen = weak.does(FightAction.EndTurn).state
-        assertEquals(RaidStatus.ACTIVE, fallen.raid.status)
-        assertFalse(fallen.isOver || fallen.isAtHome)
-        assertEquals(listOf(MARA), fallen.crowd().people.keys.toList())
-        // What you had lies where you fell.
-        assertTrue(weak.survivor.pack.all { it in fallen.room().floor } && fallen.survivor.pack.isEmpty())
-        assertTrue(whole.legalActions(fallen).any { it is FightAction.Guard && it.who == MARA })
-        val calm = fallen.with { it.copy(dead = emptyList()) }
-        val out = whole.reduce(calm, IndoorAction.Leave(MARA, front.id), RandomStreams.fromSeed(1))
-        assertTrue(out.state.isOver)
-        assertEquals(RaidStatus.DIED, out.state.raid.status)
-        assertEquals(setOf(YOU), out.state.people.keys)
-        assertEquals(1, out.events.count { it is RaidEvent.SurvivorDied && it.survivor == YOU })
-        // Then a home goes on as after any other death.
-        val next = whole.reduce(out.state.copy(home = out.state.home.copy(things = listOf(content.rules.home.bench.item))), HomeAction.MoveIn, RandomStreams.fromSeed(1)).state
+        val fallen = weak.does(IndoorAction.Wait)
+        assertEquals(RaidStatus.DIED to true, fallen.state.raid.status to fallen.state.isOver)
+        assertEquals(setOf(YOU), fallen.state.people.keys)
+        assertEquals(1, fallen.events.count { it is RaidEvent.SurvivorDied && it.survivor == YOU })
+        val next = whole.reduce(fallen.state.copy(home = fallen.state.home.copy(things = listOf(content.rules.home.bench.item))), HomeAction.MoveIn, RandomStreams.fromSeed(1)).state
         assertEquals(1, next.people.size)
         assertNotNull(next.home.former.single())
     }
@@ -170,21 +144,13 @@ class CompanyTest : TwoRooms() {
         val key = content.items.values.first { ItemTag.KEY in it.tags }.id
         val both = rooms(Place(12, 12), mara = Place(28, 28), door = front).inside { it.copy(companion = nora.copy(id = MARA)) }
             .let { it.copy(people = it.people.withPerson(nora.copy(id = MARA, pack = nora.pack + ItemStack(scrap, 2) + ItemStack(PEACHES2, 1) + ItemStack(key, 1)))) }
-        val alone = whole.reduce(both, IndoorAction.Leave(YOU, front.id), RandomStreams.fromSeed(1)).state
-        assertFalse(alone.isAtHome)
-        assertEquals(setOf(MARA), alone.crowd().people.keys)
-        val home = whole.reduce(alone, IndoorAction.Leave(MARA, front.id), RandomStreams.fromSeed(1))
+        // They come out with you.
+        val home = whole.reduce(both, IndoorAction.Leave(YOU, front.id), RandomStreams.fromSeed(1))
         assertTrue(home.state.isAtHome)
         assertEquals(setOf(YOU), home.state.people.keys)
         assertEquals(listOf(ItemStack(scrap, 2), ItemStack(PEACHES2, 1)), home.events.filterIsInstance<IndoorEvent.SaidGoodbye>().single().given)
         fun GameState.has(item: ItemTypeId) = this.home.stash.filter { it.item == item }.sumOf { it.count }
         assertEquals(both.has(scrap) + 2 to both.has(PEACHES2) + 1, home.state.has(scrap) to home.state.has(PEACHES2))
-
-        // When they fall instead, you are home all the same.
-        val hunted = alone.copy(people = alone.people.withPerson(alone.people.getValue(MARA).copy(health = 1))).with { it.copy(dead = listOf(dead(1, 24, 28).copy(after = MARA)), known = setOf(EnemyId(1))) }
-        val end = whole.reduce(hunted, FightAction.EndTurn, RandomStreams.fromSeed(1))
-        assertTrue(end.state.isAtHome && !end.state.isOver)
-        assertEquals(setOf(YOU), end.state.people.keys)
     }
 
     /** Easy on purpose: Dean should meet somebody in the first few raids. */

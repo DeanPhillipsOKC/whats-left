@@ -198,7 +198,7 @@ class ContentTest {
         assertOnly(problemsAfter("items.json", "[\"clothing\"]", "[\"tool\"]"), "items.json", "[31].wear", "only for clothing")
         assertOnly(problemsAfter("items.json", "[\"tool\"]", "[\"clothing\"]"), "items.json", "[21].wear", "is missing")
         assertOnly(problemsAfter("items.json", "\"strength\": 1", "\"strength\": 0"), "items.json", "[31].wear", "raises nothing")
-        assertOnly(problemsAfter("items.json", "\"blocks\": 2", "\"blocks\": 0"), "items.json", "[36].armor.blocks", "out of range")
+        assertOnly(problemsAfter("items.json", "\"blocks\": 2", "\"blocks\": 0"), "items.json", "[34].armor.blocks", "out of range")
         assertOnly(problemsAfter("recipes.json", "\"item\": \"item.board_armor\"", "\"item\": \"item.boardarmor\""), "recipes.json", "[2].makes.item", "no item has the id")
     }
 

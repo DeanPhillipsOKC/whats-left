@@ -2,6 +2,7 @@ package dev.whatsleft.engine.indoors
 
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.holding
 import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.model.Crowd
 import dev.whatsleft.model.Dead
@@ -22,16 +23,35 @@ internal class Look(state: GameState, ground: Ground) {
     /** Those in view who are after somebody and can get there. As long as there is one, it is a fight. */
     val coming: Set<EnemyId> = crowd.comingFrom(dead.values, ground)
 
-    /** What has happened since [before] that nobody goes on working through. */
-    fun stopSince(before: Look): IndoorEvent.Stopped? {
+    /** The dead who have hold of somebody, and of whom. */
+    val holding: Map<EnemyId, SurvivorId> = crowd.holding(ground)
+
+    /**
+     * What has happened since [before] that somebody has to know. How much that is depends on what they are doing. When it [goesOn], nobody may have hold of
+     * anybody, because then the next bite would come before the next choice.
+     */
+    fun stopSince(before: Look, heed: Heed, goesOn: Boolean): IndoorEvent.Stopped? {
         fun first(why: Interruption, isSo: (Dead) -> Boolean) = dead.values.firstOrNull(isSo)?.let { IndoorEvent.Stopped(why, it.id, turnsLeft = 0) }
-        // One that stands or lies still is only news once.
-        return first(Interruption.CAME_INTO_VIEW) { it.id !in before.dead && (it.mood == Mood.HUNTING || it.id !in met) }
-            ?: first(Interruption.COMES) { it.id in coming && it.id !in before.coming && before.dead[it.id]?.mood != Mood.ASLEEP }
-            ?: first(Interruption.WOKE) { it.mood != Mood.ASLEEP && before.dead[it.id]?.mood == Mood.ASLEEP }
-            ?: IndoorEvent.Stopped(Interruption.HURT, by = null, turnsLeft = 0).takeIf { health.any { (who, now) -> now < (before.health[who] ?: 0) } }
-            ?: first(Interruption.COMES) { it.id in coming }
+        return IndoorEvent.Stopped(Interruption.HURT, by = null, turnsLeft = 0).takeIf { health.any { (who, now) -> now < (before.health[who] ?: 0) } }
+            ?: first(Interruption.CAME_INTO_VIEW) { it.id !in before.dead && it.id !in met }
+            ?: first(Interruption.CAUGHT) { it.id in holding && (goesOn || before.holding[it.id] != holding[it.id]) }
+            // One that stands or lies still is only news once.
+            ?: first(Interruption.CAME_INTO_VIEW) { heed == Heed.WORKING && it.id !in before.dead && it.mood == Mood.HUNTING }
+            ?: if (heed == Heed.AIMED) null else first(Interruption.WOKE) { it.mood != Mood.ASLEEP && before.dead[it.id]?.mood == Mood.ASLEEP }
+                ?: first(Interruption.COMES) { it.id in coming && it.id !in before.coming && it.id in before.dead }
     }
+}
+
+/** What somebody is busy with. */
+internal enum class Heed {
+    /** They have their eyes on one of the dead, and don't mind that others notice them. */
+    AIMED,
+
+    /** On the way to a place. Those who are after them anyway don't stop them. */
+    WALKING,
+
+    /** Both hands are full. */
+    WORKING,
 }
 
 internal fun Crowd.inView(ground: Ground): List<Dead> = dead.filter { one -> !one.isHidden && people.values.any { ground.canSee(it.at, one.at) } }

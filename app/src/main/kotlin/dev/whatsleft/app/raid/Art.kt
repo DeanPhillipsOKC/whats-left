@@ -25,7 +25,6 @@ import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.JobId
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SkillId
@@ -103,14 +102,13 @@ internal object Art {
     fun of(recipe: RecipeId): Int = recipes[recipe.value] ?: R.drawable.icon_build
 
     private fun of(action: FightAction, weapon: ItemTypeId?): Int = when (action) {
-        is FightAction.Walk -> if (action.pace == Pace.SNEAK) R.drawable.icon_sneak else R.drawable.icon_walk
+        is FightAction.Walk -> R.drawable.icon_walk
         is FightAction.Strike, is FightAction.Shoot, is FightAction.Special -> weapon?.let { of(it) } ?: R.drawable.icon_shove
-        is FightAction.Shove, is FightAction.Hold -> R.drawable.icon_shove
+        is FightAction.Shove -> R.drawable.icon_shove
         is FightAction.Call -> R.drawable.icon_bell
         is FightAction.ThrowAt -> of(action.item) ?: R.drawable.icon_throw
         is FightAction.ThrowTo -> of(action.item) ?: R.drawable.icon_throw
         is FightAction.Guard -> R.drawable.icon_guard
-        is FightAction.EndTurn -> R.drawable.icon_sleep
     }
 
     private fun of(action: IndoorAction, weapon: ItemTypeId?): Int? = when (action) {

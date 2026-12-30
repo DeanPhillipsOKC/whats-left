@@ -41,8 +41,6 @@ internal object Look {
     val lamp = Color(0xFFF2B84B)
     val chip = Color(0xFFE5DCC8)
     val edge = Color(0xFFCDBFA5)
-    val deadChip = Color(0xFFEBCFC4)
-    val deadInk = Color(0xFF7D1E10)
 }
 
 /** Heights grow with the size of the letters that the player set on the phone, and never with a text. */

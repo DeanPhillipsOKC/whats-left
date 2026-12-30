@@ -1,7 +1,7 @@
 # 0072: What somebody is after
 
 Date: 2026-12-30
-Status: Accepted
+Status: Replaced by [0075](0075-one-choice-a-turn.md)
 
 **Context.** Whatever was more than a turn away couldn't be chosen, so Dean had to look for a spot on the floor that happened to be near enough ([W-110](../backlog/items/W-110.md)). The journal has to replay what is done on the way, so the core has to know about it.
 

@@ -3,7 +3,6 @@ package dev.whatsleft.engine.fight
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.ItemTypeId
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.SerialName
@@ -14,20 +13,21 @@ import kotlinx.serialization.Serializable
 sealed interface FightEvent : GameEvent {
     @Serializable
     @SerialName("person_walked")
-    data class PersonWalked(val who: SurvivorId, val path: List<Place>, val pace: Pace) : FightEvent
+    data class PersonWalked(val who: SurvivorId, val path: List<Place>) : FightEvent
 
     @Serializable
     @SerialName("person_guards")
     data class PersonGuards(val who: SurvivorId) : FightEvent
 
-    @Serializable
-    @SerialName("dead_held")
-    data class DeadHeld(val target: EnemyId, val who: SurvivorId) : FightEvent
-
     /** Those who come for them now, and went for somebody else before. */
     @Serializable
     @SerialName("person_called")
     data class PersonCalled(val who: SurvivorId, val targets: List<EnemyId>) : FightEvent
+
+    /** Somebody tries this from where they stand. What comes of it follows. */
+    @Serializable
+    @SerialName("person_struck")
+    data class PersonStruck(val action: FightAction.Blow) : FightEvent
 
     /** Out of the hand or the pack, and to where it came down. [target] is who it was meant for. */
     @Serializable

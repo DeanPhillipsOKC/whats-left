@@ -58,7 +58,7 @@ class SimulatorTest {
     fun `the bots use what there is in a fight, finish their searches and wait, and the report counts it`() {
         val tallies = runs.values.flatten().flatMap { it.raids }.map { it.tally }
         val used = tallies.flatMap { it.moves.keys }.toSet()
-        assertEquals(emptySet(), setOf("Strike", "Shove", "Guard", "Special", "ThrowAt", "PullOver", "Shut", "Shoot", "Hold", "Walk", "Wait", "LieLow", "BringAlong") - used)
+        assertEquals(emptySet(), setOf("Strike", "Shove", "Guard", "Special", "ThrowAt", "PullOver", "Shut", "Shoot", "Walk", "Wait", "LieLow", "BringAlong") - used)
         assertTrue(tallies.sumOf { it.finished } > 100)
         assertTrue(tallies.flatMap { it.stops.keys }.toSet().size >= 4)
         val text = report(runs.mapKeys { it.key.title }) { it.value }
@@ -83,18 +83,17 @@ class SimulatorTest {
             val dice = RandomStream(seed)
             val result = simulator.play(seed, { view ->
                 // Leaving at once would hide the later states, so some stay until nothing else is left. The others get home alive now and then.
-                val out = view.all.firstOrNull { it is IndoorAction.Leave }.takeIf { seed % 4 > 0 && dice.nextInt(4) == 0 }
-                var walker = view.you
-                val places = if (out != null || view.isHome || dice.nextInt(3) > 0) emptyList() else (view.others + view).let { it[dice.nextInt(it.size)] }.also { walker = it.you }.reach(Pace.entries[dice.nextInt(2)]).keys.toList()
-                val staying = view.all.filter { it !is IndoorAction.Leave && it !is IndoorAction.LieLow }.ifEmpty { view.all }
+                val out = view.legal.firstOrNull { it is IndoorAction.Leave }.takeIf { seed % 4 > 0 && dice.nextInt(4) == 0 }
+                val places = if (out != null || view.isHome || dice.nextInt(3) > 0) emptyList() else view.near
+                val staying = view.legal.filter { it !is IndoorAction.Leave && it !is IndoorAction.LieLow }.ifEmpty { view.legal }
                 // A locked door and a screwdriver seldom come together, and neither do a bench and a weapon that can still be improved. So those chances are always taken.
-                val rare = view.all.filter { it is IndoorAction.PickLock || it is HomeAction.Work && content.jobs.getValue(it.job).result is Outcome.Improve }.let { if (it.isEmpty()) null else it[dice.nextInt(it.size)] }
-                (rare ?: out ?: if (places.isEmpty()) staying[dice.nextInt(staying.size)] else FightAction.Walk(walker, places[dice.nextInt(places.size)])).also { used += (it as? HomeAction.Work)?.job?.value ?: it::class.simpleName!!; (it as? IndoorAction.Make)?.let { craft -> made += craft.recipe } }
+                val rare = view.legal.filter { it is IndoorAction.PickLock || it is HomeAction.Work && content.jobs.getValue(it.job).result is Outcome.Improve }.let { if (it.isEmpty()) null else it[dice.nextInt(it.size)] }
+                (rare ?: out ?: if (places.isEmpty()) staying[dice.nextInt(staying.size)] else FightAction.Walk(view.you, places[dice.nextInt(places.size)])).also { used += (it as? HomeAction.Work)?.job?.value ?: it::class.simpleName!!; (it as? IndoorAction.Make)?.let { craft -> made += craft.recipe } }
             }, days = 15, strangers = true)
             assertEquals(0, result.raids.sumOf { it.tally.unseenBites }, "Seed $seed")
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }
-        val all = setOf("Walk", "Strike", "Shove", "Shoot", "Special", "ThrowAt", "Guard", "EndTurn", "Search", "Use", "Make", "OpenPrize", "UseFeature", "Hold", "Wear", "TakeOff", "Drop", "PickUp", "Unlock", "PickLock", "Force", "SmashWindow", "Shut", "Open", "BringAlong", "LeaveBehind", "Call",
+        val all = setOf("Walk", "Strike", "Shove", "Shoot", "Special", "ThrowAt", "Guard", "Search", "Use", "Make", "OpenPrize", "UseFeature", "Hold", "Wear", "TakeOff", "Drop", "PickUp", "Unlock", "PickLock", "Force", "SmashWindow", "Shut", "Open", "BringAlong", "LeaveBehind", "Call",
             "BoardUp", "TakeDownBoards", "PullOver", "Wait", "Learn", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "GoOut", "PutAway", "TakeAlong", "Sleep", "MoveIn")
         // Making armor takes more scrap than somebody who does anything at all ever saves up.
         val jobs = content.jobs.values.filter { it.result !is Outcome.Make }.map { it.id.value }

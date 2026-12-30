@@ -57,11 +57,9 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
     private val dp = scale.dp
     private val beats = motion?.beats.orEmpty()
 
-    /** Whoever did it, and whoever is played now. */
-    private val who = before.you.id
-    private val next = after.you.id
+    private val you = before.you.id
     private val people: Map<SurvivorId, PersonTrack> = (before.people + after.people).distinctBy { it.id }.associate { it.id to PersonTrack(it.id) }
-    private val survivorTrack = people.getValue(who).track
+    private val survivorTrack = people.getValue(you).track
     private val dead: List<DeadTrack>
 
     /** When the plan becomes how it is after the action. */
@@ -75,7 +73,7 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         maxOf(motion.busy, motion.beats.maxOfOrNull { it.at + Ms.FLOAT } ?: 0),
         if (motion.opened == null) 0 else crossing + Ms.SOAK,
         if (prints.isEmpty()) 0 else prints.last().time + Ms.PRINT,
-        motion.busy + LAG + if (who == next) 0 else Ms.GLIDE,
+        motion.busy + LAG,
     )
 
     init {
@@ -86,7 +84,10 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
             val from = old[id] ?: new.getValue(id)
             val to = new[id] ?: from
             val walker = motion?.dead?.get(id)
-            val track = Track(from.at.squares(), from.angle, to.at.squares(), to.angle, walker?.legs.orEmpty())
+            val legs = walker?.legs.orEmpty()
+            // One that dies stays where it got to.
+            val end = if (id in new || legs.isEmpty()) to.at.squares() else legs.last().path.last().at
+            val track = Track(from.at.squares(), from.angle, end, to.angle, legs)
             DeadTrack(
                 id, from, to, track,
                 appears = if (id in old || motion == null) null else walker?.appears ?: crossing,
@@ -96,24 +97,22 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         }
     }
 
-    /** Whoever is played, and until the end of it whoever did it. */
-    fun survivor(now: Int): Pose = people.getValue(if (motion == null || now >= motion.busy) next else who).at(now)
+    fun survivor(now: Int): Pose = people.getValue(you).at(now)
 
     /** Everybody who is still to be seen. */
     fun people(now: Int): List<PersonPose> = people.values.map { PersonPose(it.person, it.at(now)) }.filter { it.pose.alpha > 0f }
 
-    /** What the map is around, on its way [from] one middle [to] the next. It goes along with whoever walks, and glides to whoever is played next. */
+    /** What the map is around, on its way [from] one middle [to] the next. It goes along with you. */
     fun focus(now: Int, from: Offset, to: Offset): Offset {
-        if (motion == null || now >= motion.busy + LAG + (if (who == next) 0 else Ms.GLIDE)) return to
+        if (motion == null || now >= motion.busy + LAG) return to
         // A little behind, so that it glides along when somebody goes this way and that.
         return List(TRAIL) { follow((now - LAG * it / (TRAIL - 1)).coerceAtLeast(0), from, to) }.reduce(Offset::plus) / TRAIL.toFloat()
     }
 
     private fun follow(now: Int, from: Offset, to: Offset): Offset {
-        if (now >= motion!!.busy + (if (who == next) 0 else Ms.GLIDE)) return to
-        val left = people.getValue(who).track.at(now).at + from - scale.at(before.you.at.squares())
-        val reached = people.getValue(next).track.at(now).at + to - scale.at(after.you.at.squares())
-        return between(left, reached, ease(if (who == next) share(now, 0, motion.busy) else share(now, motion.busy, Ms.GLIDE)))
+        if (now >= motion!!.busy) return to
+        val at = survivorTrack.at(now).at
+        return between(at + from - scale.at(before.you.at.squares()), at + to - scale.at(after.you.at.squares()), ease(share(now, 0, motion.busy)))
     }
 
     /** Whoever hasn't been talked to, and how much of them is still there. */
@@ -127,26 +126,26 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
     private fun acting(id: SurvivorId, pose: Pose, now: Int): Pose {
         if (motion == null || now >= motion.busy) return pose
         if (motion.action is IndoorAction.LieLow) return pose.copy(low = ease(minOf(share(now, 0, FADE), share(motion.busy - now, 0, FADE))))
-        if (id != who) return pose.copy(reach = beats.filter { it.event is FightEvent.BiteStopped && it.event.who == id }.sumOf { (5 * lunge(now, it.at)).toDouble() }.toFloat())
-        motion.digs.firstOrNull { now >= it.start && now < it.start + it.length }?.let { return pose.copy(dig = share(now, it.start, it.length).coerceAtLeast(0.01f)) }
+        if (id == you) motion.digs.firstOrNull { now >= it.start && now < it.start + it.length }?.let { return pose.copy(dig = share(now, it.start, it.length).coerceAtLeast(0.01f)) }
         var (at, reach, angle) = Triple(pose.at, 0f, pose.angle)
-        motion.attack?.let { attack ->
+        for (attack in motion.attacks) {
+            if (attack.who != id) continue
             val out = lunge(now, attack.at)
-            val target = deadAt(attack.target, now) ?: return@let
-            if (out <= 0f) return@let
+            val target = deadAt(attack.target, now) ?: continue
+            if (out <= 0f) continue
             angle = pose.at.angleTo(target.at)
             // A gun kicks back.
-            if (attack.thrown) return@let
+            if (attack.thrown) continue
             at += if (attack.shot) (pose.at - target.at).unit() * (4 * dp * out) else (target.at - pose.at) * (0.28f * out)
             if (!attack.shot) reach += 6 * out
         }
-        for (flight in motion.flights) if (now >= flight.start) {
+        if (id == you) for (flight in motion.flights) if (now >= flight.start) {
             angle = pose.at.angleTo(scale.at(flight.to.at))
             reach += 6 * (1 - share(now, flight.start, Ms.HIT))
         }
         for (beat in motion.beats) {
             // Thrown off, just in time.
-            if (beat.event is FightEvent.BiteStopped && beat.event.who == who) reach += 5 * lunge(now, beat.at)
+            if (beat.event is FightEvent.BiteStopped && beat.event.who == id) reach += 5 * lunge(now, beat.at)
         }
         return pose.copy(at = at, reach = reach, angle = angle)
     }
@@ -159,9 +158,9 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         fun awayFrom(id: SurvivorId) = pose.at - (people[id]?.track ?: survivorTrack).at(now).at
         var (by, reach) = Offset.Zero to 0f
         var angle = pose.angle
-        motion?.attack?.takeIf { (it.target == dead.enemy.id || dead.enemy.id in it.others) && now >= it.at && !it.shove }?.let { attack ->
+        for (attack in motion?.attacks.orEmpty()) if ((attack.target == dead.enemy.id || dead.enemy.id in attack.others) && now >= attack.at && !attack.shove) {
             val sway = sin(share(now, attack.at, Ms.HIT) * PI.toFloat()) * KNOCK * dp
-            by += awayFrom(who).unit().let { if (attack.lands) it else it.sideways() } * sway
+            by += awayFrom(attack.who).unit().let { if (attack.lands) it else it.sideways() } * sway
         }
         for (beat in motion!!.beats) {
             val event = beat.event
@@ -169,7 +168,7 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
             when (event) {
                 is FightEvent.PersonBitten, is FightEvent.BiteStopped -> lunge(now, beat.at).let {
                     if (it <= 0f) return@let
-                    val away = awayFrom(event.victim() ?: who)
+                    val away = awayFrom(event.victim() ?: you)
                     by += away * (-0.45f * it)
                     reach += 5 * it
                     angle = Offset.Zero.angleTo(away * -1f)
@@ -183,12 +182,14 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
 
     private fun deadAt(id: EnemyId, now: Int) = dead.firstOrNull { it.id == id }?.track?.at(now)
 
-    /** The slashes of the survivor's attack, with how much of them has passed. */
+    /** The slashes of each blow, with how much of them has passed. */
     fun slashes(now: Int): List<Slash> {
-        val attack = motion?.attack ?: return emptyList()
-        val passed = share(now, attack.at, Ms.SLASH)
-        if (now < attack.at || passed >= 1f || attack.shove || attack.thrown) return emptyList()
-        return (listOf(attack.target) + attack.others).mapNotNull { deadAt(it, attack.at) }.map { Slash(survivorTrack.at(attack.at).at, it.at, attack.lands, attack.shot, passed) }
+        return motion?.attacks.orEmpty().flatMap { attack ->
+            val passed = share(now, attack.at, Ms.SLASH)
+            if (now < attack.at || passed >= 1f || attack.shove || attack.thrown) return@flatMap emptyList()
+            val from = people.getValue(attack.who).track.at(attack.at).at
+            (listOf(attack.target) + attack.others).mapNotNull { deadAt(it, attack.at) }.map { Slash(from, it.at, attack.lands, attack.shot, passed) }
+        }
     }
 
     /** What is in the air, where it is, and how far it has turned. It goes up and comes down again. */
@@ -201,10 +202,10 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
     /** Words and numbers that rise: hits and misses, what helps, and what time takes. A price they chose is on the button, so only the health in it shows. */
     fun rising(now: Int): List<Rising> {
         val beats = motion?.beats ?: return emptyList()
-        val missed = motion.attack?.takeIf { !it.lands }?.let { Triple(it.at, "Miss" to false, deadAt(it.target, it.at)?.at) }
-        val all = listOfNotNull(missed) + beats.mapNotNull { beat ->
+        val missed = motion.attacks.filter { !it.lands }.map { Triple(it.at, "Miss" to false, deadAt(it.target, it.at)?.at) }
+        val all = missed + beats.mapNotNull { beat ->
             val event = beat.event
-            val you = people[event.victim() ?: who]?.track?.at(beat.at)?.at
+            val you = people[event.victim() ?: this.you]?.track?.at(beat.at)?.at
             fun dead() = event.dead()?.let { deadAt(it, beat.at)?.at }
             when {
                 event is FightEvent.DeadHurt -> Triple(beat.at, (if (event.dies) "Dead" else if (event.damage == 0) "Armor" else "−${event.damage}") to false, dead())
@@ -251,7 +252,7 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
     }
 
     /** How wide the lamp of somebody shines. */
-    fun lampSize(now: Int, id: SurvivorId = next): Float {
+    fun lampSize(now: Int, id: SurvivorId = you): Float {
         fun size(person: PlanPerson?) = if (person?.weak == true) WEAK else 1f
         val (old, new) = before.people.firstOrNull { it.id == id } to after.people.firstOrNull { it.id == id }
         val hurt = beats.lastOrNull { it.event.victim() == id && (it.event.wounds() > 0 || it.event is SharedEvent.SurvivorRestored) } ?: return size(new ?: old)
@@ -275,10 +276,10 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
     }
 
     /** A lamp leaves with whoever carries it, or goes out with them. */
-    fun light(now: Int, id: SurvivorId = next): Float = people[id]?.light(now) ?: 0f
+    fun light(now: Int, id: SurvivorId = you): Float = people[id]?.light(now) ?: 0f
 
-    /** How far whoever is played has fallen into the dark. */
-    fun night(now: Int): Float = people.getValue(next).fallen(now)
+    /** How far you have fallen into the dark. */
+    fun night(now: Int): Float = people.getValue(you).fallen(now)
 
     /** Somebody alive. When they are gone afterwards, they went out of a door, or fell. */
     private inner class PersonTrack(val id: SurvivorId) {
@@ -286,14 +287,14 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         private val new = after.people.firstOrNull { it.id == id }
         val person = new ?: checkNotNull(old)
         val track = checkNotNull(old ?: new).let { from ->
-            val legs = if (id == who) motion?.survivor.orEmpty() else emptyList()
-            // Whoever is played ends where the still picture has them, also when they are gone by then.
+            val legs = (if (id == you) motion?.survivor else motion?.others?.get(id)).orEmpty()
+            // You end where the still picture has you, also when you are gone by then.
             Track(from.at.squares(), from.angle, if (new == null && legs.isNotEmpty()) legs.last().path.last().at else (new ?: from).at.squares(), (new ?: from).angle, legs)
         }
         private val left = beats.firstOrNull { (it.event as? IndoorEvent.PersonLeft)?.who == id }?.at
         private val fell = beats.firstOrNull { it.event.isEndOf(id) }?.at
-        private val isDead = fell != null || id == next && after.fate == Fate.DEAD
-        private val isOut = !isDead && (left != null || id == next && after.fate == Fate.OUT)
+        private val isDead = fell != null || id == you && after.fate == Fate.DEAD
+        private val isOut = !isDead && (left != null || id == you && after.fate == Fate.OUT)
 
         fun fallen(now: Int): Float = if (isDead) ease(share(now, fell ?: 0, Ms.LAMP_OUT)).since(motion) else 0f
 

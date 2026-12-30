@@ -65,13 +65,11 @@ import dev.whatsleft.app.journal.scene
 import dev.whatsleft.app.people.portrait
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
-import dev.whatsleft.engine.goal.GoalAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Mood
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import java.io.File
@@ -105,11 +103,11 @@ class ScreensTest : Drawn() {
     /** Two of them on the survivor, one that bites and one that comes, and all that can be done about it. */
     @Test
     fun fight() {
-        val game = firstMoment { it.view.fighting && it.view.risk > 0 && it.view.actions.value == 2 && it.view.plan.enemies.any { enemy -> enemy.walks.size > 2 } && it.view.dead.first().foe!!.near }
+        val game = firstMoment { it.view.fighting && it.view.risk > 0 && it.view.plan.enemies.any { enemy -> enemy.walks.size > 2 } && it.view.dead.first().foe!!.near }
         picture("fight") { Raid(game) }
     }
 
-    private val crowd by lazy { firstMoment { it.view.fighting && it.view.plan.enemies.size >= 4 && it.view.actions.value == 2 && it.view.dead.count { dead -> dead.foe!!.near } >= 2 } }
+    private val crowd by lazy { firstMoment { it.view.fighting && it.view.plan.enemies.size >= 4 && it.view.dead.count { dead -> dead.foe!!.near } >= 2 } }
 
     @Test
     fun fightFull() = picture("fight-full") { Raid(crowd) }
@@ -125,7 +123,7 @@ class ScreensTest : Drawn() {
         picture("somebody") { Raid(game) }
     }
 
-    /** Two people inside, and both can be played. */
+    /** Somebody has come along. */
     @Test
     fun company() {
         val game = firstMoment { !it.view.fighting && it.view.plan.others.size == 1 && it.view.plan.rooms.size >= 4 && it.view.plan.enemies.isEmpty() && it.view.plan.run { others.single().at.squares() - you.at.squares() }.run { x in 1f..2.5f && y in -1f..1.5f } }
@@ -136,44 +134,24 @@ class ScreensTest : Drawn() {
     @Test
     fun threeClose() {
         val game = firstMoment { game ->
-            game.view.fighting && game.view.goal == null && game.view.plan.run { others.isEmpty() && waiting == null && enemies.size == 3 && enemies.all { !it.isDown && it.mood == Mood.HUNTING && (it.at.squares() - you.at.squares()).getDistance() < 0.9f } && enemies.any { it.at.x < you.at.x - 2 } && enemies.any { it.at.x > you.at.x + 2 } && enemies.any { it.bites != null } } && game.view.dead.first().offer!!.deeds.count { it.isDeadly && it.choice?.chance != null } >= 2
+            game.view.fighting && game.view.plan.run { others.isEmpty() && waiting == null && enemies.size == 3 && enemies.all { !it.isDown && it.mood == Mood.HUNTING && (it.at.squares() - you.at.squares()).getDistance() < 0.9f } && enemies.any { it.at.x < you.at.x - 2 } && enemies.any { it.at.x > you.at.x + 2 } && enemies.any { it.bites != null } } && game.view.dead.first().offer!!.deeds.count { it.isDeadly && it.choice?.chance != null } >= 2
         }
         picture("three-close") { Raid(game.still()) }
     }
 
-    /** Done when, W-110: on the way to one that is far away, and asked again. */
+    /** Done when, W-117: one that is far away can be chosen, and the button says how long it takes. */
     @Test
-    fun onTheWay() {
-        val far = firstMoment { game -> game.view.fighting && game.view.goal == null && game.view.risk == 0 && game.view.actions.value == 2 && game.view.dead.any { it.foe!!.away > 3 && it.offer!!.left!!.choice?.action.let { action -> action is GoalAction.GoFor && action.what is FightAction.Strike } } }
-        val target = far.view.dead.first { it.foe!!.away > 3 && it.offer!!.left!!.choice?.action is GoalAction.GoFor }
-        picture("far-away", before = { choose(target) }) { Raid(far) }
-        val going = firstMoment { it.view.fighting && it.view.risk == 0 && it.view.goal is Pick.Dead && it.offerFor(it.view.goal!!)?.left?.let { deed -> deed.name == "Keep going" && !deed.warning } == true }
-        picture("on-the-way") { Raid(going.still()) }
+    fun farAway() {
+        val far = firstMoment { game -> game.view.fighting && game.view.risk == 0 && game.view.dead.any { it.foe!!.away > 3 && it.offer!!.left!!.run { choice?.action is FightAction.Strike && turns > 1 } } }
+        picture("far-away", before = { choose(far.view.dead.first { it.foe!!.away > 3 && it.offer!!.left!!.run { choice?.action is FightAction.Strike && turns > 1 } }) }) { Raid(far) }
     }
 
     private val together by lazy {
-        firstMoment { it.view.fighting && it.view.plan.others.size == 1 && it.view.people.all { person -> person.actions!!.value > 0 } && it.view.dead.size >= 2 && it.view.dead.first().offer!!.deeds.any { deed -> deed.choice?.action is FightAction.Hold } }
+        firstMoment { it.view.fighting && it.view.plan.others.size == 1 && it.view.dead.size >= 2 }
     }
 
     @Test
     fun companyFight() = picture("company-fight") { Raid(together) }
-
-    /** Done when, W-107: one of them holds it. */
-    @Test
-    fun companyHold() {
-        val hold = together.view.dead.first().offer!!.deeds.first { it.choice?.action is FightAction.Hold }
-        picture("company-hold") { Raid(together.after(hold.choice!!.action).still()) }
-    }
-
-    @Test
-    fun `a tap on the face of the other one plays them`() {
-        var game by mutableStateOf(together.still())
-        val other = game.view.people.first { !it.isPlayed }
-        show { RaidScreen(game, onGoIn = {}, onChoose = {}, {}, {}, {}, onTurn = { game = game.turnTo(it) }) }
-        compose.onNode(hasContentDescription("${other.name}, health", substring = true)).performClick()
-        compose.waitForIdle()
-        assertEquals(other.id, game.view.plan.you.id)
-    }
 
     /** Something came in, and the picture stopped on it. What is left of the search is on the button. */
     @Test
@@ -186,13 +164,6 @@ class ScreensTest : Drawn() {
     fun finishSearching() {
         val game = firstMoment { !it.view.fighting && it.view.status == RaidStatus.ACTIVE && it.view.offerFor(Pick.Here)!!.left?.let { deed -> deed.name == "Finish searching" && deed.choice != null } == true && it.view.plan.rooms.size >= 3 }
         picture("finish-searching", before = { choose(game.view.subjects.first { it.pick == Pick.Here }) }) { Raid(game) }
-    }
-
-    /** Somebody who sneaks sees where that gets them. */
-    @Test
-    fun sneak() {
-        val game = firstMoment { !it.view.fighting && it.view.plan.enemies.any { enemy -> enemy.mood == Mood.IDLE } && it.view.plan.enemies.none { enemy -> enemy.mood == Mood.HUNTING } }
-        picture("sneak", before = { compose.onNodeWithContentDescription("Pace: ", substring = true).performClick() }) { Raid(game) }
     }
 
     /** Shelves that can be pulled over onto somebody. */
@@ -258,7 +229,7 @@ class ScreensTest : Drawn() {
             // A second tap would do it already.
             if (subject.pick != chosen) choose(subject)
             chosen = subject.pick
-            val names = (subject.offer!!.deeds + (subject.offer!!.guard ?: crowd.view.guard!!)).map { it.words }
+            val names = (subject.offer!!.deeds + crowd.view.guard!!).map { it.words }
             for (name in names) button(name).assertIsDisplayed()
             for (target in compose.onAllNodes(hasClickAction() and !isSelectable()).fetchSemanticsNodes()) {
                 assertTrue("${target.config}", target.boundsInRoot.height >= least - 1 && target.boundsInRoot.width >= least)
@@ -270,7 +241,7 @@ class ScreensTest : Drawn() {
     /** Done when, W-104: tap one of the dead to choose it, and the floor to walk. */
     @Test
     fun `a tap on the map chooses, a tap on the floor walks, and the button acts on the one chosen`() {
-        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.count { dead -> dead.offer!!.left!!.choice?.action is FightAction.Strike } >= 2 && it.reach(Pace.WALK).size > 5 }
+        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.count { dead -> dead.offer!!.left!!.choice?.action is FightAction.Strike } >= 2 && it.near.size > 5 }
         val chosen = mutableListOf<GameAction>()
         show { RaidScreen(game, onGoIn = {}, onChoose = { chosen += it.action }, onGoHome = {}, onOpenJournal = {}, onOpenMore = {}) }
         compose.waitForIdle()
@@ -292,10 +263,10 @@ class ScreensTest : Drawn() {
             assertEquals((chosen.removeLast() as FightAction.Strike).target, dead.foe!!.id)
         }
         assertEquals(emptyList<GameAction>(), chosen)
-        val reach = game.reach(Pace.WALK).keys
+        val reach = game.near
         val floor = reach.first { layout.tapAt(layout.at(it.squares()), reach) == Tap.Walk(it) && screen.contains(corner + layout.at(it.squares())) }
         map.performTouchInput { click(corner + layout.at(floor.squares())) }
-        assertEquals(listOf(FightAction.Walk(game.snapshot.state.you, floor, Pace.WALK)), chosen)
+        assertEquals(listOf(FightAction.Walk(game.snapshot.state.you, floor)), chosen)
     }
 
     /** Done when, W-104: a quick thumb doesn't choose by accident. */
@@ -307,11 +278,11 @@ class ScreensTest : Drawn() {
         show { Raid(game, onChoose = { taps++ }) }
         swap { game = after }
         compose.mainClock.advanceTimeBy(after.motion!!.busy + 400L)
-        button("End turn").performTouchInput { click() }
+        button("Wait").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(50)
         assertEquals(0, taps)
         compose.mainClock.advanceTimeBy(300)
-        button("End turn").performTouchInput { click() }
+        button("Wait").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(50)
         assertEquals(1, taps)
     }
@@ -726,12 +697,10 @@ class ScreensTest : Drawn() {
         assertNull(differenceBetween(still, screen()))
     }
 
-    /** Done when, W-113: what this turn adds to the noise, and what the noise has drawn. */
+    /** Done when, W-113: what the noise has drawn. */
     @Test
     fun `one noise`() {
-        val new = firstMoment { game -> game.view.fighting && game.view.people.size > 1 && game.view.noiseNew >= 7 && game.view.noise.value in 20..60 }
-        picture("noise-new") { Raid(new) }
-        val heard = firstMoment { game -> game.view.fighting && game.view.people.size > 1 && game.news.any { "was heard" in it && "is coming" in it } }
+        val heard = firstMoment(from = together) { game -> game.view.fighting && game.view.people.size > 1 && game.news.any { "was heard" in it && "is coming" in it } }
         picture("noise-heard") { Raid(heard) }
     }
 
@@ -776,14 +745,14 @@ class ScreensTest : Drawn() {
         }
         look("search", listOf(200, 800, 1250, 1750, 2700)) { _, motion -> motion.digs.size == 3 && motion.loot.size > 1 }
         look("bites", listOf(200, 410, 700)) { _, motion -> motion.beats.count { it.event is FightEvent.PersonBitten } == 2 }
-        look("strike", listOf(80, 150)) { _, motion -> motion.attack?.lands == true && motion.action is FightAction.Strike && motion.beats.none { (it.event as? FightEvent.DeadHurt)?.dies == true } }
+        look("strike", listOf(80, 150)) { _, motion -> motion.attacks.singleOrNull()?.lands == true && motion.action is FightAction.Strike && motion.beats.none { (it.event as? FightEvent.DeadHurt)?.dies == true } }
         look("kill", listOf(250, 5_000)) { _, motion -> motion.beats.any { (it.event as? FightEvent.DeadHurt)?.dies == true } }
-        look("miss", listOf(170)) { _, motion -> motion.attack?.lands == false && motion.action is FightAction.Strike }
+        look("miss", listOf(170)) { _, motion -> motion.attacks.singleOrNull()?.lands == false && motion.action is FightAction.Strike }
         look("shove", listOf(200, 500)) { _, motion -> motion.action is FightAction.Shove && motion.beats.any { it.event is FightEvent.DeadFell } }
         look("walk-far", listOf(200, 600, 1_000)) { _, motion -> motion.action is FightAction.Walk && motion.strokes.size >= 4 }
-        look("move", listOf(150, 350, 600)) { _, motion -> motion.action is FightAction.Special && motion.attack!!.others.isNotEmpty() }
+        look("move", listOf(150, 350, 600)) { _, motion -> motion.action is FightAction.Special && motion.attacks.first().others.isNotEmpty() }
         look("flying", listOf(180, 350, 600)) { _, motion -> motion.beats.any { it.event is FightEvent.DeadHurt } && motion.beats.any { it.event is FightEvent.DeadPushed } }
-        look("throw", listOf(80, 180, 420, 700)) { _, motion -> motion.action is FightAction.ThrowAt && motion.attack?.lands == true }
+        look("throw", listOf(80, 180, 420, 700)) { _, motion -> motion.action is FightAction.ThrowAt && motion.attacks.singleOrNull()?.lands == true }
         look("bottle", listOf(80, 180, 420, 700)) { _, motion -> motion.action is FightAction.ThrowTo }
         look("shut", listOf(80, 160, 400)) { _, motion -> motion.action is IndoorAction.Shut && motion.survivor.isEmpty() }
         look("force", listOf(520, 5_000)) { _, motion -> motion.action is IndoorAction.Force }

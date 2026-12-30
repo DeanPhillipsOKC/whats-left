@@ -10,7 +10,7 @@ import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Everything in a building that isn't a fight. What takes whole turns goes on until it is done or something stops it. */
+/** Everything in a building that isn't a fight. It goes on until it is done or something stops it. Whoever is too far away walks there first. */
 @Serializable
 sealed interface IndoorAction : GameAction {
     /** What one person does. */
@@ -19,7 +19,7 @@ sealed interface IndoorAction : GameAction {
         val who: SurvivorId
     }
 
-    /** What is done at a door or a window. They walk there first. */
+    /** What is done at a door or a window. */
     @Serializable
     sealed interface AtDoor : Deed {
         val door: PassageId
@@ -114,7 +114,7 @@ sealed interface IndoorAction : GameAction {
     @SerialName("leave")
     data class Leave(override val who: SurvivorId, override val door: PassageId) : AtDoor
 
-    /** Whoever was found in here comes along. They walk up to them first. */
+    /** Whoever was found in here comes along. */
     @Serializable
     @SerialName("bring_along")
     data class BringAlong(override val who: SurvivorId) : Deed
@@ -134,7 +134,7 @@ sealed interface IndoorAction : GameAction {
     @SerialName("hide")
     data object LieLow : IndoorAction
 
-    /** Until something happens, or the hour strikes. */
+    /** One turn in a fight. Without one it is until something happens, or the hour strikes. */
     @Serializable
     @SerialName("wait")
     data object Wait : IndoorAction

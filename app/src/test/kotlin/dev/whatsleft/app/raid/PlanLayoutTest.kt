@@ -6,7 +6,6 @@ import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.Box
 import dev.whatsleft.model.Furniture
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
@@ -58,7 +57,7 @@ class PlanLayoutTest {
             val plan = game.view.plan
             val layout = layout(plan)
             val camera = Camera(layout.size, CANVAS)
-            val reach = game.reach(Pace.WALK).keys
+            val reach = game.near
             for (zoom in listOf(1f, camera.far)) {
                 fun tap(place: Place) = layout.tapAt(layout.at(place.squares()), reach, zoom)
                 for (enemy in plan.enemies) {
@@ -85,7 +84,7 @@ class PlanLayoutTest {
     fun `all of the floor that can be reached can be tapped, but for what stands on it`() {
         for (game in games.filter { it.view.plan.enemies.isEmpty() && it.view.plan.alive().isEmpty() }.distinctBy { game -> game.view.plan.run { rooms.map { it.area to it.here } to ways.map { it.look } } }) {
             val layout = layout(game.view.plan)
-            val reach = game.reach(Pace.WALK).keys
+            val reach = game.near
             val rooms = game.view.plan.rooms.map { layout.screen(it.area) }
             val here = reach.filter { place -> place.below == game.view.plan.below && rooms.any { it.contains(layout.at(place.squares())) } }.ifEmpty { continue }
             val tapped = here.count { layout.tapAt(layout.at(it.squares()), reach) is Tap.Walk }
@@ -166,7 +165,7 @@ class PlanLayoutTest {
     }
 
     /** Whoever else stands here, dead or not, can be in front of what lies behind. */
-    private fun PlanView.alive(): List<Tap> = others.map { Tap.Turn(it.id) } + listOfNotNull(waiting?.let { Tap.Choose(Pick.Somebody) })
+    private fun PlanView.alive(): List<Tap> = listOfNotNull(waiting?.let { Tap.Choose(Pick.Somebody) })
 
     /** Every seventh of them, and others for the next moment. */
     private fun <T> List<T>.some(from: Int) = filterIndexed { index, _ -> index % 7 == from % 7 }

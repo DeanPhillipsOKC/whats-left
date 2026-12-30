@@ -1,55 +1,45 @@
 package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
-import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.GameContent
-import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Move
 import dev.whatsleft.content.Outcome
-import dev.whatsleft.content.Reach
-import dev.whatsleft.content.Span
 import dev.whatsleft.engine.fight.Blow
 import dev.whatsleft.engine.fight.DeadMove
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.Scene
+import dev.whatsleft.engine.fight.armorLeft
 import dev.whatsleft.engine.fight.blow
-import dev.whatsleft.engine.fight.bitesOf
 import dev.whatsleft.engine.fight.deadMoves
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.moves
 import dev.whatsleft.engine.fight.movesOf
 import dev.whatsleft.engine.fight.others
-import dev.whatsleft.engine.gear.armorOf
+import dev.whatsleft.engine.fight.reachOf
 import dev.whatsleft.engine.gear.attackWith
 import dev.whatsleft.engine.gear.slotsUsed
 import dev.whatsleft.engine.gear.statsOf
 import dev.whatsleft.engine.gear.weaponFor
-import dev.whatsleft.engine.goal.GoalAction
-import dev.whatsleft.engine.goal.Toward
-import dev.whatsleft.engine.goal.forgetGoals
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.boardsAdded
 import dev.whatsleft.engine.home.canImprove
 import dev.whatsleft.engine.home.changeHomeNoise
-import dev.whatsleft.engine.home.useUp
 import dev.whatsleft.engine.home.passHours
 import dev.whatsleft.engine.home.scrapAt
 import dev.whatsleft.engine.home.sleepHealth
+import dev.whatsleft.engine.home.useUp
 import dev.whatsleft.engine.home.visitors
-import dev.whatsleft.engine.gear.moving
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.NoiseAhead
 import dev.whatsleft.engine.indoors.hides
 import dev.whatsleft.engine.indoors.inView
 import dev.whatsleft.engine.indoors.isFight
-import dev.whatsleft.engine.indoors.isQuick
 import dev.whatsleft.engine.indoors.noiseAhead
-import dev.whatsleft.engine.indoors.standAt
-import dev.whatsleft.engine.indoors.standToPull
-import dev.whatsleft.engine.indoors.standToTalk
 import dev.whatsleft.engine.indoors.withPlaces
 import dev.whatsleft.engine.movement.lightUp
+import dev.whatsleft.engine.order.Toward
 import dev.whatsleft.engine.raid.deadWithTheHour
 import dev.whatsleft.engine.raid.featureOf
 import dev.whatsleft.engine.raid.nextHour
@@ -61,7 +51,6 @@ import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.Dead
-import dev.whatsleft.model.Door
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.FenceSide
@@ -71,10 +60,8 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Neighborhood
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.POINTS_PER_SQUARE
 import dev.whatsleft.model.POINTS_PER_STEP
-import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
@@ -111,39 +98,21 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** A raid that has begun without anybody having a place in it yet. Going out does this too, so it is only for one that begins in any other way. */
     fun withPlaces(state: GameState, random: RandomStreams): GameState = content.withPlaces(state, random.combat)
 
-    /** Every place that [who] gets to, in this turn when it is a fight, and the actions it takes. */
-    fun reach(state: GameState, who: SurvivorId, pace: Pace): Map<Place, Int> = Scene(state, content, content.groundOf(state.raid), who, isFight(state)).run { ways(pace).places.mapNotNull { place -> actionsTo(place, pace)?.let { place to it } }.toMap() }
-
-    /** The way that [walk] goes, without where it begins. Null when it isn't possible. */
-    fun pathOf(state: GameState, walk: FightAction.Walk): List<Place>? = if (!isLegal(state, walk)) null else Scene(state, content, content.groundOf(state.raid), walk.who, isFight(state)).ways(walk.pace).pathTo(walk.to)
+    /** How far [who] can walk in this turn, as [Ways] count it. */
+    fun reach(state: GameState, who: SurvivorId): Int = content.reachOf(who, checkNotNull(state.raid.crowd), content.groundOf(state.raid), state)
 
     /** The building as it is now, for everything about walking and looking. */
     fun ground(state: GameState): Ground = content.groundOf(state.raid)
 
-    /**
-     * How it will be when whoever does [action] is where it can be done, with a whole turn before them. What it costs there, and how likely it is to
-     * work, is the same as for anything close by. Null when it is no use going there.
-     */
-    fun there(state: GameState, action: GameAction): GameState? = Toward(state, content, action).there
-
-    /** The turns until it is done, this one included, if nothing moves. */
-    fun turnsFor(state: GameState, action: GoalAction.GoFor): Int? = Toward(state, content, action.what).turns(action.pace)
-
-    /** They stand where it can be done already, and only need a whole turn for it. */
-    fun isThere(state: GameState, action: GoalAction.GoFor): Boolean = Toward(state, content, action.what).place == state.raid.crowd?.people?.get(action.who)?.at
-
-    /** The way that they would walk to it, with where they stand first. Empty when somebody is in the way. */
-    fun wayTo(state: GameState, action: GameAction): List<Place> = Toward(state, content, action).run { place?.let { ways.pathTo(it) }?.let { listOf(ways.from) + it } }.orEmpty()
-
-    /** Whether they would be on guard at the end of this turn. */
-    fun guards(state: GameState, action: GoalAction.GoFor): Boolean = Toward(state, content, action.what).leg(action.pace, action.guarded)?.guards == true
+    /** Where somebody does this [action], which can be far from where they are. Null when they don't get there. */
+    fun placeFor(state: GameState, action: GameAction): Place? = Toward(state, content, action).place
 
     /** Everywhere that [who] can walk to, however long it takes. */
     fun ways(state: GameState, who: SurvivorId): Ways = checkNotNull(state.raid.crowd).let { crowd -> content.groundOf(state.raid).waysFrom(crowd.people.getValue(who).at, crowd.others(who)) }
 
     /**
-     * Who bites whom when this turn is over right after [action], and what it takes from them. Empty while somebody still has something to do, because
-     * they are asked again before that. What is uncertain can end in two ways, and this has the bites of both.
+     * Who bites whom in the next turn after [action] is chosen, and what it takes from them. Whoever is with you may still help, and that isn't in here.
+     * What is uncertain can end in two ways, and this has the bites of both, for the most that each can take.
      */
     fun bitesAfter(state: GameState, action: GameAction): Map<EnemyId, DeadMove.Bite> = (if (chance(state, action) == null) listOf(true) else listOf(true, false)).map { works ->
         val draft = Draft(state, Trial(works))
@@ -151,39 +120,15 @@ class Engine internal constructor(private val content: GameContent, private val 
             with(partOf(action)) { draft.perform(action, Turn(content, neighborhood, RandomStreams.fromSeed(0), before = state)) }
             emptyMap()
         } catch (_: TurnEnds) {
-            bitesOf(draft.state, content, content.groundOf(draft.raid))
+            draft.events.moves().mapNotNull { (id, move) -> (move as? DeadMove.Bite)?.let { id to it } }.toMap()
         }
-    }.reduce { one, other -> one + other }
+    }.reduce { one, other -> (one.keys + other.keys).associateWith { id -> listOfNotNull(one[id], other[id]).maxBy { it.damage } } }
 
-    /** What a strike or a shove does if it works. Null when it isn't possible. */
-    fun blow(state: GameState, action: FightAction): Blow? = blow(action, state, content)
-
-    /** Whether [who] can get to it by hand in this turn, and has an action left then. */
-    fun reaches(state: GameState, who: SurvivorId, target: EnemyId): Boolean = Scene(state, content, content.groundOf(state.raid), who, fights = true).standTo(target) != null
-
-    /** Where somebody does this [action], which can be a step or more from where they are. Null when it isn't possible. */
-    fun placeFor(state: GameState, action: GameAction): Place? {
-        if (action is FightAction.EndTurn || !isLegal(state, action)) return null
-        val ground = content.groundOf(state.raid)
-        val fights = isFight(state)
-        fun scene(who: SurvivorId) = Scene(state, content, ground, who, fights)
-        return when (action) {
-            is FightAction.Walk -> action.to
-            is FightAction.Strike -> Scene(state, content, ground, action.who, fights = true).standTo(action.target)
-            is FightAction.Shove -> Scene(state, content, ground, action.who, fights = true).standTo(action.target)
-            is FightAction.Shoot -> scene(action.who).stand.at
-            is FightAction.Special -> if (content.moves.getValue(action.move).reach == Reach.HAND) Scene(state, content, ground, action.who, fights = true).standTo(action.target) else scene(action.who).stand.at
-            is FightAction.ThrowAt -> scene(action.who).stand.at
-            is FightAction.ThrowTo -> scene(action.who).stand.at
-            is FightAction.Guard -> scene(action.who).stand.at
-            is FightAction.Call -> scene(action.who).stand.at
-            is FightAction.Hold -> scene(action.who).standTo(action.target)
-            is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> scene(action.who).standToTalk(checkNotNull(state.raid.crowd), ground)
-            is IndoorAction.AtDoor -> scene(action.who).standAt(state.raid.passage(action.door), action.isQuick(), fights, ground)
-            is IndoorAction.PullOver -> scene(action.who).standToPull(state.raid.room(action.room), action.index, checkNotNull(state.raid.crowd), content, ground)
-            is IndoorAction.Deed -> scene(action.who).stand.at
-            else -> null
-        }
+    /** What a blow does if it works, to those that somebody sees. Null when it isn't possible. */
+    fun blow(state: GameState, action: FightAction): Blow? = blow(action, state, content)?.let { blow ->
+        if (blow !is Blow.Many) return blow
+        val seen = deadInView(state).map { it.id }.toSet()
+        blow.copy(done = blow.done.filter { it.target in seen })
     }
 
     /** What this survivor can do that not everybody can. */
@@ -192,7 +137,7 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** Everywhere that [who] can throw this [item] to, when it is something that breaks. One place for each step is close enough. */
     fun throwsTo(state: GameState, who: SurvivorId, item: ItemTypeId): Set<Place> {
         val crowd = state.raid.crowd ?: return emptySet()
-        val scene = Scene(state, content, content.groundOf(state.raid), who, isFight(state, content))
+        val scene = Scene(state, content, content.groundOf(state.raid), who)
         val below = crowd.people.getValue(who).at.below
         return state.raid.building.rooms.filter { it.seen && (it.under != null) == below }.flatMap { it.area.places(below) }.filterTo(mutableSetOf()) { scene.canThrow(item, it) }
     }
@@ -201,7 +146,7 @@ class Engine internal constructor(private val content: GameContent, private val 
         (x * POINTS_PER_SQUARE until (x + width) * POINTS_PER_SQUARE step POINTS_PER_STEP).map { Place(it + POINTS_PER_STEP / 2, down + POINTS_PER_STEP / 2, below) }
     }
 
-    /** What each of the dead does if the turn ends now, which is exactly what happens. A screen has to leave out those that nobody sees. */
+    /** What each of the dead does if nobody does anything in this turn, which is exactly what happens. A screen has to leave out those that nobody sees. */
     fun deadMoves(state: GameState): Map<EnemyId, DeadMove> = deadMoves(state, content, content.groundOf(state.raid))
 
     /** The chance of a legal [action] working, as a percentage. Null means it always works. */
@@ -253,8 +198,8 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** The most health and energy the survivor can have, and their pack slots. */
     fun limits(state: GameState): Limits = content.limitsOf(state.survivor)
 
-    /** What the armor worn takes off each hit. */
-    fun armor(state: GameState): Int = content.armorOf(state.survivor)?.blocks ?: 0
+    /** How much the armor worn can still stop. */
+    fun armor(state: GameState): Int = armorLeft(state.survivor, state.raid.crowd?.takeIf { !state.isAtHome }, content)
 
     /** What a strike is made with now, or null for bare hands. */
     fun strikesWith(state: GameState): ItemTypeId? = content.weaponFor(state.survivor)
@@ -273,11 +218,12 @@ class Engine internal constructor(private val content: GameContent, private val 
         if (state.isAtHome) ActionCost(turns = 0, noise = it.effort(action, state, content).noise) else it.cost(action, state, content)
     }
 
-    /** What one turn of walking adds to the noise. */
-    fun walkNoise(state: GameState): Int = content.moving(ActionCost(turns = 0, content.rules.fight.walkNoise), state.survivor).noise
-
     /** What [action] in a building does to the noise, which also falls while the turns pass. */
-    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = content.noiseAhead(state, cost(state, action), hush = if (action is IndoorAction.LieLow) content.rules.noise.fallsLyingLow else 0)
+    fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = content.noiseAhead(
+        state, cost(state, action), hush = if (action is IndoorAction.LieLow) content.rules.noise.fallsLyingLow else 0,
+        quiet = if (action is FightAction || action is IndoorAction.Deed) Toward(state, content, action).turnsBefore(content) else 0,
+        stopsAlarm = action is IndoorAction.UseFeature,
+    )
 
     /** The energy an action takes, whether or not it works, and the health that pays for what energy is missing. */
     fun price(state: GameState, action: GameAction): Price = partOf(action).price(action, state, content)
@@ -327,7 +273,6 @@ class Engine internal constructor(private val content: GameContent, private val 
             draft.passHours(effort.hours)
             draft.changeHomeNoise(effort.noise, content)
         }
-        if (draft.raid.status == RaidStatus.ACTIVE) draft.forgetGoals(content)
         draft.lightUp(content)
         if (!state.isAtHome && draft.state.isAtHome) draft.comeHome(content, neighborhood)
         return Step(draft.state, draft.events)

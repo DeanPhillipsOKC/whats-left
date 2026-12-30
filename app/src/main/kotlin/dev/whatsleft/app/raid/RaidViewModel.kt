@@ -82,11 +82,6 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
         next.record?.let { log(it, checkNotNull(next.summary).days) }
     }
 
-    /** The player moves somebody else from now on. Nothing happens in the game, so nothing is written down. */
-    fun turnTo(who: SurvivorId) {
-        raid = raid?.turnTo(who)
-    }
-
     private fun log(life: String, days: Int) {
         log.add("${LocalDateTime.now().format(TIME)} · $life")
         longest.keep(days)

@@ -71,10 +71,9 @@ class SkillsTest : RaidTest() {
         assertEquals(2, engine.cost(with("keen_eye"), careful).turns)
         assertEquals(1, engine.cost(with("keen_eye"), IndoorAction.Search(you, SearchCare.FAST)).turns)
 
-        // Whoever has one of the dead on them needs a whole turn to get away.
+        // Whoever has one of the dead on them gets away more slowly.
         val caught = start(dead = listOf(dead(1, room = 0, at = Place(9, 26))))
-        val away = Place(6, 18)
-        assertEquals(rules.fight.actions to 1, engine.reach(caught, you, Pace.WALK)[away] to engine.reach(with("slippery", state = caught), you, Pace.WALK)[away])
+        assertTrue(engine.reach(caught, you) < engine.reach(with("slippery", state = caught), you))
     }
 
     @Test

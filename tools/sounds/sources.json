@@ -52,42 +52,6 @@
    ]
   },
   {
-   "id": "soft",
-   "name": "Sneaking",
-   "when": "You sneak",
-   "use": [
-    {
-     "name": "Clothes brushing",
-     "oculus": true,
-     "files": [
-      "M:corpora/oculus-audio-pack/ogg/CLOTHMvmt_ClothingMovement_OS_01.ogg",
-      "M:corpora/oculus-audio-pack/ogg/CLOTHMvmt_ClothingMovement_OS_02.ogg",
-      "M:corpora/oculus-audio-pack/ogg/CLOTHMvmt_ClothingMovement_OS_03.ogg",
-      "M:corpora/oculus-audio-pack/ogg/CLOTHMvmt_ClothingMovement_OS_04.ogg"
-     ]
-    },
-    {
-     "name": "Socks on carpet",
-     "oculus": false,
-     "files": [
-      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_carpet_000.ogg",
-      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_carpet_001.ogg",
-      "F:sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_carpet_003.ogg"
-     ]
-    },
-    {
-     "name": "Soft cloth",
-     "oculus": false,
-     "files": [
-      "F:sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth1.ogg",
-      "F:sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth2.ogg",
-      "F:sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth3.ogg",
-      "F:sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/cloth4.ogg"
-     ]
-    }
-   ]
-  },
-  {
    "id": "rustle",
    "name": "Searching",
    "when": "Once per turn while you search",

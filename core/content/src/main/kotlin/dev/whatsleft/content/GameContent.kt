@@ -175,9 +175,9 @@ enum class ItemHelp {
     @SerialName("pick_lock") PICK_LOCK,
 }
 
-/** Takes [blocks] off each hit, which still does at least 1, and adds [moreNoise] to every way of moving. */
+/** Stops so much of what the dead do in one building before it lets anything through. */
 @Serializable
-data class Armor(val blocks: Int, val moreNoise: Int)
+data class Armor(val blocks: Int)
 
 @Serializable
 data class ItemType(
@@ -227,7 +227,7 @@ data class Skill(
     val energy: Int = 0,
     val packSlots: Int = 0,
     val sleep: Int = 0,
-    /** Above 0, getting away from one of the dead takes no longer than any other walk. */
+    /** Above 0, the dead who have hold of somebody never slow them down. */
     val slipPast: Int = 0,
     /** Turns taken off a careful search. */
     val quickerSearch: Int = 0,

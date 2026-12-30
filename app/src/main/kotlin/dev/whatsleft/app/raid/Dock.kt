@@ -87,26 +87,10 @@ internal fun Dock(modifier: Modifier = Modifier, content: @Composable ColumnScop
 
 /** What is chosen, and one line about it. */
 @Composable
-internal fun Head(name: String, line: String, warning: Boolean = false, actions: Meter? = null) {
+internal fun Head(name: String, line: String, warning: Boolean = false) {
     Row(Modifier.fillMaxWidth().height(30.dp.grown()), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Words(name, Modifier.alignByBaseline(), size = 22, bold = true, lines = 1)
         Words(line, Modifier.weight(1f).alignByBaseline(), size = 16, color = if (warning) Look.danger else Look.soft, lines = 1, least = 8)
-        if (actions != null) Actions(actions, Look.ink, 13.dp)
-    }
-}
-
-/** One dot for each action of this turn, and only a ring for one that is used up. */
-@Composable
-internal fun Actions(actions: Meter, ring: Color, size: Dp) {
-    Row(Modifier.clearAndSetSemantics { contentDescription = "${actions.value} of ${actions.max} actions left" }, Arrangement.spacedBy(size / 3)) {
-        for (index in 0 until actions.max) Box(Modifier.size(size).background(if (index < actions.value) Look.lamp else Color.Transparent, CircleShape).border(1.5.dp, ring, CircleShape))
-    }
-}
-
-@Composable
-internal fun Badge(label: String, size: Dp, back: Color, front: Color) {
-    Box(Modifier.size(size.grown()).background(back, CircleShape), contentAlignment = Alignment.Center) {
-        Words(label, size = if (size < 22.dp) 13 else 14, bold = true, color = front, plain = true, lines = 1)
     }
 }
 
@@ -234,7 +218,7 @@ internal fun Moves(deeds: List<Deed?>, button: @Composable (Deed, Modifier, Fit)
 /** How much of it a button gets. */
 internal enum class Fit { LARGE, SMALL, THIRD }
 
-/** The same as a [BigButton] in half of its height. A [narrow] one has its price on a line of its own. */
+/** The same as a [BigButton] in half of its height. A [narrow] one, or a long price, has that on a line of its own. */
 @Composable
 internal fun SmallButton(deed: Deed, modifier: Modifier, narrow: Boolean, ready: Boolean, show: Show?, onTouch: (Boolean) -> Unit, tight: Boolean = false, onAct: () -> Unit) {
     val enabled = deed.choice != null
@@ -250,10 +234,10 @@ internal fun SmallButton(deed: Deed, modifier: Modifier, narrow: Boolean, ready:
                 .padding(horizontal = 8.dp, vertical = 5.dp),
             Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
         ) {
-            if (narrow) return@Row Narrow(deed)
-            // With a long price the name needs the room more than the picture does.
+            // A long price leaves no room for the name beside it.
             val parts = deed.parts
-            if (parts < if (deed.name.length <= SHORT) 4 else if (tight) 2 else 3) Painted(deed.picture, Modifier.size(if (parts > 2) 22.dp else 36.dp))
+            if (narrow || parts > 2 && !tight) return@Row Narrow(deed)
+            if (parts < if (tight && deed.name.length > SHORT) 2 else 3) Painted(deed.picture, Modifier.size(36.dp))
             Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                     val letters = LocalDensity.current.run { Density(density, if (parts > 2 || tight && deed.name.length > SHORT) minOf(fontScale, 1f) else fontScale) }
@@ -276,26 +260,10 @@ private fun RowScope.Narrow(deed: Deed) = Column(Modifier.weight(1f)) {
     if (deed.choice != null && deed.parts > 0) CompositionLocalProvider(LocalDensity provides LocalDensity.current.run { Density(density, minOf(fontScale, 1f)) }) { Parts(deed, small = true, high = 14.dp) }
 }
 
-/** Under the moves, and always there: how to walk, in a fight how to [guard], and the end of the turn. The end is red when it hurts. */
+/** Under the moves, and always there: in a fight how to [guard], and how to let time pass. That is red when it hurts. */
 @Composable
-internal fun EndRow(end: Deed?, guard: Deed?, sneaks: Boolean, steps: String, onPace: () -> Unit, ready: Boolean, show: Show, onTouch: (Deed?) -> Unit, onAct: (Deed) -> Unit) {
+internal fun EndRow(end: Deed?, guard: Deed?, ready: Boolean, show: Show, onTouch: (Deed?) -> Unit, onAct: (Deed) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(END.grown() + EDGE), Arrangement.spacedBy(8.dp)) {
-        val pace = if (sneaks) "Sneak" else "Walk"
-        Row(
-            Modifier.width(if (guard == null) 126.dp else 92.dp).fillMaxHeight().padding(bottom = EDGE).clip(RoundedCornerShape(14.dp)).background(Look.chip).clickable(onClick = onPace, role = Role.Switch)
-                .clearAndSetSemantics {
-                    contentDescription = "Pace: $pace, $steps"
-                    role = Role.Switch
-                    onClick { onPace(); true }
-                }.padding(horizontal = 8.dp),
-            Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
-        ) {
-            Painted(if (sneaks) R.drawable.icon_sneak else R.drawable.icon_walk, Modifier.size((if (guard == null) 32.dp else 26.dp).grown()))
-            Column(Modifier.weight(1f)) {
-                Words(pace, size = 16, bold = true, lines = 1, least = 10)
-                Words(steps, size = 13, color = Look.soft, lines = 1, least = 8)
-            }
-        }
         if (guard != null) SmallButton(guard, Modifier.width(176.dp), narrow = false, tight = true, ready = ready, show = show, onTouch = { onTouch(if (it) guard else null) }) { onAct(guard) }
         if (end == null) return@Row Spacer(Modifier.weight(1f))
         var down by remember { mutableStateOf(false) }
@@ -320,7 +288,7 @@ internal fun EndRow(end: Deed?, guard: Deed?, sneaks: Boolean, steps: String, on
     }
 }
 
-/** What the end of the turn takes when the hour strikes with it. */
+/** What waiting takes when the hour strikes with it. */
 @Composable
 private fun Costs(end: Deed, front: Color, small: Boolean) {
     if (end.price.energy > 0) Amount(Icons.bolt, "−${end.price.energy}", front, small)
@@ -330,18 +298,18 @@ private fun Costs(end: Deed, front: Color, small: Boolean) {
 /** A dot for each turn, or their number when there are many, the noise, the energy, and in red the health that pays for missing energy. Noise that draws somebody is red too. */
 @Composable
 private fun Price(deed: Deed, small: Boolean = false, tight: Boolean = false) {
-    if (!tight && deed.parts < if (small) 3 else 4) return Parts(deed, small)
+    if (!tight && deed.parts < if (small) 2 else 3) return Parts(deed, small)
     // A long price doesn't grow with the letters of the phone, or there would be no room for the rest.
     CompositionLocalProvider(LocalDensity provides LocalDensity.current.run { Density(density, minOf(fontScale, 1f)) }) { Parts(deed, small = true) }
 }
 
-private val Deed.parts get() = listOf(turns > 0, noise > 0, price.energy > 0, price.health + bites > 0).count { it }
+private val Deed.parts get() = listOf(turns > 1, noise > 0, price.energy > 0, price.health + bites > 0).count { it }
 
 @Composable
 private fun Parts(deed: Deed, small: Boolean, high: Dp = 20.dp) {
     Row((if (small) Modifier else Modifier.padding(start = 3.dp)).height(high.grown()), Arrangement.spacedBy(if (small) 5.dp else if (deed.price.energy > 0 && deed.price.health > 0) 9.dp else 13.dp), Alignment.CenterVertically) {
-        if (deed.turns > MOST_DOTS) Words(turns(deed.turns), bold = true, lines = 1, least = 11)
-        if (deed.turns in 1..MOST_DOTS) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(deed.turns) { Spacer(Modifier.size(8.dp).background(Look.ink, CircleShape)) } }
+        if (deed.turns > MOST_DOTS) Words(turns(deed.turns), size = if (small) 13 else 15, bold = true, lines = 1, least = if (small) 8 else 11)
+        if (deed.turns in 2..MOST_DOTS) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(deed.turns) { Spacer(Modifier.size(8.dp).background(Look.ink, CircleShape)) } }
         if (deed.hours > 0) Amount(Icons.sun, "${deed.hours} h", small = small)
         if (deed.scrap > 0) Amount(Icons.scrap, "−${deed.scrap}", small = small)
         if (deed.quiet) Amount(Icons.hush, "Quiet", Look.quiet, small = small)

@@ -209,7 +209,6 @@ data class ActionRules(
     val takeDownBoards: ActionCost,
 )
 
-/** With 0 [turns] it takes one action of a turn. */
 @Serializable
 data class ActionCost(val turns: Int, val noise: Int)
 
@@ -253,19 +252,22 @@ data class AttackRules(
 )
 
 /**
- * How everybody moves and fights. Everybody has so many [actions] a turn, and one of them takes a person [walkSteps] or [sneakSteps] far.
- * One of the dead that can't see it coming takes at least [hitsOpen]. To be on guard takes [guardEnergy].
- * A turn in which somebody walks makes [walkNoise], and each point of noise carries [hearsSteps] far to one of the dead that stands around.
+ * How everybody moves and fights. All ways are in points, of which four are a step. Within one turn a person walks up to [walk] points and does one
+ * thing. With one of the dead on them it is the first of [held], with two the second, and with more than there are numbers they get nowhere.
+ * One of the dead that can't see it coming takes at least [hitsOpen], with no more than [quietNoise].
+ * A shove sends it [shoves] points back, and whoever is knocked down gets up with the last of [downTurns]. To be on guard takes [guardEnergy].
+ * Each point of noise carries [hearsSteps] far to one of the dead that stands around.
  */
 @Serializable
 data class FightRules(
-    val actions: Int,
-    val walkSteps: Int,
-    val sneakSteps: Int,
+    val walk: Int,
+    val held: List<Int>,
     val hitsOpen: Int,
+    val quietNoise: Int,
     val shoveChance: Int,
+    val shoves: Int,
+    val downTurns: Int,
     val guardEnergy: Int,
-    val walkNoise: Int,
     val hearsSteps: Int,
     /** How far anything can be thrown. */
     val throwSteps: Int,
@@ -279,11 +281,11 @@ data class FightRules(
     val kinds: Map<EnemyKind, DeadRules>,
 )
 
-/** In its turn it walks so many [steps], or its [bite] lands for that much. Nobody shoves a [isHeavy] one. [blocks] comes off every hit it gets. */
+/** In its turn it walks so many [points], or its [bite] lands for that much. Nobody shoves a [isHeavy] one. [blocks] comes off every hit it gets. */
 @Serializable
 data class DeadRules(
     val health: Int,
-    val steps: Int,
+    val points: Int,
     val bite: Int,
     val blocks: Int = 0,
     val isHeavy: Boolean = false,

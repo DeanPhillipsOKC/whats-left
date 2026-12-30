@@ -21,8 +21,7 @@ import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.worldgen.RaidGenerator
 
-/** One of the dead can be held, and so can a thing. */
-internal val GameAction.title: String get() = if (this is IndoorAction.Hold) "HoldItem" else if (this is FightAction.Walk) "Walk" else this::class.simpleName!!
+internal val GameAction.title: String get() = this::class.simpleName!!
 
 enum class Ending {
     /** Killed by the dead. */
@@ -44,7 +43,6 @@ enum class Out(val title: String) {
     ALONE_DEAD("Alone, dead"),
     BOTH("Two, both out"),
     YOU("Two, only you"),
-    OTHER("Two, only them"),
     NOBODY("Two, nobody"),
 }
 
@@ -133,7 +131,7 @@ class Simulator(private val content: GameContent) {
         var otherOut = false
         fun finishRaid() {
             val lives = state.survivor.health > 0
-            val out = if (!two) (if (lives) Out.ALONE else Out.ALONE_DEAD) else if (lives) (if (otherOut) Out.BOTH else Out.YOU) else if (otherOut) Out.OTHER else Out.NOBODY
+            val out = if (!two) (if (lives) Out.ALONE else Out.ALONE_DEAD) else if (!lives) Out.NOBODY else if (otherOut) Out.BOTH else Out.YOU
             raids += resultOf(state, peakNoise, found, spent, restored, dry, Tally(out, hurt.toMap(), moves.toMap(), stops.toMap(), finished, unseen))
             hurt.clear()
             moves.clear()
@@ -161,9 +159,9 @@ class Simulator(private val content: GameContent) {
             val view = View(state, engine)
             couldMake += view.legal.filterIsInstance<IndoorAction.Make>().map { content.recipes.getValue(it.recipe).name }
             ending = when {
-                state.isOver && (!strangers || view.all.isEmpty()) -> Ending.DIED
+                state.isOver && (!strangers || view.legal.isEmpty()) -> Ending.DIED
                 state.home.day > days -> Ending.ALIVE
-                view.all.isEmpty() -> Ending.STUCK
+                view.legal.isEmpty() -> Ending.STUCK
                 actions == MOST_ACTIONS -> Ending.NEVER_ENDED
                 else -> null
             }
@@ -195,7 +193,8 @@ class Simulator(private val content: GameContent) {
                         is SharedEvent.EnergySpent -> if (event.health > 0) hurt.merge(if (event.toll == Toll.CLOCK) "The hour" else "No energy", event.health, Int::plus)
                         is IndoorEvent.Stopped -> stops.merge(event.why, 1, Int::plus)
                         is IndoorEvent.PersonJoined -> two = true
-                        is IndoorEvent.PersonLeft -> if (event.who != state.you) otherOut = true
+                        // Whoever is with you comes out with you, unless they have fallen.
+                        is IndoorEvent.SaidGoodbye -> otherOut = true
                         else -> Unit
                     }
                 }

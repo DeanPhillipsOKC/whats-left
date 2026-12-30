@@ -8,7 +8,6 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
-import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.model.Side
 import dev.whatsleft.model.WallSpot
 
@@ -25,9 +24,6 @@ internal data class AlarmSpot(val alarm: PlanAlarm, val tip: Offset, val back: O
 internal sealed interface Tap {
     data class Choose(val pick: Pick) : Tap
     data class Walk(val to: Place) : Tap
-
-    /** On somebody else who can be played. */
-    data class Turn(val to: SurvivorId) : Tap
 }
 
 /**
@@ -53,8 +49,8 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
     /** Those of the dead who are after somebody. */
     val awake: List<Pair<EnemyId, Rect>> = plan.enemies.filter { it.mood != Mood.ASLEEP && it.mood != Mood.IDLE }.map { it.id to standing(it.at) }
 
-    /** Where the dead are about to walk and where somebody is on their way to, with a dot for every step, and the rings around everybody's feet. */
-    private val taken: List<Offset> = (plan.enemies.filter { it.walks.isNotEmpty() }.map { enemy -> (listOf(enemy.at) + enemy.walks).map { at(it.squares()) } } + plan.goals.map { goal -> (goal.way + goal.to).map(::at) })
+    /** Where the dead are about to walk, with a dot for every step, and the rings around everybody's feet. */
+    private val taken: List<Offset> = (plan.enemies.filter { it.walks.isNotEmpty() }.map { enemy -> (listOf(enemy.at) + enemy.walks).map { at(it.squares()) } })
         .flatMap { way -> way.zipWithNext().flatMap { (from, to) -> (0..STEPS).map { between(from, to, it / STEPS.toFloat()) } } } +
         (plan.people.map { it.at } + plan.enemies.map { it.at }).flatMap { place -> listOf(-0.3f, -0.15f, 0f, 0.15f, 0.3f).map { feet(place) + Offset(it * square, 0f) } }
     val letters: List<LetterSpot> = placeLetters()
@@ -116,7 +112,7 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
         val squares = (at - corner) / square
         fun away(from: Offset) = (from - squares).getDistance()
         // A finger on the head means the one it belongs to. Whoever is in front counts first.
-        val people = plan.others.map { it.at to Tap.Turn(it.id) } + listOfNotNull(plan.waiting?.let { it.at to Tap.Choose(Pick.Somebody) })
+        val people = listOfNotNull(plan.waiting?.let { it.at to Tap.Choose(Pick.Somebody) })
         val bodies = plan.enemies.map { it.at to Tap.Choose(Pick.Dead(it.id)) } + people
         (plan.enemies.filter { !it.isDown && it.mood != Mood.ASLEEP }.map { it.at to Tap.Choose(Pick.Dead(it.id)) } + people).filter { (at, _) -> at.isDrawnAt(squares) }.maxByOrNull { (at, _) -> at.y }?.let { return it.second }
         bodies.minByOrNull { (at, _) -> away(at.squares()) }?.takeIf { (at, _) -> away(at.squares()) < BODY }?.let { return it.second }

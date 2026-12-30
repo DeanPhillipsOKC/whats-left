@@ -17,13 +17,13 @@ import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.walking.steps
+import dev.whatsleft.engine.walking.stepsOf
 import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Everything that the game could do before anybody had a place in it. */
@@ -51,7 +51,7 @@ class OldRulesTest : TwoRooms() {
     private fun GameState.can(action: GameAction) = action in engine.legalActions(this)
 
     /** Turns pass with nobody doing anything. */
-    private fun GameState.later(turns: Int): GameState = (1..turns).fold(this) { state, _ -> state.does(FightAction.EndTurn).state }
+    private fun GameState.later(turns: Int): GameState = (1..turns).fold(this) { state, _ -> state.passes().state }
 
     // The seven kinds
 
@@ -59,12 +59,12 @@ class OldRulesTest : TwoRooms() {
     fun `each kind has its own pace, and all of them come through an open door`() {
         for (kind in EnemyKind.entries) {
             val state = rooms(Place(4, 28), dead(1, 60, 12, kind))
-            val after = state.does(FightAction.EndTurn)
+            val after = state.passes()
             val walk = after.events.filterIsInstance<FightEvent.DeadWalked>().single()
             val length = content.groundOf(state.raid).waysFrom(Place(60, 12)).lengthTo(walk.path.last())!!
-            assertTrue(length in steps(rules.kinds.getValue(kind).steps) - 14..steps(rules.kinds.getValue(kind).steps), "$kind $length")
+            assertTrue(length in stepsOf(rules.kinds.getValue(kind).points) - 14..stepsOf(rules.kinds.getValue(kind).points), "$kind $length")
         }
-        assertTrue(rules.kinds.getValue(EnemyKind.RUNNER).steps > rules.kinds.getValue(EnemyKind.SHAMBLER).steps)
+        assertTrue(rules.kinds.getValue(EnemyKind.RUNNER).points > rules.kinds.getValue(EnemyKind.SHAMBLER).points)
     }
 
     @Test
@@ -79,17 +79,17 @@ class OldRulesTest : TwoRooms() {
     @Test
     fun `a screamer makes noise on every turn that it sees somebody, and calls the others`() {
         val state = rooms(Place(4, 12), dead(1, 28, 12, EnemyKind.SCREAMER), dead(2, 60, 28, mood = Mood.IDLE))
-        val step = state.does(FightAction.EndTurn)
+        val step = state.passes()
         assertEquals(listOf(IndoorEvent.DeadScreamed(EnemyId(1))), step.events.filterIsInstance<IndoorEvent.DeadScreamed>())
         assertEquals(rules.kinds.getValue(EnemyKind.SCREAMER).screams, step.state.raid.noise)
         assertEquals(Mood.HUNTING, step.state.dead(2).mood)
         // Not while it lies on the floor, sees nobody or has noticed nobody.
         val quiet = listOf(
-            rooms(Place(4, 12), dead(1, 28, 12, EnemyKind.SCREAMER).copy(isDown = true)),
+            rooms(Place(4, 12), dead(1, 28, 12, EnemyKind.SCREAMER).copy(down = 1)),
             rooms(Place(4, 12), dead(1, 60, 28, EnemyKind.SCREAMER), door = locked),
             rooms(Place(4, 12), dead(1, 28, 12, EnemyKind.SCREAMER, Mood.ASLEEP)),
         )
-        for (one in quiet) assertTrue(one.does(FightAction.EndTurn).events.none { it is IndoorEvent.DeadScreamed })
+        for (one in quiet) assertTrue(one.passes().events.none { it is IndoorEvent.DeadScreamed })
     }
 
     @Test
@@ -112,7 +112,7 @@ class OldRulesTest : TwoRooms() {
         assertEquals(bursts, (engine.blow(state, strike) as Blow.Hit).bursts)
         val hit = (1L..50L).map { state.does(strike, it) }.first { step -> step.events.any { it is FightEvent.DeadBurst } }
         for (who in listOf(YOU, MARA)) assertEquals(content.rules.survivor.health - bursts, hit.state.people.getValue(who).health)
-        val armed = state.does(IndoorAction.Hold(YOU, item("pistol"))).state
+        val armed = rooms(Place(4, 12), dying, mara = Place(8, 8)).with("pistol", "pistol_rounds", inHand = "pistol")
         val shot = (1L..50L).map { armed.does(FightAction.Shoot(YOU, EnemyId(1)), it) }.first { it.state.crowd().dead.isEmpty() }
         assertEquals(content.rules.survivor.health, shot.state.survivor.health)
         assertEquals(0, (engine.blow(rooms(Place(4, 12), dying.copy(health = 3)), strike) as Blow.Hit).bursts)
@@ -124,7 +124,7 @@ class OldRulesTest : TwoRooms() {
         val state = rooms(Place(4, 28), crawler)
         val nobody = rooms(Place(4, 28))
         assertEquals(engine.legalActions(nobody), engine.legalActions(state))
-        assertEquals(engine.reach(nobody, YOU, Pace.WALK), engine.reach(state, YOU, Pace.WALK))
+        assertEquals(engine.ways(nobody, YOU).places, engine.ways(state, YOU).places)
         for (care in SearchCare.entries) {
             val step = state.does(IndoorAction.Search(YOU, care))
             assertEquals(Interruption.CAME_INTO_VIEW to EnemyId(1), step.stop()?.run { why to by })
@@ -171,7 +171,7 @@ class OldRulesTest : TwoRooms() {
         // Then it comes back.
         assertTrue(there.later(3).dead(1).at.x > 12)
         val near = rooms(Place(28, 28), dead(1, 28, 12)).let { it.copy(raid = it.raid.copy(lures = listOf(lure))) }
-        assertTrue(near.does(FightAction.EndTurn).state.dead(1).at.y > 12)
+        assertTrue(near.passes().state.dead(1).at.y > 12)
     }
 
     @Test
@@ -206,7 +206,7 @@ class OldRulesTest : TwoRooms() {
         assertEquals(3, opened.state.later(3).let { (it.raid.noise - opened.state.raid.noise + 2) / alarm.noise })
         val smashed = opened.state.does(IndoorAction.UseFeature(YOU))
         assertTrue(smashed.events.none { it is RaidEvent.AlarmRang })
-        assertTrue(smashed.state.does(FightAction.EndTurn).events.none { it is RaidEvent.AlarmRang })
+        assertTrue(smashed.state.passes().events.none { it is RaidEvent.AlarmRang })
         // It is loud enough to be found by.
         assertFalse(engine.hidesNow(opened.state.copy(raid = opened.state.raid.copy(noise = 20))))
     }
@@ -244,7 +244,7 @@ class OldRulesTest : TwoRooms() {
             assertTrue(step.state.crowd().dead.isEmpty())
             assertEquals(content.rules.survivor.health, step.state.survivor.health)
             assertEquals(1, step.state.survivor.pack.first { it.item == item("pistol_rounds") }.count)
-            assertEquals(gas.noise, step.state.crowd().people.getValue(YOU).noise)
+            assertEquals(gas.noise, step.events.filterIsInstance<RaidEvent.NoiseMade>().sumOf { it.noise })
             assertFalse(step.state.can(IndoorAction.UseFeature(YOU)))
         }
         val within = known.with { crowd -> crowd.copy(people = mapOf(YOU to crowd.people.getValue(YOU).copy(at = Place(60, 12)))) }
@@ -269,7 +269,6 @@ class OldRulesTest : TwoRooms() {
         assertEquals(lever.forced.turns - 1, stopped.stop()?.turnsLeft)
         assertEquals(lever.forced.turns - 1, engine.cost(stopped.state, open).turns)
         assertFalse(stopped.state.raid.building.prize.opened)
-        assertEquals(1, stopped.state.does(open).turns())
         assertEquals(lever.forced.turns - 1, stopped.state.with { it.copy(dead = emptyList()) }.does(open).turns())
     }
 
@@ -316,8 +315,8 @@ class OldRulesTest : TwoRooms() {
         val shoot = FightAction.Shoot(YOU, EnemyId(1))
         val far = armed(dead(1, 60, 12))
         assertTrue(far.can(shoot))
-        assertFalse(armed(dead(1, 60, 12), dead(2, 30, 12)).can(shoot), "Somebody is in the way")
-        assertFalse(armed(dead(1, 60, 28)).can(shoot), "Behind the wall")
+        assertTrue(armed(dead(1, 60, 12), dead(2, 30, 12)).let { engine.placeFor(it, shoot) != Place(4, 12) }, "Somebody is in the way, so they have to go somewhere else for it")
+        assertFalse(armed(dead(1, 60, 28)).can(shoot), "Nobody can see it")
         assertFalse(rooms(Place(4, 12), dead(1, 60, 12)).with("pistol", inHand = "pistol").can(shoot), "No rounds")
         assertFalse(rooms(Place(4, 12), dead(1, 60, 12)).with("pistol", "pistol_rounds").can(shoot), "In the pack")
         // One that nobody knows of doesn't give itself away.
@@ -326,8 +325,8 @@ class OldRulesTest : TwoRooms() {
         assertEquals(setOf(1, 0), steps.map { step -> step.events.count { it is FightEvent.DeadHurt } }.toSet())
         for (step in steps) {
             assertEquals(1, step.state.survivor.pack.first { it.item == item("pistol_rounds") }.count)
-            assertEquals(engine.attackWith(far, item("pistol")).noise, step.state.crowd().people.getValue(YOU).noise)
-            assertEquals(1, step.state.crowd().people.getValue(YOU).actions)
+            assertEquals(engine.attackWith(far, item("pistol")).noise, step.events.filterIsInstance<RaidEvent.NoiseMade>().sumOf { it.noise })
+            assertEquals(1, step.turns())
         }
     }
 
@@ -340,8 +339,8 @@ class OldRulesTest : TwoRooms() {
         assertFalse(shut.way().isOpen())
         assertFalse(engine.isFight(shut))
         assertEquals(DeadMove.Walk::class, engine.deadMoves(shut).getValue(EnemyId(1))::class)
-        val struck = generateSequence(shut) { it.does(FightAction.EndTurn).state }.first { engine.deadMoves(it)[EnemyId(1)] is DeadMove.StrikeDoor }
-        val open = generateSequence(struck) { it.does(FightAction.EndTurn).state }.takeWhile { !it.way().isOpen() }.count()
+        val struck = generateSequence(shut) { it.passes().state }.first { engine.deadMoves(it)[EnemyId(1)] is DeadMove.StrikeDoor }
+        val open = generateSequence(struck) { it.passes().state }.takeWhile { !it.way().isOpen() }.count()
         assertEquals(content.rules.fight.shutDoorHolds, open)
         // A long action goes on behind it, and stops when it breaks.
         val waited = shut.does(IndoorAction.Wait)
@@ -390,7 +389,7 @@ class OldRulesTest : TwoRooms() {
         // They walk there first.
         val done = state.does(pick)
         assertEquals(DoorState.UNLOCKED, done.state.way().state)
-        val late = state.copy(turn = state.raid.startedAt + content.rules.hour.turns - 3, people = state.people.withPerson(state.survivor.copy(energy = 0)))
+        val late = state.copy(turn = state.raid.startedAt + content.rules.hour.turns - 2, people = state.people.withPerson(state.survivor.copy(energy = 0)))
         val stopped = late.does(pick)
         val left = assertNotNull(stopped.stop()).turnsLeft
         assertTrue(left in 1..2)
@@ -407,7 +406,7 @@ class OldRulesTest : TwoRooms() {
         val key = content.items.keys.first { it != KNIFE }
         val keyed = rooms(Place(28, 12), door = locked.copy(key = key)).let { it.copy(people = it.people.withPerson(it.survivor.copy(pack = it.survivor.pack + ItemStack(key, 1)))) }
         val unlocked = keyed.does(IndoorAction.Unlock(YOU, door))
-        assertEquals(DoorState.UNLOCKED to 0, unlocked.state.way().state to unlocked.turns())
+        assertEquals(DoorState.UNLOCKED to 1, unlocked.state.way().state to unlocked.turns())
     }
 
     @Test
@@ -426,13 +425,11 @@ class OldRulesTest : TwoRooms() {
     }
 
     @Test
-    fun `the raid goes on until the last one is out`() {
+    fun `whoever is with you comes out with you`() {
         val start = rooms(Place(4, 12), mara = Place(4, 28)).let {
             it.copy(raid = it.raid.copy(building = it.raid.building.copy(passages = it.raid.building.passages + Window(PassageId(1), RoomId(0), to = null, broken = true, WallSpot(0, 1, Side.LEFT)))))
         }
-        val one = start.does(IndoorAction.Leave(MARA, PassageId(1))).state
-        assertEquals(RaidStatus.ACTIVE to setOf(YOU), one.raid.status to one.crowd().people.keys)
-        assertEquals(RaidStatus.LEFT, one.does(IndoorAction.Leave(YOU, PassageId(1))).state.raid.status)
+        assertEquals(RaidStatus.LEFT, start.does(IndoorAction.Leave(YOU, PassageId(1))).state.raid.status)
     }
 
     // Something to use in the room
@@ -453,7 +450,7 @@ class OldRulesTest : TwoRooms() {
         val step = before.does(pull)
         assertTrue(step.state.crowd().dead.none { it.id == EnemyId(2) })
         assertEquals(riot.health - rules.topple.damage + rules.kinds.getValue(EnemyKind.RIOT_DEAD).blocks to true, step.state.dead(1).run { health to isDown })
-        assertEquals(1, step.state.crowd().people.getValue(YOU).actions)
+        assertEquals(1, step.turns())
         assertFalse(step.state.can(pull))
         // Nobody walks around it any more, and nobody is hurt by their own shelves.
         assertTrue(content.groundOf(step.state.raid).fits(Place(15, 3)))
@@ -473,15 +470,13 @@ class OldRulesTest : TwoRooms() {
     // What they carry
 
     @Test
-    fun `a weapon is changed with one action, clothes take a turn, and dropping something takes nothing`() {
+    fun `a weapon and clothes take a turn each, and dropping something takes nothing`() {
         val state = rooms(Place(4, 28)).with("baseball_bat", "work_gloves")
         val held = state.does(IndoorAction.Hold(YOU, item("baseball_bat")))
-        assertEquals(item("baseball_bat") to 0, held.state.survivor.inHand to held.turns())
-        assertEquals(1, held.state.crowd().people.getValue(YOU).actions)
+        assertEquals(item("baseball_bat") to 1, held.state.survivor.inHand to held.turns())
         val worn = state.does(IndoorAction.Wear(YOU, item("work_gloves")))
         assertEquals(setOf(item("work_gloves")) to 1, worn.state.survivor.worn to worn.turns())
-        val dropped = state.does(IndoorAction.Drop(YOU, BANDAGE)).state
-        assertEquals(rules.actions, dropped.crowd().people.getValue(YOU).actions)
+        val dropped = state.does(IndoorAction.Drop(YOU, BANDAGE)).also { assertEquals(0, it.turns()) }.state
         assertEquals(listOf(ItemStack(BANDAGE, 1)), dropped.room().floor)
         val taken = dropped.does(IndoorAction.PickUp(YOU, BANDAGE)).state
         assertEquals(emptyList<ItemStack>() to state.survivor.pack.toSet(), taken.room().floor to taken.survivor.pack.toSet())
@@ -492,12 +487,11 @@ class OldRulesTest : TwoRooms() {
     }
 
     @Test
-    fun `the slippery ones get away from the dead with a single action`() {
-        val state = rooms(Place(4, 12), dead(1, 8, 12))
-        assertEquals(setOf(rules.actions), engine.reach(state, YOU, Pace.WALK).values.toSet())
+    fun `the slippery ones get away from any number of the dead`() {
+        val state = rooms(Place(12, 12), dead(1, 16, 12), dead(2, 8, 12), dead(3, 12, 16))
+        assertEquals(0, engine.reach(state, YOU))
         val skill = content.skills.values.first { it.slipPast > 0 }.id
         val slippery = state.copy(people = state.people.withPerson(state.survivor.copy(skills = listOf(skill))))
-        assertEquals((1..rules.actions).toSet(), engine.reach(slippery, YOU, Pace.WALK).values.toSet())
-        assertNull(state.does(FightAction.EndTurn).stop()?.takeIf { it.why == Interruption.BLOCKED })
+        assertEquals(stepsOf(rules.walk), engine.reach(slippery, YOU))
     }
 }

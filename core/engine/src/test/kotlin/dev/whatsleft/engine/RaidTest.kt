@@ -4,6 +4,9 @@ import dev.whatsleft.content.Job
 import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.indoors.Heed
+import dev.whatsleft.engine.indoors.Look
+import dev.whatsleft.engine.indoors.passTurn
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.inView
@@ -103,13 +106,13 @@ abstract class RaidTest {
             arrivals = arrivals,
             lures = lures,
             status = RaidStatus.ACTIVE,
-            crowd = Crowd(mapOf(SurvivorId(1) to Stand(yourPlace(room), Facing(1, 0), rules.fight.actions)), dead),
+            crowd = Crowd(mapOf(SurvivorId(1) to Stand(yourPlace(room), Facing(1, 0))), dead),
         ),
         home = Home(seed = 1, day = 1, hour, danger = 1, stash, searched = emptyMap(), places),
     ).let { state ->
         // Whoever is in view was seen before.
         val seen = checkNotNull(state.raid.crowd).inView(content.groundOf(state.raid)).map { it.id }.toSet()
-        state.changed { it.copy(known = seen, met = seen) }
+        state.changed { it.copy(met = seen) }
     }
 
     protected fun GameState.crowd() = checkNotNull(raid.crowd)
@@ -123,7 +126,14 @@ abstract class RaidTest {
         return changed { it.copy(people = it.people + (you to it.people.getValue(you).copy(at = step))) }
     }
 
-    protected fun GameState.walking(to: Place, pace: Pace = Pace.WALK) = after(FightAction.Walk(you, to, pace))
+    /** A turn in which nobody does anything. */
+    internal fun GameState.passes(seed: Long = 1): Step {
+        val draft = Draft(this)
+        draft.passTurn(content, RandomStreams.fromSeed(seed).combat, Look(this, content.groundOf(raid)), Heed.WORKING)?.let(draft::record)
+        return Step(draft.state, draft.events)
+    }
+
+    protected fun GameState.walking(to: Place) = after(FightAction.Walk(you, to))
 
     /** With this against the back wall of the hall. */
     protected fun GameState.withFurniture(type: FurnitureId) = copy(

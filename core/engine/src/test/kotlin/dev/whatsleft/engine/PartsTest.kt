@@ -4,30 +4,27 @@ import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
-import dev.whatsleft.engine.indoors.IndoorAction
-import dev.whatsleft.engine.indoors.IndoorEvent
-import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.gear.GearEvent
-import dev.whatsleft.engine.gear.take
-import dev.whatsleft.engine.goal.GoalAction
-import dev.whatsleft.engine.goal.GoalEvent
+
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.home.SideVisit
+import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.indoors.IndoorEvent
+import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.engine.town.TownEvent
 import dev.whatsleft.model.*
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.encodeToString
 import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
 
 /** Something no part of the game has, made up here to see what a new one takes. */
 @Serializable
@@ -61,7 +58,7 @@ private object TunePart : Part<TuneAction>(TuneAction::class) {
 }
 
 /** Every kind of action there is. It stops when a part is missing. */
-internal val everyAction: Set<Class<*>> = listOf(FightAction::class, IndoorAction::class, GoalAction::class, HomeAction::class, TownAction::class, GearAction::class).also { check(it.size == PARTS.size) }
+internal val everyAction: Set<Class<*>> = listOf(FightAction::class, IndoorAction::class, HomeAction::class, TownAction::class, GearAction::class).also { check(it.size == PARTS.size) }
     .flatMap { it.java.kinds() }.toSet()
 
 /** Everything that is one of these, also through another list of them. */
@@ -99,17 +96,15 @@ class PartsTest : RaidTest() {
     private val boardUp = RecipeId("recipe.board_up")
 
     private val actions = listOf<GameAction>(
-        FightAction.Walk(you, Place(12, 7), Pace.SNEAK),
+        FightAction.Walk(you, Place(12, 7)),
         FightAction.Strike(you, EnemyId(0)),
         FightAction.Shove(you, EnemyId(0)),
         FightAction.Shoot(you, EnemyId(0)),
         FightAction.Special(you, MoveId("move.hook_leg"), EnemyId(0)),
         FightAction.ThrowAt(you, bandage, EnemyId(0)),
         FightAction.ThrowTo(you, bandage, Place(12, 7)),
-        FightAction.Hold(you, EnemyId(0)),
         FightAction.Call(you),
         FightAction.Guard(you),
-        FightAction.EndTurn,
         IndoorAction.Search(you, SearchCare.CAREFUL),
         IndoorAction.Use(you, bandage),
         IndoorAction.Make(you, boardUp),
@@ -134,8 +129,6 @@ class PartsTest : RaidTest() {
         IndoorAction.LeaveBehind(you),
         IndoorAction.LieLow,
         IndoorAction.Wait,
-        GoalAction.GoFor(you, FightAction.Strike(you, EnemyId(0)), Pace.SNEAK, guarded = true),
-        GoalAction.GiveUp(you),
         HomeAction.Sleep,
         GearAction.UseItem(bandage),
         GearAction.HoldItem(knife),
@@ -167,7 +160,7 @@ class PartsTest : RaidTest() {
         RaidEvent.WindowBroken(PassageId(4)),
         RaidEvent.NoiseMade(you, 7, Sound.BLOW),
         RaidEvent.NoiseChanged(29, 31),
-        RaidEvent.NoiseThresholdCrossed(30, Noise(Sound.STEPS, you)),
+        RaidEvent.NoiseThresholdCrossed(30, Noise(Sound.BLOW, you)),
         RaidEvent.ArrivalExpected(Arrival(ArrivalKind.GROUP, PassageId(0), turn = 17)),
         RaidEvent.ArrivalReached(Arrival(ArrivalKind.SWARM, PassageId(0), turn = 17)),
         RaidEvent.ArrivalPassed(Arrival(ArrivalKind.SWARM, PassageId(0), turn = 17)),
@@ -177,10 +170,9 @@ class PartsTest : RaidTest() {
         GearEvent.ItemWorn(gloves),
         GearEvent.ItemTakenOff(gloves),
         SharedEvent.SurvivorRestored(health = 2, energy = 0, SurvivorId(1)),
-        FightEvent.PersonWalked(you, listOf(Place(12, 7), Place(12, 8)), Pace.WALK),
+        FightEvent.PersonWalked(you, listOf(Place(12, 7), Place(12, 8))),
         FightEvent.PersonGuards(you),
-        GoalEvent.Dropped(you),
-        FightEvent.DeadHeld(EnemyId(1), you),
+        FightEvent.PersonStruck(FightAction.Strike(you, EnemyId(1))),
         FightEvent.PersonCalled(you, listOf(EnemyId(1))),
         FightEvent.DeadHurt(EnemyId(1), 2, dies = false),
         FightEvent.DeadPushed(EnemyId(1), Place(12, 7)),
@@ -236,7 +228,7 @@ class PartsTest : RaidTest() {
         SharedEvent.EnergySpent(energy = 1, health = 2, Toll.CLOCK, SurvivorId(1)),
     )
 
-    private val news = listOf(RaidEvent::class, GoalEvent::class, FightEvent::class, IndoorEvent::class, HomeEvent::class, TownEvent::class, GearEvent::class, SharedEvent::class)
+    private val news = listOf(RaidEvent::class, FightEvent::class, IndoorEvent::class, HomeEvent::class, TownEvent::class, GearEvent::class, SharedEvent::class)
 
     @Test
     fun `every action and event survives JSON`() {
@@ -249,7 +241,7 @@ class PartsTest : RaidTest() {
 
     @Test
     fun `saved names do not depend on class names`() {
-        assertEquals("""{"type":"step_to","who":1,"to":{"x":12,"y":7},"pace":"sneak"}""", GameJson.encodeToString(actions.first()))
+        assertEquals("""{"type":"step_to","who":1,"to":{"x":12,"y":7}}""", GameJson.encodeToString(actions.first()))
     }
 
     @Test

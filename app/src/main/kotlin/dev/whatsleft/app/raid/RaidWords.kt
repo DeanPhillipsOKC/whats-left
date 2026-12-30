@@ -24,11 +24,11 @@ import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.raid.inSight
 import dev.whatsleft.model.ArrivalKind
-import dev.whatsleft.model.Crowd
 import dev.whatsleft.model.Door
 import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Mood
@@ -110,8 +110,6 @@ internal fun FightRules.about(kind: EnemyKind): String? = kinds.getValue(kind).l
     }
 }
 
-private fun Crowd?.isMany() = (this?.people?.size ?: 0) > 1
-
 /** What stopped something that takes longer than a turn. It never says what to do about it. */
 private fun Interruption.words(sees: String, who: String?, walked: Boolean, whom: String): String? = when (this) {
     // It may have been there all along.
@@ -119,16 +117,17 @@ private fun Interruption.words(sees: String, who: String?, walked: Boolean, whom
     Interruption.WOKE -> if (who == "crawler") "It crawls out." else "The ${who ?: return null} wakes."
     Interruption.COMES -> "The ${who ?: return null} comes for $whom."
     // The bite itself says it.
-    Interruption.HURT, Interruption.FIGHT -> null
+    Interruption.HURT -> null
+    Interruption.CAUGHT -> "The ${who ?: return null} gets hold of $whom."
     Interruption.BLOCKED -> "Something is in the way."
     Interruption.DETOUR -> "The way there is much longer now."
 }
 
 /**
- * Whoever is you in the state [before] did it, and anybody else goes by name. When it is [named], so does everybody, because who is played can change while the line is there. What the player notices of one action: first what stopped it, then the damage taken, then the rest in order. Those of the dead that nobody
+ * You are you, and anybody else goes by name. What the player notices of one action: first what stopped it, then the damage taken, then the rest in order. Those of the dead that nobody
  * sees go unmentioned.
  */
-fun describe(before: GameState, step: Step, content: GameContent, inView: Set<EnemyId>, named: Boolean = before.raid.crowd.isMany() || step.state.raid.crowd.isMany()): List<String> {
+fun describe(before: GameState, step: Step, content: GameContent, inView: Set<EnemyId>): List<String> {
     val after = step.state.raid
     val seen = after.inSight()
     val kinds = kindsIn(before, step)
@@ -139,11 +138,12 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
         enemies.groupBy(::name).map { (name, same) -> if (same.size == 1) one(name) else more("${same.size} $name${if (name == EnemyKind.RIOT_DEAD.title.lowercase()) "" else "s"}") }
             .joinToString(" ")
 
-    fun nameOf(who: SurvivorId) = (step.state.people[who] ?: before.people.getValue(who)).name
-    fun victim(who: SurvivorId) = if (who == before.you && !named) null else nameOf(who)
+    // Whoever has only just come along can be gone again by now.
+    fun nameOf(who: SurvivorId) = (step.state.people[who] ?: before.people[who] ?: before.raid.meeting?.person)?.name ?: "Somebody"
+    fun victim(who: SurvivorId) = if (who == before.you) null else nameOf(who)
 
-    /** What whoever is played does, by their name if they need one. */
-    fun did(you: String, they: String) = if (named) "${nameOf(before.you)} $they" else "You $you"
+    /** What somebody does. */
+    fun did(you: String, they: String, who: SurvivorId = before.you) = victim(who)?.let { "$it $they" } ?: "You $you"
 
     val stopped = step.events.filterIsInstance<IndoorEvent.Stopped>().lastOrNull()
     val arrived = step.events.mapNotNull { (it as? IndoorEvent.DeadCameIn)?.target ?: (it as? FightEvent.DeadWalked)?.target }.toSet()
@@ -155,7 +155,6 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
     fun source(by: Noise): Pair<String, String> {
         val whose = by.who?.let { who -> victim(who)?.let { "$it’s" } ?: "Your" } ?: "The"
         return when (by.what) {
-            Sound.STEPS -> "$whose steps" to "were"
             Sound.BLOW -> "$whose swing" to "was"
             Sound.SHOVE -> "$whose shove" to "was"
             Sound.SHOT -> "$whose shot" to "was"
@@ -191,7 +190,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
     fun wasShut(door: PassageId) = listOf(before.raid, after).any { raid -> (raid.building.passages.first { it.id == door } as? Door)?.shut == true }
 
     // Whoever is gone comes before anything else.
-    val lines = step.events.sortedBy { it !is FightEvent.PersonFell && it !is IndoorEvent.PersonLeft }.mapNotNull { event ->
+    val lines = step.events.byWhom(before.you).sortedBy { (event) -> event !is FightEvent.PersonFell && event !is IndoorEvent.PersonLeft }.mapNotNull { (event, by) ->
         when (event) {
             is RaidEvent.PrizeOpened -> "${content.prizeName(before.raid.building)}: open."
             is RaidEvent.RoomSearched -> if (found.isEmpty() && left.isEmpty()) "${did("find", "finds")} nothing${if (before.raid.building.rooms.first { it.id == event.room }.searching != null) " more" else ""}." else null
@@ -203,27 +202,25 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             is RaidEvent.WindowBroken ->
                 if (step.events.any { it is RaidEvent.ArrivalReached }) null else "The glass comes down."
             is RaidEvent.DoorShut -> "The door is shut."
-            is SharedEvent.OddsRolled -> if (event.success) null else if (event.action is FightAction.Shove) "It does not budge." else "${did("miss", "misses")}."
+            is SharedEvent.OddsRolled -> if (event.success) null else if (event.action is FightAction.Shove) "It does not budge." else "${did("miss", "misses", by)}."
             is FightEvent.DeadHurt -> when {
                 burned || event.target !in inView -> null
                 event.dies -> "The ${name(event.target)} goes down."
                 event.damage == 0 -> "Its armor stops all of it."
-                else -> "${did("hit", "hits")} the ${name(event.target)} for ${event.damage}."
+                else -> "${did("hit", "hits", by)} the ${name(event.target)} for ${event.damage}."
             }
             // Whoever was hit first goes a good deal further than after a shove.
-            is FightEvent.DeadPushed -> if (hurt.any { it.target == event.target }) "The ${name(event.target)} goes flying." else if (event.target in fell) null else "${did("shove", "shoves")} the ${name(event.target)} back."
+            is FightEvent.DeadPushed -> if (hurt.any { it.target == event.target }) "The ${name(event.target)} goes flying." else if (event.target in fell) null else "${did("shove", "shoves", by)} the ${name(event.target)} back."
             is FightEvent.Thrown -> if (event.target == null) "The glass breaks." else null
             is FightEvent.DeadFell -> if (event.target == fell.firstOrNull() && hurt.none { it.target == event.target && it.dies }) counted(fell, { "The $it falls." }, { "$it fall." }) else null
             is FightEvent.DeadBurst -> "It bursts."
-            is FightEvent.PersonGuards -> "${did("are", "is")} on guard."
+            is FightEvent.PersonGuards -> "${did("are", "is", event.who)} on guard."
             is FightEvent.BiteStopped -> victim(event.who)?.let { "$it throws off the ${name(event.by)}." } ?: "You throw off the ${name(event.by)}."
-            is FightEvent.PersonFell -> after.crowd?.people?.keys?.firstOrNull()?.takeIf { after.status == RaidStatus.ACTIVE }?.let { left -> "${nameOf(event.who)} goes down." + if (event.who == before.you) " ${nameOf(left)} goes on alone." else "" }
-            is FightEvent.DeadHeld -> "${did("get", "gets")} a hold of the ${name(event.target)}."
+            is FightEvent.PersonFell -> if (event.who == before.you) null else "${nameOf(event.who)} goes down."
             is FightEvent.PersonCalled -> event.targets.filter { it in inView }.ifEmpty { null }?.let { called -> counted(called, { "The $it comes for ${victim(event.who) ?: "you"}." }, { "$it come for ${victim(event.who) ?: "you"}." }) }
             is IndoorEvent.PersonFound -> "Somebody is in here: ${event.name}."
-            is IndoorEvent.PersonJoined -> "${nameOf(event.who)} comes along. Tap a face to play them."
+            is IndoorEvent.PersonJoined -> "${nameOf(event.who)} comes along."
             is IndoorEvent.PersonLeftBehind -> "${did("leave", "leaves")} ${event.name} behind."
-            is IndoorEvent.PersonLeft -> after.crowd?.people?.keys?.firstOrNull()?.takeIf { after.status == RaidStatus.ACTIVE }?.let { left -> "${nameOf(event.who)} is out. ${nameOf(left)} goes on alone." }
             is IndoorEvent.PulledOver -> "It comes crashing down."
             is SharedEvent.SurvivorRestored -> "That helps: ${givesBack(event.health, event.energy)}."
             is GearEvent.ItemHeld -> "In hand: ${content.items.getValue(event.item).name}."
@@ -269,7 +266,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
                 ArrivalKind.WANDERER -> null
                 ArrivalKind.SWARM -> swarmNews
             }
-            is RaidEvent.ArrivalPassed -> if (event === step.events.first { it is RaidEvent.ArrivalPassed }) "Something shuffles past. It doesn’t find ${if (named) "anybody" else "you"}." else null
+            is RaidEvent.ArrivalPassed -> if (event === step.events.first { it is RaidEvent.ArrivalPassed }) "Something shuffles past. It doesn’t find ${if (before.raid.companion != null) "either of you" else "you"}." else null
             // Everything else can be seen, or happens at home.
             else -> null
         }
@@ -290,7 +287,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
     } + (lines + things).filterIndexed { index, line -> line != swarmNews || index == lines.indexOf(swarmNews) }
 }
 
-/** How whoever came along goes their own way, or doesn't. Null when nobody was with you, or somebody is still inside. */
+/** How whoever came along goes their own way, or doesn't. Null when nobody was with you. */
 internal fun farewell(before: GameState, step: Step, content: GameContent): String? {
     if (step.state.raid.status != RaidStatus.LEFT) return null
     val companion = before.raid.companion ?: return null
@@ -305,11 +302,20 @@ internal fun notes(step: Step): List<String> = step.events.filterIsInstance<Indo
         Interruption.WOKE -> "one of the dead woke up"
         Interruption.COMES -> "one of the dead comes"
         Interruption.HURT -> "it hurt"
-        Interruption.FIGHT -> "it is a fight"
+        Interruption.CAUGHT -> "one of the dead got hold of somebody"
         Interruption.BLOCKED -> "the way was blocked"
         Interruption.DETOUR -> "the way became much longer"
     }
     if (stop.turnsLeft == 0) "It was just done when it stopped: $why." else "It stopped with ${turns(stop.turnsLeft)} left: $why."
+}
+
+/** Each of them with who did it: whoever struck last, or [you]. */
+private fun List<GameEvent>.byWhom(you: SurvivorId): List<Pair<GameEvent, SurvivorId>> {
+    var by = you
+    return map { event ->
+        if (event is FightEvent.PersonStruck) by = event.action.who
+        event to by
+    }
 }
 
 /** What each of them is, also those that are gone now or came in since. */

@@ -29,37 +29,28 @@ import dev.whatsleft.app.people.Figure
 import dev.whatsleft.app.people.portrait
 import dev.whatsleft.model.SurvivorId
 
-/** Everybody inside, with the one who is played marked. A tap plays somebody else. */
+/** You, and whoever is with you. */
 @Composable
-internal fun Party(people: List<PersonView>, modifier: Modifier, onTurn: (SurvivorId) -> Unit) = Row(modifier, Arrangement.spacedBy(8.dp)) {
-    for (person in people) Member(person) { onTurn(person.id) }
+internal fun Party(people: List<PersonView>, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(8.dp)) {
+    for (person in people) Member(person)
 }
 
 @Composable
-private fun Member(person: PersonView, onTurn: () -> Unit) {
-    val left = person.actions?.value?.let { ", $it ${if (it == 1) "action" else "actions"} left" }.orEmpty()
-    val words = "${person.name}, health ${person.health.value} of ${person.health.max}" + (if (person.risk > 0) ", ${person.risk} at risk" else "") + left
+private fun Member(person: PersonView) {
+    val words = "${person.name}, health ${person.health.value} of ${person.health.max}" + (if (person.risk > 0) ", ${person.risk} at risk" else "")
     val shape = RoundedCornerShape(26.dp)
     Row(
-        Modifier.clip(shape).background(Look.night.copy(alpha = 0.82f)).border(2.dp, if (person.isPlayed) Look.lamp else Look.paper.copy(alpha = 0.25f), shape)
-            .clickable(role = Role.RadioButton, onClick = onTurn).clearAndSetSemantics {
-                contentDescription = words
-                role = Role.RadioButton
-                selected = person.isPlayed
-                onClick { onTurn(); true }
-            }.padding(start = 3.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+        Modifier.clip(shape).background(Look.night.copy(alpha = 0.82f)).border(2.dp, if (person.isYou) Look.lamp else Look.paper.copy(alpha = 0.25f), shape)
+            .clearAndSetSemantics { contentDescription = words }.padding(start = 3.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {
         Portrait(person.figure, Modifier.size(44.dp))
         Column(Modifier.width(72.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Words(person.name, size = 15, bold = person.isPlayed, color = Look.paper, lines = 1, least = 10)
+            Words(person.name, size = 15, bold = person.isYou, color = Look.paper, lines = 1, least = 10)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val low = person.health.value - person.risk <= LOW
                 Picture(Icons.heart, 13.dp, if (low) Look.alarm else Look.paper)
                 Words("${person.health.value}", size = 14, bold = true, color = if (low) Look.alarm else Look.paper, lines = 1)
-                if (person.actions != null) Spacer(Modifier.width(3.dp))
-                // One for each action that is left of this turn.
-                if (person.actions != null) Actions(person.actions, Look.lamp, 9.dp)
             }
         }
     }

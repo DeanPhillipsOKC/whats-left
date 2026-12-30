@@ -50,12 +50,11 @@ class MovesTest : TwoRooms() {
                 assertEquals(done.healthLeft, now?.health ?: 0, move.name)
                 if (now != null) {
                     assertEquals(done.falls, now.isDown, move.name)
-                    assertEquals(done.to ?: state.dead(done.target.value).at, now.at, move.name)
+                    if (done.falls) assertEquals(done.to ?: state.dead(done.target.value).at, now.at, move.name)
                 }
             }
             assertEquals(10 - move.energy, step.state.survivor.energy)
-            // Nobody is left, so once both are used the next turn begins by itself.
-            if (move.actions < rules.actions) assertEquals(rules.actions - move.actions, step.state.crowd().people.getValue(YOU).actions)
+            assertEquals(1, step.turns())
             // Nobody has more than one of them, and nobody can do that of another weapon.
             assertFalse(engine.isLegal(state.holding(if (weapon.id.value == "item.hammer") "machete" else "hammer"), action))
         }
@@ -67,7 +66,7 @@ class MovesTest : TwoRooms() {
         assertEquals(setOf(1, 2, 3), state.holding("machete").let { it.many(it.move()) }.done.map { it.target.value }.toSet())
         assertEquals(listOf(1, 2), state.holding("fire_axe").let { it.many(it.move()) }.done.map { it.target.value })
         // Whoever is tired pays with health.
-        assertEquals(3, state.holding("fire_axe", energy = 0).let { engine.price(it, it.move()) }.health)
+        assertEquals(content.moves.getValue(MoveId("move.cut_through")).energy, state.holding("fire_axe", energy = 0).let { engine.price(it, it.move()) }.health)
     }
 
     @Test
@@ -75,16 +74,16 @@ class MovesTest : TwoRooms() {
         val row = rooms(Place(8, 16), dead(1, 12, 16), dead(2, 20, 16)).holding("baseball_bat")
         assertEquals(listOf(1, 2), row.many(row.move()).done.filter { it.falls }.map { it.target.value })
         val far = rooms(Place(8, 16), dead(1, 12, 16)).holding("baseball_bat")
-        assertEquals(Place(26, 16), far.many(far.move()).done.single().to)
+        assertEquals(Place(12 + content.moves.getValue(MoveId("move.home_run")).pushes, 16), far.many(far.move()).done.single().to)
         val riot = rooms(Place(8, 16), dead(1, 12, 16, EnemyKind.RIOT_DEAD))
         assertTrue(riot.holding("crowbar").let { it.many(it.move()) }.done.single().falls)
-        // It is too heavy to fly, and its armor stops the rest.
-        assertNull(riot.holding("baseball_bat").let { engine.blow(it, it.move()) })
+        // It is too heavy to fly.
+        assertTrue(riot.holding("baseball_bat").let { it.many(it.move()) }.done.single().run { !falls && to == null })
         assertEquals(content.moves.getValue(MoveId("move.crack")).hits, riot.holding("hammer").let { it.many(it.move()) }.done.single().damage)
     }
 
     @Test
-    fun `aiming takes both actions and never misses, and both barrels take two shells`() {
+    fun `aiming never misses, and both barrels take two shells`() {
         val state = rooms(Place(8, 16), dead(1, 24, 16), dead(2, 24, 20))
         val pistol = state.holding("pistol", "pistol_rounds" to 1)
         assertNull(engine.chance(pistol, pistol.move()))
@@ -116,7 +115,7 @@ class MovesTest : TwoRooms() {
         assertFalse(engine.isLegal(hit, throws))
         assertFalse(state.does(throws, works = false).state.dead(1).isDown)
         // Not through somebody else, and not with something that only breaks.
-        assertFalse(engine.isLegal(rooms(Place(4, 16), dead(1, 28, 16), dead(2, 16, 16)).holding("hammer", "brick" to 1), throws))
+        assertTrue(rooms(Place(4, 16), dead(1, 28, 16), dead(2, 16, 16)).holding("hammer", "brick" to 1).let { engine.placeFor(it, throws) != Place(4, 16) })
         assertFalse(engine.isLegal(state.holding("hammer", "glass_bottle" to 1), FightAction.ThrowAt(YOU, BOTTLE, EnemyId(1))))
     }
 
@@ -125,23 +124,21 @@ class MovesTest : TwoRooms() {
         val state = rooms(Place(4, 16), dead(1, 20, 16), dead(2, 7, 16)).holding("hammer", "glass_bottle" to 1)
         val to = FightAction.ThrowTo(YOU, BOTTLE, Place(29, 29))
         assertTrue(engine.isLegal(state, to))
-        assertFalse(engine.isLegal(state, FightAction.ThrowTo(YOU, BOTTLE, Place(45, 29))), "Nobody throws through a wall")
+        assertTrue(engine.placeFor(state, FightAction.ThrowTo(YOU, BOTTLE, Place(45, 29))) != Place(4, 16), "Nobody throws through a wall")
         val thrown = state.does(to)
-        assertEquals(1, thrown.state.crowd().people.getValue(YOU).actions)
-        val moves = engine.deadMoves(thrown.state)
-        assertIs<DeadMove.Bite>(moves[EnemyId(2)])
-        val after = thrown.state.does(FightAction.EndTurn)
-        assertTrue(after.state.dead(1).at.x > 20, "It goes to the glass")
-        assertTrue(after.events.none { it is RaidEvent.LureWentOff })
-        assertEquals(content.items.getValue(BOTTLE).throws!!.noise, after.state.raid.noise)
-        // One turn later it comes back.
-        assertTrue(after.state.does(FightAction.EndTurn).state.dead(1).at.x < after.state.dead(1).at.x)
+        assertEquals(listOf(EnemyId(2)), thrown.bites().map { it.by })
+        assertTrue(thrown.state.dead(1).at.x > 20, "It goes to the glass")
+        assertTrue(thrown.events.none { it is RaidEvent.LureWentOff })
+        assertEquals(content.items.getValue(BOTTLE).throws!!.noise, thrown.state.raid.noise)
+        // When nothing is loud any more it comes back.
+        val later = (1..content.items.getValue(BOTTLE).throws!!.drawsTurns).fold(thrown.state) { now, _ -> now.passes().state }
+        assertTrue(later.dead(1).at.x < thrown.state.dead(1).at.x)
     }
 
     @Test
     fun `whoever stands around goes to the glass, and shows their back`() {
         val state = rooms(Place(4, 4), dead(1, 16, 16, mood = Mood.IDLE, facing = Facing(1, 1))).holding("hammer", "glass_bottle" to 1)
-        val after = state.does(FightAction.ThrowTo(YOU, BOTTLE, Place(29, 29))).state.does(IndoorAction.Wait).state
+        val after = state.does(FightAction.ThrowTo(YOU, BOTTLE, Place(29, 29))).state
         assertEquals(Mood.IDLE, after.dead(1).mood)
         assertTrue(after.dead(1).at.x > 16)
     }
@@ -154,21 +151,22 @@ class MovesTest : TwoRooms() {
     fun `the first one through a door hasn't seen whoever waits beside it, and the next one has`() {
         val state = ambush(Place(30, 17), 0, dead(1, 36, 12), dead(2, 44, 12))
         assertFalse(engine.isFight(state), "Nobody can see anybody yet")
-        val after = state.does(IndoorAction.Wait).state
+        val step = state.does(IndoorAction.Wait)
+        val after = step.state
         assertTrue(after.dead(1).isSurprised && !after.dead(2).isSurprised)
         val blow = assertIs<Blow.Hit>(engine.blow(after, FightAction.Strike(YOU, EnemyId(1))))
         assertEquals(Opening.SURPRISED, blow.opening)
         assertEquals(100 to 0, blow.chance to blow.healthLeft)
         // It is only for a moment.
-        assertFalse(after.does(FightAction.EndTurn).state.dead(1).isSurprised)
-        val second = after.does(FightAction.Strike(YOU, EnemyId(1))).state.let { if (engine.isFight(it)) it.does(FightAction.EndTurn) else it.does(IndoorAction.Wait) }.state
+        assertFalse(after.does(IndoorAction.Wait).state.dead(1).isSurprised)
+        val second = after.does(FightAction.Strike(YOU, EnemyId(1))).state.does(IndoorAction.Wait).state
         assertNull(second.crowd().dead.firstOrNull { it.isSurprised })
     }
 
     @Test
     fun `there is no ambush for whoever is loud, or stands where they can be seen`() {
-        assertFalse(ambush(Place(30, 17), noise = 4, dead(1, 36, 12)).does(FightAction.EndTurn).state.dead(1).isSurprised)
-        assertFalse(ambush(Place(27, 12), 0, dead(1, 36, 12)).does(FightAction.EndTurn).state.dead(1).isSurprised)
-        assertFalse(ambush(Place(4, 28), 0, dead(1, 36, 12)).does(FightAction.EndTurn).state.dead(1).isSurprised)
+        assertFalse(ambush(Place(30, 17), noise = 4, dead(1, 36, 12)).passes().state.dead(1).isSurprised)
+        assertFalse(ambush(Place(27, 12), 0, dead(1, 36, 12)).passes().state.dead(1).isSurprised)
+        assertFalse(ambush(Place(4, 28), 0, dead(1, 36, 12)).passes().state.dead(1).isSurprised)
     }
 }

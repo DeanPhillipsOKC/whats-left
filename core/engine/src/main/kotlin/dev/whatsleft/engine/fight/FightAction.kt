@@ -4,67 +4,66 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.MoveId
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** What somebody can do with an action of their turn. */
+/**
+ * One choice, which is all that somebody does in a turn. Whoever is too far away for it walks there first, for as many turns as it takes, and does it
+ * in the last of them.
+ */
 @Serializable
 sealed interface FightAction : GameAction {
-    /** By the shortest way. It takes as many actions as it needs. */
+    val who: SurvivorId
+
+    /** By the shortest way. */
     @Serializable
     @SerialName("step_to")
-    data class Walk(val who: SurvivorId, val to: Place, val pace: Pace = Pace.WALK) : FightAction
+    data class Walk(override val who: SurvivorId, val to: Place) : FightAction
 
-    /** Walks there first when it is out of reach, which takes one action more. */
     @Serializable
     @SerialName("hit")
-    data class Strike(val who: SurvivorId, val target: EnemyId) : FightAction
+    data class Strike(override val who: SurvivorId, override val target: EnemyId) : Blow
 
-    /** The same. It goes a step back, or falls over whatever is behind it. */
+    /** It goes a step back and falls, and so does whoever it runs into. */
     @Serializable
     @SerialName("push")
-    data class Shove(val who: SurvivorId, val target: EnemyId) : FightAction
+    data class Shove(override val who: SurvivorId, override val target: EnemyId) : Blow
 
-    /** With the gun in hand, from where they stand. Nothing may be in the way. */
+    /** With the gun in hand. Nothing may be in the way. */
     @Serializable
     @SerialName("fire")
-    data class Shoot(val who: SurvivorId, val target: EnemyId) : FightAction
+    data class Shoot(override val who: SurvivorId, override val target: EnemyId) : Blow
 
-    /** What only their weapon can do, or later what they have learned. By hand, they walk there first when it is out of reach. */
+    /** What only their weapon can do. */
     @Serializable
     @SerialName("special")
-    data class Special(val who: SurvivorId, val move: MoveId, val target: EnemyId) : FightAction
+    data class Special(override val who: SurvivorId, val move: MoveId, override val target: EnemyId) : Blow
 
     /** Something from the pack at one of the dead. It lies on the floor afterwards. */
     @Serializable
     @SerialName("throw_at")
-    data class ThrowAt(val who: SurvivorId, val item: ItemTypeId, val target: EnemyId) : FightAction
+    data class ThrowAt(override val who: SurvivorId, val item: ItemTypeId, override val target: EnemyId) : Blow
 
     /** Something from the pack that breaks where it lands, and draws them there. */
     @Serializable
     @SerialName("throw_to")
-    data class ThrowTo(val who: SurvivorId, val item: ItemTypeId, val to: Place) : FightAction
-
-    /** Gets a hold of it, for somebody else to strike. It does nothing in its next turn, unless they let go before. */
-    @Serializable
-    @SerialName("grip")
-    data class Hold(val who: SurvivorId, val target: EnemyId) : FightAction
+    data class ThrowTo(override val who: SurvivorId, val item: ItemTypeId, val to: Place) : FightAction
 
     /** All of the dead in view go for them, and not for whoever is with them. */
     @Serializable
     @SerialName("call")
-    data class Call(val who: SurvivorId) : FightAction
+    data class Call(override val who: SurvivorId) : FightAction
 
-    /** Throws off the next one that bites. */
+    /** Nobody bites them in this turn, and the first one that tries falls. */
     @Serializable
     @SerialName("guard")
-    data class Guard(val who: SurvivorId) : FightAction
+    data class Guard(override val who: SurvivorId) : FightAction
 
-    /** Now the dead have their turn. */
+    /** Meant for one of the dead. */
     @Serializable
-    @SerialName("end_turn")
-    data object EndTurn : FightAction
+    sealed interface Blow : FightAction {
+        val target: EnemyId
+    }
 }

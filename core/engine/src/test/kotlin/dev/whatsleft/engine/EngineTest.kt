@@ -3,7 +3,6 @@ package dev.whatsleft.engine
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.gear.GearAction
-import dev.whatsleft.engine.goal.GoalAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.raid.RaidEvent
@@ -21,9 +20,6 @@ class EngineTest : RaidTest() {
 
     private fun Step.thresholds() = all<RaidEvent.NoiseThresholdCrossed>().map { it.threshold }
 
-    /** Done with a whole turn of its own, so that nothing is still to come of it. */
-    private fun GameState.afterTurn(action: GameAction) = after(action).let { if (it.state.turn > turn) it else it.state.after(IndoorAction.Wait).let { next -> Step(next.state, it.events + next.events) } }
-
     @Test
     fun `each action costs the turns and noise in the content`() {
         val key = listOf(ItemStack(officeKey, 1))
@@ -33,6 +29,8 @@ class EngineTest : RaidTest() {
             start() to fast to actions.searchFast.let { ActionCost(it.turns, it.noise) },
             start(room = 1).at(lockedDoor) to force to actions.forceDoor,
             start(room = 4).at(window) to IndoorAction.SmashWindow(you, window) to actions.breakWindow,
+            start(room = 1, pack = key).at(lockedDoor) to IndoorAction.Unlock(you, lockedDoor) to actions.unlockDoor,
+            start().at(hallDoor) to IndoorAction.Shut(you, hallDoor) to actions.openDoor,
         )
         for ((what, cost) in expected) {
             val (state, action) = what
@@ -41,41 +39,26 @@ class EngineTest : RaidTest() {
             assertEquals(cost, engine.cost(state, action), "$action")
             assertEquals(Price(10 - after.survivor.energy, 0), engine.price(state, action), "$action")
         }
-        // These take one of two actions, and no whole turn.
-        for ((state, action, noise) in listOf(
-            Triple(start(room = 1, pack = key).at(lockedDoor), IndoorAction.Unlock(you, lockedDoor), actions.unlockDoor.noise),
-            Triple(start().at(hallDoor), IndoorAction.Shut(you, hallDoor), actions.openDoor.noise),
-        )) {
-            val after = state.after(action).state
-            assertEquals(ActionCost(0, noise), engine.cost(state, action))
-            assertEquals(listOf(0, rules.fight.actions - 1, noise), listOf(after.turn, after.crowd().people.getValue(you).actions, after.crowd().people.getValue(you).noise))
-        }
     }
 
-    /** A walk is heard on each of its turns, and a sneak never. */
+    /** Nobody hears anybody walk. */
     @Test
-    fun `a walk costs a turn for every six steps, and a sneak one for every two`() {
+    fun `a walk costs a turn for every three steps, and no noise`() {
         val state = start()
         val (from, to) = yourPlace(0) to theirPlace(0)
-        val steps = (to.x - from.x) / POINTS_PER_STEP.toDouble()
-        assertEquals(4.5, steps)
-        // Four and a half take two actions of three steps, or five of one. Then one of the third turn is left.
-        assertEquals(ActionCost(1, rules.fight.walkNoise), engine.cost(state, FightAction.Walk(you, to)))
-        assertEquals(ActionCost(2, 0), engine.cost(state, FightAction.Walk(you, to, Pace.SNEAK)))
-        for (pace in Pace.entries) {
-            val walk = FightAction.Walk(you, to, pace)
-            val after = state.after(walk).state
-            assertEquals(to, after.crowd().people.getValue(you).at)
-            assertEquals(engine.cost(state, walk), ActionCost(after.turn, after.raid.noise))
-            assertEquals(engine.noiseAhead(state, walk).to, after.raid.noise)
-        }
+        assertEquals(4.5, (to.x - from.x) / POINTS_PER_STEP.toDouble())
+        val walk = FightAction.Walk(you, to)
+        assertEquals(ActionCost(2, 0), engine.cost(state, walk))
+        val after = state.after(walk).state
+        assertEquals(to, after.crowd().people.getValue(you).at)
+        assertEquals(engine.cost(state, walk), ActionCost(after.turn, after.raid.noise))
     }
 
     @Test
     fun `the noise that is shown ahead is the noise there is, when nothing gets in between`() {
         for (noise in listOf(0, 5, 21, 29, 44, 69, 89, 95)) for (turn in 0..3) {
             val states = listOf(start(noise = noise, turn = turn), start(room = 1, noise = noise, turn = turn).at(lockedDoor), start(noise = noise, turn = turn, lures = listOf(Lure(RoomId(3), 10, turn + 1, turn + 3))))
-            for (state in states) for (action in engine.legalActions(state).filter { engine.cost(state, it).turns > 0 }) {
+            for (state in states) for (action in engine.legalActions(state).filter { it !is IndoorAction.Leave && engine.cost(state, it).turns > 0 }) {
                 val step = state.after(action)
                 if (step.all<IndoorEvent.Stopped>().isNotEmpty()) continue
                 val ahead = engine.noiseAhead(state, action)
@@ -122,7 +105,7 @@ class EngineTest : RaidTest() {
     @Test
     fun `a locked door needs its key or force`() {
         val noKey = start(room = 1)
-        assertTrue(yourPlace(2) !in engine.reach(noKey, you, Pace.WALK))
+        assertTrue(yourPlace(2) !in engine.ways(noKey, you))
         assertTrue(IndoorAction.Unlock(you, lockedDoor) !in engine.legalActions(noKey))
         val unlocked = start(room = 1, pack = listOf(ItemStack(officeKey, 1))).after(IndoorAction.Unlock(you, lockedDoor))
         assertEquals(listOf(RaidEvent.DoorChanged(lockedDoor, DoorState.UNLOCKED)), unlocked.all<RaidEvent.DoorChanged>())
@@ -364,15 +347,12 @@ class EngineTest : RaidTest() {
             val actions = mutableListOf<GameAction>()
             val played = play(opening) { state ->
                 if (actions.size == 90) return@play null
-                val who = if (state.isOver || state.isAtHome) null else state.raid.crowd?.people?.keys?.let { it.singleOrNull() ?: it.random(bot) }
-                val walks = if (who == null) emptyList() else engine.reach(state, who, Pace.entries.random(bot)).keys.toList()
+                val who = state.you.takeIf { !state.isOver && !state.isAtHome }
+                val walks = if (who == null) emptyList() else engine.ways(state, who).places
                 val action = if (walks.isNotEmpty() && bot.nextInt(3) == 0) walks.random(bot).let { to -> if (bot.nextInt(8) == 0) FightAction.ThrowTo(who!!, gear.last().item, to) else FightAction.Walk(who!!, to) }.takeIf { engine.isLegal(state, it) } else null
-                // Something that is too far away for now, or not wanted any more.
-                val dead = if (who == null || state.isAtHome) emptyList() else engine.deadInView(state).map { FightAction.Strike(who, it.id) }
-                val goal = if (who != null && bot.nextInt(5) == 0) (dead.map { GoalAction.GoFor(who, it) } + GoalAction.GiveUp(who)).filter { engine.isLegal(state, it) }.randomOrNull(bot) else null
                 // At home there is so much else to do that nobody would ever eat or dress.
                 val gears = if (state.isAtHome && bot.nextInt(3) == 0) engine.legalActions(state).filterIsInstance<GearAction>().randomOrNull(bot) else null
-                (gears ?: goal ?: action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
+                (gears ?: action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
             }
             actions.mapTo(kinds) { it.javaClass }
 
@@ -387,7 +367,7 @@ class EngineTest : RaidTest() {
     /** Somebody waits in the room where it starts. */
     private fun GameState.withSomebody(): GameState {
         val meeting = Meeting(survivor.copy(id = SurvivorId(0), name = "Nora"), Plight.HIDING, raid.room, "Hello.", isKnown = true)
-        val at = engine.reach(this, you, Pace.WALK).keys.last { engine.ground(this).roomAt(it)?.id == raid.room }
+        val at = engine.ways(this, you).places.last { engine.ground(this).roomAt(it)?.id == raid.room }
         return copy(raid = raid.copy(meeting = meeting, crowd = raid.crowd!!.copy(waiting = at)))
     }
 }

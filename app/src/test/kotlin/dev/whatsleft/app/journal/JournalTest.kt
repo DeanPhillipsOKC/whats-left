@@ -15,7 +15,6 @@ import dev.whatsleft.journal.entryOf
 import dev.whatsleft.journal.markOf
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.JobId
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.storage.JournalFiles
@@ -70,7 +69,7 @@ class JournalTest {
             } else {
                 val legal = (inside?.goIn()?.scene() ?: home.scene()).options.keys.toList().ifEmpty { return moment }
                 // Not everything is a button.
-                val walk = inside?.goIn()?.reach(Pace.WALK)?.keys?.toList()?.takeIf { it.isNotEmpty() && dice.nextInt(5) == 0 }?.let { inside.walk(it[dice.nextInt(it.size)], Pace.WALK) }
+                val walk = inside?.goIn()?.near?.toList()?.takeIf { it.isNotEmpty() && dice.nextInt(5) == 0 }?.let { inside.walk(it[dice.nextInt(it.size)]) }
                 // More of a life than chance would give.
                 val outings = legal.filter { it is TownAction.GoOut }
                 val action = if (outings.isNotEmpty() && dice.nextInt(3) == 0) outings.first() else legal[dice.nextInt(legal.size)]
@@ -129,7 +128,7 @@ class JournalTest {
         }
         assertEquals(emptySet(), unnamed)
         val moves = lines().mapNotNull(::entryOf).filterIsInstance<Move>()
-        assertEquals(emptyList(), moves.filter { it.saw.isEmpty() || it.name.isBlank() || it.name == it.action::class.simpleName && it.name !in listOf("Walk", "Wait") }.map { it.name })
+        assertEquals(emptyList(), moves.filter { it.saw.isEmpty() || it.name.isBlank() || it.name == it.action::class.simpleName && it.name !in listOf("Walk", "Wait", "Guard") }.map { it.name })
         assertEquals(setOf(5), moves.map { it.seconds }.toSet())
         assertTrue(moves.any { it.odds != null } && moves.any { it.others.any { other -> other.endsWith("%") } })
     }
@@ -139,7 +138,7 @@ class JournalTest {
     fun `it says what stopped a move, what was left of it, and when health paid`() {
         for (seed in 1L..50L) play(journal(), seed, 200)
         val moves = lines().mapNotNull(::entryOf).filterIsInstance<Move>()
-        assertTrue(moves.any { it.action is FightAction.Walk && it.name in listOf("Walk", "Sneak") })
+        assertTrue(moves.any { it.action is FightAction.Walk && it.name == "Walk" })
         assertTrue(moves.any { move -> move.came.any { "turns left: " in it } })
         assertTrue(moves.any { move -> move.came.any { "Out of energy, so it takes" in it } })
     }

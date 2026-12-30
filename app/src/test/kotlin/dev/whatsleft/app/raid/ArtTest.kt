@@ -10,7 +10,6 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.MoveId
-import dev.whatsleft.model.Pace
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RoomId
@@ -43,9 +42,9 @@ class ArtTest {
     private val you = SurvivorId(0)
     private val here = Place(4, 4)
 
-    private val actions: List<GameAction> = Pace.entries.map { FightAction.Walk(you, here, it) } + SearchCare.entries.map { IndoorAction.Search(you, it) } +
+    private val actions: List<GameAction> = listOf(FightAction.Walk(you, here)) + SearchCare.entries.map { IndoorAction.Search(you, it) } +
         listOf(
-            FightAction.Shove(you, foe), FightAction.Guard(you), FightAction.EndTurn, FightAction.ThrowAt(you, ItemTypeId("item.brick"), foe), FightAction.ThrowTo(you, ItemTypeId("item.glass_bottle"), here), IndoorAction.Unlock(you, door), IndoorAction.PickLock(you, door), IndoorAction.Force(you, door), IndoorAction.SmashWindow(you, door),
+            FightAction.Shove(you, foe), FightAction.Guard(you), FightAction.ThrowAt(you, ItemTypeId("item.brick"), foe), FightAction.ThrowTo(you, ItemTypeId("item.glass_bottle"), here), IndoorAction.Unlock(you, door), IndoorAction.PickLock(you, door), IndoorAction.Force(you, door), IndoorAction.SmashWindow(you, door),
             IndoorAction.Shut(you, door), IndoorAction.Open(you, door), IndoorAction.BoardUp(you, door), IndoorAction.TakeDownBoards(you, door), IndoorAction.Leave(you, door), IndoorAction.PullOver(you, RoomId(0), 0),
             IndoorAction.LieLow, IndoorAction.Wait, IndoorAction.Drop(you, knife), IndoorAction.Hold(you, knife), IndoorAction.PickUp(you, knife),
         ) + content.recipes.keys.map { IndoorAction.Make(you, it) }
