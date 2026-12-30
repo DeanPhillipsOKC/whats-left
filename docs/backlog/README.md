@@ -4,16 +4,7 @@
 
 ## Waiting on Dean
 
-- **[W-109](items/W-109.md) Is it fun, alone?** (about 30 minutes.)
-  1. Install the newest build over the old app. Do not uninstall first.
-  2. Open it and tap Continue. Your old home should be there.
-  3. Play at least three raids. In a fight, tap one of the dead and choose what to do. Tap the floor to walk.
-  4. If you meet somebody, take them along at least once. Tap a face at the top left to play that person.
-  5. When many of the dead come into view at once, look for a hitch in the picture.
-  6. Tap Journal at the bottom, then Share, and add the file to the chat with Claude.
-  7. Answer: is a fight as much fun as in the example, also alone?
-  8. Answer: did you ever get hurt without having had a say? Where?
-  9. Answer: did you see a hitch?
+Nothing right now.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -35,7 +26,13 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 8 | [W-106](items/W-106.md) Fun alone | build | Done | 5 | 5 |
 | 9 | [W-107](items/W-107.md) Somebody in the building | build | Done | 4 | 4 |
 | 10 | [W-108](items/W-108.md) Bots that walk and fight | build | Done | 3 | 3 |
-| 11 | [W-109](items/W-109.md) Is it fun, alone? | playtest | Needs Dean | 1 | 5 |
+| 11 | [W-109](items/W-109.md) Is it fun, alone? | playtest | Done | 1 | 5 |
+| 12 | [W-110](items/W-110.md) Say what you want, however far it is | build | Todo | 5 | 5 |
+| 13 | [W-111](items/W-111.md) A fight that can be read | build | Todo, waits for W-110 | 3 | 5 |
+| 14 | [W-112](items/W-112.md) Searching is something you see | build | Todo, waits for W-110 | 3 | 4 |
+| 15 | [W-113](items/W-113.md) One noise, and you see who made it | build | Todo, waits for W-110 | 2 | 4 |
+| 16 | [W-114](items/W-114.md) Faces that match their names | build | Todo | 1 | 4 |
+| 17 | [W-115](items/W-115.md) Is it better than before? | playtest | Todo, waits for W-111, W-112, W-113, W-114 | 1 | 5 |
 
 ## Later
 
@@ -48,4 +45,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-87 done, 15 dropped.
+88 done, 15 dropped.

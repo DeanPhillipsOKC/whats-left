@@ -91,6 +91,7 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 - **Goal:** The fight from [the example](../fight-walk/README.md), in every building: walk anywhere, tap a zombie, go and hit it. People look like [their portraits](../figures/README.md). It has to be fun alone, because you start alone. At the end, somebody you find in a building can come along until you are out.
 - **Exit question:** Is a fight as much fun as in the example, also alone?
 - **Interruptions:** nobody is hurt in a turn that they didn't choose. Decided on 2026-12-29 after Dean's journal, in [W-102](items/W-102.md). In his words: "You should keep what you found so far, and then the option after the fight becomes finish searching, and it'll be the number of turns that you had left."
+- **First answer:** No, 2026-12-30: "feels like a step backwards" (W-109). The moves are right, but he couldn't say what he wants when it is too far away, fights are hard to read, and searching looks dead. W-110 to W-114 repair that, and W-115 asks again. P14 waits for it.
 - **How it is built:** the new rules grow beside the old ones, and W-104 swaps them. Until then every build plays as today, and from then on every build plays the new way.
 
 ## P14 A town and somebody to be
@@ -120,6 +121,7 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
   - Since the hour (W-74), energy runs out in 16% of the raids of the fighting bot. It was meant to be 20 to 40%. The check for that is gone.
   - A miss should make no noise, or less (Dean, 2026-12-29, W-82). Today it is as loud as a hit. Three misses in a row made him stop.
   - He always picks the easiest place (W-82).
+  - Raids pay less since P13. In ordinary buildings, 60 games with each test player: 1.3 to 2.6 things a raid, where it was 2.2 to 4.5 before W-100. Most raids also take more turns. Look at whether the test players leave earlier, or whether the rules do it.
   - Dean, 2026-12-29: he plays as somebody new, and "just because something's hard for me doesn't necessarily mean it's bad or needs to be rebalanced". So look first at whether W-89 has taught it.
   - Loud work at home is free once a day: it makes 30 to 35, nobody comes under 40, and a night takes 30. A visit costs less than 1 scrap.
   - A strike at the fence does the least damage of the weapon, which is 1 for almost all of them.
