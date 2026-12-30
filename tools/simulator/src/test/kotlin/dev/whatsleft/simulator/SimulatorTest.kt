@@ -46,7 +46,9 @@ class SimulatorTest {
                 val out = view.legal.firstOrNull { it is IndoorAction.Leave }.takeIf { seed % 4 > 0 && dice.nextInt(4) == 0 }
                 val places = if (out != null || view.isHome || dice.nextInt(3) > 0) emptyList() else view.reach(Pace.entries[dice.nextInt(2)]).keys.toList()
                 val staying = view.legal.filter { it !is IndoorAction.Leave && it !is IndoorAction.LieLow }.ifEmpty { view.legal }
-                (out ?: if (places.isEmpty()) staying[dice.nextInt(staying.size)] else FightAction.Walk(view.you, places[dice.nextInt(places.size)])).also { used += (it as? HomeAction.Work)?.job?.value ?: it::class.simpleName!!; (it as? IndoorAction.Make)?.let { craft -> made += craft.recipe } }
+                // A locked door and a screwdriver seldom come together, so that chance is always taken.
+                val rare = view.legal.firstOrNull { it is IndoorAction.PickLock }
+                (rare ?: out ?: if (places.isEmpty()) staying[dice.nextInt(staying.size)] else FightAction.Walk(view.you, places[dice.nextInt(places.size)])).also { used += (it as? HomeAction.Work)?.job?.value ?: it::class.simpleName!!; (it as? IndoorAction.Make)?.let { craft -> made += craft.recipe } }
             }, days = 15, strangers = true)
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }

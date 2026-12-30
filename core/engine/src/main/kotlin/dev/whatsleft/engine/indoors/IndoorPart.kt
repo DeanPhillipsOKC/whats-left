@@ -361,9 +361,9 @@ private fun GameContent.searchCost(care: SearchCare, person: Survivor): ActionCo
 /** The noise of one [part] of something that makes so much [noise] in all its [turns]. */
 internal fun share(noise: Int, turns: Int, part: Int): Int = noise * (part + 1) / turns - noise * part / turns
 
-/** Whether the noise is low enough by the time the hour strikes. What will go off until then is counted in. */
+/** Whether the noise is low enough by the time the hour strikes. What will go off until then is counted in. Nobody has to hide once the raid is over. */
 internal fun hides(state: GameState, content: GameContent): Boolean =
-    content.noiseAhead(state, ActionCost(state.nextHour(content.rules.hour) - state.turn, noise = 0), content.rules.noise.fallsLyingLow).to < content.rules.hour.hidesUnder
+    state.raid.crowd != null && content.noiseAhead(state, ActionCost(state.nextHour(content.rules.hour) - state.turn, noise = 0), content.rules.noise.fallsLyingLow).to < content.rules.hour.hidesUnder
 
 /** It is heard when the turn is over. */
 internal fun Draft.makeNoise(who: SurvivorId, noise: Int) = changeStand(who) { it.copy(noise = it.noise + noise) }

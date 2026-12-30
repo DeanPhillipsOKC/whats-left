@@ -102,7 +102,11 @@ class HomeScreensTest : Drawn() {
     }
 
     @Test
-    fun lesson() = picture("lesson") { Screen(taught) }
+    fun lesson() {
+        // Found before anything is drawn, because it takes a while.
+        val home = taught
+        picture("lesson") { Screen(home) }
+    }
 
     private fun station(name: String) = chip(name).performClick()
 
