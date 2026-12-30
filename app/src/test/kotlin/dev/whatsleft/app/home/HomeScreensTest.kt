@@ -96,10 +96,8 @@ class HomeScreensTest : Drawn() {
     fun stash() = picture("home-pack", before = ::openPack) { Screen(morning.with(pack = listOf("fire_axe", "jerky", "boards", "bandage", "leather_jacket"), energy = 4)) }
 
     /** After a prize, and once in this life before it. */
-    private val taught by lazy {
-        val raid = firstMoment(careful = true) { it.isOut && HomeGame.back(it, content).view.run { lessons.isNotEmpty() && pack.learned != null } }
-        HomeGame.back(raid, content)
-    }
+    private val taught: HomeGame
+        get() = found ?: HomeGame.back(firstMoment(careful = true) { it.isOut && HomeGame.back(it, content).view.run { lessons.isNotEmpty() && pack.learned != null } }, content).also { found = it }
 
     @Test
     fun lesson() {
@@ -142,6 +140,8 @@ class HomeScreensTest : Drawn() {
 
     @Test
     fun `no words are cut off at home, also when the phone shows them larger`() {
+        // Found before anything is drawn, because it takes a while, and a busy machine gives up on a screen that isn't ready in time.
+        val lesson = taught
         for (scale in listOf(1f, 1.3f)) {
             val cut = mutableSetOf<String>()
             fun check(before: () -> Unit = {}, screen: @Composable () -> Unit) {
@@ -162,8 +162,13 @@ class HomeScreensTest : Drawn() {
             check { Screen(dead.after(HomeAction.MoveIn)) }
             check { Screen(dead.after(HomeAction.MoveIn).with(health = 0, change = { it.copy(day = 15, things = emptyList(), boards = emptyMap()) })) }
             check(::openPack) { Screen(morning.with(pack = listOf("fire_axe", "jerky"))) }
-            check { Screen(taught) }
+            check { Screen(lesson) }
             assertEquals("At $scale", emptySet<String>(), cut)
         }
+    }
+
+    private companion object {
+        /** Kept for the next test, because finding it takes most of a minute. */
+        var found: HomeGame? = null
     }
 }
