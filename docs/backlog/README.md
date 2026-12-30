@@ -27,10 +27,10 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 9 | [W-107](items/W-107.md) Somebody in the building | build | Done | 4 | 4 |
 | 10 | [W-108](items/W-108.md) Bots that walk and fight | build | Done | 3 | 3 |
 | 11 | [W-109](items/W-109.md) Is it fun, alone? | playtest | Done | 1 | 5 |
-| 12 | [W-110](items/W-110.md) Say what you want, however far it is | build | Todo | 5 | 5 |
-| 13 | [W-111](items/W-111.md) A fight that can be read | build | Todo, waits for W-110 | 3 | 5 |
-| 14 | [W-112](items/W-112.md) Searching is something you see | build | Todo, waits for W-110 | 3 | 4 |
-| 15 | [W-113](items/W-113.md) One noise, and you see who made it | build | Todo, waits for W-110 | 2 | 4 |
+| 12 | [W-110](items/W-110.md) Say what you want, however far it is | build | Done | 5 | 5 |
+| 13 | [W-111](items/W-111.md) A fight that can be read | build | Todo | 3 | 5 |
+| 14 | [W-112](items/W-112.md) Searching is something you see | build | Todo | 3 | 4 |
+| 15 | [W-113](items/W-113.md) One noise, and you see who made it | build | Todo | 2 | 4 |
 | 16 | [W-114](items/W-114.md) Faces that match their names | build | Todo | 1 | 4 |
 | 17 | [W-115](items/W-115.md) Is it better than before? | playtest | Todo, waits for W-111, W-112, W-113, W-114 | 1 | 5 |
 
@@ -45,4 +45,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-88 done, 15 dropped.
+89 done, 15 dropped.
