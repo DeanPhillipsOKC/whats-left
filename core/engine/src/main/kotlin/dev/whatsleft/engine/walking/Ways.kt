@@ -5,16 +5,16 @@ import dev.whatsleft.model.Place
 
 /**
  * Everywhere that somebody can walk to [from] one place, by the shortest way.
- * Lengths are in tenths of a point, so that a slanted way counts for what it is without any fractions.
+ * Lengths are in tenths of a point, so that a slanted way counts for what it is without any fractions. A way can lead past somebody, but it never ends there.
  */
-class Ways internal constructor(private val map: PointMap, val from: Place, private val lengths: IntArray, private val before: IntArray, private val reached: IntArray) {
+class Ways internal constructor(private val map: PointMap, val from: Place, private val lengths: IntArray, private val before: IntArray, private val reached: IntArray, private val taken: BooleanArray?) {
     /** The nearest first, [from] included. */
     val places: List<Place> by lazy { reached.map(map::placeAt) }
 
     operator fun contains(place: Place): Boolean = lengthTo(place) != null
 
     /** Null means that nobody gets there. */
-    fun lengthTo(place: Place): Int? = if (map.isInside(place)) lengths[map.indexOf(place)].takeIf { it != FAR } else null
+    fun lengthTo(place: Place): Int? = if (map.isInside(place)) map.indexOf(place).let { index -> lengths[index].takeIf { it != FAR && taken?.get(index) != true } } else null
 
     /** From the first place after [from] up to [place]. */
     fun pathTo(place: Place): List<Place> {
@@ -26,7 +26,7 @@ class Ways internal constructor(private val map: PointMap, val from: Place, priv
     fun nearest(isGood: (Place) -> Boolean): Place? = reached.firstOrNull { isGood(map.placeAt(it)) }?.let(map::placeAt)
 
     /** How far on the way to [place] somebody comes who walks no longer than [length]. */
-    fun along(place: Place, length: Int): Place = pathTo(place).lastOrNull { lengthTo(it)!! <= length } ?: from
+    fun along(place: Place, length: Int): Place = pathTo(place).lastOrNull { step -> lengthTo(step).let { it != null && it <= length } } ?: from
 
     internal companion object {
         const val FAR = Int.MAX_VALUE
@@ -39,9 +39,14 @@ fun steps(count: Int): Int = stepsOf(count * POINTS_PER_STEP)
 /** The length of so many [points] in a straight line. */
 fun stepsOf(points: Int): Int = points * STRAIGHT
 
-/** All ways [from] here that are no longer than [atMost], around [others] who stand in them. Whoever starts too close to somebody can walk away. */
-fun Ground.waysFrom(from: Place, others: Collection<Place> = emptyList(), atMost: Int = FARTHEST): Ways =
-    others.toSet().let { around -> map.waysFor(Walk(from, around, atMost)) { map.findWays(from, around, atMost) } }
+/**
+ * All ways [from] here that are no longer than [atMost], around [others] who stand in them, and [past] those who let everybody through.
+ * Whoever starts too close to somebody can walk away.
+ */
+fun Ground.waysFrom(from: Place, others: Collection<Place> = emptyList(), atMost: Int = FARTHEST, past: Collection<Place> = emptyList()): Ways {
+    val (around, through) = others.toSet() to past.toSet()
+    return map.waysFor(Walk(from, around, atMost, past = through)) { map.findWays(from, around, atMost, through) }
+}
 
 /**
  * The same, but it only looks around until somebody could touch [goal]. So the nearest place for that is in here with the way to it,
@@ -50,16 +55,9 @@ fun Ground.waysFrom(from: Place, others: Collection<Place> = emptyList(), atMost
 internal fun Ground.waysToTouch(goal: Place, from: Place, others: Collection<Place> = emptyList()): Ways =
     others.toSet().let { around -> map.waysFor(Walk(from, around, FARTHEST, goal)) { map.findWays(from, around, FARTHEST) { canTouch(map.placeAt(it), goal) } } }
 
-private fun PointMap.findWays(from: Place, others: Set<Place>, atMost: Int, isEnough: (Int) -> Boolean = { false }): Ways {
-    val shut = BooleanArray(size)
-    for (other in others) {
-        // Whoever is too close already may stay so, but comes no closer.
-        val least = minOf(Ground.CLOSEST, from.squaredTo(other))
-        for (y in other.y - CROWDED..other.y + CROWDED) for (x in other.x - CROWDED..other.x + CROWDED) {
-            val near = Place(x, y, other.below)
-            if (isInside(near) && near.squaredTo(other) < least) shut[indexOf(near)] = true
-        }
-    }
+private fun PointMap.findWays(from: Place, others: Set<Place>, atMost: Int, past: Set<Place> = emptySet(), isEnough: (Int) -> Boolean = { false }): Ways {
+    val shut = closeTo(others, from)
+    val taken = if (past.isEmpty()) null else closeTo(past, from)
     val lengths = IntArray(size) { Ways.FAR }
     val before = IntArray(size) { -1 }
     val done = BooleanArray(size)
@@ -98,8 +96,8 @@ private fun PointMap.findWays(from: Place, others: Set<Place>, atMost: Int, isEn
             left--
             if (done[at] || lengths[at] != length) continue
             done[at] = true
-            reached[count++] = at
-            if (isEnough(at)) return Ways(this, from, lengths, before, reached.copyOf(count))
+            if (taken?.get(at) != true) reached[count++] = at
+            if (isEnough(at)) return Ways(this, from, lengths, before, reached.copyOf(count), taken)
             val x = at % columns
             val y = at / columns % rows
             for (move in MOVES_X.indices) {
@@ -111,7 +109,21 @@ private fun PointMap.findWays(from: Place, others: Set<Place>, atMost: Int, isEn
         }
         length++
     }
-    return Ways(this, from, lengths, before, reached.copyOf(count))
+    return Ways(this, from, lengths, before, reached.copyOf(count), taken)
+}
+
+/** Where nobody can stand because of them. */
+private fun PointMap.closeTo(others: Set<Place>, from: Place): BooleanArray {
+    val close = BooleanArray(size)
+    for (other in others) {
+        // Whoever is too close already may stay so, but comes no closer.
+        val least = minOf(Ground.CLOSEST, from.squaredTo(other))
+        for (y in other.y - CROWDED..other.y + CROWDED) for (x in other.x - CROWDED..other.x + CROWDED) {
+            val near = Place(x, y, other.below)
+            if (isInside(near) && near.squaredTo(other) < least) close[indexOf(near)] = true
+        }
+    }
+    return close
 }
 
 /** Whether somebody can stand here, next to [others]. */

@@ -25,6 +25,7 @@ import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.JobId
+import dev.whatsleft.model.Order
 import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SkillId
@@ -131,6 +132,13 @@ internal object Art {
         is IndoorAction.Drop -> R.drawable.icon_drop
         is IndoorAction.BringAlong -> R.drawable.icon_walk
         is IndoorAction.LeaveBehind -> R.drawable.icon_slip_past
+        is IndoorAction.HelpUp -> R.drawable.icon_shove
+        is IndoorAction.Shout -> when (action.order) {
+            Order.PROTECT -> R.drawable.icon_guard
+            Order.SEARCH -> R.drawable.icon_search_slow
+            Order.STAY -> R.drawable.icon_sleep
+            Order.OUT -> R.drawable.icon_walk
+        }
         is IndoorAction.Make -> of(action.recipe)
     }
 

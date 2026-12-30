@@ -117,12 +117,11 @@ private fun Draft.boardHalf(who: SurvivorId, id: PassageId, content: GameContent
     record(IndoorEvent.BoardsPutUp(id, half = !door.halfBoarded))
 }
 
-/** Whoever is with you comes along. */
+/** Whoever is with you and close enough comes along. */
 private fun Draft.goOut(who: SurvivorId, through: PassageId, content: GameContent) {
     // What they did in this turn was heard all the same.
     val noise = raid.noise + crowd.people.getValue(who).noise
     changeRaid { it.copy(noise = noise, loudest = maxOf(it.loudest, noise)) }
-    changeCrowd { it.copy(people = emptyMap()) }
     record(IndoorEvent.PersonLeft(who, through))
     end(content, through)
 }

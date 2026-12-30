@@ -4,6 +4,7 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.Order
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RoomId
@@ -63,6 +64,30 @@ sealed interface IndoorEvent : GameEvent {
     @SerialName("person_joined")
     data class PersonJoined(val who: SurvivorId) : IndoorEvent
 
+    /** You shouted this, [to] one of them or to everybody. */
+    @Serializable
+    @SerialName("shouted")
+    data class Shouted(val order: Order, val to: SurvivorId? = null) : IndoorEvent
+
+    @Serializable
+    @SerialName("said")
+    data class Said(val who: SurvivorId, val line: Line) : IndoorEvent
+
+    /** What they found is yours now. */
+    @Serializable
+    @SerialName("person_gave")
+    data class PersonGave(val who: SurvivorId, val given: List<ItemStack>) : IndoorEvent
+
+    /** Somebody was helped up. */
+    @Serializable
+    @SerialName("person_stands")
+    data class PersonStands(val who: SurvivorId, val at: Place) : IndoorEvent
+
+    /** You left, and they are still in there. Nobody sees them again. */
+    @Serializable
+    @SerialName("person_lost")
+    data class PersonLost(val name: String, val wasDown: Boolean) : IndoorEvent
+
     @Serializable
     @SerialName("person_left_behind")
     data class PersonLeftBehind(val name: String) : IndoorEvent
@@ -103,4 +128,22 @@ enum class Interruption {
 
     /** The way there has become a good deal longer. */
     @SerialName("detour") DETOUR,
+}
+
+/** What somebody who is with you calls out. */
+@Serializable
+enum class Line {
+    @SerialName("with_you") WITH_YOU,
+    @SerialName("will_look") WILL_LOOK,
+    @SerialName("right_here") RIGHT_HERE,
+    @SerialName("to_the_door") TO_THE_DOOR,
+
+    /** They won't do that, as hurt as they are. */
+    @SerialName("too_hurt") TOO_HURT,
+
+    /** They come back on their own. */
+    @SerialName("hurt") HURT,
+    @SerialName("too_many") TOO_MANY,
+    @SerialName("hands_full") HANDS_FULL,
+    @SerialName("all_done") ALL_DONE,
 }

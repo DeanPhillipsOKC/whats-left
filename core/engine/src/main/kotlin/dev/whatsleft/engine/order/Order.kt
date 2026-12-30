@@ -13,16 +13,16 @@ import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.indoors.Look
 import dev.whatsleft.engine.indoors.passTurn
 import dev.whatsleft.engine.walking.steps
+import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RaidStatus
-import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.SurvivorId
 
 /**
  * One choice, turn after turn until it is done or something stops it. [who] walks to where [what] can be done first, and does the first [part][work] of it in
  * the turn in which they get there. [work] is told how far they have walked in this turn, and says whether that was the last part.
  */
-internal fun Draft.follow(what: GameAction, who: SurvivorId?, heed: Heed, content: GameContent, random: RandomStream, hidden: Boolean = false, work: Draft.(part: Int, walked: Int) -> Boolean) {
+internal fun Draft.follow(what: GameAction, who: SurvivorId?, heed: Heed, content: GameContent, random: RandomStreams, hidden: Boolean = false, work: Draft.(part: Int, walked: Int) -> Boolean) {
     var part = 0
     // The way that it would be by now, had nothing changed.
     var most = Int.MAX_VALUE
@@ -31,7 +31,7 @@ internal fun Draft.follow(what: GameAction, who: SurvivorId?, heed: Heed, conten
         var walked = 0
         var isThere = true
         if (who != null && part == 0) {
-            val way = Toward(state, content, what, who)
+            val way = Toward(state, content, what, who, isOnWay = most < Int.MAX_VALUE)
             val reach = content.reachOf(who, crowd, content.groundOf(raid), state)
             // Somebody else was faster.
             if (what is FightAction.Blow && crowd.dead.none { it.id == what.target }) return
@@ -48,9 +48,9 @@ internal fun Draft.follow(what: GameAction, who: SurvivorId?, heed: Heed, conten
         }
         val isDone = isThere && work(part++, walked)
         if (raid.status != RaidStatus.ACTIVE) return
-        val stop = passTurn(content, random, before, heed, goesOn = !isDone, hidden)
+        val stop = passTurn(content, random, before, heed, goesOn = !isDone, hidden, what)
         if (raid.status != RaidStatus.ACTIVE) return
-        if (stop != null) return record(stop.copy(turnsLeft = if (isDone) 0 else who?.let { Toward(state, content, what, it).cost(content).turns } ?: 0))
+        if (stop != null) return record(stop.copy(turnsLeft = if (isDone) 0 else who?.let { Toward(state, content, what, it, isOnWay = true).cost(content).turns } ?: 0))
         if (isDone) return
     }
 }

@@ -48,16 +48,20 @@
     ]
   },
   "lessonsOffered": 3,
+  "company": {
+    "hurtAt": 2, "afraidTurns": 4, "bringsBack": 4, "helpTurns": 2, "helpedHealth": 2, "comesFrom": 16,
+    "manner": { "alarmedAt": 18, "goesAhead": 100 }
+  },
   "meetings": {
     "percent": 65,
     "nearPercent": 80,
     "names": [
-      { "name": "Nora", "looks": "woman" }, { "name": "Ben", "looks": "man" }, { "name": "Halima", "looks": "woman" }, { "name": "Viktor", "looks": "man" },
-      { "name": "Clara", "looks": "woman" }, { "name": "Marcus", "looks": "man" }, { "name": "Anika", "looks": "woman" }, { "name": "Hugo", "looks": "man" },
-      { "name": "Esther", "looks": "woman" }, { "name": "Diego", "looks": "man" }, { "name": "Freya", "looks": "woman" }, { "name": "Samuel", "looks": "man" },
-      { "name": "Imani", "looks": "woman" }, { "name": "Pavel", "looks": "man" }, { "name": "Greta", "looks": "woman" }, { "name": "Luis", "looks": "man" },
-      { "name": "Tamsin", "looks": "woman" }, { "name": "Isaac", "looks": "man" }, { "name": "Soledad", "looks": "woman" }, { "name": "Arne", "looks": "man" },
-      { "name": "Bea", "looks": "woman" }, { "name": "Kwame", "looks": "man" }, { "name": "Odette", "looks": "woman" }, { "name": "Ravi", "looks": "man" }
+      { "name": "Nora", "looks": "woman", "manner": { "alarmedAt": 28, "goesAhead": 100 } }, { "name": "Ben", "looks": "man", "manner": { "alarmedAt": 18, "goesAhead": 44 } }, { "name": "Halima", "looks": "woman" }, { "name": "Viktor", "looks": "man", "manner": { "alarmedAt": 13, "goesAhead": 160 } },
+      { "name": "Clara", "looks": "woman", "manner": { "alarmedAt": 28, "goesAhead": 100 } }, { "name": "Marcus", "looks": "man", "manner": { "alarmedAt": 28, "goesAhead": 100 } }, { "name": "Anika", "looks": "woman" }, { "name": "Hugo", "looks": "man", "manner": { "alarmedAt": 18, "goesAhead": 44 } },
+      { "name": "Esther", "looks": "woman", "manner": { "alarmedAt": 18, "goesAhead": 44 } }, { "name": "Diego", "looks": "man", "manner": { "alarmedAt": 13, "goesAhead": 160 } }, { "name": "Freya", "looks": "woman", "manner": { "alarmedAt": 13, "goesAhead": 160 } }, { "name": "Samuel", "looks": "man" },
+      { "name": "Imani", "looks": "woman", "manner": { "alarmedAt": 28, "goesAhead": 100 } }, { "name": "Pavel", "looks": "man" }, { "name": "Greta", "looks": "woman", "manner": { "alarmedAt": 18, "goesAhead": 44 } }, { "name": "Luis", "looks": "man" },
+      { "name": "Tamsin", "looks": "woman", "manner": { "alarmedAt": 13, "goesAhead": 160 } }, { "name": "Isaac", "looks": "man", "manner": { "alarmedAt": 18, "goesAhead": 44 } }, { "name": "Soledad", "looks": "woman", "manner": { "alarmedAt": 13, "goesAhead": 160 } }, { "name": "Arne", "looks": "man", "manner": { "alarmedAt": 28, "goesAhead": 100 } },
+      { "name": "Bea", "looks": "woman" }, { "name": "Kwame", "looks": "man", "manner": { "alarmedAt": 13, "goesAhead": 160 } }, { "name": "Odette", "looks": "woman", "manner": { "alarmedAt": 18, "goesAhead": 44 } }, { "name": "Ravi", "looks": "man", "manner": { "alarmedAt": 28, "goesAhead": 100 } }
     ],
     "plights": {
       "locked_in": {

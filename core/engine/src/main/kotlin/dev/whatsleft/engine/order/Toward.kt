@@ -8,23 +8,20 @@ import dev.whatsleft.engine.fight.FightPart
 import dev.whatsleft.engine.fight.canHit
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.isInThrow
-import dev.whatsleft.engine.fight.others
 import dev.whatsleft.engine.fight.reachOf
+import dev.whatsleft.engine.fight.waysOf
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorPart
 import dev.whatsleft.engine.indoors.canUseFeature
-import dev.whatsleft.engine.indoors.inView
 import dev.whatsleft.engine.indoors.isBeside
 import dev.whatsleft.engine.indoors.placesToPull
-import dev.whatsleft.engine.passage
 import dev.whatsleft.engine.room
 import dev.whatsleft.engine.walking.Ways
-import dev.whatsleft.engine.walking.steps
 import dev.whatsleft.engine.walking.stepsOf
-import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SurvivorId
@@ -36,8 +33,8 @@ val GameAction.doneBy: SurvivorId? get() = when (this) {
     else -> null
 }
 
-/** The way of [who] to where [what] can be done. */
-internal class Toward private constructor(private val state: GameState, private val content: GameContent, private val what: GameAction, private val who: SurvivorId, @Suppress("unused") made: Unit) {
+/** The way of [who] to where [what] can be done. Whoever is [on their way][isOnWay] remembers where one of the dead stands or lies that hasn't noticed anybody. */
+internal class Toward private constructor(private val state: GameState, private val content: GameContent, private val what: GameAction, private val who: SurvivorId, private val isOnWay: Boolean) {
     private val rules = content.rules.fight
     private val raid = state.raid
     private val crowd = checkNotNull(raid.crowd)
@@ -45,7 +42,7 @@ internal class Toward private constructor(private val state: GameState, private 
     private val stand = crowd.people.getValue(who)
 
     /** Everywhere they can walk to, around everybody else. */
-    val ways: Ways = ground.waysFrom(stand.at, crowd.others(who))
+    val ways: Ways = ground.waysOf(who, crowd)
 
     /** Where to stand for it, and null for what can't be done from anywhere. */
     private val isGood: ((Place) -> Boolean)? = goodPlaces()
@@ -83,7 +80,7 @@ internal class Toward private constructor(private val state: GameState, private 
     private fun GameState.at(place: Place) = if (place == stand.at) this else copy(raid = raid.copy(crowd = crowd.copy(people = crowd.people + (who to stand.copy(at = place)))))
 
     private fun goodPlaces(): ((Place) -> Boolean)? {
-        fun target(id: EnemyId) = crowd.dead.firstOrNull { it.id == id && !it.isHidden }?.takeIf { dead -> crowd.people.values.any { ground.canSee(it.at, dead.at) } }
+        fun target(id: EnemyId) = crowd.dead.firstOrNull { it.id == id && !it.isHidden }?.takeIf { dead -> isOnWay && dead.mood != Mood.HUNTING || crowd.people.values.any { ground.canSee(it.at, dead.at) } }
         fun touches(id: EnemyId): ((Place) -> Boolean)? = target(id)?.let { dead -> { place -> ground.canTouch(place, dead.at) } }
         fun aims(id: EnemyId, isNear: Boolean): ((Place) -> Boolean)? = target(id)?.let { dead -> { place -> (!isNear || rules.isInThrow(place, dead.at)) && canHit(place, dead, who, crowd, ground) } }
         fun inRoom(id: RoomId): ((Place) -> Boolean)? = raid.room(id).takeIf { it.seen }?.let { { place -> ground.roomAt(place)?.id == id } }
@@ -104,6 +101,7 @@ internal class Toward private constructor(private val state: GameState, private 
             is IndoorAction.OpenPrize -> inRoom(raid.building.prize.room)
             is IndoorAction.UseFeature -> raid.building.feature?.room?.let(raid::room)?.takeIf { it.seen }?.let { { place -> content.canUseFeature(state.at(place), who, ground) } }
             is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> crowd.waiting?.takeIf { at -> crowd.people.values.any { ground.canSee(it.at, at) } }?.let { at -> { place -> ground.canTouch(place, at) } }
+            is IndoorAction.HelpUp -> crowd.fallen[what.whom]?.let { fallen -> { place -> ground.canTouch(place, fallen.at) } }
             is IndoorAction.PullOver -> raid.building.rooms.firstOrNull { it.id == what.room && it.seen }?.let { placesToPull(who, it, what.index, crowd, content, ground) }
             // With what they have on them, wherever they are.
             else -> { place -> place == stand.at }
@@ -112,16 +110,16 @@ internal class Toward private constructor(private val state: GameState, private 
 
     /** What was worked out about one moment. */
     private class Known(val state: GameState, val content: GameContent) {
-        val all = HashMap<Pair<GameAction, SurvivorId>, Toward>()
+        val all = HashMap<Triple<GameAction, SurvivorId, Boolean>, Toward>()
     }
 
     companion object {
         /** A button asks for the same way about ten times, so that of the last moment is kept. Each thread has its own. */
         private val known = ThreadLocal<Known?>()
 
-        operator fun invoke(state: GameState, content: GameContent, what: GameAction, who: SurvivorId = checkNotNull(what.doneBy)): Toward {
+        operator fun invoke(state: GameState, content: GameContent, what: GameAction, who: SurvivorId = checkNotNull(what.doneBy), isOnWay: Boolean = false): Toward {
             val now = known.get()?.takeIf { it.state === state && it.content === content } ?: Known(state, content).also(known::set)
-            return now.all.getOrPut(what to who) { Toward(state, content, what, who, Unit) }
+            return now.all.getOrPut(Triple(what, who, isOnWay)) { Toward(state, content, what, who, isOnWay) }
         }
     }
 }

@@ -2,12 +2,14 @@ package dev.whatsleft.engine.indoors
 
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.Draft
-import dev.whatsleft.engine.fight.reachOf
 import dev.whatsleft.engine.fight.changeStand
 import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.facingTo
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.livingBut
 import dev.whatsleft.engine.fight.others
+import dev.whatsleft.engine.fight.reachOf
+import dev.whatsleft.engine.fight.waysOf
 import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.engine.walking.squaredTo
 import dev.whatsleft.engine.walking.steps
@@ -26,7 +28,8 @@ import kotlin.math.abs
  */
 internal fun Draft.roundOf(room: Room, who: SurvivorId, turns: Int, first: Int?, content: GameContent, ground: Ground): List<List<SearchStop>> {
     val start = crowd.people.getValue(who).at
-    val others = crowd.others(who)
+    val others = crowd.dead.filter { !it.isHidden }.map { it.at }
+    val past = crowd.livingBut(who)
     val inRoom = ground.placesIn(room).toSet()
     val left = room.furniture.filterIndexed { index, it -> index == first || !it.fallen && content.furniture.getValue(it.type).searched }.map { it.box }.toMutableList()
     val least = if (left.isEmpty()) turns * AT_WALLS else turns
@@ -40,7 +43,7 @@ internal fun Draft.roundOf(room: Room, who: SurvivorId, turns: Int, first: Int?,
     var at = start
     var next = first?.let(room.furniture::getOrNull)?.box
     while (left.isNotEmpty() && stops.size < turns * MOST_STOPS) {
-        val ways = ground.waysFrom(at, others)
+        val ways = ground.waysFrom(at, others, past = past)
         fun nearest(boxes: List<Box>) = ways.nearest { place -> place in inRoom && boxes.any { it.isBeside(place) } }
         val to = next?.let { nearest(listOf(it)) } ?: nearest(left) ?: break
         val box = next?.takeIf { it.isBeside(to) } ?: left.first { it.isBeside(to) }
@@ -69,7 +72,7 @@ private fun List<SearchStop>.over(turns: Int): List<List<SearchStop>> = List(tur
 internal fun Draft.workAt(stop: SearchStop, who: SurvivorId, content: GameContent, walked: Int): Int {
     val ground = content.groundOf(raid)
     val stand = crowd.people.getValue(who)
-    val ways = ground.waysFrom(stand.at, crowd.others(who))
+    val ways = ground.waysOf(who, crowd)
     val length = ways.lengthTo(stop.at)
     val most = if (isFight(state, content)) content.reachOf(who, crowd, ground, state) - walked else Int.MAX_VALUE
     val path = if (length == null || length > most) emptyList() else ways.pathTo(stop.at)

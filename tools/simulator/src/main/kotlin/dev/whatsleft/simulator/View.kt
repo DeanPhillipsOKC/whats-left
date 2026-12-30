@@ -58,6 +58,15 @@ class View(private val state: GameState, private val engine: Engine) {
     /** The last one that you were in. */
     val raidRoom: RoomId get() = state.raid.room
 
+    /** Everybody who is with you, and those of them who are down. */
+    val others: Map<SurvivorId, Stand> = if (stand == null) emptyMap() else checkNotNull(state.raid.crowd).people - you
+    val fallen: Set<SurvivorId> = if (stand == null) emptySet() else checkNotNull(state.raid.crowd).fallen.keys
+    val turn: Int get() = state.turn
+
+    fun healthOf(who: SurvivorId): Int = state.people.getValue(who).health
+
+    fun staysBehind(leave: IndoorAction.Leave): Boolean = engine.leftBehind(state, leave.door).isNotEmpty()
+
     /** All that a player sees of the dead. */
     val deadSeen: List<Dead> = if (stand == null) emptyList() else engine.deadInView(state)
 

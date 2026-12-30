@@ -2,6 +2,7 @@ package dev.whatsleft.engine.indoors
 
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.Order
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RecipeId
 import dev.whatsleft.model.RoomId
@@ -128,6 +129,16 @@ sealed interface IndoorAction : GameAction {
     @Serializable
     @SerialName("pull_over")
     data class PullOver(override val who: SurvivorId, val room: RoomId, val index: Int) : Deed
+
+    /** Stays beside [whom] until they stand again. */
+    @Serializable
+    @SerialName("help_up")
+    data class HelpUp(override val who: SurvivorId, val whom: SurvivorId) : Deed
+
+    /** An order for whoever is with you, or for everybody when [to] is null. It takes no time. */
+    @Serializable
+    @SerialName("shout")
+    data class Shout(val order: Order, val to: SurvivorId? = null) : IndoorAction
 
     /** Until it is quiet, or somebody finds them. */
     @Serializable

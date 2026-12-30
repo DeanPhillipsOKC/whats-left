@@ -15,10 +15,8 @@ import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Engine
-import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.RoughSpot
 import dev.whatsleft.engine.fight.DeadMove
-import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.raid.inSight
 import dev.whatsleft.engine.raid.outOfSight
@@ -37,6 +35,7 @@ import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Lure
 import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Order
 import dev.whatsleft.model.POINTS_PER_SQUARE
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
@@ -109,12 +108,14 @@ data class RaidView(
     val guard: Deed? = null,
     /** You, and whoever is with you. Empty while there is only you. */
     val people: List<PersonView> = emptyList(),
+    /** What you can shout to everybody, and to each one alone when there are more. */
+    val orders: List<OrderView> = emptyList(),
 ) {
     val pack get() = PackView(health, energy, packItems, packSlots, floorItems, "On the floor", stats, learned)
 }
 
-/** Somebody inside. [risk] is the health that bites take from them if nobody does anything. */
-data class PersonView(val id: SurvivorId, val name: String, val figure: Figure, val health: Meter, val risk: Int, val isYou: Boolean)
+/** Somebody inside. [risk] is the health that bites take from them if nobody does anything. [doing] is their job in a word or two, and empty for you. */
+data class PersonView(val id: SurvivorId, val name: String, val figure: Figure, val health: Meter, val risk: Int, val isYou: Boolean, val doing: String = "")
 
 /** What the pack shows, in a building and at home. */
 data class PackView(
@@ -198,7 +199,7 @@ data class PlanView(
 
 /** Where somebody alive stands. [angle] is where they face, in radians, with 0 to the right. Whoever is [weak] has little health left, and their lamp shines less far. */
 data class PlanPerson(
-    val id: SurvivorId, val at: Place, val angle: Float, val figure: Figure, val weak: Boolean = false, val guards: Boolean = false,
+    val id: SurvivorId, val at: Place, val angle: Float, val figure: Figure, val weak: Boolean = false, val guards: Boolean = false, val isDown: Boolean = false,
 )
 
 /** Something in this building that can be used. In a [room] that has been seen, or else about at [near], in squares, with [where] in words. */
@@ -422,15 +423,35 @@ private class RaidViewBuilder(
         end = if (isOn) offers.end(risks) else null,
         guard = if (isOn) offers.guard() else null,
         people = people(),
+        orders = orders(),
     )
 
     private fun people(): List<PersonView> {
-        val inside = raid.crowd?.people.orEmpty().takeIf { isOn && it.size > 1 }.orEmpty()
-        return inside.keys.map { id ->
+        val crowd = raid.crowd?.takeIf { isOn && it.people.size + it.fallen.size > 1 } ?: return emptyList()
+        return (crowd.people.keys + crowd.fallen.keys).map { id ->
             val person = state.people.getValue(id)
             val most = engine.limits(state.copy(you = id)).health
-            PersonView(id, person.name, figureOf(person), Meter(person.health, most), (risks[id] ?: 0).coerceAtMost(person.health), isYou = id == state.you)
+            PersonView(id, person.name, figureOf(person), Meter(person.health, most), (risks[id] ?: 0).coerceAtMost(person.health), isYou = id == state.you, doing = if (id == state.you) "" else doing(id))
         }
+    }
+
+    private fun doing(id: SurvivorId): String {
+        val stand = raid.crowd?.people?.get(id) ?: return "Down"
+        val job = stand.job
+        val found = job.found.sumOf { it.count }
+        return when {
+            job.afraid > 0 -> "Running back"
+            job.order == Order.SEARCH && job.done -> "Coming back"
+            job.order == Order.SEARCH -> "Searching"
+            job.order == Order.STAY -> "Staying put"
+            job.order == Order.OUT -> "To the door"
+            else -> "With you"
+        } + if (found > 0) " · $found" else ""
+    }
+
+    private fun orders(): List<OrderView> {
+        val others = raid.crowd?.people.orEmpty().keys - state.you
+        return if (!isOn || others.isEmpty()) emptyList() else (listOf(null) + if (others.size > 1) others.toList() else emptyList()).flatMap(offers::orders)
     }
 
     private fun floorItems() = floor.map { stack ->
@@ -486,6 +507,8 @@ private class RaidViewBuilder(
         PlanPerson(id, stand.at, stand.facing.angle, figureOf(person), weak = person.health <= LOW, stand.guards)
     }
 
+    private fun fallen(): List<PlanPerson> = raid.crowd?.fallen.orEmpty().filter { (_, fallen) -> fallen.at.below == below }.map { (id, fallen) -> PlanPerson(id, fallen.at, fallen.facing.angle, figureOf(state.people.getValue(id)), weak = true, isDown = true) }
+
     /** They look at whoever is nearest. */
     private fun waiting(): PlanPerson? {
         val at = engine.waitingInView(state)?.takeIf { isOn && it.below == below } ?: return null
@@ -512,7 +535,7 @@ private class RaidViewBuilder(
                 )
             },
             you = you(),
-            others = if (isOn) raid.crowd?.people.orEmpty().filter { (id, stand) -> id != state.you && stand.at.below == below }.keys.mapNotNull(::person) else emptyList(),
+            others = if (isOn) raid.crowd?.people.orEmpty().filter { (id, stand) -> id != state.you && stand.at.below == below }.keys.mapNotNull(::person) + fallen() else emptyList(),
             waiting = waiting(),
             alarms = if (isOn) alarms() else emptyList(),
             lures = raid.lures.filter { it.until > state.turn && it.noise > 0 && it.room != offMap }.map(::placeOf).distinct(),
@@ -532,6 +555,7 @@ private class RaidViewBuilder(
     private fun subjects(): List<Subject> = buildList {
         addAll(enemies.map { it.mood to enemy(it) }.sortedWith(compareBy({ (_, enemy) -> enemy.foe!!.bites == null }, { (mood, _) -> mood != Mood.HUNTING }, { (_, enemy) -> enemy.foe!!.away })).map { it.second })
         somebody()?.let(::add)
+        for (id in raid.crowd?.fallen.orEmpty().keys) Pick.Friend(id).let { add(Subject(null, state.people.getValue(id).name, "Down", pick = it, asked = Later { offers.friend(id) })) }
         add(room())
         feature()?.let(::add)
         if (!raid.building.prize.opened && raid.building.prize.room == raid.room) add(prize())

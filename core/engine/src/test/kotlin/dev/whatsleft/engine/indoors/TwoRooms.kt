@@ -60,7 +60,7 @@ abstract class TwoRooms {
     /** A turn in which nobody does anything. */
     internal fun GameState.passes(seed: Long = 1): Step {
         val draft = Draft(this)
-        draft.passTurn(content, RandomStreams.fromSeed(seed).combat, Look(this, content.groundOf(raid)), Heed.WORKING)?.let(draft::record)
+        draft.passTurn(content, RandomStreams.fromSeed(seed), Look(this, content.groundOf(raid)), Heed.WORKING)?.let(draft::record)
         return Step(draft.state, draft.events)
     }
 

@@ -50,6 +50,8 @@ class RaidGame private constructor(
     val isStopped: Boolean = false,
     /** How whoever came along went their own way, once everybody is out. */
     val farewell: String? = null,
+    /** What was called out just now, by whom. It stays over their heads until the next choice. */
+    val calls: Map<SurvivorId, String> = emptyMap(),
 ) {
     internal val state: GameState = snapshot.state
     private val you: SurvivorId = state.you
@@ -124,7 +126,7 @@ class RaidGame private constructor(
     internal fun saying(line: String) = RaidGame(content, engine, view, snapshot, story, opening, listOf(line) + news, tally, traces, motion = null, door)
 
     private fun changed(opening: String? = this.opening) =
-        RaidGame(content, engine, view, snapshot, story, opening, news, tally, traces, motion = null, farewell = farewell)
+        RaidGame(content, engine, view, snapshot, story, opening, news, tally, traces, motion = null, farewell = farewell, calls = calls)
 
     /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
     fun after(action: GameAction): RaidGame {
@@ -154,7 +156,7 @@ class RaidGame private constructor(
             traces.after(state, step, inView, view.plan.you),
             motionOf(state, view.plan, next.plan, traces, action, engine.cost(state, action).noise, shoots = { who -> state.people[who]?.inHand?.let { content.items.getValue(it).ammo } != null }, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
             brought = step.events.filterIsInstance<HomeEvent.ThingAdded>().map { it.item }, notes = notes(step), isStopped = step.events.any { it is IndoorEvent.Stopped },
-            farewell = farewell(state, step, content),
+            farewell = farewell(state, step, content), calls = calls(state, step),
         )
     }
 

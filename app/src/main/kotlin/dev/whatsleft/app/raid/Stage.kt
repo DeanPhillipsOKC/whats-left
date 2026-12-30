@@ -296,7 +296,13 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         private val isDead = fell != null || id == you && after.fate == Fate.DEAD
         private val isOut = !isDead && (left != null || id == you && after.fate == Fate.OUT)
 
-        fun fallen(now: Int): Float = if (isDead) ease(share(now, fell ?: 0, Ms.LAMP_OUT)).since(motion) else 0f
+        private val stands = beats.firstOrNull { (it.event as? IndoorEvent.PersonStands)?.who == id }?.at
+
+        fun fallen(now: Int): Float {
+            val from = if (motion != null && old?.isDown == true) 1f else 0f
+            val to = if (isDead || person.isDown) 1f else 0f
+            return mix(from, to, ease(share(now, fell ?: stands ?: 0, Ms.LAMP_OUT)).since(motion))
+        }
 
         fun light(now: Int): Float = if (isOut) 1 - ease(share(now, (left ?: 0) - Ms.OUTSIDE, Ms.LEAVE)).since(motion) else (1 - fallen(now)) * here(now)
 

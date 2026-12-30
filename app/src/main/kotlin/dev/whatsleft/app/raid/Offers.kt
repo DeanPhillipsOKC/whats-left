@@ -28,6 +28,7 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Meeting
+import dev.whatsleft.model.Order
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
@@ -54,6 +55,9 @@ sealed interface Pick {
 
     /** Whoever waits here and hasn't been talked to. */
     data object Somebody : Pick
+
+    /** Somebody who is with you, and is down. */
+    data class Friend(val id: SurvivorId) : Pick
 
     /** Something that stands in a room, to look through or to pull over. */
     data class Tall(val room: RoomId, val index: Int) : Pick
@@ -104,6 +108,9 @@ data class Deed(
     /** Those bites can kill somebody. */
     val isDeadly: Boolean = false,
 )
+
+/** One of the orders, and whether it counts now for everybody that it is meant for. */
+data class OrderView(val to: SurvivorId?, val deed: Deed, val isOn: Boolean)
 
 /** What can be done with whatever is chosen: a [head] with one [line], and the buttons. At home there are two of them, and in a building there can be [more]. */
 data class Offer(
@@ -201,14 +208,13 @@ internal class OfferMaker(
     }
 
     /** What the hour takes, which falls due at the end of it. */
-    private fun priceOfTheHour(who: Survivor = state.survivor) = who.energy.let { energy -> rules.hour.energy.let { Price(minOf(it, energy), (it - energy).coerceAtLeast(0)) } }
+    private fun priceOfTheHour() = state.survivor.energy.let { energy -> rules.hour.energy.let { Price(minOf(it, energy), (it - energy).coerceAtLeast(0)) } }
 
     /** Time that passes until the hour strikes. It says so when that would be the end. */
     private fun untilTheHour(action: IndoorAction, name: String, line: String, blocked: String? = null, warning: Boolean = false): Deed {
         val price = priceOfTheHour()
-        val whose = if (price.health >= state.survivor.health) "your" else other?.takeIf { priceOfTheHour(it).health >= it.health }?.let { "${it.name}’s" }
-        val kills = whose != null
-        return deed(action, name, if (kills) "The hour takes $whose last health" else line, blocked, warning = warning || kills, hold = kills && action == IndoorAction.Wait, price = price)
+        val kills = price.health >= state.survivor.health
+        return deed(action, name, if (kills) "The hour takes your last health" else line, blocked, warning = warning || kills, hold = kills && action == IndoorAction.Wait, price = price)
     }
 
     /** Nothing at all. In a fight that is one turn, and all that the marks say happens. */
@@ -229,7 +235,7 @@ internal class OfferMaker(
     /** Nobody bites until the next choice. */
     fun guard(): Deed? = if (!fighting) null else deed(FightAction.Guard(you), "Guard", "No bites. The first falls", blocked = if (FightAction.Guard(you) in legal) null else "Too tired for it")
 
-    private fun call(): Deed? = if (other == null || !fighting) null else FightAction.Call(you).let { action ->
+    private fun call(): Deed? = if (other == null || !fighting && FightAction.Call(you) !in legal) null else FightAction.Call(you).let { action ->
         deed(action, "Call them", "To you, not ${other.name}", blocked = if (action in legal) null else "All come for you")
     }
 
@@ -238,6 +244,18 @@ internal class OfferMaker(
         val name = meeting.person.name
         fun talk(action: IndoorAction, name: String, line: String) = reaching(action, name, line)
         return offer(name, "“${meeting.line}”", talk(IndoorAction.BringAlong(you), "Take along", "Comes with you"), talk(IndoorAction.LeaveBehind(you), "Leave", "You won’t meet again"))
+    }
+
+    /** Somebody who can't get up alone. */
+    fun friend(id: SurvivorId): Offer {
+        val action = IndoorAction.HelpUp(you, id)
+        return offer(state.people.getValue(id).name, "Down", reaching(action, "Help up", "Stands with ${rules.company.helpedHealth} health", blocked = { if (raid.crowd!!.dead.any { it.after == you && ground.canTouch(it.at, stand!!.at) }) "They have hold of you" else "There’s no way to it" }))
+    }
+
+    /** What you can shout [to] one of them, or to everybody. */
+    fun orders(to: SurvivorId?): List<OrderView> = Order.entries.map { order ->
+        val those = raid.crowd?.people.orEmpty().filterKeys { it != you && (to == null || it == to) }
+        OrderView(to, deed(IndoorAction.Shout(order, to), order.words, ""), isOn = those.values.all { it.job.order == order })
     }
 
     /** With a search that was broken off, the turns [left] of it. */
@@ -337,7 +355,7 @@ internal class OfferMaker(
                 )
             }
             else -> listOf(
-                if (beyond == null) atDoor(IndoorAction.Leave(you, way.id), "Go home", if (other != null) "${other.name} comes too" else if (raid.building.prize.opened) "With the prize" else "Without the prize") else through(way, beyond),
+                if (beyond == null) leave(way) else through(way, beyond),
                 if (way is Door && way.state != DoorState.BROKEN) atDoor(IndoorAction.Shut(you, way.id), "Shut it", "Holds ${more(rules.fight.shutDoorHolds)}") else null,
                 if (way is Door) boardUp(way, "Board it up").takeIf { it.choice != null } else null,
             )
@@ -358,6 +376,14 @@ internal class OfferMaker(
 
     private fun atDoor(action: IndoorAction.AtDoor, name: String, line: String, blocked: String? = null): Deed =
         if (blocked != null) deed(action, name, line, blocked) else reaching(action, name, line)
+
+    /** Whoever would stay behind is named first. Then a tap is not enough. */
+    private fun leave(way: Passage): Deed {
+        val action = IndoorAction.Leave(you, way.id)
+        val left = engine.leftBehind(state, way.id).map { state.people.getValue(it).name }
+        if (left.isEmpty()) return atDoor(action, "Go home", if (other != null) "${other.name} comes too" else if (raid.building.prize.opened) "With the prize" else "Without the prize")
+        return deed(action, "Hold to leave", "Without ${left.joinToString(" and ")}", blocked = if (can(action)) null else whyNot(action), warning = true, hold = true)
+    }
 
     private fun boardUp(way: Door, name: String): Deed {
         val recipe = content.recipes.values.first { it.makes is Product.Barricade }
@@ -574,6 +600,7 @@ internal fun RaidView.startPick(before: Pick?): Pick {
         return (near.ifEmpty { dead }).first().pick
     }
     if (!fighting && subjects.any { it.pick == Pick.Somebody }) return Pick.Somebody
+    if (!fighting) subjects.firstOrNull { it.pick is Pick.Friend }?.let { return it.pick }
     // Whoever chose one that hasn't noticed them wants to get to it.
     if (before is Pick.Dead && dead.any { it.pick == before }) return before
     if (prize != null && subjects.any { it.pick == Pick.Prize }) return Pick.Prize

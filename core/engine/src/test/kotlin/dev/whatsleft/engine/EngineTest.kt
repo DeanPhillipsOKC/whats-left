@@ -297,7 +297,9 @@ class EngineTest : RaidTest() {
                 val action = if (walks.isNotEmpty() && bot.nextInt(3) == 0) walks.random(bot).let { to -> if (bot.nextInt(8) == 0) FightAction.ThrowTo(who!!, gear.last().item, to) else FightAction.Walk(who!!, to) }.takeIf { engine.isLegal(state, it) } else null
                 // At home there is so much else to do that nobody would ever eat or dress.
                 val gears = if (state.isAtHome && bot.nextInt(3) == 0) engine.legalActions(state).filterIsInstance<GearAction>().randomOrNull(bot) else null
-                (gears ?: action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
+                // Whoever is with them is weak, and gets up again when there is time for it.
+                val help = if (bot.nextInt(2) == 0) engine.legalActions(state).firstOrNull { it is IndoorAction.HelpUp || it is IndoorAction.BringAlong } else null
+                (gears ?: help ?: action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
             }
             actions.mapTo(kinds) { it.javaClass }
 
@@ -311,7 +313,7 @@ class EngineTest : RaidTest() {
 
     /** Somebody waits in the room where it starts. */
     private fun GameState.withSomebody(): GameState {
-        val meeting = Meeting(survivor.copy(id = SurvivorId(0), name = "Nora"), Plight.HIDING, raid.room, "Hello.", isKnown = true)
+        val meeting = Meeting(survivor.copy(id = SurvivorId(0), name = "Nora", health = 1), Plight.HIDING, raid.room, "Hello.", isKnown = true)
         val at = engine.ways(this, you).places.last { engine.ground(this).roomAt(it)?.id == raid.room }
         return copy(raid = raid.copy(meeting = meeting, crowd = raid.crowd!!.copy(waiting = at)))
     }

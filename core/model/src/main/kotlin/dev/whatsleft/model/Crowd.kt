@@ -14,6 +14,42 @@ data class Crowd(
     val waiting: Place? = null,
     /** What somebody did last in this turn that could be heard. It is over when the turn is. */
     val lastNoise: Noise? = null,
+    /** Those with you who are down. The dead leave them alone, and somebody can help them up. */
+    val fallen: Map<SurvivorId, Fallen> = emptyMap(),
+)
+
+/** Somebody who can't get up alone. */
+@Serializable
+data class Fallen(
+    val at: Place,
+    val facing: Facing,
+    /** So many turns somebody was beside them already. */
+    val helped: Int = 0,
+    val stopped: Int = 0,
+    val found: List<ItemStack> = emptyList(),
+)
+
+/** What you can shout to those who are with you. */
+@Serializable
+enum class Order {
+    @SerialName("protect") PROTECT,
+    @SerialName("search") SEARCH,
+    @SerialName("stay") STAY,
+    @SerialName("out") OUT,
+}
+
+/** What somebody who is with you is told to do, and how far they are with it. */
+@Serializable
+data class Job(
+    val order: Order = Order.PROTECT,
+    /** They run back to you for so many more turns. */
+    val afraid: Int = 0,
+    /** There is nothing more to look for, or their hands are full. They are on the way back. */
+    val done: Boolean = false,
+    /** Found, and not given to you yet. */
+    val found: List<ItemStack> = emptyList(),
+    /** They guarded themselves in the last turn, and do something else now. */
+    val braced: Boolean = false,
 )
 
 /** Something that could be heard, and [who] did it, unless nobody did. */
@@ -53,6 +89,8 @@ data class Stand(
     val noise: Int = 0,
     /** What their armor has stopped since the door. The next building begins with whole armor. */
     val stopped: Int = 0,
+    /** Only for those who are with you. */
+    val job: Job = Job(),
 )
 
 /** One of the dead. */

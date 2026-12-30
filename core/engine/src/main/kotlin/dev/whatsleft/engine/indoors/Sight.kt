@@ -4,6 +4,7 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.holding
 import dev.whatsleft.engine.walking.Ground
+import dev.whatsleft.engine.walking.squaredTo
 import dev.whatsleft.model.Crowd
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.EnemyId
@@ -67,4 +68,12 @@ private fun Crowd.comingFrom(seen: Collection<Dead>, ground: Ground): Set<EnemyI
     seen.filter { dead -> dead.mood == Mood.HUNTING && (people[dead.after] ?: people.values.firstOrNull()).let { it != null && ground.connects(it.at, dead.at) } }.map { it.id }.toSet()
 
 /** One of the dead who is after somebody, and can get there, is in view. Then everything goes one turn at a time. */
-internal fun isFight(state: GameState, content: GameContent): Boolean = state.raid.crowd != null && Look(state, content.groundOf(state.raid)).coming.isNotEmpty()
+internal fun isFight(state: GameState, content: GameContent): Boolean = state.raid.crowd?.let { crowd ->
+    val coming = Look(state, content.groundOf(state.raid)).coming
+    val you = crowd.people[state.you]?.at
+    // What somebody else has to do with far away is not your fight.
+    crowd.dead.any { it.id in coming && (it.after == state.you || you != null && it.at.squaredTo(you) <= FIGHTS_FROM) }
+} ?: false
+
+/** Eight steps, squared, in points. */
+private const val FIGHTS_FROM = 1024

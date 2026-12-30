@@ -21,6 +21,7 @@ import dev.whatsleft.engine.gear.GearEvent
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.indoors.Interruption
+import dev.whatsleft.engine.indoors.Line
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.raid.inSight
 import dev.whatsleft.model.Door
@@ -32,6 +33,7 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Noise
+import dev.whatsleft.model.Order
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
@@ -180,8 +182,8 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
         return if (mark.threshold == marks.first().threshold) source(by).let { (it, was) -> "$it $was heard. $what" } else what
     }
 
-    val found = step.events.filterIsInstance<RaidEvent.ItemFound>().map { content.nameOf(it.found) }
-    val left = step.events.filterIsInstance<RaidEvent.ItemLeftBehind>().map { content.nameOf(it.left) }
+    val found = step.events.filterIsInstance<RaidEvent.ItemFound>().filter { it.who == null || it.who == before.you }.map { content.nameOf(it.found) }
+    val left = step.events.filterIsInstance<RaidEvent.ItemLeftBehind>().filter { it.who == null || it.who == before.you }.map { content.nameOf(it.left) }
     val hurt = step.events.filterIsInstance<FightEvent.DeadHurt>()
     val burned = step.events.any { it is RaidEvent.RoomBurned }
     val fell = step.events.filterIsInstance<FightEvent.DeadFell>().map { it.target }.filter { it in inView }
@@ -193,7 +195,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
     val lines = step.events.byWhom(before.you).sortedBy { (event) -> event !is FightEvent.PersonFell && event !is IndoorEvent.PersonLeft }.mapNotNull { (event, by) ->
         when (event) {
             is RaidEvent.PrizeOpened -> "${content.prizeName(before.raid.building)}: open."
-            is RaidEvent.RoomSearched -> if (found.isEmpty() && left.isEmpty()) "${did("find", "finds")} nothing${if (before.raid.building.rooms.first { it.id == event.room }.searching != null) " more" else ""}." else null
+            is RaidEvent.RoomSearched -> if (event.who != null && event.who != before.you) null else if (found.isEmpty() && left.isEmpty()) "${did("find", "finds")} nothing${if (before.raid.building.rooms.first { it.id == event.room }.searching != null) " more" else ""}." else null
             is RaidEvent.DoorChanged -> when {
                 (step.events.any { it is RaidEvent.ArrivalReached }) -> null
                 event.to == DoorState.UNLOCKED -> "The lock opens."
@@ -220,9 +222,12 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             is IndoorEvent.PersonFound -> "Somebody is in here: ${event.name}."
             is IndoorEvent.PersonJoined -> "${nameOf(event.who)} comes along."
             is IndoorEvent.PersonLeftBehind -> "${did("leave", "leaves")} ${event.name} behind."
+            is IndoorEvent.PersonGave -> "${nameOf(event.who)} gives you ${event.given.joinToString { content.nameOf(it) }}."
+            is IndoorEvent.PersonStands -> "${nameOf(event.who)} is on their feet again."
+            is IndoorEvent.PersonLost -> "${event.name} is still in there."
             is IndoorEvent.PulledOver -> "It comes crashing down."
             is SharedEvent.SurvivorRestored -> "That helps: ${givesBack(event.health, event.energy)}."
-            is GearEvent.ItemHeld -> "In hand: ${content.items.getValue(event.item).name}."
+            is GearEvent.ItemHeld -> if (by == before.you) "In hand: ${content.items.getValue(event.item).name}." else null
             is GearEvent.ItemWorn -> "Now worn: ${content.items.getValue(event.item).name}."
             is GearEvent.ItemTakenOff -> "No longer worn: ${content.items.getValue(event.item).name}."
             is GearEvent.ItemDropped -> "${did("put", "puts")} down: ${content.items.getValue(event.item).name}."
@@ -280,11 +285,41 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
     } + lines + things
 }
 
+/** What is called out: your orders, and what they say to that or to what they see. The last thing that somebody said counts. */
+internal fun calls(before: GameState, step: Step): Map<SurvivorId, String> = buildMap {
+    for (event in step.events) when (event) {
+        is IndoorEvent.Shouted -> put(before.you, "${event.order.words}!")
+        is IndoorEvent.Said -> put(event.who, event.line.words)
+        is IndoorEvent.PersonGave -> put(event.who, "Here, take this.")
+        else -> {}
+    }
+}
+
+/** On its button too. */
+internal val Order.words: String get() = when (this) {
+    Order.PROTECT -> "Protect me"
+    Order.SEARCH -> "Search ahead"
+    Order.STAY -> "Stay here"
+    Order.OUT -> "Get out"
+}
+
+private val Line.words: String get() = when (this) {
+    Line.WITH_YOU -> "Right behind you."
+    Line.WILL_LOOK -> "I’ll have a look."
+    Line.RIGHT_HERE -> "Okay. Right here."
+    Line.TO_THE_DOOR -> "Meet you at the door."
+    Line.TOO_HURT -> "I’m hurt. I’m staying close."
+    Line.HURT -> "I’m hurt! Coming back."
+    Line.TOO_MANY -> "Too many! Coming to you!"
+    Line.HANDS_FULL -> "Got my hands full. Coming back."
+    Line.ALL_DONE -> "That’s all of it. Coming back."
+}
+
 /** How whoever came along goes their own way, or doesn't. Null when nobody was with you. */
 internal fun farewell(before: GameState, step: Step, content: GameContent): String? {
     if (step.state.raid.status != RaidStatus.LEFT) return null
     val companion = before.raid.companion ?: return null
-    val goodbye = step.events.filterIsInstance<IndoorEvent.SaidGoodbye>().singleOrNull() ?: return "${companion.name} didn’t make it."
+    val goodbye = step.events.filterIsInstance<IndoorEvent.SaidGoodbye>().singleOrNull() ?: return "${companion.name} is lost."
     return goodbye.name + if (goodbye.given.isEmpty()) " says goodbye." else " leaves you ${goodbye.given.joinToString { content.nameOf(it) }}."
 }
 
@@ -308,6 +343,7 @@ private fun List<GameEvent>.byWhom(you: SurvivorId): List<Pair<GameEvent, Surviv
     var by = you
     return map { event ->
         if (event is FightEvent.PersonStruck) by = event.action.who
+        if (event is RaidEvent.ItemFound) by = event.who ?: you
         event to by
     }
 }

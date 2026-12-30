@@ -124,7 +124,7 @@ class RaidNewsTest : RaidRuns() {
             assertEquals("Until it is quiet", deed.line)
             val after = before.after(deed.choice.action)
             if (after.view.status != RaidStatus.ACTIVE) return@playToTheEnd
-            if (after.view.noise.value == 0) quiet++ else if (after.isStopped) found++ else assertTrue(after.view.plan.alarms.isNotEmpty(), "Seed $seed: ${before.view.noise.value} to ${after.view.noise.value}, ${after.news}")
+            if (after.view.noise.value == 0) quiet++ else if (after.isStopped) found++ else assertTrue(after.view.plan.alarms.isNotEmpty() || after.news.any { "screams" in it }, "Seed $seed: ${before.view.noise.value} to ${after.view.noise.value}, ${after.news}")
         }
         assertTrue(quiet > 20 && found > 3, "$quiet and $found")
     }

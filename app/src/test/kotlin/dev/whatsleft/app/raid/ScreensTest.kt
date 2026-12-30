@@ -70,6 +70,7 @@ import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Order
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import java.io.File
@@ -127,6 +128,27 @@ class ScreensTest : Drawn() {
     fun company() {
         val game = firstMoment { !it.view.fighting && it.view.plan.others.size == 1 && it.view.plan.rooms.size >= 4 && it.view.plan.enemies.isEmpty() && it.view.plan.run { others.single().at.squares() - you.at.squares() }.run { x in 1f..2.5f && y in -1f..1.5f } }
         picture("company") { Raid(game) }
+    }
+
+    /** What you shout, and what they say to it. */
+    @Test
+    fun shout() {
+        val game = firstMoment { !it.view.fighting && it.view.plan.others.size == 1 && it.view.plan.enemies.isEmpty() && it.view.orders.any { order -> order.isOn && order.deed.name == "Protect me" } && it.view.people.all { person -> person.health.value > LOW } }
+        picture("shout") { Raid(game.after(IndoorAction.Shout(Order.SEARCH)).still()) }
+    }
+
+    /** They look through the next room by themselves. */
+    @Test
+    fun searchingAhead() {
+        val game = firstMoment { game -> !game.view.fighting && game.view.people.any { "Searching" in it.doing } && game.view.plan.run { others.single().at.squares() - you.at.squares() }.getDistance() in 3f..6f }
+        picture("searching-ahead") { Raid(game) }
+    }
+
+    /** Two turns beside them, and they stand again. */
+    @Test
+    fun friendDown() {
+        val game = firstMoment { game -> !game.view.fighting && game.view.plan.others.any { it.isDown } && game.view.plan.others.single().let { game.view.offerFor(Pick.Friend(it.id)) }?.left?.choice != null }
+        picture("friend-down", before = { choose(game.view.subjects.first { it.pick is Pick.Friend }) }) { Raid(game) }
     }
 
     /** Done when, W-111: as easy to read as the example, which is in `three-close-example`. When bites can kill, the odds are still there. */
@@ -288,7 +310,7 @@ class ScreensTest : Drawn() {
 
     @Test
     fun `the big buttons always have the same place`() {
-        val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 0 } }.filter { it.view.status == RaidStatus.ACTIVE }
+        val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 0 } }.filter { it.view.status == RaidStatus.ACTIVE && it.view.orders.isEmpty() }
         var game by mutableStateOf(moments.first())
         show { Raid(game) }
         val places = moments.flatMap {

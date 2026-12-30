@@ -4,6 +4,7 @@ import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Manner
 import dev.whatsleft.content.Move
 import dev.whatsleft.content.Outcome
 import dev.whatsleft.engine.fight.Blow
@@ -18,6 +19,7 @@ import dev.whatsleft.engine.fight.moves
 import dev.whatsleft.engine.fight.movesOf
 import dev.whatsleft.engine.fight.others
 import dev.whatsleft.engine.fight.reachOf
+import dev.whatsleft.engine.fight.waysOf
 import dev.whatsleft.engine.gear.attackWith
 import dev.whatsleft.engine.gear.slotsUsed
 import dev.whatsleft.engine.gear.statsOf
@@ -35,7 +37,9 @@ import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.NoiseAhead
 import dev.whatsleft.engine.indoors.inView
 import dev.whatsleft.engine.indoors.isFight
+import dev.whatsleft.engine.indoors.mannerOf
 import dev.whatsleft.engine.indoors.noiseAhead
+import dev.whatsleft.engine.indoors.staysBehind
 import dev.whatsleft.engine.indoors.withPlaces
 import dev.whatsleft.engine.movement.lightUp
 import dev.whatsleft.engine.order.Toward
@@ -45,7 +49,6 @@ import dev.whatsleft.engine.town.comeHome
 import dev.whatsleft.engine.town.lightLeft
 import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.engine.walking.Ways
-import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.Dead
@@ -60,6 +63,7 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.POINTS_PER_SQUARE
 import dev.whatsleft.model.POINTS_PER_STEP
+import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
@@ -102,11 +106,17 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** The building as it is now, for everything about walking and looking. */
     fun ground(state: GameState): Ground = content.groundOf(state.raid)
 
+    /** Whoever is with you and would not get out when you leave through this [door] now. */
+    fun leftBehind(state: GameState, door: PassageId): List<SurvivorId> = checkNotNull(state.raid.crowd).let { crowd -> (crowd.people.keys - state.you).filter { content.staysBehind(it, state.you, door, state.raid) } + crowd.fallen.keys }
+
+    /** How somebody of this [name] is, while they are with you. */
+    fun mannerOf(name: String): Manner = content.mannerOf(name)
+
     /** Where somebody does this [action], which can be far from where they are. Null when they don't get there. */
     fun placeFor(state: GameState, action: GameAction): Place? = Toward(state, content, action).place
 
     /** Everywhere that [who] can walk to, however long it takes. */
-    fun ways(state: GameState, who: SurvivorId): Ways = checkNotNull(state.raid.crowd).let { crowd -> content.groundOf(state.raid).waysFrom(crowd.people.getValue(who).at, crowd.others(who)) }
+    fun ways(state: GameState, who: SurvivorId): Ways = checkNotNull(state.raid.crowd).let { crowd -> content.groundOf(state.raid).waysOf(who, crowd) }
 
     /**
      * Who bites whom in the next turn after [action] is chosen, and what it takes from them. Whoever is with you may still help, and that isn't in here.

@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -112,6 +113,7 @@ internal class MapUse(
 internal fun FloorPlan(
     plan: PlanView, traces: Traces, motion: Motion?, now: () -> Int, use: MapUse, modifier: Modifier = Modifier, top: Dp = 0.dp, bottom: Dp = 0.dp,
     chosen: Pick? = null, fights: Boolean = false, whole: Boolean = false, pack: () -> Offset? = { null },
+    calls: Map<SurvivorId, String> = emptyMap(),
 ) {
     val text = rememberTextMeasurer(cacheSize = 64)
     val resources = LocalResources.current
@@ -204,7 +206,7 @@ internal fun FloorPlan(
             val view = View(layout, camera, { middles.second + pan.value }, fights) { closeness }
             seen[0] = view
             val art = Pictures(before, after, sky.layer, spilled.layer, floor.layer, near.isNotEmpty(), grain)
-            onDrawBehind { Cast(this, text, plan, traces, layoutBefore, layout, stage, lights, inks, album, gallery, ringed, camera, closeness, beat?.value ?: 0f) { now -> stage.focus(now, middles.first, middles.second) + pan.value }.draw(art, motion, now(), pack()) }
+            onDrawBehind { Cast(this, text, plan, traces, layoutBefore, layout, stage, lights, inks, album, gallery, ringed, camera, closeness, beat?.value ?: 0f, calls) { now -> stage.focus(now, middles.first, middles.second) + pan.value }.draw(art, motion, now(), pack()) }
         },
     )
 }
@@ -330,6 +332,8 @@ private class Cast(
     private val closeness: Float,
     /** Goes from 0 to 1 and back. */
     private val beat: Float,
+    /** What was called out just now. */
+    private val calls: Map<SurvivorId, String>,
     private val focus: (Int) -> Offset,
 ) {
     private val dp = scope.density
@@ -420,6 +424,30 @@ private class Cast(
         if (motion != null && motion.strokes.size > 1 && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
         for ((enemy, pose) in dead) tag(enemy, pose)
         stage.rising(now).forEach(::rise)
+        bubbles(people, now)
+    }
+
+    /** Over the head of whoever says it, or at the edge of the map on that side. Yours comes first, and nothing covers it. */
+    private fun bubbles(people: List<PersonPose>, now: Int) = with(scope) {
+        val placed = mutableListOf<Rect>()
+        val edge = camera.area.deflate(6 * dp)
+        for ((person, pose) in people.sortedBy { it.person.id != plan.you.id }) {
+            val words = calls[person.id] ?: continue
+            if (pose.alpha <= 0f) continue
+            val drawn = text.measure(words, nameStyle(15, bold = true), constraints = Constraints(maxWidth = (190 * dp).toInt()))
+            val size = Size(drawn.size.width + 18 * dp, drawn.size.height + 12 * dp)
+            val head = pose.at.shown() - Offset(0f, (PlanLayout.TALL * layout.square * zoom) + 10 * dp)
+            var corner = Offset((head.x - size.width / 2).coerceIn(edge.left, edge.right - size.width), (head.y - size.height).coerceIn(edge.top, edge.bottom - size.height))
+            for (other in placed) if (Rect(corner, size).overlaps(other)) corner = corner.copy(y = if (other.top - size.height - 4 * dp >= edge.top) other.top - size.height - 4 * dp else other.bottom + 4 * dp)
+            val card = Rect(corner, size)
+            placed += card
+            val color = if (person.id == plan.you.id) Look.lamp else Look.paper
+            drawRoundRect(Look.night, card.topLeft - Offset(2 * dp, 2 * dp), Size(size.width + 4 * dp, size.height + 4 * dp), CornerRadius(13 * dp))
+            drawRoundRect(color, card.topLeft, size, CornerRadius(11 * dp))
+            val tip = head.x.coerceIn(card.left + 14 * dp, card.right - 14 * dp)
+            if (card.bottom <= head.y + 1) drawPath(Path().apply { moveTo(tip - 6 * dp, card.bottom - 1); lineTo(tip + 6 * dp, card.bottom - 1); lineTo(tip, card.bottom + 8 * dp); close() }, color)
+            drawText(drawn, Look.ink, card.topLeft + Offset(9 * dp, 6 * dp))
+        }
     }
 
     /** A lamp: where it is, how far it shines, and how much of it is left. */

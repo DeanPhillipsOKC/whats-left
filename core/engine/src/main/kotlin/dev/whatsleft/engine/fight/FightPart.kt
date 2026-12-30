@@ -133,9 +133,8 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
 
     override fun Draft.perform(action: FightAction, turn: Turn) {
         val content = turn.content
-        val random = turn.random.combat
-        follow(action, action.who, if (action is FightAction.Blow) Heed.AIMED else Heed.WALKING, content, random) { _, _ ->
-            act(action, content, random)
+        follow(action, action.who, if (action is FightAction.Blow) Heed.AIMED else Heed.WALKING, content, turn.random) { _, _ ->
+            act(action, content, turn.random.combat)
             true
         }
     }

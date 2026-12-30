@@ -19,6 +19,7 @@ data class Rules(
     /** A prize teaches one of so many skills. */
     val lessonsOffered: Int,
     val meetings: MeetingRules,
+    val company: CompanyRules,
     val noise: NoiseRules,
     val actions: ActionRules,
     val survivor: SurvivorRules,
@@ -33,7 +34,19 @@ data class Rules(
 
 /** A name that somebody can have. The face goes with it. */
 @Serializable
-data class Name(val name: String, val looks: Looks)
+data class Name(val name: String, val looks: Looks, val manner: Manner? = null)
+
+/** What shows who somebody is while they are with you: they run from two of the dead that are nearer than [alarmedAt], and go no farther ahead of you than [goesAhead], in points. */
+@Serializable
+data class Manner(val alarmedAt: Int, val goesAhead: Int)
+
+/**
+ * Those who are with you. With [hurtAt] health or less they only stay close to you. When it gets too much they run for [afraidTurns], and they come back
+ * with [bringsBack] things. Whoever is down needs somebody beside them for [helpTurns] and stands up with [helpedHealth]. When you leave, everybody comes
+ * along who is nearer to the door than [comesFrom] points. Most people have the same [manner].
+ */
+@Serializable
+data class CompanyRules(val hurtAt: Int, val afraidTurns: Int, val bringsBack: Int, val helpTurns: Int, val helpedHealth: Int, val comesFrom: Int, val manner: Manner)
 
 @Serializable
 enum class Looks {

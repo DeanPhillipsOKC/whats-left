@@ -442,6 +442,11 @@ internal fun validateBuildings(
         }
     }.problems
 
+private fun Checker.manner(manner: Manner) {
+    range("alarmedAt", manner.alarmedAt, 1..1000)
+    range("goesAhead", manner.goesAhead, 1..1000)
+}
+
 /** Checks that what the rule is about is in every building of this type, and never somewhere it would spoil. */
 private fun Checker.feature(building: BuildingType, roomIds: Set<RoomTypeId>) {
     val feature = building.feature
@@ -776,6 +781,17 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
     }
     if (rules.home.names.isEmpty() || rules.home.names.distinctBy { it.name }.size != rules.home.names.size) problem("home.names", "needs names that are all different")
     range("lessonsOffered", rules.lessonsOffered, 1..4)
+    at("company") {
+        val company = rules.company
+        range("hurtAt", company.hurtAt, 0..rules.survivor.health)
+        range("afraidTurns", company.afraidTurns, 1..20)
+        range("bringsBack", company.bringsBack, 1..100)
+        range("helpTurns", company.helpTurns, 1..20)
+        range("helpedHealth", company.helpedHealth, 1..rules.survivor.health)
+        range("comesFrom", company.comesFrom, 0..1000)
+        at("manner") { manner(company.manner) }
+    }
+    for ((field, names) in listOf("meetings" to rules.meetings.names, "home" to rules.home.names)) for ((index, name) in names.withIndex()) name.manner?.let { at("$field.names[$index].manner") { manner(it) } }
     at("meetings") {
         val meetings = rules.meetings
         range("percent", meetings.percent, percent)

@@ -44,7 +44,7 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
     val lures: List<Offset> = plan.lures.map { at(it.squares()) }
 
     /** What everybody covers, with the health over their heads. */
-    val bodies: List<Rect> = plan.people.map { standing(it.at) } + listOfNotNull(plan.waiting?.let { standing(it.at) }) + plan.enemies.map { if (it.isDown || it.mood == Mood.ASLEEP) lying(it.at) else standing(it.at) }
+    val bodies: List<Rect> = plan.people.map { if (it.isDown) lying(it.at) else standing(it.at) } + listOfNotNull(plan.waiting?.let { standing(it.at) }) + plan.enemies.map { if (it.isDown || it.mood == Mood.ASLEEP) lying(it.at) else standing(it.at) }
 
     /** Those of the dead who are after somebody. */
     val awake: List<Pair<EnemyId, Rect>> = plan.enemies.filter { it.mood != Mood.ASLEEP && it.mood != Mood.IDLE }.map { it.id to standing(it.at) }
@@ -113,7 +113,8 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
         fun away(from: Offset) = (from - squares).getDistance()
         // A finger on the head means the one it belongs to. In a crowd it is the one that it is nearest to.
         val people = listOfNotNull(plan.waiting?.let { it.at to Tap.Choose(Pick.Somebody) })
-        val bodies = plan.enemies.map { it.at to Tap.Choose(Pick.Dead(it.id)) } + people
+        val friends = plan.others.filter { it.isDown }.map { it.at to Tap.Choose(Pick.Friend(it.id)) }
+        val bodies = plan.enemies.map { it.at to Tap.Choose(Pick.Dead(it.id)) } + people + friends
         (plan.enemies.filter { !it.isDown && it.mood != Mood.ASLEEP }.map { it.at to Tap.Choose(Pick.Dead(it.id)) } + people).filter { (at, _) -> at.isDrawnAt(squares) }.minByOrNull { (at, _) -> away(at.squares() - Offset(0f, (HIGH - HALF) / 2)) }?.let { return it.second }
         bodies.minByOrNull { (at, _) -> away(at.squares()) }?.takeIf { (at, _) -> away(at.squares()) < BODY }?.let { return it.second }
         val near = (letters.map { Pick.Way(it.way) to it.at } + marks.mapNotNull { spot -> spot.mark.pick?.let { it to spot.at } }).minByOrNull { (it.second - at).getDistance() }

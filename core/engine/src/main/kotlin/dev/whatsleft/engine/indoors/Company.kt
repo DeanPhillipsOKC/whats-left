@@ -50,6 +50,8 @@ internal fun Draft.leaveBehind() {
 /** The raid is over when you are out, or have fallen. */
 internal fun Draft.end(content: GameContent, through: PassageId = raid.building.frontDoor) {
     if (state.survivor.health > 0) {
+        for (who in crowd.fallen.keys + crowd.people.keys - state.you) if (content.staysBehind(who, state.you, through, raid)) lose(who)
+        changeCrowd { it.copy(people = emptyMap()) }
         if (raid.building.prize.opened) changeSurvivor { it.copy(prizes = it.prizes + 1) }
         endRaid()
         return record(RaidEvent.SurvivorLeft(through))
@@ -57,6 +59,17 @@ internal fun Draft.end(content: GameContent, through: PassageId = raid.building.
     sayGoodbye(content)
     changeRaid { it.copy(status = RaidStatus.DIED) }
     record(RaidEvent.SurvivorDied(state.you, raid.room))
+}
+
+/** They are still in there, and you are not. */
+private fun Draft.lose(who: SurvivorId) {
+    val name = state.people.getValue(who).name
+    val wasDown = who in crowd.fallen
+    changeCrowd { it.copy(fallen = it.fallen - who, people = it.people - who) }
+    val companion = raid.companion.takeIf { it?.id != who }
+    part(who)
+    changeRaid { it.copy(companion = companion) }
+    record(IndoorEvent.PersonLost(name, wasDown))
 }
 
 /** Whoever came along goes. What they have now and didn't have before is for you, but for keys that fit nothing at home. */

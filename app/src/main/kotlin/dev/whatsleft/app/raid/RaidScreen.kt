@@ -138,6 +138,9 @@ fun RaidScreen(
     var whole by remember { mutableStateOf(false) }
     var touched by remember { mutableStateOf<Deed?>(null) }
     val view = shown.view
+    // An order is for everybody, until a face is tapped.
+    var to by remember { mutableStateOf<SurvivorId?>(null) }
+    if (view.orders.none { it.to == to }) to = null
     val playing = shown.opening == null && view.status == RaidStatus.ACTIVE
     val panel = seat.panel.takeIf { !show.busy }
     val ready = settled(show, if (!playing) AFTER_SCREEN else if (shown.isStopped) AFTER_STOP else AFTER_MOTION)
@@ -170,10 +173,11 @@ fun RaidScreen(
                 top = HUD.grown() + (if (view.people.isEmpty()) 0.dp else FACES) + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown(),
                 chosen = seat.pick.takeIf { playing && !show.busy }, fights = playing && !show.busy && (view.fighting || aiming != null), whole = whole,
                 pack = { map?.takeIf { it.isAttached }?.let { from -> pack?.takeIf { it.isAttached }?.let { from.localPositionOf(it, it.size.center.toOffset()) } } },
+                calls = if (playing) game.calls else emptyMap(),
             )
             val covered = panel != null || (!playing && shown.opening == null)
             if (!covered) Hud(view, show, touched?.noiseAfter, Modifier.statusBarsPadding()) { if (playing) Whole(whole) { whole = !whole } }
-            if (playing && panel == null && view.people.isNotEmpty()) Party(view.people, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = HUD.grown(), start = 14.dp))
+            if (playing && panel == null && view.people.isNotEmpty()) Party(view.people, to, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = HUD.grown(), start = 14.dp)) { to = it }
             if (!covered) News(if (shown.opening != null) shown.opening else if (!show.busy && playing) (if (view.fighting) game.news.brief() else game.news.joinToString(" ")) else "", view.fighting, Modifier.align(Alignment.BottomCenter))
             when {
                 panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose)
@@ -195,6 +199,7 @@ fun RaidScreen(
                     if (fit != Fit.LARGE) SmallButton(deed, place, narrow = fit == Fit.THIRD, ready, show, touch, onAct = go) else BigButton(deed, place, ready, show, touch, go)
                 }
                 EndRow(view.end, view.guard, ready, show, { touched = it }) { it.choice?.let(::act) }
+                if (view.orders.isNotEmpty()) Orders(view.orders.filter { it.to == to }, ready) { it.choice?.let(::act) }
             } else {
                 Quiet(shown, ready, onGoIn, onGoHome)
             }

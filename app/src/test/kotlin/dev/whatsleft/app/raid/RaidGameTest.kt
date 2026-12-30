@@ -166,12 +166,12 @@ class RaidGameTest : RaidRuns() {
         val told = mutableSetOf<String>()
         // Few of them get home alive together.
         for (seed in (1L..1_000L).asSequence().takeWhile { told.size < 3 }) playToTheEnd(seed) { before, now ->
-            if (before.isTogether() && now.view.status == RaidStatus.ACTIVE && now.snapshot.state.raid.crowd!!.people.size == 1) {
+            if (before.isTogether() && before.snapshot.state.raid.crowd!!.people.size == 2 && now.view.status == RaidStatus.ACTIVE && now.snapshot.state.raid.crowd!!.people.size == 1) {
                 assertEquals(now.snapshot.state.you, now.snapshot.state.raid.crowd!!.people.keys.single())
                 assertTrue(now.news.any { it.endsWith(" goes down.") }, "${now.news}")
                 told += "they are gone"
             }
-            now.farewell?.let { line -> told += if ("didn’t make it" in line) "they fell" else "goodbye" }
+            now.farewell?.let { line -> told += if (" is lost." in line) "they fell" else "goodbye" }
         }
         assertEquals(setOf("they are gone", "they fell", "goodbye"), told)
     }
@@ -208,7 +208,7 @@ class RaidGameTest : RaidRuns() {
         var deadly = 0
         play(runs = 150) { _, now ->
             if (now.view.status != RaidStatus.ACTIVE || !now.view.fighting) return@play
-            for (deed in now.view.deeds().filter { it.choice != null && it.aims == null && it != now.view.end && it.name != "Go guarded" }) {
+            for (deed in now.view.deeds().filter { it.choice != null && it.aims == null && it != now.view.end && it.name != "Hold to leave" }) {
                 assertTrue(!deed.hold, "$deed")
                 if (!deed.isDeadly) continue
                 assertTrue(deed.bites > 0 && "can kill" in deed.words && "kill you" !in deed.line, "$deed")

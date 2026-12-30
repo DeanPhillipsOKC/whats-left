@@ -27,12 +27,12 @@ internal fun Draft.find(stack: ItemStack, content: GameContent, here: RoomId = r
     if (taken > 0) {
         val takenStack = stack.copy(count = taken)
         changeSurvivor { it.copy(pack = it.pack.plusStack(takenStack)) }
-        record(RaidEvent.ItemFound(here, takenStack))
+        record(RaidEvent.ItemFound(here, takenStack, state.you))
     }
     if (stack.count > taken) {
         val leftStack = stack.copy(count = stack.count - taken)
         changeRoom(here) { it.copy(floor = it.floor.plusStack(leftStack)) }
-        record(RaidEvent.ItemLeftBehind(here, leftStack))
+        record(RaidEvent.ItemLeftBehind(here, leftStack, state.you))
     }
 }
 

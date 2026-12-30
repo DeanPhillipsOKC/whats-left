@@ -22,12 +22,12 @@ import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Mood
+import dev.whatsleft.model.Order
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.PassageId
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchCare
 import dev.whatsleft.model.SearchState
-import dev.whatsleft.model.SurvivorId
 
 /** What a bot does about a sleeper in a room it wants to search. Searching wakes it. */
 enum class Sleepers { LEAVE_ALONE, ATTACK, IGNORE }
@@ -125,7 +125,7 @@ fun interface Player {
 }
 
 /** Plays one run in one style, or fights in another way than that. It never rolls dice, so a run can be repeated from its seed. */
-class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true, private val goesOut: Boolean = true, private val takesAlong: Boolean = true, private val fights: Fights = style.fights) : Player {
+class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true, private val goesOut: Boolean = true, private val takesAlong: Boolean = true, private val fights: Fights = style.fights, private val order: Order = Order.PROTECT) : Player {
     private val fighter = Fighter(content)
     private val guards = fights != Fights.STRIKE
 
@@ -139,7 +139,31 @@ class Bot(private val style: Style, private val content: GameContent, private va
     /** Health at the door of this building, or 0 before the first look at it. */
     private var cameInWith = 0
 
-    override fun choose(view: View): GameAction {
+    /** The turn in which it last shouted something. */
+    private var shouted = -SHOUTS_AGAIN
+
+    override fun choose(view: View): GameAction = decide(view).let { action -> company(view, action) ?: action }
+
+    /** What it does for whoever is along, before the [action] that it is about to do. */
+    private fun company(view: View, action: GameAction): GameAction? {
+        if (view.others.isEmpty() && view.fallen.isEmpty()) {
+            shouted = -SHOUTS_AGAIN
+            return null
+        }
+        // Nobody holds still anywhere but in a fight.
+        val wanted = if (order != Order.OUT && leaving || order == Order.STAY && !view.isFight) Order.PROTECT else order
+        val isDeaf = view.others.none { (who, stand) -> stand.job.order != wanted && !(view.healthOf(who) <= content.rules.company.hurtAt && wanted == Order.SEARCH) }
+        if (!isDeaf && (wanted != Order.SEARCH || view.turn - shouted >= SHOUTS_AGAIN)) {
+            shouted = view.turn
+            return IndoorAction.Shout(wanted)
+        }
+        if (view.isFight) return null
+        view.legal.firstOrNull { it is IndoorAction.HelpUp }?.let { return it }
+        if (action !is IndoorAction.Leave || !view.staysBehind(action)) return null
+        return view.others.values.filter { it.at.away(view.at) > BESIDE }.firstNotNullOfOrNull { stand -> view.walkWhere { it.away(stand.at) <= BESIDE } }
+    }
+
+    private fun decide(view: View): GameAction {
         if (HomeAction.MoveIn in view.legal) return HomeAction.MoveIn
         if (view.isHome) {
             leaving = false
@@ -414,5 +438,11 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
         /** In percent. */
         const val SURE = 100
+
+        /** Nobody says the same thing on every turn. */
+        const val SHOUTS_AGAIN = 10
+
+        /** Two steps, squared, in points. */
+        const val BESIDE = 64
     }
 }

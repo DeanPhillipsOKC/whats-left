@@ -28,7 +28,7 @@ sealed interface RaidEvent : GameEvent {
 
     @Serializable
     @SerialName("room_searched")
-    data class RoomSearched(val room: RoomId, val care: SearchCare) : RaidEvent
+    data class RoomSearched(val room: RoomId, val care: SearchCare, val who: SurvivorId? = null) : RaidEvent
 
     @Serializable
     @SerialName("prize_opened")
@@ -50,12 +50,12 @@ sealed interface RaidEvent : GameEvent {
 
     @Serializable
     @SerialName("item_found")
-    data class ItemFound(val room: RoomId, val found: ItemStack) : RaidEvent
+    data class ItemFound(val room: RoomId, val found: ItemStack, val who: SurvivorId? = null) : RaidEvent
 
     /** The survivor saw this but had no room for it, so it lies on the floor of the room. */
     @Serializable
     @SerialName("item_left_behind")
-    data class ItemLeftBehind(val room: RoomId, val left: ItemStack) : RaidEvent
+    data class ItemLeftBehind(val room: RoomId, val left: ItemStack, val who: SurvivorId? = null) : RaidEvent
 
     @Serializable
     @SerialName("door_changed")

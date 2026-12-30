@@ -35,7 +35,7 @@ internal fun RaidView.choices(): List<Choice> = deeds().mapNotNull { it.choice }
 
 internal fun RaidView.offers(): List<Offer> = (subjects + packItems + floorItems).mapNotNull { it.offer } + plans.map { it.offer }
 
-internal fun RaidView.deeds(): List<Deed> = offers().flatMap { it.deeds } + listOfNotNull(guard, end)
+internal fun RaidView.deeds(): List<Deed> = offers().flatMap { it.deeds } + listOfNotNull(guard, end) + orders.map { it.deed }
 
 /** What somebody does who taps anywhere: mostly a button, and now and then a place on the floor. One who never leaves sees more. */
 internal fun RaidGame.tap(dice: RandomStream, leaves: Boolean = true): GameAction? {
@@ -48,7 +48,7 @@ internal fun RaidGame.tap(dice: RandomStream, leaves: Boolean = true): GameActio
     }
     if (dice.nextInt(6) == 0) near.toList().let { if (it.isNotEmpty()) return walk(it[dice.nextInt(it.size)]) }
     // One thing is tapped and then one of its buttons, so nothing else has to be worked out.
-    val things: MutableList<() -> List<Deed>> = ((view.subjects + view.packItems + view.floorItems).map { { it.offer?.deeds.orEmpty() } } + view.plans.map { { it.offer.deeds } } + { listOfNotNull(view.guard, view.end) }).toMutableList()
+    val things: MutableList<() -> List<Deed>> = ((view.subjects + view.packItems + view.floorItems).map { { it.offer?.deeds.orEmpty() } } + view.plans.map { { it.offer.deeds } } + { listOfNotNull(view.guard, view.end) } + { view.orders.map { it.deed } }).toMutableList()
     var out: GameAction? = null
     while (things.isNotEmpty()) {
         val actions = things.removeAt(dice.nextInt(things.size))().mapNotNull { it.choice?.action }

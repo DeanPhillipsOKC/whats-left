@@ -27,6 +27,9 @@ private const val EACH = 170L
 /** In turns. */
 private const val CLOSE = 20
 
+/** With fewer deaths than this, in percent, nobody can tell one building from another. */
+const val RARE = 3.0
+
 /** The same games by bots that take nobody along. */
 private val alone: Map<Style, List<RunResult>> by lazy { Style.entries.associateWith { simulator.play(it, 1L..40L, days = 15, takesAlong = false) } }
 
@@ -68,14 +71,14 @@ class SimulatorTest {
         for (part in listOf("How raids end", "Health lost in a raid", "Broken off in a raid", "Finished later", "Done in a raid", "Every run ended")) assertContains(text, part)
     }
 
-    /** Nothing is balanced before P10. This only keeps any of them from being hopeless, and a school holds twice as many of the dead as a house. */
+    /** Nothing is balanced before P10. This only keeps any of them from being hopeless, and a school holds twice as many of the dead as a house. Where hardly anybody dies, twice as many is still hardly anybody. */
     @Test
     fun `no type of building is far deadlier than the others`() {
         val raids = runs.filterKeys { it != Style.RECKLESS }.values.flatten().flatMap { it.raids }
         val deadly = raids.groupBy { it.building }.mapValues { (_, those) -> those.count { it.died } * 100.0 / those.size }
         val usual = raids.count { it.died } * 100.0 / raids.size
         val dead = content.buildings.mapValues { (_, type) -> (type.threats.min + type.threats.max) / 2.0 }
-        assertTrue(deadly.all { (type, died) -> died < 2.5 * usual * maxOf(1.0, dead.getValue(type) / dead.values.average()) }, "$deadly, and $usual for all")
+        assertTrue(deadly.all { (type, died) -> died < 2.5 * maxOf(usual, RARE) * maxOf(1.0, dead.getValue(type) / dead.values.average()) }, "$deadly, and $usual for all")
     }
 
     /** The bots only go where a sensible player would. This one ends up everywhere else. */
@@ -97,7 +100,7 @@ class SimulatorTest {
             assertEquals(0, result.raids.sumOf { it.tally.unseenBites }, "Seed $seed")
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }
-        val all = setOf("Walk", "Strike", "Shove", "Shoot", "Special", "ThrowAt", "Guard", "Search", "Use", "Make", "OpenPrize", "UseFeature", "Hold", "Wear", "TakeOff", "Drop", "PickUp", "Unlock", "PickLock", "Force", "SmashWindow", "Shut", "Open", "BringAlong", "LeaveBehind", "Call",
+        val all = setOf("Walk", "Strike", "Shove", "Shoot", "Special", "ThrowAt", "Guard", "Search", "Use", "Make", "OpenPrize", "UseFeature", "Hold", "Wear", "TakeOff", "Drop", "PickUp", "Unlock", "PickLock", "Force", "SmashWindow", "Shut", "Open", "BringAlong", "LeaveBehind", "Call", "HelpUp", "Shout",
             "BoardUp", "TakeDownBoards", "PullOver", "Wait", "Learn", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "GoOut", "PutAway", "TakeAlong", "Sleep", "MoveIn")
         // Making armor takes more scrap than somebody who does anything at all ever saves up.
         val jobs = content.jobs.values.filter { it.result !is Outcome.Make }.map { it.id.value }

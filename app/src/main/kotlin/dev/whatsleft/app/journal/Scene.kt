@@ -50,7 +50,7 @@ internal fun RaidGame.scene(): Scene {
     summary?.let { return Scene(snapshot, "${snapshot.state.survivor.name} is dead.", afterDeath(it)) }
     // What only asks for a target is no choice yet.
     fun Offer?.options(name: String) = this?.deeds.orEmpty().filter { it.aims == null }.mapNotNull { deed -> deed.choice?.let { it.action to Option("$name: ${deed.name}", it.chance) } }
-    val options = listOfNotNull(view.end, view.guard).mapNotNull { deed -> deed.choice?.let { it.action to Option(deed.name, it.chance) } } +
+    val options = (listOfNotNull(view.end, view.guard) + view.orders.map { it.deed }).mapNotNull { deed -> deed.choice?.let { it.action to Option(deed.name, it.chance) } } +
         (view.subjects + view.packItems + view.floorItems).flatMap { subject -> subject.offer.options(subject.label?.let { "${subject.title} $it" } ?: subject.title) } +
         view.plans.flatMap { it.offer.options(it.offer.head) } + blows.map { (blow, odds) -> blow to Option(name(blow), odds) }
     val saw = with(view) {

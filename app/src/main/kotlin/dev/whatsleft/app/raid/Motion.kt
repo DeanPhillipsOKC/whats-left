@@ -358,7 +358,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             val (loud, rest) = part.drop(done).partition { it is RaidEvent.NoiseMade && (works || action.isRound()) }
             // It is heard from the start, and not only when it is done.
             pass(loud)
-            if (index < parts.lastIndex || rest.any { it is IndoorEvent.SearchedAt }) work(rest)
+            if (index < parts.lastIndex || rest.any { it is IndoorEvent.SearchedAt && it.who == you }) work(rest)
             pass(rest)
         }
         if (action is IndoorAction.Hold || action is IndoorAction.Drop || action is IndoorAction.PickUp || action is IndoorAction.BringAlong || action is IndoorAction.LeaveBehind || action is FightAction.Guard) tail = maxOf(tail, now + Ms.HANDY)
@@ -379,9 +379,13 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
         is FightEvent.PersonStruck -> action.who == you
         is FightEvent.PersonGuards -> who == you
         is SharedEvent.OddsRolled -> false
-        is IndoorEvent.SearchedAt, is RaidEvent.ItemFound, is RaidEvent.ItemLeftBehind, is RaidEvent.RoomSearched, is RaidEvent.PrizeOpened, is GearEvent, is SharedEvent.SurvivorRestored,
+        is IndoorEvent.SearchedAt -> who == you
+        is RaidEvent.ItemFound -> who == null || who == you
+        is RaidEvent.ItemLeftBehind -> who == null || who == you
+        is RaidEvent.RoomSearched -> who == null || who == you
+        is RaidEvent.PrizeOpened, is GearEvent, is SharedEvent.SurvivorRestored,
         is IndoorEvent.BoardsPutUp, is RaidEvent.BoardsTakenDown, is RaidEvent.DoorShut, is IndoorEvent.PersonLeft, is IndoorEvent.PulledOver, is RaidEvent.FeatureUsed, is RaidEvent.RoomBurned, is FightEvent.Thrown,
-        is FightEvent.PersonCalled, is IndoorEvent.PersonJoined, is IndoorEvent.PersonLeftBehind,
+        is FightEvent.PersonCalled, is IndoorEvent.PersonJoined, is IndoorEvent.PersonLeftBehind, is IndoorEvent.PersonStands,
         -> true
         // Whoever gets in from the street breaks it too.
         is RaidEvent.DoorChanged, is RaidEvent.WindowBroken -> events.none { it is RaidEvent.ArrivalReached }
@@ -548,7 +552,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
                 tail = now + Ms.LAMP_OUT
             }
             is IndoorEvent.PersonLeft -> if (event.who == you) leave(event.through)
-            is RaidEvent.ItemFound -> {
+            is RaidEvent.ItemFound -> if (event.who == null || event.who == you) {
                 val at = maxOf(now, (loot.lastOrNull()?.at ?: -Ms.NEXT) + Ms.NEXT)
                 val rows = loot.filter { it.at + Ms.FIND + Ms.STOW > at }.map { it.row }
                 loot += Loot(at, event.found.item, name(event.found), searched, row = generateSequence(0) { it + 1 }.first { it !in rows })

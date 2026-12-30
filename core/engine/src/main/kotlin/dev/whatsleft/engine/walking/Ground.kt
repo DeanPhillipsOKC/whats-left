@@ -128,7 +128,7 @@ internal data class Plan(val rooms: List<PlanRoom>, val openings: List<Pair<Wall
 internal data class PlanRoom(val area: Area, val isBelow: Boolean, val things: List<Pair<List<Box>, Boolean>>)
 
 /** From one place around [others], no longer than [atMost], and only until [goal] is in reach when there is one. */
-internal data class Walk(val from: Place, val others: Set<Place>, val atMost: Int, val goal: Place? = null)
+internal data class Walk(val from: Place, val others: Set<Place>, val atMost: Int, val goal: Place? = null, val past: Set<Place> = emptySet())
 
 /** Remembers the last [most] things that were worked out. They only ever depend on their key. Each thread has its own. */
 private class Recent<K, V>(private val most: Int) {

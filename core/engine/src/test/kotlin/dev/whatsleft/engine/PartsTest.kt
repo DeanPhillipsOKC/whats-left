@@ -6,13 +6,13 @@ import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.gear.GearEvent
-
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.home.SideVisit
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.indoors.Interruption
+import dev.whatsleft.engine.indoors.Line
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.engine.town.TownEvent
@@ -128,6 +128,8 @@ class PartsTest : RaidTest() {
         IndoorAction.BringAlong(you),
         IndoorAction.LeaveBehind(you),
         IndoorAction.LieLow,
+        IndoorAction.Shout(Order.SEARCH, to = SurvivorId(2)),
+        IndoorAction.HelpUp(you, SurvivorId(2)),
         IndoorAction.Wait,
         HomeAction.Sleep,
         GearAction.UseItem(bandage),
@@ -198,6 +200,11 @@ class PartsTest : RaidTest() {
         IndoorEvent.PersonFound("Nora", RoomId(1)),
         IndoorEvent.PersonJoined(SurvivorId(2)),
         IndoorEvent.PersonLeftBehind("Nora"),
+        IndoorEvent.Shouted(Order.OUT),
+        IndoorEvent.Said(SurvivorId(2), Line.HURT),
+        IndoorEvent.PersonGave(SurvivorId(2), listOf(ItemStack(bandage, 1))),
+        IndoorEvent.PersonStands(SurvivorId(2), Place(3, 4)),
+        IndoorEvent.PersonLost("Nora", wasDown = true),
         IndoorEvent.SaidGoodbye("Nora", listOf(ItemStack(bandage, 1))),
         IndoorEvent.DeadCameIn(EnemyId(1), EnemyKind.RUNNER, Place(12, 7), PassageId(0)),
         RaidEvent.FeatureUsed(RoomId(1)),
