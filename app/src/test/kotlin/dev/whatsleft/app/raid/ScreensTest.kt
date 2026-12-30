@@ -132,11 +132,11 @@ class ScreensTest : Drawn() {
         picture("company") { Raid(game) }
     }
 
-    /** Done when, W-111: as easy to read as the example, which is in `three-close-example`. */
+    /** Done when, W-111: as easy to read as the example, which is in `three-close-example`. When bites can kill, the odds are still there. */
     @Test
     fun threeClose() {
         val game = firstMoment { game ->
-            game.view.fighting && game.view.goal == null && game.view.plan.run { others.isEmpty() && waiting == null && enemies.size == 3 && enemies.all { !it.isDown && it.mood == Mood.HUNTING && (it.at.squares() - you.at.squares()).getDistance() < 0.9f } && enemies.any { it.at.x < you.at.x - 2 } && enemies.any { it.at.x > you.at.x + 2 } && enemies.any { it.bites != null } }
+            game.view.fighting && game.view.goal == null && game.view.plan.run { others.isEmpty() && waiting == null && enemies.size == 3 && enemies.all { !it.isDown && it.mood == Mood.HUNTING && (it.at.squares() - you.at.squares()).getDistance() < 0.9f } && enemies.any { it.at.x < you.at.x - 2 } && enemies.any { it.at.x > you.at.x + 2 } && enemies.any { it.bites != null } } && game.view.dead.first().offer!!.deeds.count { it.isDeadly && it.choice?.chance != null } >= 2
         }
         picture("three-close") { Raid(game.still()) }
     }
@@ -152,7 +152,7 @@ class ScreensTest : Drawn() {
     }
 
     private val together by lazy {
-        firstMoment { it.view.fighting && it.view.plan.others.size == 1 && it.view.people.all { person -> person.actions!! > 0 } && it.view.dead.size >= 2 && it.view.dead.first().offer!!.deeds.any { deed -> deed.choice?.action is FightAction.Hold } }
+        firstMoment { it.view.fighting && it.view.plan.others.size == 1 && it.view.people.all { person -> person.actions!!.value > 0 } && it.view.dead.size >= 2 && it.view.dead.first().offer!!.deeds.any { deed -> deed.choice?.action is FightAction.Hold } }
     }
 
     @Test
@@ -206,7 +206,7 @@ class ScreensTest : Drawn() {
     @Test
     fun ownMove() {
         fun RaidGame.move() = view.dead.firstOrNull()?.offer?.deeds?.firstOrNull { it.choice?.action is FightAction.Special }
-        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.first().foe!!.near && it.move()?.let { deed -> ", " in deed.line } == true && it.view.offerFor(it.view.startPick(null))!!.deeds.size == 4 }
+        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.first().foe!!.near && it.move()?.let { deed -> ", " in deed.line } == true && it.view.offerFor(it.view.startPick(null))!!.deeds.size == 3 }
         picture("own-move") { Raid(game) }
     }
 
@@ -258,7 +258,7 @@ class ScreensTest : Drawn() {
             // A second tap would do it already.
             if (subject.pick != chosen) choose(subject)
             chosen = subject.pick
-            val names = subject.offer!!.deeds.map { it.words }
+            val names = (subject.offer!!.deeds + (subject.offer!!.guard ?: crowd.view.guard!!)).map { it.words }
             for (name in names) button(name).assertIsDisplayed()
             for (target in compose.onAllNodes(hasClickAction() and !isSelectable()).fetchSemanticsNodes()) {
                 assertTrue("${target.config}", target.boundsInRoot.height >= least - 1 && target.boundsInRoot.width >= least)
@@ -323,12 +323,18 @@ class ScreensTest : Drawn() {
         show { Raid(game) }
         val places = moments.flatMap {
             compose.runOnUiThread { game = it.still() }
-            // One more for the end of the turn.
-            compose.onAllNodes(hasTestTag("big")).fetchSemanticsNodes().also { assertTrue(it.size <= 5) }.map { node -> node.boundsInRoot }
+            // Two more for the guard and the end of the turn.
+            compose.onAllNodes(hasTestTag("big")).fetchSemanticsNodes().also { assertTrue(it.size <= 8) }.map { node -> node.boundsInRoot }
         }
         // Large ones, two rows of small ones, and the end of the turn.
         assertTrue("${places.distinct()}", places.map { it.top to it.bottom }.distinct().size <= 4)
-        assertTrue("${places.distinct()}", places.map { it.left to it.right }.distinct().size <= 3)
+        assertTrue("${places.distinct()}", places.map { it.left to it.right }.distinct().size <= 8)
+        // The guard never moves, and neither does the end of the turn next to it.
+        val guards = moments.filter { it.view.fighting }.map {
+            compose.runOnUiThread { game = it.still() }
+            compose.onNode(hasTestTag("big") and (hasContentDescription("Guard", substring = true) or hasContentDescription("Go guarded", substring = true))).fetchSemanticsNode().boundsInRoot
+        }
+        assertEquals(1, guards.distinct().size)
     }
 
     @Test

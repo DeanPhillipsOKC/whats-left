@@ -37,7 +37,10 @@ internal fun RaidView.choices(): List<Choice> = deeds().mapNotNull { it.choice }
 
 internal fun RaidView.offers(): List<Offer> = (subjects + packItems + floorItems).mapNotNull { it.offer } + plans.map { it.offer }
 
-internal fun RaidView.deeds(): List<Deed> = offers().flatMap { it.deeds }.flatMap { listOfNotNull(it, it.sneaking) } + listOfNotNull(end)
+internal fun RaidView.deeds(): List<Deed> = offers().flatMap { it.all }.flatMap { listOfNotNull(it, it.sneaking) } + listOfNotNull(guard, end)
+
+/** With the one that has a place of its own. */
+internal val Offer.all get() = deeds + listOfNotNull(guard)
 
 /** What it is for, when it is only the way there. */
 internal val GameAction.wants: GameAction get() = (this as? GoalAction.GoFor)?.what ?: this
@@ -59,7 +62,7 @@ private fun RaidGame.tapped(dice: RandomStream, leaves: Boolean): GameAction? {
     }
     if (dice.nextInt(6) == 0) reach(Pace.WALK).keys.toList().let { if (it.isNotEmpty()) return walk(it[dice.nextInt(it.size)], Pace.WALK) }
     // One thing is tapped and then one of its buttons, so nothing else has to be worked out.
-    val things: MutableList<() -> List<Deed>> = ((view.subjects + view.packItems + view.floorItems).map { { it.offer?.deeds.orEmpty() } } + view.plans.map { { it.offer.deeds } } + { listOfNotNull(view.end) }).toMutableList()
+    val things: MutableList<() -> List<Deed>> = ((view.subjects + view.packItems + view.floorItems).map { { it.offer?.all.orEmpty() } } + view.plans.map { { it.offer.deeds } } + { listOfNotNull(view.guard, view.end) }).toMutableList()
     var out: GameAction? = null
     while (things.isNotEmpty()) {
         val actions = things.removeAt(dice.nextInt(things.size))().flatMap { listOfNotNull(it, it.sneaking) }.mapNotNull { it.choice?.action }

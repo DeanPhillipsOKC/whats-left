@@ -87,6 +87,18 @@ class PeopleTest {
         assertEquals(List(5) { Looks.MAN }, listOf("Diego", "Ben", "Arne", "Teo", "Jonas").map(::looks))
     }
 
+    /** Done when, W-116: also for somebody whose name nobody knows, and for the dead. Any haircut is fine. */
+    @Test
+    fun `no woman has a beard, a mustache or stubble, whoever they are`() {
+        val content = loadContent()
+        val somebody = Survivor(SurvivorId(1), "", 10, 10, content.rules.survivor.stats, pack = emptyList(), inHand = null, worn = emptySet())
+        val strangers = (31..5_000).map { somebody.copy(name = "Stranger $it").figure(Mood.CALM, content).features }
+        val chance = (1L..5_000L).map { Features.of(it) } + (1L..5_000L).map { Features.of(it, Looks.WOMAN) }
+        val women = (strangers + chance).filter { it.woman }
+        assertTrue(women.size > 8_000 && strangers.any { it.woman } && strangers.any { !it.woman })
+        assertEquals(emptyList<Features>(), women.filter { it.beard != 0 })
+    }
+
     @Test
     fun `eight directions come from five drawings`() {
         val all = (0..7).map { facing(it * PI.toFloat() / 4) }

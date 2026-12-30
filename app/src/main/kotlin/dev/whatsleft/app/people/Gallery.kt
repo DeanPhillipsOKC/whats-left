@@ -65,9 +65,12 @@ internal class Gallery {
     }
 }
 
+/** Where the legs begin in the drawing. */
+private const val HIP = 104f
+
 /**
  * Somebody who stands at [feet], [high] pixels tall, and looks toward [angle]. [lies] goes from 0 to 1 while they fall over. Whoever [lies] is
- * on their back, with the feet where they stood.
+ * on their back, with the feet where they stood. [low] goes from 0 to 1 while they crouch.
  */
 internal fun DrawScope.person(gallery: Gallery, figure: Figure, feet: Offset, high: Float, angle: Float, step: Int = 0, busy: Boolean = false, lies: Float = 0f, alpha: Float = 1f, low: Float = 0f) {
     if (alpha <= 0f) return
@@ -83,10 +86,23 @@ internal fun DrawScope.person(gallery: Gallery, figure: Figure, feet: Offset, hi
             translate(-figure.falls * high * 0.36f * lies, high * 0.1f * lies)
             rotate(figure.falls * 83f * lies, Offset.Zero)
         }
-        // Down on their heels.
-        if (low > 0f) scale(1f + 0.08f * low, 1f - 0.3f * low, Offset.Zero)
         if (left) scale(-1f, 1f, Offset.Zero)
         translate(print.corner.x - (50 + Gallery.LEFT) * unit, print.corner.y - (Gallery.TALL + Gallery.ABOVE) * unit)
-    }) { drawImage(print.picture, dstOffset = IntOffset.Zero, dstSize = IntSize(print.picture.width, print.picture.height), alpha = alpha, filterQuality = if (lies > 0f) FilterQuality.Medium else FilterQuality.Low) }
+    }) {
+        val (wide, tall) = print.picture.run { width to height }
+        if (low == 0f) return@withTransform drawImage(print.picture, dstOffset = IntOffset.Zero, dstSize = IntSize(wide, tall), alpha = alpha, filterQuality = if (lies > 0f) FilterQuality.Medium else FilterQuality.Low)
+        // Down on their heels: the knees bend and go apart, and everything above them comes down and leans forward.
+        val hip = (HIP * unit + Gallery.ABOVE * unit - print.corner.y).toInt().coerceIn(1, tall - 1)
+        val bent = 1f - 0.72f * low
+        val middle = (50 + Gallery.LEFT) * unit - print.corner.x
+        withTransform({ scale(1f + 0.5f * low, bent, Offset(middle, tall.toFloat())) }) {
+            drawImage(print.picture, IntOffset(0, hip), IntSize(wide, tall - hip), IntOffset(0, hip), IntSize(wide, tall - hip), alpha, filterQuality = FilterQuality.Medium)
+        }
+        withTransform({
+            translate(0f, (tall - hip) * (1 - bent) + 4 * unit * low)
+            rotate(if (facing == Facing.TOWARD || facing == Facing.AWAY) 0f else 16f * low, Offset(middle, hip.toFloat()))
+            scale(1f, 1f - 0.12f * low, Offset(middle, hip.toFloat()))
+        }) { drawImage(print.picture, IntOffset.Zero, IntSize(wide, hip + 1), IntOffset.Zero, IntSize(wide, hip + 1), alpha, filterQuality = FilterQuality.Medium) }
+    }
 }
 

@@ -203,7 +203,7 @@ internal fun FloorPlan(
             val lights = (old.people + plan.people).map { it.id }.distinct().associateWith { Light(layout, shades.first, shades.second, motion?.opened, stage) }
             val camera = Camera(layout.size, area)
             val middles = layoutBefore.middle(area) to layout.middle(area)
-            val view = View(layout, camera, { middles.second + pan.value }) { closeness }
+            val view = View(layout, camera, { middles.second + pan.value }, fights) { closeness }
             seen[0] = view
             val art = Pictures(before, after, sky.layer, spilled.layer, floor.layer, near.isNotEmpty(), grain)
             onDrawBehind { Cast(this, text, plan, traces, layoutBefore, layout, stage, lights, inks, album, gallery, ringed, camera, closeness, beat?.value ?: 0f) { now -> stage.focus(now, middles.first, middles.second) + pan.value }.draw(art, motion, now(), pack()) }
@@ -219,14 +219,14 @@ private val EDGE = Color(0xF2FFFFFF)
 private const val MOST_PIXELS = 2_800f
 
 /** The picture as it is on the screen while nothing moves. */
-private class View(private val layout: PlanLayout, private val camera: Camera, private val around: () -> Offset, private val closeness: () -> Float) {
+private class View(private val layout: PlanLayout, private val camera: Camera, private val around: () -> Offset, private val fights: Boolean, private val closeness: () -> Float) {
     /** As far as the map can be dragged like this. The middle of the screen stays inside the building. */
     fun held(pan: Offset): Offset = (around() + pan).within(layout.whole) - around()
 
     fun tapAt(at: Offset, reach: Set<Place>, floor: Set<Place>): Tap? = camera.corner(around(), closeness()).let { corner -> camera.pointers(layout, corner, closeness()) }
         .minByOrNull { (it.at - at).getDistance() }?.takeIf { (it.at - at).getDistance() < TOUCH * layout.letterRadius }?.let { Tap.Choose(Pick.Dead(it.id)) } ?: tapOn(at, reach, floor)
 
-    private fun tapOn(at: Offset, reach: Set<Place>, floor: Set<Place>): Tap? = camera.zoom(closeness()).let { zoom -> layout.tapAt((at - camera.corner(around(), closeness())) / zoom, reach, zoom, floor.ifEmpty { reach }) }
+    private fun tapOn(at: Offset, reach: Set<Place>, floor: Set<Place>): Tap? = camera.zoom(closeness()).let { zoom -> layout.tapAt((at - camera.corner(around(), closeness())) / zoom, reach, zoom, floor.ifEmpty { reach }, fights) }
 }
 
 /** A sign at the edge of the map for one of the dead who is awake, but farther away than the map shows. */
@@ -400,17 +400,21 @@ private class Cast(
         scope.building {
             for ((ripple, at) in stage.ripples(now)) ripple(ripple, at, now)
             if (still && plan.fate == Fate.INSIDE) ring(survivor, Color.White, Stroke(2.5f * dp))
+            if (still) for ((enemy, pose) in dead) if (enemy.bites != null) bites(pose)
             if (still) for ((enemy, pose) in dead) if (chosen == Pick.Dead(enemy.id) || (chosen as? Pick.Throw)?.target == enemy.id) ring(pose, Look.alarm, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
             // Whoever stands lower on the screen is in front, and whoever lies on the floor is behind everybody.
             val living = people.map { (person, pose) -> person.figure to if (still && (person.guards || person.holds)) pose.copy(reach = 1f) else pose } + listOfNotNull(waiting?.let { it.person.figure to it.pose })
             if (still && chosen == Pick.Somebody && waiting != null) ring(waiting.pose, Look.lamp, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
+            val arrows = if (still) layout.bites.toMutableList() else mutableListOf()
             for ((figure, pose) in (dead.map { (enemy, pose) -> enemy.figure to pose } + living).sortedWith(compareBy({ (_, pose) -> pose.lies < 0.5f }, { (_, pose) -> pose.at.y }))) {
+                if (pose.lies < 0.5f) arrows.filter { layout.covers(it, pose.at) }.forEach { bite(it.first, it.second) }
+                arrows.removeAll { pose.lies < 0.5f && layout.covers(it, pose.at) }
                 person(gallery, figure, pose.at + Offset(0f, PlanLayout.FEET * layout.square), PlanLayout.TALL * layout.square, pose.angle, pose.step, pose.busy, pose.lies, pose.alpha, pose.low)
             }
             if (still) for ((person, pose) in people) if (person.guards) guard(pose)
             for ((enemy, pose) in dead) health(enemy, pose)
             motion?.digs?.firstOrNull { now >= it.start && now < it.start + it.length }?.let { dig(it.at?.let(layout::at) ?: survivor.at, share(now, it.start, it.length)) }
-            if (still) for ((from, to, middle) in layout.bites) bite(from, to, middle)
+            for ((from, to) in arrows) bite(from, to)
             stage.slashes(now).forEach { slash(it) }
             stage.flying(now)?.let { flying(it) }
             if (still) (chosen as? Pick.Throw)?.to?.let { landing(it) }
@@ -457,13 +461,23 @@ private class Cast(
         }
     }
 
-    /** From whoever bites to whoever is bitten. */
-    private fun DrawScope.bite(from: Offset, to: Offset, middle: Offset) {
+    /** Under the feet of one that is about to bite. The ring around the chosen one is wider and only a dashed line. */
+    private fun DrawScope.bites(pose: Pose) {
+        val size = Size(0.46f, 0.24f) * (layout.square * (1f + 0.06f * beat))
+        val from = pose.at + Offset(0f, PlanLayout.FEET * layout.square * 0.8f) - Offset(size.width, size.height) / 2f
+        drawOval(BITE, from, size)
+        drawOval(Color.White, from, size, style = Stroke(2 * dp))
+    }
+
+    /** From the feet of whoever bites toward whoever is bitten. */
+    private fun DrawScope.bite(from: Offset, to: Offset) {
         val along = (to - from).unit()
         val side = along.sideways()
-                val long = layout.square * (0.12f + 0.015f * beat)
+        val long = layout.square * (0.13f + 0.015f * beat)
+        val neck = to - along * long
+        val thick = layout.square * 0.035f
         val arrow = Path().apply {
-            for ((index, at) in listOf(along * (long * 1.2f), along * (long * -0.5f) + side * long, along * (long * -0.1f), along * (long * -0.5f) - side * long).withIndex()) (middle + at).let { if (index == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }
+            for ((index, at) in listOf(from + side * thick, neck + side * thick, neck + side * (long * 0.75f), to, neck - side * (long * 0.75f), neck - side * thick, from - side * thick).withIndex()) if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y)
             close()
         }
         drawPath(arrow, Color.White, style = Stroke(4 * dp, join = StrokeJoin.Round))

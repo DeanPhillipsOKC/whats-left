@@ -79,6 +79,9 @@ class RaidGame private constructor(
     /** Everywhere on the floor that can be walked to, however long it takes. */
     val floor: Set<Place> by lazy { if (view.status == RaidStatus.ACTIVE) engine.ways(state, played).places.toSet() else emptySet() }
 
+    /** What every room of this building has to tell. */
+    internal val stories: Collection<String> get() = story.rooms.values
+
     private val offers by lazy { OfferMaker(state, engine, content, engine.legalActions(state).toSet(), view.fighting, engine.deadInView(state), snapshot.state.you) }
 
     /** Every place where this can be made to break. */
@@ -172,14 +175,14 @@ class RaidGame private constructor(
         val noticed = if (active && moved) StoryTeller(content).notice(raid, random) else null
         // Whoever comes into a new room can look around first.
         val then = if (played in real.state.raid.crowd?.people.orEmpty() && (noticed != null || firstVisit)) played else nextAfter(played, real.state)
-        val hungry = if (active && step.starves(played) && !tally.hungry) "You are running on nothing. Eat." else null
+        val hungry = if (active && step.starves(played) && !tally.hungry) (if (view.people.isEmpty()) "You are" else "${state.survivor.name} is") + " running on nothing. Eat." else null
         // Whoever falls lies where they went, and not where they came from.
         val fellAt = step.events.filterIsInstance<FightEvent.PersonWalked>().lastOrNull { it.who == played }?.path?.last()
         val next = raidView(real.state.playing(then, engine), engine, content, last = view.plan.you.let { if (fellAt == null) it else it.copy(at = fellAt) }, yours = real.state.you, fell = step.events.any { it is FightEvent.PersonFell && it.who == played })
         val inView = (view.plan.enemies + next.plan.enemies).map { it.id }.toSet()
-        val news = describe(state, step, content, inView) + listOfNotNull(hungry, noticed)
-        // The room's own line comes last, so it never pushes out something that matters more.
-        val line = if (active && (firstVisit || news.isEmpty())) story.rooms.getValue(raid.room) else null
+        val news = describe(state, step, content, inView, named = view.people.isNotEmpty() || next.people.isNotEmpty()) + listOfNotNull(hungry, noticed)
+        // The room's own line comes last, so it never pushes out something that matters more. In a fight nobody looks around.
+        val line = if (active && !next.fighting && (firstVisit || news.isEmpty())) story.rooms.getValue(raid.room) else null
         val moment = Snapshot(real.state, random.positions())
         val tally = this.tally.after(snapshot.state, real)
         val (advice, met) = next.introduce(tally, content)

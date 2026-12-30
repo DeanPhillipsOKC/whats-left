@@ -52,7 +52,11 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
 
     /** Those of the dead who are after somebody. */
     val awake: List<Pair<EnemyId, Rect>> = plan.enemies.filter { it.mood != Mood.ASLEEP && it.mood != Mood.IDLE }.map { it.id to standing(it.at) }
-    private val faces: List<Rect> = (plan.people.map { it.at } + listOfNotNull(plan.waiting?.at) + plan.enemies.filter { !it.isDown && it.mood != Mood.ASLEEP }.map { it.at }).map { Rect(at(it.squares() + Offset(-FACE, FEET - TALL)), Size(2 * FACE, 0.42f * TALL) * square) }
+
+    /** Where the dead are about to walk and where somebody is on their way to, with a dot for every step, and the rings around everybody's feet. */
+    private val taken: List<Offset> = (plan.enemies.filter { it.walks.isNotEmpty() }.map { enemy -> (listOf(enemy.at) + enemy.walks).map { at(it.squares()) } } + plan.goals.map { goal -> (goal.way + goal.to).map(::at) })
+        .flatMap { way -> way.zipWithNext().flatMap { (from, to) -> (0..STEPS).map { between(from, to, it / STEPS.toFloat()) } } } +
+        (plan.people.map { it.at } + plan.enemies.map { it.at }).flatMap { place -> listOf(-0.3f, -0.15f, 0f, 0.15f, 0.3f).map { feet(place) + Offset(it * square, 0f) } }
     val letters: List<LetterSpot> = placeLetters()
     val marks: List<MarkSpot> = placeMarks()
     val alarms: List<AlarmSpot> = plan.alarms.map(::placeAlarm)
@@ -80,28 +84,35 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
         }.center
     }
 
-    /** The arrow for each bite: from whom, to whom, and where its middle is. */
-    val bites: List<Triple<Offset, Offset, Offset>> = plan.enemies.fold(emptyList()) { placed, enemy ->
-        val victim = plan.people.firstOrNull { it.id == enemy.bites } ?: return@fold placed
-        val (from, to) = at(enemy.at.squares()) to at(victim.at.squares())
-        placed + Triple(from, to, bite(from, to, placed.map { it.third }))
+    /** The arrow for each bite: it starts at the feet of the one who bites and is always nearer to them than to anybody else. */
+    val bites: List<Pair<Offset, Offset>> = plan.enemies.mapNotNull { enemy ->
+        val victim = plan.people.firstOrNull { it.id == enemy.bites } ?: return@mapNotNull null
+        val (from, to) = feet(enemy.at) to feet(victim.at)
+        val way = (to - from).unit()
+        val far = (to - from).getDistance() / square
+        val arrow = from + way * (minOf(0.12f, far * 0.3f) * square) to from + way * (minOf(BITE, far * 0.75f) * square)
+        // Past the head of whoever stands in the way, when there is room beside it.
+        val up = (plan.people + listOfNotNull(plan.waiting)).map { it.at } + plan.enemies.filter { !it.isDown && it.mood != Mood.ASLEEP }.map { it.at }
+        listOf(0f, 0.12f, -0.12f, 0.2f, -0.2f, 0.27f, -0.27f).map { aside -> (way.sideways() * (aside * square)).let { arrow.first + it to arrow.second + it } }
+            .let { all -> all.firstOrNull { one -> up.none { covers(one, at(it.squares())) } } ?: arrow }
     }
 
-    /** At the feet, between the two, and next to every face and every other arrow. */
-    private fun bite(from: Offset, to: Offset, placed: List<Offset>): Offset {
-        val feet = Offset(0f, FEET * square)
-        val aside = (to - from).unit().sideways() * square
-        val spots = listOf(0f, 0.12f, -0.12f, 0.24f, -0.24f, 0.36f, -0.36f).flatMap { out -> listOf(0.5f, 0.6f, 0.4f, 0.7f, 0.3f).map { between(from, to, it) + feet + aside * out } }
-        return spots.firstOrNull { spot -> faces.none { it.inflate(ARROW * square).contains(spot) } && placed.none { (it - spot).getDistance() < 2 * ARROW * square } } ?: spots.first()
+    /** An arrow over a face hides who that is, so then it goes behind them. [at] is where they stand. */
+    fun covers(bite: Pair<Offset, Offset>, at: Offset): Boolean {
+        val face = at - Offset(0f, 0.5f * square)
+        return (0..6).any { (between(bite.first, bite.second, it / 6f) - face).getDistance() < 0.2f * square }
     }
+
+    /** Where the feet of somebody are on the map who stands here. */
+    fun feet(at: Place) = at(at.squares()) + Offset(0f, FEET * square * 0.8f)
 
     fun middle(spot: WallSpot) = spot.opening().let { at(between(it.from, it.to, 0.5f)) }
 
     /**
      * What a tap at this point means: one of the dead, something to use or to open, or a place to walk to. [reach] has those of this turn and [floor] all of them.
-     * [zoom] is how large the building is shown, because a finger covers more of it from far away.
+     * In a fight every step counts, so there only the letter itself is one. [zoom] is how large the building is shown, because a finger covers more of it from far away.
      */
-    fun tapAt(at: Offset, reach: Set<Place>, zoom: Float = 1f, floor: Set<Place> = reach): Tap? {
+    fun tapAt(at: Offset, reach: Set<Place>, zoom: Float = 1f, floor: Set<Place> = reach, fights: Boolean = false): Tap? {
         val squares = (at - corner) / square
         fun away(from: Offset) = (from - squares).getDistance()
         // A finger on the head means the one it belongs to. Whoever is in front counts first.
@@ -110,7 +121,7 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
         (plan.enemies.filter { !it.isDown && it.mood != Mood.ASLEEP }.map { it.at to Tap.Choose(Pick.Dead(it.id)) } + people).filter { (at, _) -> at.isDrawnAt(squares) }.maxByOrNull { (at, _) -> at.y }?.let { return it.second }
         bodies.minByOrNull { (at, _) -> away(at.squares()) }?.takeIf { (at, _) -> away(at.squares()) < BODY }?.let { return it.second }
         val near = (letters.map { Pick.Way(it.way) to it.at } + marks.mapNotNull { spot -> spot.mark.pick?.let { it to spot.at } }).minByOrNull { (it.second - at).getDistance() }
-        if (near != null && (near.second - at).getDistance() < minOf(FINGER * dp / zoom, LETTER * square)) return Tap.Choose(near.first)
+        if (near != null && (near.second - at).getDistance() < (if (fights) letterRadius else minOf(FINGER * dp / zoom, LETTER * square))) return Tap.Choose(near.first)
         val door = plan.ways.minByOrNull { (middle(it.spot) - at).getDistance() }
         if (door != null && (middle(door.spot) - at).getDistance() < DOOR * square) return Tap.Choose(Pick.Way(door.id))
         (plan.tall + plan.things).firstOrNull { Rect(it.corner, Size(it.width, it.height)).contains(squares) }?.let { return Tap.Choose(it.pick) }
@@ -162,7 +173,10 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
             // Not behind anybody either, and farther from the door if it has to be.
             val clear = (0..8).asSequence().flatMap { out -> (0..24).asSequence().map { side -> (door + inward * (out * 0.12f * square) + inward.sideways() * ((if (side % 2 == 0) side / 2 else -(side + 1) / 2) * 0.1f * square)).within(here) } }
                 .filter { at -> placed.none { (it.at - at).getDistance() < 2 * letterRadius + dp } && isClear(at) }
-            placed += LetterSpot(label, clear.minByOrNull { (it - door).getDistance() } ?: free.firstOrNull() ?: door, way.id)
+            // Next to its door comes first, and then off every path and ring.
+            val near = clear.filter { (it - door).getDistance() < NEXT_TO * square }.toList()
+            val best = near.filter { at -> taken.none { (it - at).getDistance() < letterRadius + 3 * dp } }.ifEmpty { near }.minByOrNull { (it - door).getDistance() } ?: clear.minByOrNull { (it - door).getDistance() }
+            placed += LetterSpot(label, best ?: free.firstOrNull() ?: door, way.id)
         }
         return placed
     }
@@ -203,9 +217,14 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
         /** Half as wide as somebody with their arms. */
         private const val WIDE = 0.24f
 
-        /** Half as wide as a face, and as an arrow. */
-        private const val FACE = 0.13f
-        private const val ARROW = 0.1f
+        /** So many dots on each step of a path. */
+        private const val STEPS = 4
+
+        /** A letter that is farther away than this, in squares, could belong to another door. */
+        private const val NEXT_TO = 0.8f
+
+        /** How far an arrow for a bite reaches from the feet, in squares. */
+        private const val BITE = 0.46f
 
         /** How far off a tap can be, in squares. */
         private const val BODY = 0.34f

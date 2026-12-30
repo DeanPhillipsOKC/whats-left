@@ -136,9 +136,9 @@ class RaidGameTest {
         for (kind in EnemyKind.entries) assertTrue(Regex("^(Kill|Run|Get|Keep|Stay|Don|Use|Shoot|Strike)").find(rules.about(kind).orEmpty()) == null)
     }
 
-    /** Done when, W-104: at most six at a time, and nothing that is allowed is missing. */
+    /** Done when, W-104 and W-116: at most six moves at a time, and nothing that is allowed is missing. */
     @Test
-    fun `the dock can do everything that is allowed, with six buttons at most, and says why for the rest`() = forEveryMoment { state, view ->
+    fun `the dock can do everything that is allowed, with six moves at most, and says why for the rest`() = forEveryMoment { state, view ->
         val deeds = view.deeds()
         // Whatever is too far away has its own rules, and so does a search that begins somewhere.
         fun GameAction.isFar() = this is GoalAction || this is IndoorAction.Search && room != null
@@ -148,18 +148,17 @@ class RaidGameTest {
         val (thrown, shown) = buttons.filter { it !is FightAction.Walk && it !is FightAction.ThrowTo }.partition { it is FightAction.ThrowAt }
         // The pack asks for who it is, so there is one button for each thing.
         assertEquals(throws.map { (it as FightAction.ThrowAt).item }.toSet(), thrown.map { (it as FightAction.ThrowAt).item }.toSet())
-        // With a gun there is more to do than buttons, but never without four of them, or three when nobody has to guard.
-        val left = rest.toSet() - shown.toSet()
-        assertEquals(emptySet(), shown.toSet() - rest.toSet())
-        assertTrue(left.isEmpty() || state.survivor.inHand?.let { content.items.getValue(it).ammo } != null && left.all { it is FightAction.Strike || it is FightAction.Special || it is FightAction.Shove }, "$left")
+        assertEquals(rest.toSet(), shown.toSet())
         assertTrue(deeds.mapNotNull { it.choice?.action }.all { engine.isLegal(state, it) })
         assertTrue(deeds.none { "Too far" in it.line })
         assertTrue(deeds.all { it.choice != null || it.line.isNotBlank() })
         // The pace and the end of the turn are there too.
-        for (offer in view.offers()) assertTrue(offer.deeds.size <= 4, "${offer.deeds.map { it.name }}")
+        for (offer in view.offers()) assertTrue(offer.deeds.size <= 6, "${offer.deeds.map { it.name }}")
         for (deed in deeds) if (deed.aims == null) deed.choice?.let { choice ->
+            // That one is about the bites on the way, and the odds are on the button beside it.
+            val isGuard = deed.name == "Go guarded"
             assertEquals(engine.chance(state, choice.action), choice.chance)
-            choice.chance?.let { assertTrue(deed.line.startsWith("$it%. ") || deed.warning || choice.action.isFar(), deed.line) }
+            choice.chance?.takeIf { !isGuard }?.let { assertTrue(deed.line.startsWith("$it%. ") || choice.action.isFar() && "$it%" in deed.line, deed.line) }
             assertEquals(engine.cost(state, choice.action).let { listOf(if (choice.action is GoalAction) 0 else it.turns, it.noise) }, listOf(deed.turns, deed.noise))
         }
     }
@@ -178,7 +177,9 @@ class RaidGameTest {
             // How they walk can change on the way.
             fun GameAction.anyPace() = if (this is FightAction.Walk) copy(pace = Pace.WALK) else this
             assertEquals(goal.anyPace(), first.wants.anyPace(), "$pick: ${offer.deeds.map { it.name }}")
-            if (first is GoalAction.GoFor) assertTrue(offer.left.name == "Keep going" && Regex("\\d+ more turns?$").containsMatchIn(offer.left.line) || offer.left.warning, offer.left.line)
+            if (first is GoalAction.GoFor) assertTrue(offer.left.name == "Keep going" && Regex("\\d+ more turns?$").containsMatchIn(offer.left.line), offer.left.line)
+            // The odds don't get lost on the way.
+            if (first is GoalAction.GoFor) engine.chance(now.state, first)?.let { assertTrue("$it%, " in offer.left.line, offer.left.line) }
             names += offer.left.name
             if (goal is FightAction.Strike) for (other in listOf(FightAction.Shove(goal.who, goal.target), FightAction.Guard(goal.who))) {
                 val far = GoalAction.GoFor(goal.who, other)
@@ -274,12 +275,98 @@ class RaidGameTest {
                 val left = now.snapshot.state.raid.crowd!!.people.keys.single()
                 assertEquals(left, now.view.plan.you.id)
                 val name = now.state.survivor.name
-                assertTrue(now.news.any { "go on as $name" in it || it.endsWith(" goes down.") || it.endsWith(" is out.") }, "${now.news}")
+                assertTrue(now.news.any { "$name goes on alone" in it || it.endsWith(" goes down.") || it.endsWith(" is out.") }, "${now.news}")
                 told += if (left == now.snapshot.state.you) "they are gone" else "you are gone"
             }
             now.farewell?.let { line -> told += if ("didn’t make it" in line) "they fell" else if ("leaves you" in line) "gift" else "goodbye" }
         }
         assertEquals(setOf("they are gone", "you are gone", "they fell", "gift", "goodbye"), told)
+    }
+
+    /** Done when, W-116: guarding and what only two can do are always there, whoever of the dead is chosen. */
+    @Test
+    fun `with somebody along, every move in a fight is on the screen without a tap on yourself`() {
+        val moves = mutableMapOf<String, Int>()
+        var alone = 0
+        play(runs = 150) { _, now ->
+            val (state, view) = now.state to now.view
+            if (view.status != RaidStatus.ACTIVE) return@play
+            assertEquals(view.fighting, view.guard != null)
+            if (!view.fighting) return@play
+            val fight = engine.legalActions(state).filterIsInstance<FightAction>().filter { it.doneBy == state.you }
+            if (view.people.size < 2) alone++
+            for (subject in view.subjects.filter { it.foe != null }) {
+                val offer = subject.offer!!
+                val shown = offer.deeds.mapNotNull { it.choice?.action }
+                val target = subject.foe!!.id
+                for (move in fight.filter { it.target == target && it !is FightAction.ThrowAt || it is FightAction.Call }) {
+                    assertTrue(move in shown, "$move: ${offer.deeds.map { it.name }}")
+                    if (view.people.size > 1) moves.merge(move::class.simpleName!!, 1, Int::plus)
+                }
+                val guard = checkNotNull(offer.guard)
+                assertTrue(guard.name == "Guard" || guard.name == "Go guarded", guard.name)
+                if (guard.name == "Guard") assertEquals(FightAction.Guard(state.you) in fight, guard.choice != null)
+            }
+        }
+        assertTrue(alone > 100 && moves.keys.containsAll(setOf("Strike", "Shove", "Special", "Hold", "Call")), "$alone alone, $moves")
+    }
+
+    /** Done when, W-116: a warning never takes the place of the odds, and only the end of the turn has to be held. */
+    @Test
+    fun `a deadly situation still shows the odds, and a tap is enough`() {
+        var deadly = 0
+        play(runs = 150) { _, now ->
+            if (now.view.status != RaidStatus.ACTIVE || !now.view.fighting) return@play
+            for (deed in now.view.deeds().filter { it.choice != null && it.aims == null && it != now.view.end && it.name != "Go guarded" }) {
+                assertTrue(!deed.hold, "$deed")
+                if (!deed.isDeadly) continue
+                assertTrue(deed.bites > 0 && "can kill" in deed.words && "kill you" !in deed.line, "$deed")
+                val chance = deed.choice!!.chance ?: continue
+                deadly++
+                assertTrue("$chance%" in deed.line, deed.line)
+                if (deed.choice.action is FightAction.Strike) assertTrue(Regex("Health \\d+ to \\d+|Kills it|Its armor").containsMatchIn(deed.line), deed.line)
+            }
+        }
+        assertTrue(deadly > 50, "Only $deadly")
+    }
+
+    /** Done when, W-116: with more than one inside, nobody is you, so every line stays true whoever is played. */
+    @Test
+    fun `with somebody along, the news and the buttons use names`() {
+        val you = Regex("\\b[Yy]ou(r|rs)?\\b")
+        var bitten = 0
+        play(runs = 250) { _, now ->
+            if (!now.isTogether()) return@play
+            for (game in now.forEverybody()) {
+                assertTrue(game.news.none(you::containsMatchIn), "${game.news}")
+                assertTrue(now.news.containsAll(game.news), "${now.news} and ${game.news}")
+                for (offer in game.view.offers()) assertTrue((offer.all.flatMap { listOf(it.name, it.line, it.words) } + offer.head + offer.line).none(you::containsMatchIn), "$offer")
+                for (deed in listOfNotNull(game.view.guard, game.view.end)) assertTrue(!you.containsMatchIn(deed.line + deed.words), "$deed")
+                for (subject in game.view.subjects) assertTrue(!you.containsMatchIn(subject.detail), subject.detail)
+            }
+            // Who is named is who it happened to.
+            val bites = now.motion?.beats.orEmpty().mapNotNull { it.event as? FightEvent.PersonBitten }.groupBy { it.who }
+            for ((who, hits) in bites) now.view.people.firstOrNull { it.id == who }?.let { person ->
+                bitten++
+                assertTrue(now.news.any { if (hits.size == 1) "bites ${person.name} for ${hits.single().damage}." in it else it.startsWith("${person.name} loses ${hits.sumOf { hit -> hit.damage }} health") }, "${now.news}")
+            }
+        }
+        assertTrue(bitten > 50, "Only $bitten")
+    }
+
+    /** Done when, W-116: only the noise is red when it passes a mark, and a room tells its story when there is time for it. */
+    @Test
+    fun `noise colors nothing but itself, and a room is silent in a fight`() {
+        var loud = 0
+        play(runs = 150) { _, now ->
+            if (now.view.status != RaidStatus.ACTIVE) return@play
+            for (deed in now.view.deeds().filter { it.isLoud && it.choice?.action is GoalAction }) {
+                loud++
+                assertTrue(!deed.warning, "$deed")
+            }
+            if (now.view.fighting) assertTrue(now.news.none { it in now.stories }, "${now.news}")
+        }
+        assertTrue(loud > 20, "Only $loud")
     }
 
     @Test
@@ -316,7 +403,7 @@ class RaidGameTest {
     fun `the map shows what the dead do when the turn ends, and the button what it costs`() {
         var bites = 0
         var walks = 0
-        play(runs = 150) { before, now ->
+        play(runs = 250) { before, now ->
             val action = now.motion?.action
             if (before == null || before.view.status != RaidStatus.ACTIVE) return@play
             val risk = before.view.risk
@@ -324,7 +411,12 @@ class RaidGameTest {
             if (action != FightAction.EndTurn) return@play
             val taken = now.motion.beats.sumOf { (it.event as? FightEvent.PersonBitten)?.takeIf { bite -> bite.who == before.view.plan.you.id }?.damage ?: 0 }
             assertEquals(risk, taken.coerceAtMost(before.view.health.value))
-            assertTrue(if (risk >= before.view.health.value) before.view.end!!.run { line == "The bites kill you" && warning && hold } else if (before.view.people.any { it.risk >= it.health.value }) before.view.end!!.run { line.startsWith("The bites kill ") && warning && hold } else if (risk > 0) before.view.end!!.run { line.startsWith("You lose $risk") && warning && !hold } else "You lose" !in before.view.end!!.line, "$risk: ${before.view.end}")
+            assertTrue(before.view.end!!.run {
+                val (who, loses) = if (before.view.people.isEmpty()) "you" to "You lose" else before.state.survivor.name.let { it to "$it loses" }
+                if (risk >= before.view.health.value) line == "The bites kill $who" && warning && hold && name == "Hold to end turn"
+                else if (before.view.people.any { it.risk >= it.health.value }) line.startsWith("The bites kill ") && warning && hold && name == "Hold to end turn"
+                else if (risk > 0) line.startsWith("$loses $risk") && warning && !hold else loses !in line && !hold
+            }, "$risk: ${before.view.end}")
             if (risk > 0) bites++
             for (enemy in before.view.plan.enemies.filter { it.walks.isNotEmpty() }) {
                 val after = now.view.plan.enemies.firstOrNull { it.id == enemy.id } ?: continue
@@ -339,8 +431,9 @@ class RaidGameTest {
     fun `the result of a blow is on the button, and the fight goes as it says`() {
         val offer = view(raidWith(dead())).subjects.first { it.foe != null }.offer!!
         val (strike, shove) = offer.deeds
-        assertEquals(listOf("Strike", "Shove", "Guard"), offer.deeds.map { it.name })
-        assertEquals(listOf("Strike", "Shove", "Hook a leg", "Guard"), armed("crowbar").map { it.name })
+        assertEquals("Guard", offer.guard!!.name)
+        assertEquals(listOf("Strike", "Shove"), offer.deeds.map { it.name })
+        assertEquals(listOf("Strike", "Shove", "Hook a leg"), armed("crowbar").map { it.name })
         assertTrue(Regex("\\d+%\\. (Health \\d to \\d|Kills it)").matches(strike.line), strike.line)
         assertTrue(Regex("\\d+%\\. (It falls|A step back)").matches(shove.line), shove.line)
         // One that is a few steps away takes a walk first, and with it the whole turn.
@@ -348,9 +441,9 @@ class RaidGameTest {
         assertEquals("Go strike", away[0].name)
         assertTrue(away[0].line.endsWith(", 2 actions"), away[0].line)
         assertEquals("Too heavy", view(raidWith(dead(EnemyKind.RIOT_DEAD))).subjects.first { it.foe != null }.offer!!.deeds.first { it.name == "Shove" }.line)
-        // A gun could do more than there are buttons, so it depends on who is chosen.
-        assertEquals(listOf("Take aim", "Shove", "Shoot", "Guard"), armed("pistol", "pistol_rounds").map { it.name })
-        assertEquals(listOf("Strike", "Take aim", "Shoot", "Guard"), armed("pistol", "pistol_rounds", enemy = dead(isDown = true)).map { it.name })
+        // What a gun does best depends on who is chosen, and that comes first.
+        assertEquals(listOf("Take aim", "Shove", "Shoot", "Strike"), armed("pistol", "pistol_rounds").map { it.name })
+        assertEquals(listOf("Strike", "Shove", "Take aim", "Shoot"), armed("pistol", "pistol_rounds", enemy = dead(isDown = true)).map { it.name })
         assertEquals("Not loaded", armed("pistol").first { it.name == "Shoot" }.line)
         assertEquals("Needs 2 rounds", armed("shotgun", "shotgun_shells").first { it.name == "Both barrels" }.line)
     }
@@ -397,16 +490,16 @@ class RaidGameTest {
         play(runs = 150) { _, now ->
             if (now.view.status != RaidStatus.ACTIVE) return@play
             names += now.view.end!!.name
-            assertEquals(if (now.view.fighting) "End turn" else "Wait", now.view.end.name)
+            assertEquals(if (!now.view.fighting) "Wait" else if (now.view.end.hold) "Hold to end turn" else "End turn", now.view.end.name)
             val finish = now.view.offerFor(Pick.Here)!!.left?.takeIf { it.name == "Finish searching" } ?: return@play
             val left = now.state.raid.let { raid -> raid.building.rooms.first { it.id == raid.room }.searching!!.finds.size }
             if (finish.choice == null) return@play
-            assertTrue(finish.warning || finish.line.startsWith("${turns(left)} left"), finish.line)
+            assertTrue("raws a" in finish.line || "akes sleepers" in finish.line || finish.line.startsWith("${turns(left)} left"), finish.line)
             assertEquals(left, finish.turns)
             finished++
         }
         assertTrue(finished > 10, "Only $finished")
-        assertEquals(setOf("End turn", "Wait"), names)
+        assertEquals(setOf("End turn", "Hold to end turn", "Wait"), names)
     }
 
     @Test
@@ -438,8 +531,8 @@ class RaidGameTest {
             assertEquals(1, deed.price.energy + deed.price.health)
             if (after.view.status != RaidStatus.ACTIVE) return@playToTheEnd
             val came = after.motion!!.beats.any { it.event is IndoorEvent.DeadCameIn || it.event is FightEvent.PersonBitten || it.event is FightEvent.DeadWalked }
-            if (!deed.warning) {
-                assertEquals(if (before.view.people.size > 1) "Both of you. Nobody finds you" else "Until the hour. Nobody finds you", deed.line)
+            if (!deed.warning && !deed.isLoud) {
+                assertEquals(if (before.view.people.size > 1) "Nobody finds either of them" else "Until the hour. Nobody finds you", deed.line)
                 assertTrue(!came && after.view.noise.value < content.rules.hour.hidesUnder && after.motion!!.beats.none { (it.event as? IndoorEvent.Stopped)?.turnsLeft.let { left -> left != null && left > 0 } }, "Seed $seed, turn ${before.view.turn}, noise ${before.view.noise.value} to ${after.view.noise.value}, $came: ${after.news} ${after.motion?.beats?.map { it.event }}")
             }
             lines += if (deed.warning) "Too loud" else deed.line
@@ -500,7 +593,7 @@ class RaidGameTest {
             val stop = now.motion!!.beats.mapNotNull { it.event as? IndoorEvent.Stopped }.last()
             assertEquals(1, now.notes.size)
             if (stop.why in setOf(Interruption.CAME_INTO_VIEW, Interruption.WOKE, Interruption.COMES)) {
-                assertTrue(Regex("(A [a-z ]+ comes in|You see a [a-z ]+|The [a-z ]+ wakes|It crawls out|The [a-z ]+ comes for ([A-Z][a-z]+|you))\\.").matches(now.news.first()), "$stop: ${now.news}")
+                assertTrue(Regex("(A [a-z ]+ comes in|([A-Z][a-z]+ sees|You see) a [a-z ]+|The [a-z ]+ wakes|It crawls out|The [a-z ]+ comes for ([A-Z][a-z]+|you))\\.").matches(now.news.first()), "$stop: ${now.news}")
             }
             lines[stop.why] = now.news.first()
         }
@@ -775,6 +868,8 @@ class RaidGameTest {
     @Test
     fun `a new room always has a line, and there is always something to read`() = play(runs = 150) { before, now ->
         if (now.view.status != RaidStatus.ACTIVE) return@play
+        // In a fight nobody looks around, and what moves says enough.
+        if (now.view.fighting) return@play
         assertTrue(now.news.isNotEmpty())
         val stories = content.stories
         val lines = (stories.rooms.values + stories.buildings.flatMap { it.rooms.values }).flatten().toSet()

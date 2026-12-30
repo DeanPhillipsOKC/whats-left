@@ -199,18 +199,18 @@ fun RaidScreen(
         }
         Dock {
             if (playing) {
-                val offer = shown.offerFor(seat.pick) ?: Offer("Your pack is empty", "", null, null)
-                Head(offer.head, offer.line)
+                val offer = shown.offerFor(seat.pick) ?: Offer("The pack is empty", "", null, null)
+                Head(offer.head, offer.line, actions = view.actions.takeIf { view.fighting })
                 Spacer(Modifier.height(BREAK))
                 // An empty place on the left keeps the right one where it always is.
                 val deeds = if (offer.more.isEmpty()) listOf(offer.left, offer.right) else offer.deeds
-                Moves(deeds) { deed, place, small ->
+                Moves(deeds) { deed, place, fit ->
                     val meant = if (sneaks) deed.sneaking ?: deed else deed
                     val touch = { down: Boolean -> touched = if (down) meant else null }
                     val go = { meant.aims?.let(seat::aim) ?: meant.choice?.let(::act) ?: Unit }
-                    if (small) SmallButton(meant, place, ready, show, touch, go) else BigButton(meant, place, ready, show, touch, go)
+                    if (fit != Fit.LARGE) SmallButton(meant, place, narrow = fit == Fit.THIRD, ready, show, touch, onAct = go) else BigButton(meant, place, ready, show, touch, go)
                 }
-                EndRow(view.end, sneaks, if (sneaks) "Silent" else "+${view.stepNoise} noise", { sneaks = !sneaks }, ready, show, { touched = if (it) view.end else null }) { view.end?.choice?.let(::act) }
+                EndRow(view.end, offer.guard ?: view.guard, sneaks, if (sneaks) "Silent" else "+${view.stepNoise} noise", { sneaks = !sneaks }, ready, show, { touched = it }) { it.choice?.let(::act) }
             } else {
                 Quiet(shown, ready, onGoIn, onGoHome)
             }
@@ -253,7 +253,7 @@ private fun ColumnScope.Quiet(game: RaidGame, ready: Boolean, onGoIn: () -> Unit
         else -> view.building to (view.prize?.let { "${it.title}: ${it.detail}" } ?: "")
     }
     Head(name, line)
-    if (game.opening != null) Box(Modifier.fillMaxWidth().padding(top = BREAK, bottom = BREAK + 1.dp).height(68.dp.grown()), Alignment.CenterStart) { Words(view.rule, size = 17, lines = 2, least = 11) } else Spacer(Modifier.height(BREAK))
+    if (game.opening != null) Box(Modifier.fillMaxWidth().padding(top = BREAK, bottom = BREAK + 4.dp).height(74.dp.grown()), Alignment.CenterStart) { Words(view.rule, size = 17, lines = 2, least = 11) } else Spacer(Modifier.height(BREAK))
     val deed = when {
         game.isOut -> plainDeed("Go home", "", R.drawable.icon_walk)
         else -> plainDeed("Go in", "Quietly", R.drawable.icon_walk)

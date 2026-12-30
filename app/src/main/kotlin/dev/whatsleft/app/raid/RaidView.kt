@@ -110,6 +110,8 @@ data class RaidView(
     val plans: List<BuildPlan>,
     /** Ends the turn, or lets time pass when there is no fight. Null once it is over. */
     val end: Deed?,
+    /** Always there in a fight, whatever is chosen. Null when there is none. */
+    val guard: Deed? = null,
     /** Everybody who can be played. Empty while there is only you. */
     val people: List<PersonView> = emptyList(),
     /** What the one who is played is on their way to do. */
@@ -119,7 +121,7 @@ data class RaidView(
 }
 
 /** Somebody inside who can be played. [risk] is the health that bites take from them if the turn ends now, and [actions] what they have left of it, or null when there is no fight. */
-data class PersonView(val id: SurvivorId, val name: String, val figure: Figure, val health: Meter, val risk: Int, val actions: Int?, val isPlayed: Boolean)
+data class PersonView(val id: SurvivorId, val name: String, val figure: Figure, val health: Meter, val risk: Int, val actions: Meter?, val isPlayed: Boolean)
 
 /** What the pack shows, in a building and at home. */
 data class PackView(
@@ -363,6 +365,8 @@ private class RaidViewBuilder(
     private val raid = state.raid
     private val rules = content.rules
     private val rooms = raid.building.rooms.associateBy { it.id }
+    /** With more than one inside, everybody goes by name. */
+    private val name = state.survivor.name.takeIf { raid.isShared(yours, state.you) }
     private val seen = rooms.values.filter { it.seen }.map { it.id }.toSet()
     private val inSight = raid.inSight()
     private val isOn = raid.status == RaidStatus.ACTIVE
@@ -443,6 +447,7 @@ private class RaidViewBuilder(
         status = raid.status,
         plans = if (isOn) offers.plans(wayLabels) else emptyList(),
         end = if (isOn) offers.end(risks) else null,
+        guard = if (isOn) offers.guard() else null,
         people = people(),
         goal = stand?.goal?.let(::pickOf),
     )
@@ -452,7 +457,7 @@ private class RaidViewBuilder(
         return inside.map { (id, stand) ->
             val person = state.people.getValue(id)
             val most = engine.limits(state.copy(you = id)).health
-            PersonView(id, person.name, figureOf(person), Meter(person.health, most), (risks[id] ?: 0).coerceAtMost(person.health), stand.actions.takeIf { fighting }, isPlayed = id == state.you)
+            PersonView(id, person.name, figureOf(person), Meter(person.health, most), (risks[id] ?: 0).coerceAtMost(person.health), Meter(stand.actions, rules.fight.actions).takeIf { fighting }, isPlayed = id == state.you)
         }
     }
 
@@ -649,18 +654,18 @@ private class RaidViewBuilder(
         val bites = bite(dead)
         val other = (move as? DeadMove.Bite)?.who?.let { state.people.getValue(it).name }
         val next = when {
-            dead.heldBy == state.you -> "You have a hold of it"
+            dead.heldBy == state.you -> if (name == null) "You have a hold of it" else "$name has a hold of it"
             dead.heldBy != null -> "${state.people.getValue(dead.heldBy!!).name} has a hold of it"
             other != null && bites == null -> if (move.damage == 0) "$other’s guard stops it" else "Bites $other for ${move.damage}"
-            bites == 0 -> "Your guard stops it"
-            bites != null -> if (dead.isSurprised) "Caught off guard, then bites for $bites" else "Bites you for $bites"
+            bites == 0 -> "${name?.let { "$it’s" } ?: "Your"} guard stops it"
+            bites != null -> if (dead.isSurprised) "Caught off guard, then bites for $bites" else "Bites ${name ?: "you"} for $bites"
             dead.isSurprised -> "Caught off guard"
             move is DeadMove.StrikeDoor -> "At the door"
             dead.isDown -> "On the floor"
             dead.mood == Mood.ASLEEP -> "Asleep"
-            dead.mood == Mood.IDLE -> "Hasn’t noticed you"
+            dead.mood == Mood.IDLE -> "Hasn’t noticed ${if (name == null) "you" else "anybody"}"
             dead.after != null && dead.after != state.you && dead.after in raid.crowd!!.people -> "After ${state.people.getValue(dead.after!!).name}"
-            else -> "After you"
+            else -> "After ${name ?: "you"}"
         }
         return Subject(
             label = "${enemies.indexOf(dead) + 1}",

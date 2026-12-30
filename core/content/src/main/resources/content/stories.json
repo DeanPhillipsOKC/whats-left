@@ -19,9 +19,9 @@
   },
   "here": {
     "awake": [
-      "Something in here has already turned your way.",
+      "Something in here has already turned toward the door.",
       "Something in here lifts its head.",
-      "You are not alone in here, and it knows."
+      "Something else is in here, and it knows."
     ],
     "asleep": [
       "Something lies slumped on the floor, twitching.",
@@ -77,7 +77,7 @@
       "The chair has been turned to face the corner."
     ],
     "room.break_room": [
-      "A notice about washing your own mug has been answered in several hands.",
+      "A notice about washing one’s own mug has been answered in several hands.",
       "Plastic chairs stand in a circle, as if for a meeting.",
       "The vending machine has been tipped over and pried open.",
       "Somebody's birthday card is still going around for signatures."
@@ -109,7 +109,7 @@
     "room.pharmacy_counter": [
       "Prescription slips cover the floor like leaves.",
       "The counter is scarred where people climbed over it.",
-      "A sign asks you to wait behind the line. The line is worn away.",
+      "A sign asks everybody to wait behind the line. The line is worn away.",
       "Paper bags stand in alphabetical order, waiting for names that never came."
     ],
     "room.workshop": [
@@ -355,7 +355,7 @@
         "room.dining_room": ["Six mugs hang on hooks behind the counter, each with a name in red enamel."],
         "room.kitchen": ["Six orders are clipped above the grill. They are the same six, day after day."],
         "room.storeroom": ["A shelf is divided by strips of paper into breakfasts. There are not many strips."],
-        "room.bathroom": ["A sign says the plumbing is resting, and so should you."],
+        "room.bathroom": ["A sign says the plumbing is resting, and so should everybody."],
         "room.office": ["An unpaid tab is framed on the wall, with a heart drawn beside the total."]
       }
     },
@@ -412,7 +412,7 @@
       "building": "building.clinic",
       "opening": "Doctor Reyes was bitten early and told no one. She worked four more days, and wrote it all down for whoever came next.",
       "rooms": {
-        "room.waiting_room": ["A notice says the doctor will be with you shortly. The word shortly is underlined."],
+        "room.waiting_room": ["A notice says the doctor will be here shortly. The word shortly is underlined."],
         "room.hallway": ["A line of tidy handwriting runs the length of the wall, about fever and time."],
         "room.exam_room": ["Straps have been fixed to the couch, on the side where a doctor could reach them."],
         "room.storeroom": ["A white coat is folded on the shelf, one sleeve cut away."],
@@ -485,7 +485,7 @@
       "opening": "The caretaker lived here in secret long before all this. When the others fled, he finally moved his chair out into the open.",
       "rooms": {
         "room.hallway": ["An armchair sits in the middle of the floor, beside a standard lamp."],
-        "room.classroom": ["The desks have been waxed, and a slip of paper asks you not to lean on them."],
+        "room.classroom": ["The desks have been waxed, and a slip of paper says not to lean on them."],
         "room.gym": ["The floor shines, except for one track worn dull by slow laps."],
         "room.storeroom": ["A camp bed is folded behind the shelves, with a photo at the head."],
         "room.office": ["A staff file lies open. Under address, someone wrote: here."]

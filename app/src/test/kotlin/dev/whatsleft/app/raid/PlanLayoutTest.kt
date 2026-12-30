@@ -101,10 +101,15 @@ class PlanLayoutTest {
         for (plan in plans) {
             val layout = layout(plan)
             for (at in layout.letters.map { it.at } + layout.marks.map { it.at }) assertTrue(layout.bodies.none { it.contains(at) }, "$at: $plan")
-            for ((_, _, middle) in layout.bites) {
+            for ((from, tip) in layout.bites) {
                 bites++
+                // It starts at its own feet, and stays nearer to them than to those of any other that bites.
+                val biters = plan.enemies.filter { it.bites != null }.sortedBy { (layout.feet(it.at) - from).getDistance() }
+                assertTrue((layout.feet(biters[0].at) - from).getDistance() < 0.3f * SQUARE, "$from: $plan")
                 val feet = plan.people.map { it.at } + plan.enemies.filter { !it.isDown }.map { it.at }
-                assertTrue(feet.none { (layout.at(it.squares() - Offset(0f, 0.5f)) - middle).getDistance() < 0.15f * SQUARE }, "$middle: $plan")
+                // Over a face it goes behind them.
+                val over = feet.filter { place -> listOf(from, between(from, tip, 0.5f), tip).any { (layout.at(place.squares() - Offset(0f, 0.5f)) - it).getDistance() < 0.15f * SQUARE } }
+                assertTrue(over.all { layout.covers(from to tip, layout.at(it.squares())) }, "$from: $plan")
             }
         }
         assertTrue(bites > 100, "Only $bites")

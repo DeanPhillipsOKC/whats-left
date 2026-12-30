@@ -37,7 +37,7 @@ internal fun Party(people: List<PersonView>, modifier: Modifier, onTurn: (Surviv
 
 @Composable
 private fun Member(person: PersonView, onTurn: () -> Unit) {
-    val left = person.actions?.let { ", $it ${if (it == 1) "action" else "actions"} left" }.orEmpty()
+    val left = person.actions?.value?.let { ", $it ${if (it == 1) "action" else "actions"} left" }.orEmpty()
     val words = "${person.name}, health ${person.health.value} of ${person.health.max}" + (if (person.risk > 0) ", ${person.risk} at risk" else "") + left
     val shape = RoundedCornerShape(26.dp)
     Row(
@@ -59,7 +59,7 @@ private fun Member(person: PersonView, onTurn: () -> Unit) {
                 Words("${person.health.value}", size = 14, bold = true, color = if (low) Look.alarm else Look.paper, lines = 1)
                 if (person.actions != null) Spacer(Modifier.width(3.dp))
                 // One for each action that is left of this turn.
-                repeat(person.actions ?: 0) { Box(Modifier.size(8.dp).background(Look.lamp, CircleShape)) }
+                if (person.actions != null) Actions(person.actions, Look.lamp, 9.dp)
             }
         }
     }
