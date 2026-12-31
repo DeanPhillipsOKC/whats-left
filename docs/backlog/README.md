@@ -5,7 +5,7 @@
 ## Waiting on Dean
 
 - **[W-123](items/W-123.md) Is it fun now?** (5 minutes for the pictures, and then about 30 minutes to play.)
-  1. Give the pictures to Claude in the chat first. They are in `docs/screens`: `empty-room`, `searching-ahead`, `crowd-of-six`, `crowd-down` and `tactics`, each next to a `-example` one, and `learning` and `learned`.
+  1. Give the pictures to Claude in the chat first. They are in `docs/screens`: `empty-room`, `searching-ahead`, `crowd-of-six`, `crowd-down` and `tactics`, each next to a `-example` one, and `learning` and `learned`. The same ones side by side are in `docs/playtests/w-123`.
   2. If it finds something that has to be fixed first, bring that here, and wait with playing.
   3. Install the newest build over the old app. Do not uninstall first.
   4. Open it and tap Continue. Your old home should be there.

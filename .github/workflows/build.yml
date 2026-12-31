@@ -42,8 +42,10 @@ jobs:
           name: changed-screens
           path: app/build/screens
           if-no-files-found: ignore
+      # Not in a zip, so that a phone can install it right after the download.
+      - run: cp app/build/outputs/apk/debug/app-debug.apk whats-left.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: whats-left-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: whats-left.apk
+          archive: false
           if-no-files-found: error
