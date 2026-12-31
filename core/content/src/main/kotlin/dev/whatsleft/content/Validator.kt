@@ -243,6 +243,36 @@ internal fun validateSkills(skills: List<Skill>, rules: Rules?): List<ContentPro
         }
     }.problems
 
+internal fun validateBackgrounds(backgrounds: List<Background>, items: List<ItemType>, moves: List<Move>, rules: Rules): List<ContentProblem> =
+    Checker(BACKGROUNDS_FILE).apply {
+        val itemsById = items.associateBy { it.id }
+        val seen = mutableSetOf<String>()
+        if (backgrounds.isEmpty()) problem("", "is empty")
+        each(backgrounds) { background ->
+            id(background.id.value, "background", seen)
+            name(background.name)
+            if (background.starts.isEmpty()) problem("starts", "is empty")
+            at("starts") {
+                each(background.starts) { part ->
+                    if (part.item !in itemsById) problem("item", "unknown item ${part.item.value}")
+                    range("count", part.count, 1..100)
+                }
+            }
+            background.inHand?.let { held ->
+                if (background.starts.none { it.item == held }) problem("inHand", "${held.value} is not among what they start with")
+                if (itemsById[held]?.attack == null) problem("inHand", "${held.value} is no weapon")
+            }
+            background.knows?.let { known -> if (moves.none { it.id == known }) problem("knows", "unknown move ${known.value}") }
+            range("guard", background.guard, 0..rules.fight.guardEnergy)
+            range("heals", background.heals, 0..rules.survivor.health)
+            range("helpTurns", background.helpTurns, 0..<rules.company.helpTurns)
+            range("scrap", background.scrap, 0..20)
+            range("meals", background.meals, 0..rules.survivor.energy)
+            if (!background.isGoodAtSomething) problem("name", "is good at nothing")
+            if (background.lines.isEmpty() || background.lines.any { it.isBlank() }) problem("lines", "is empty, or one of them is blank")
+        }
+    }.problems
+
 internal fun validateRecipes(recipes: List<Recipe>, items: List<ItemType>): List<ContentProblem> =
     Checker(RECIPES_FILE).apply {
         val itemsById = items.associateBy { it.id }

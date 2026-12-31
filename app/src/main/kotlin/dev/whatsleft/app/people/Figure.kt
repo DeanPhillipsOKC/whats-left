@@ -1,5 +1,6 @@
 package dev.whatsleft.app.people
 
+import dev.whatsleft.model.Features
 import kotlin.math.PI
 import kotlin.math.roundToInt
 

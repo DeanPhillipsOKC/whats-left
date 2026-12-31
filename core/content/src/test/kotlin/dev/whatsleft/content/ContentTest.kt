@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 class ContentTest {
-    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json", "jobs.json", "furniture.json", "moves.json").associateWith { file ->
+    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json", "jobs.json", "furniture.json", "moves.json", "backgrounds.json").associateWith { file ->
         checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() }
     }
 
@@ -38,6 +38,10 @@ class ContentTest {
         assertOnly(problemsAfter("skills.json", "\"most\": 3, \"health\": 3", "\"most\": 3"), "skills.json", "[3].most", "does nothing")
         assertOnly(problemsAfter("skills.json", "skill.tough", "skill.strong_arms"), "skills.json", "[3].id", "duplicate id")
         assertOnly(problemsIn(mapOf("skills.json" to "[]")), "skills.json", "", "fewer than the 3 to offer")
+        assertOnly(problemsAfter("backgrounds.json", "move.take_aim", "move.take_a_nap"), "backgrounds.json", "[0].knows", "unknown move")
+        assertOnly(problemsAfter("backgrounds.json", "\"guard\": 1,", ""), "backgrounds.json", "[0].name", "good at nothing")
+        assertOnly(problemsAfter("backgrounds.json", "\"helpTurns\": 1", "\"helpTurns\": 2"), "backgrounds.json", "[1].helpTurns", "0")
+        assertOnly(problemsAfter("backgrounds.json", "\"inHand\": \"item.hammer\"", "\"inHand\": \"item.machete\""), "backgrounds.json", "[2].inHand", "not among what they start with")
     }
 
     @Test

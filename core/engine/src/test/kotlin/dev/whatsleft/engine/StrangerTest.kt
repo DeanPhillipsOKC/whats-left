@@ -28,7 +28,7 @@ class StrangerTest : RaidTest() {
     private fun GameState.die() = copy(raid = raid.copy(status = RaidStatus.DIED, team = listOf(you)), people = people.withPerson(survivor.copy(health = 0)))
 
     @Test
-    fun `a stranger moves in with nothing but the home as it was left`() {
+    fun `a stranger moves in to the home as it was left, with what goes with who they were`() {
         val knife = ItemTypeId("item.kitchen_knife")
         val dead = day(day = 6, noise = 50, things = listOf(grill, bench), stash = listOf(ItemStack(beans, 3), ItemStack(knife, 1)))
             .let { it.copy(people = it.people.withPerson(it.survivor.copy(pack = listOf(ItemStack(jug, 1)), honed = mapOf(knife to 1, ItemTypeId("item.crowbar") to 2), read = mapOf(house.books.first().id to 2)))) }.die()
@@ -37,7 +37,10 @@ class StrangerTest : RaidTest() {
         assertTrue(next.isAtHome && !next.isOver)
         assertNotEquals(dead.survivor.name, next.survivor.name)
         assertEquals(listOf(10, 10), next.survivor.run { listOf(health, energy) })
-        assertEquals(true, next.survivor.run { pack.isEmpty() && read.isEmpty() && skills.isEmpty() })
+        assertEquals(true, next.survivor.run { read.isEmpty() && skills.isEmpty() })
+        val background = content.backgrounds.getValue(next.survivor.background!!)
+        assertEquals(background.starts.map { it.item to it.count }, next.survivor.pack.map { it.item to it.count })
+        assertEquals(background.inHand to listOfNotNull(background.knows), next.survivor.inHand to next.survivor.techniques)
         assertEquals(mapOf(knife to 1), next.survivor.honed)
         assertEquals(dead.home.stash, next.home.stash)
         assertEquals(listOf(grill), next.home.things)

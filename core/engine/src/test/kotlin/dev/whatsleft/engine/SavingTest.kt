@@ -30,6 +30,7 @@ class SavingTest : RaidTest() {
             skills = listOf(SkillId("skill.tough"), SkillId("skill.tough")), honed = mapOf(bat.single().item to 2), prizes = 3,
             read = mapOf(BookId("book.carpentry") to 1), movedIn = 6, task = Task(JobId("job.cook"), beans),
             practice = mapOf(ItemTypeId("item.hammer") to 3), techniques = listOf(MoveId("move.home_run"), MoveId("move.wide_cut")), untried = setOf(MoveId("move.wide_cut")),
+            features = Features(true, 1, 2, 3, 4, 1, 2, 3, 9, 5, 0, 2, 3, 6), background = BackgroundId("background.nurse"),
         )
         val vest = content.items.values.first { it.armor != null }.id
         val other = you.copy(id = SurvivorId(2), name = "Jonas", pack = listOf(ItemStack(vest, 1)), inHand = null, worn = setOf(vest), task = Task(JobId("job.tend")))
@@ -69,7 +70,7 @@ class SavingTest : RaidTest() {
         }
         look(GameState.serializer().descriptor, json(full))
         fun names(form: SerialDescriptor) = form.elementNames.map { form.serialName.substringAfterLast('.') + "." + it }
-        val all = listOf(GameState.serializer(), Home.serializer(), Survivor.serializer(), Task.serializer(), Life.serializer(), ItemStack.serializer()).flatMap { names(it.descriptor) }
+        val all = listOf(GameState.serializer(), Home.serializer(), Survivor.serializer(), Features.serializer(), Task.serializer(), Life.serializer(), ItemStack.serializer()).flatMap { names(it.descriptor) }
         assertEquals(emptySet(), all.toSet() - seen - notSaved, "Give these a value of their own in the full state")
         assertEquals(emptySet(), seen - all.toSet(), "Something new is kept in the state, so it belongs in the list above")
 

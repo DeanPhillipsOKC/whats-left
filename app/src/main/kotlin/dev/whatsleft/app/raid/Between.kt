@@ -100,7 +100,7 @@ private fun Days(days: Int, what: String, size: Int) = Row(horizontalArrangement
 internal fun ColumnScope.AfterLife(summary: RunSummary, ready: Boolean, onGoOn: () -> Unit) {
     if (summary.home == null) Head("The house stands", "") else Head("The house is lost", "Nothing is left to live in")
     Spacer(Modifier.size(10.dp))
-    One { BigButton(if (summary.home == null) plainDeed("The next morning", "", R.drawable.icon_walk) else plainDeed("New home", "Two cans and a knife", R.drawable.icon_sprint), it, ready, null, {}, onAct = onGoOn) }
+    One { BigButton(if (summary.home == null) plainDeed("The next morning", "", R.drawable.icon_walk) else plainDeed("New home", "Choose who you are", R.drawable.icon_sprint), it, ready, null, {}, onAct = onGoOn) }
 }
 
 @Composable
@@ -138,7 +138,7 @@ fun TitleScreen(unfinished: Unfinished?, best: Int, onContinue: () -> Unit, onNe
             Head(if (best > 0) "Longest life: $best ${if (best == 1) "day" else "days"}" else "Nobody has lived here yet", "")
             Spacer(Modifier.size(10.dp))
             if (unfinished == null) {
-                One { BigButton(plainDeed("New home", "Two cans and a knife", R.drawable.icon_sprint), it, true, null, {}, onAct = onNewHome) }
+                One { BigButton(plainDeed("New home", "Choose who you are", R.drawable.icon_sprint), it, true, null, {}, onAct = onNewHome) }
             } else {
                 Two(
                     { BigButton(plainDeed("Continue", "Day ${unfinished.day}, ${unfinished.where}", R.drawable.icon_flashlight), it, true, null, {}, onAct = onContinue) },

@@ -43,14 +43,16 @@ private data class SavedRecord(
     val found: Map<String, Int> = emptyMap(),
     val hungry: Boolean = false,
     val met: List<String> = emptyList(),
+    val buildings: Int = 0,
+    val killed: Int = 0,
 )
 
-/** Since 5 there are pieces, and since 6 there are techniques. */
-private const val VERSION = 6
+/** Since 5 there are pieces, since 6 there are techniques, and since 7 everybody was something before. */
+private const val VERSION = 7
 
 internal fun HomeGame.saved(): String = SaveJson.encodeToString(SavedGame(seed = state.home.seed, pieces = saveGame(state), record = tally.saved()))
 
-private fun Tally.saved() = SavedRecord(peakNoise, damage, found.mapKeys { (item, _) -> item.value }, hungry, met.map(EnemyKind::name))
+private fun Tally.saved() = SavedRecord(peakNoise, damage, found.mapKeys { (item, _) -> item.value }, hungry, met.map(EnemyKind::name), buildings, killed)
 
 /** The home in this [text], or null when it can't be read. What the game no longer knows is left out, and nothing else is lost. */
 internal fun openHome(text: String, content: GameContent): HomeGame? = unlessChanged {
@@ -66,7 +68,7 @@ private fun restore(saved: SavedGame, content: GameContent): HomeGame {
     val tally = saved.record.run {
         Tally(
             peakNoise, damage, found.mapKeys { ItemTypeId(it.key) }.filter { (item, count) -> item in content.items && count > 0 },
-            lastHitBy = null, hungry, EnemyKind.entries.filter { it.name in met }.toSet(),
+            lastHitBy = null, hungry, EnemyKind.entries.filter { it.name in met }.toSet(), buildings = buildings, killed = killed,
         )
     }
     val home = generator.atHome(state.home, state.survivor, state.turn).copy(people = state.people, you = state.you)

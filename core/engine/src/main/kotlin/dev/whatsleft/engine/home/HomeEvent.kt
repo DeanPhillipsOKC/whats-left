@@ -1,5 +1,6 @@
 package dev.whatsleft.engine.home
 
+import dev.whatsleft.model.BackgroundId
 import dev.whatsleft.model.BookId
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameEvent
@@ -92,6 +93,11 @@ sealed interface HomeEvent : GameEvent {
     @Serializable
     @SerialName("moved_in")
     data class MovedIn(val name: String) : HomeEvent
+
+    /** From now on it is known what they were. */
+    @Serializable
+    @SerialName("settled")
+    data class Settled(val who: SurvivorId, val background: BackgroundId) : HomeEvent
 }
 
 /** So many of the [dead] stood at this [side], and broke so many [boards]. It was [open] when there were fewer boards than dead. */

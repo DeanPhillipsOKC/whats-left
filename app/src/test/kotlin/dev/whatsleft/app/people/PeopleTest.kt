@@ -9,11 +9,19 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import dev.whatsleft.app.people.of
 import dev.whatsleft.app.raid.figure
 import dev.whatsleft.content.Looks
 import dev.whatsleft.content.loadContent
+import dev.whatsleft.model.Features
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
+import java.lang.management.ManagementFactory
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.nanoseconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,12 +29,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.lang.management.ManagementFactory
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.sin
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.nanoseconds
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

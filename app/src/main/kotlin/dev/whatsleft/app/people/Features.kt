@@ -2,54 +2,44 @@ package dev.whatsleft.app.people
 
 import androidx.compose.ui.graphics.Color
 import dev.whatsleft.content.Looks
+import dev.whatsleft.model.Features
 import dev.whatsleft.model.RandomStream
 
-/**
- * What somebody looks like: one number for each part, and woman or man. The same numbers always give the same drawing.
- * The numbers count through the lists below. A new part goes to the end of its list, because these numbers will be saved.
- */
-data class Features(
-    val woman: Boolean, val head: Int, val skin: Int, val eyes: Int, val eyeColor: Int, val brows: Int, val nose: Int, val mouth: Int,
-    val hair: Int, val hairColor: Int, val beard: Int, /** From 0 for young to 3 for old. */ val age: Int, val extra: Int, val coat: Int,
-) {
-    companion object {
-        /** Somebody whose parts go together. [looks] says whether it is a woman, or a coin does. Hair turns gray with age, and dark skin and dark hair go together more often than not. */
-        fun of(seed: Long, looks: Looks? = null): Features {
-            val dice = RandomStream(seed)
-            fun pick(vararg from: Int) = from[dice.nextInt(from.size)]
-            fun part(of: List<*>) = dice.nextInt(of.size)
-            // Thrown in any case, so that a face that was right before stays as it is.
-            val coin = dice.nextInt(2) == 0
-            val woman = if (looks == null) coin else looks == Looks.WOMAN
-            val age = pick(0, 1, 1, 1, 2, 2, 3)
-            val skin = part(SKINS)
-            val dark = skin > 3
-            // One in ten has hair that most people would not expect.
-            val odd = dice.nextInt(10) == 0
-            val hair = when {
-                woman && odd -> pick(2, 4, 5, 6)
-                woman -> pick(7, 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 13, if (dark) 12 else 7, 15)
-                odd -> pick(8, 11, 12, 9)
-                else -> pick(0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 6, 6, 4, if (dark) 5 else 2, 14)
-            }
-            return Features(
-                woman, if (woman) pick(0, 0, 1, 3, 4, 4) else pick(0, 2, 2, 3, 5, 5), skin, part(EYES), if (dark) pick(1, 2, 2, 5) else part(EYE_COLORS),
-                if (woman) pick(0, 2, 3, 3, 4) else pick(0, 1, 1, 4, 4), part(NOSES), part(MOUTHS), hair,
-                hairColor = when {
-                    age == 3 -> pick(6, 7)
-                    age == 2 && dice.nextInt(2) == 0 -> 6
-                    dark -> pick(0, 0, 0, 1)
-                    else -> pick(0, 1, 1, 2, 3, 4, 5)
-                },
-                beard = if (woman || age == 0) 0 else pick(0, 1, 1, 2, 3, 4, 4, 5), age,
-                extra = if (woman) pick(0, 0, 0, 1, 1, 3, 3, 4, 6, 6, 6) else pick(0, 0, 0, 1, 2, 2, 3, 3, 4, 4, 5), coat = part(COATS),
-            )
-        }
-
-        /** Until people choose their own face, it comes from their name, which says in the content whether it is a woman. */
-        fun of(name: String, looks: Looks?) = of(name.fold(7L) { sum, letter -> sum * 31 + letter.code }, looks)
+/** Somebody whose parts go together. [looks] says whether it is a woman, or a coin does. Hair turns gray with age, and dark skin and dark hair go together more often than not. */
+fun Features.Companion.of(seed: Long, looks: Looks? = null): Features {
+    val dice = RandomStream(seed)
+    fun pick(vararg from: Int) = from[dice.nextInt(from.size)]
+    fun part(of: List<*>) = dice.nextInt(of.size)
+    // Thrown in any case, so that a face that was right before stays as it is.
+    val coin = dice.nextInt(2) == 0
+    val woman = if (looks == null) coin else looks == Looks.WOMAN
+    val age = pick(0, 1, 1, 1, 2, 2, 3)
+    val skin = part(SKINS)
+    val dark = skin > 3
+    // One in ten has hair that most people would not expect.
+    val odd = dice.nextInt(10) == 0
+    val hair = when {
+        woman && odd -> pick(2, 4, 5, 6)
+        woman -> pick(7, 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 13, if (dark) 12 else 7, 15)
+        odd -> pick(8, 11, 12, 9)
+        else -> pick(0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 6, 6, 4, if (dark) 5 else 2, 14)
     }
+    return Features(
+        woman, if (woman) pick(0, 0, 1, 3, 4, 4) else pick(0, 2, 2, 3, 5, 5), skin, part(EYES), if (dark) pick(1, 2, 2, 5) else part(EYE_COLORS),
+        if (woman) pick(0, 2, 3, 3, 4) else pick(0, 1, 1, 4, 4), part(NOSES), part(MOUTHS), hair,
+        hairColor = when {
+            age == 3 -> pick(6, 7)
+            age == 2 && dice.nextInt(2) == 0 -> 6
+            dark -> pick(0, 0, 0, 1)
+            else -> pick(0, 1, 1, 2, 3, 4, 5)
+        },
+        beard = if (woman || age == 0) 0 else pick(0, 1, 1, 2, 3, 4, 4, 5), age,
+        extra = if (woman) pick(0, 0, 0, 1, 1, 3, 3, 4, 6, 6, 6) else pick(0, 0, 0, 1, 2, 2, 3, 3, 4, 4, 5), coat = part(COATS),
+    )
 }
+
+/** Whoever has not chosen a face has one that comes from their name, which says in the content whether it is a woman. */
+fun Features.Companion.of(name: String, looks: Looks?) = of(name.fold(7L) { sum, letter -> sum * 31 + letter.code }, looks)
 
 internal data class Head(val cheek: Float, val jaw: Float, val chin: Float, val low: Float)
 internal data class Skin(val light: Color, val dark: Color, val lips: Color)

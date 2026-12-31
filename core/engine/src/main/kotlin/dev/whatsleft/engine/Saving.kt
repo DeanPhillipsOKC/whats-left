@@ -2,7 +2,9 @@ package dev.whatsleft.engine
 
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemType
+import dev.whatsleft.model.BackgroundId
 import dev.whatsleft.model.BookId
+import dev.whatsleft.model.Features
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
@@ -107,11 +109,15 @@ private data class SavedPerson(
     /** Before there was anything to learn, everybody knew the technique of what they had in hand. */
     val techniques: List<String>? = null,
     val untried: List<String> = emptyList(),
+    /** Without one they look the way their name always looks. */
+    val features: Features? = null,
+    /** Before there were any, nobody had one. Then it is chosen once. */
+    val background: String? = null,
 ) {
     constructor(person: Survivor) : this(
         person.id.value, person.name, person.health, person.energy, person.pack.counts(), person.inHand?.value, person.worn.map { it.value },
         person.skills.map { it.value }, person.honed.mapKeys { it.key.value }, person.prizes, person.read.mapKeys { it.key.value }, person.movedIn,
-        person.task?.let { SavedTask(it.job.value, it.on?.value) }, person.practice.mapKeys { it.key.value }, person.techniques.map { it.value }, person.untried.map { it.value },
+        person.task?.let { SavedTask(it.job.value, it.on?.value) }, person.practice.mapKeys { it.key.value }, person.techniques.map { it.value }, person.untried.map { it.value }, person.features, person.background?.value,
     )
 
     fun open(content: GameContent): Survivor {
@@ -125,7 +131,7 @@ private data class SavedPerson(
             task?.let { Task(JobId(it.job), it.on?.let(::ItemTypeId)) }?.takeIf { it.job in content.jobs && (it.on == null || it.on in content.items) },
             // Somebody may need fewer than they already have, since the content changed.
             practice.mapKeys { ItemTypeId(it.key) }.filter { (item, times) -> times > 0 && content.items[item]?.move?.let { it !in known } == true }.mapValues { minOf(it.value, content.rules.fight.learnsAfter - 1) }.filterValues { it > 0 },
-            known, untried.map(::MoveId).filter { it in known }.toSet(),
+            known, untried.map(::MoveId).filter { it in known }.toSet(), features, background?.let(::BackgroundId)?.takeIf { it in content.backgrounds },
         )
         // The most that anybody can have depends on what they have learned.
         val most = content.limitsOf(person)

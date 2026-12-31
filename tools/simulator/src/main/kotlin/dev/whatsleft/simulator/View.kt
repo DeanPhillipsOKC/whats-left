@@ -35,6 +35,9 @@ class View(private val state: GameState, private val engine: Engine) {
     val you: SurvivorId = state.you
     val legal: List<GameAction> = engine.legalActions(state)
     val survivor: Survivor get() = state.survivor
+
+    /** Another number for each home. It says nothing of what is in it. */
+    val homeNumber: Long = state.home.seed
     /** A group is on its way. */
     val isDrawn: Boolean = state.raid.arrivals.any { it.turn > state.turn }
     val noise: Int get() = state.raid.noise

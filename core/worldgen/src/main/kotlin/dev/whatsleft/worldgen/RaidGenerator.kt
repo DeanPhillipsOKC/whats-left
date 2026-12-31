@@ -11,6 +11,7 @@ import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.Enemy
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
+import dev.whatsleft.model.Features
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Home
@@ -34,11 +35,11 @@ import dev.whatsleft.model.shuffled
 class RaidGenerator(private val content: GameContent) : Neighborhood {
     private val buildings = BuildingGenerator(content)
 
-    /** The first morning. */
-    fun startHome(seed: Long): GameState {
+    /** The first morning of somebody with this [name] and these [features], or of whoever is first in the content. */
+    fun startHome(seed: Long, name: String? = null, features: Features? = null): GameState {
         val rules = content.rules
         val home = Home(seed, day = 1, hour = 0, danger = 1, stash = rules.home.stash.map { ItemStack(it.item, it.count) }, searched = emptyMap(), places = emptyList(), garden = rules.home.garden.start, boards = FenceSide.entries.associateWith { rules.home.fence.boards })
-        return atHome(home, survivor(), turn = 0)
+        return atHome(home, survivor().let { it.copy(name = name ?: it.name, features = features) }, turn = 0)
     }
 
     /** At this [home], with the places that belong to its day. */

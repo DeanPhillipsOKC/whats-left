@@ -154,7 +154,7 @@ internal object Art {
         is HomeAction.Sleep -> R.drawable.icon_sleep
         is HomeAction.Work -> weapon?.let { of(it) } ?: jobs[action.job] ?: R.drawable.icon_build
         is HomeAction.MoveIn -> R.drawable.icon_walk
-        is HomeAction.Learn -> R.drawable.icon_journal
+        is HomeAction.Learn, is HomeAction.Settle -> R.drawable.icon_journal
     }
 
     private val jobs = mapOf(

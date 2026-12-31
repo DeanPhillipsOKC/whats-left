@@ -21,6 +21,7 @@ import dev.whatsleft.engine.gear.quietened
 import dev.whatsleft.engine.gear.strikeOf
 import dev.whatsleft.engine.gear.takeOneFromPack
 import dev.whatsleft.engine.gear.takeOut
+import dev.whatsleft.engine.guardEnergy
 import dev.whatsleft.engine.indoors.Heed
 import dev.whatsleft.engine.indoors.burn
 import dev.whatsleft.engine.indoors.gasAround
@@ -90,7 +91,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
             is FightAction.Blow -> scene.blow(action) != null
             is FightAction.ThrowTo -> scene.canThrow(action.item, action.to)
             is FightAction.Call -> scene.called().isNotEmpty()
-            is FightAction.Guard -> isFight(state, content) && canPay(content.rules.fight.guardEnergy, scene.person)
+            is FightAction.Guard -> isFight(state, content) && canPay(content.guardEnergy(scene.person), scene.person)
         }
     }
 
@@ -121,7 +122,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
 
     override fun price(action: FightAction, state: GameState, content: GameContent): Price = when (action) {
         is FightAction.Strike -> state.people.getValue(action.who).let { priceOf(content.strikeOf(it).energy, it) }
-        is FightAction.Guard -> priceOf(content.rules.fight.guardEnergy, state.people.getValue(action.who))
+        is FightAction.Guard -> state.people.getValue(action.who).let { priceOf(content.guardEnergy(it), it) }
         is FightAction.Special -> state.people.getValue(action.who).let { priceOf(content.moves.getValue(action.move).energyFor(it), it) }
         is FightAction.Walk, is FightAction.Shove, is FightAction.Shoot, is FightAction.ThrowAt, is FightAction.ThrowTo, is FightAction.Call -> Price(energy = 0, health = 0)
     }

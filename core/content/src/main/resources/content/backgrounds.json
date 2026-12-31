@@ -1,0 +1,26 @@
+[
+  {
+    "id": "background.cop", "name": "Cop",
+    "starts": [{ "item": "item.pistol", "count": 1 }, { "item": "item.pistol_rounds", "count": 6 }], "inHand": "item.pistol", "knows": "move.take_aim",
+    "guard": 1,
+    "lines": ["I still count exits. Old habit.", "Eleven years with a badge. Nobody asks for it now.", "I told people to stay in their homes. I think about that."]
+  },
+  {
+    "id": "background.nurse", "name": "Nurse",
+    "starts": [{ "item": "item.bandage", "count": 2 }, { "item": "item.kitchen_knife", "count": 1 }], "inHand": "item.kitchen_knife",
+    "heals": 2, "helpTurns": 1,
+    "lines": ["I was on nights when it began. I never clocked out.", "Show me your hands. Any cuts?", "The hospital was the first to go quiet."]
+  },
+  {
+    "id": "background.carpenter", "name": "Carpenter",
+    "starts": [{ "item": "item.hammer", "count": 1 }], "inHand": "item.hammer", "knows": "move.crack",
+    "scrap": 1,
+    "lines": ["That fence won’t hold. I can fix it.", "I built half the porches on this street.", "Wood doesn’t scream. I missed that."]
+  },
+  {
+    "id": "background.homemaker", "name": "Homemaker",
+    "starts": [{ "item": "item.kitchen_knife", "count": 1 }, { "item": "item.canned_beans", "count": 2 }, { "item": "item.canned_peaches", "count": 2 }], "inHand": "item.kitchen_knife", "knows": "move.throw_knife",
+    "meals": 2,
+    "lines": ["I fed five on less than this.", "Wipe your feet. I mean it.", "I kept a house running for twenty years. This is a house."]
+  }
+]

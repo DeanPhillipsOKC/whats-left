@@ -24,7 +24,7 @@ internal fun HomeGame.scene(): Scene {
     summary?.let { return Scene(moment, "${state.survivor.name} is dead.", afterDeath(it)) }
     fun Offer.options(head: String = this.head) = deeds.mapNotNull { deed -> deed.choice?.let { it.action to Option("$head: ${deed.name}", it.chance) } }
     val options = with(view) {
-        lessons.mapNotNull { lesson -> lesson.learn.choice?.let { it.action to Option("Learn: ${lesson.name}", null) } } +
+        pasts.mapNotNull { past -> past.settle.choice?.let { it.action to Option("Was a ${past.past.name.lowercase()}", null) } } + lessons.mapNotNull { lesson -> lesson.learn.choice?.let { it.action to Option("Learn: ${lesson.name}", null) } } +
             stations.flatMap { it.offer.options() } + plans.flatMap { it.offer.options() } +
             places.mapNotNull { place -> place.go.choice?.let { it.action to Option("Go out: ${place.building}${if (place.risky) ", risky" else ""}", null) } } +
             (pack.items + pack.others).flatMap { item -> item.offer?.options(item.title).orEmpty() }

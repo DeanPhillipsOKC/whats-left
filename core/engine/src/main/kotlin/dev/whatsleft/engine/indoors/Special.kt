@@ -122,7 +122,8 @@ internal fun Draft.burn(content: GameContent, ground: Ground) {
     val (gone, left) = crowd.dead.partition { ground.roomAt(it.at)?.id == room }
     changeCrowd { it.copy(dead = left) }
     gone.forEach { record(FightEvent.DeadHurt(it.id, it.health, dies = true)) }
-    for (who in crowd.people.filterValues { ground.roomAt(it.at)?.id == room }.keys) {
+    // With you it is over for everybody, so you come last.
+    for (who in crowd.people.filterValues { ground.roomAt(it.at)?.id == room }.keys.sortedBy { it == state.you }) {
         changePerson(who) { it.copy(health = 0) }
         goDown(who, content)
     }

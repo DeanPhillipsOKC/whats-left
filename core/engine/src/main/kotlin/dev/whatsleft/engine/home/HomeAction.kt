@@ -1,5 +1,6 @@
 package dev.whatsleft.engine.home
 
+import dev.whatsleft.model.BackgroundId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.JobId
@@ -24,6 +25,11 @@ sealed interface HomeAction : GameAction {
     @Serializable
     @SerialName("move_in")
     data object MoveIn : HomeAction
+
+    /** Says what you were before all this. It can be done once. */
+    @Serializable
+    @SerialName("settle")
+    data class Settle(val background: BackgroundId) : HomeAction
 
     /** Gets better at something after a prize. */
     @Serializable

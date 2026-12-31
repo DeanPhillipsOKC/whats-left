@@ -19,6 +19,8 @@ import dev.whatsleft.engine.fight.reachOf
 import dev.whatsleft.engine.fight.walk
 import dev.whatsleft.engine.fight.waysOf
 import dev.whatsleft.engine.gear.roomFor
+import dev.whatsleft.engine.guardEnergy
+import dev.whatsleft.engine.helpTurns
 import dev.whatsleft.engine.minusStack
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.order.Toward
@@ -100,7 +102,7 @@ private class Helper(private val draft: Draft, private val who: SurvivorId, priv
             say(Line.HURT)
         }
         // With too many on them, the first thing is to get some of them down.
-        if (onThem.size > MOST_ON_THEM && !job.braced && canPay(fight.guardEnergy, draft.state.people.getValue(who))) {
+        if (onThem.size > MOST_ON_THEM && !job.braced && draft.state.people.getValue(who).let { canPay(content.guardEnergy(it), it) }) {
             job = job.copy(braced = true)
             return does(FightAction.Guard(who))
         }
@@ -244,7 +246,7 @@ private class Helper(private val draft: Draft, private val who: SurvivorId, priv
     private fun helpUp(): Boolean {
         val down = draft.crowd.fallen.entries.firstOrNull { (_, fallen) -> ground.connects(at, fallen.at) } ?: return false
         if (!ground.canTouch(at, down.value.at)) return goTo { ground.canTouch(it, down.value.at) }
-        draft.helpUp(down.key, content)
+        draft.helpUp(down.key, who, content)
         return true
     }
 
@@ -272,10 +274,10 @@ private class Helper(private val draft: Draft, private val who: SurvivorId, priv
     private fun say(line: Line) = draft.record(IndoorEvent.Said(who, line))
 }
 
-/** One turn beside somebody who is down. After enough of them they stand again. */
-internal fun Draft.helpUp(who: SurvivorId, content: GameContent) {
+/** One turn of the [helper] beside somebody who is down. After enough of them they stand again. */
+internal fun Draft.helpUp(who: SurvivorId, helper: SurvivorId, content: GameContent) {
     val fallen = crowd.fallen.getValue(who).let { it.copy(helped = it.helped + 1) }
-    if (fallen.helped < content.rules.company.helpTurns) return changeCrowd { it.copy(fallen = it.fallen + (who to fallen)) }
+    if (fallen.helped < content.helpTurns(state.people.getValue(helper))) return changeCrowd { it.copy(fallen = it.fallen + (who to fallen)) }
     changePerson(who) { it.copy(health = content.rules.company.helpedHealth) }
     val at = content.groundOf(raid).placeBeside(fallen.at, crowd)
     changeCrowd { it.copy(fallen = it.fallen - who, people = it.people + (who to Stand(at, fallen.facing, stopped = fallen.stopped, job = Job(found = fallen.found)))) }

@@ -12,6 +12,8 @@ import dev.whatsleft.engine.limitsOf
 import dev.whatsleft.engine.minusOne
 import dev.whatsleft.engine.plusStack
 import dev.whatsleft.engine.restore
+import dev.whatsleft.engine.scrapFor
+import dev.whatsleft.engine.useBy
 import dev.whatsleft.model.BookId
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameState
@@ -54,7 +56,7 @@ internal fun GameContent.effortOf(work: HomeAction.Work, state: GameState): Effo
     val job = jobs.getValue(work.job)
     val easier = job.easier?.takeIf { it.with in state.home.things }
     val stove = if (job.result is Outcome.Meal) state.home.things.mapNotNull { items.getValue(it).cooks }.minOrNull() else null
-    return Effort(easier?.hours ?: job.hours, stove ?: easier?.noise ?: job.noise, job.uses)
+    return Effort(easier?.hours ?: job.hours, stove ?: easier?.noise ?: job.noise, job.uses.map { if (it.item == rules.home.scrap.item) it.copy(count = scrapFor(it.count, state.survivor)) else it }.filter { it.count > 0 })
 }
 
 /** So many are in the pack and the stash. */
@@ -78,7 +80,7 @@ internal fun Draft.doWork(work: HomeAction.Work, content: GameContent) {
             val food = checkNotNull(work.on)
             takeOne(food)
             record(HomeEvent.MealCooked(food))
-            restore(result.health, checkNotNull(content.items.getValue(food).use).energy + result.energy, content)
+            restore(result.health, content.useBy(state.survivor, food).energy + result.energy, content)
         }
         is Outcome.Build -> addThing(result.thing)
         is Outcome.Improve -> improve(checkNotNull(work.on))

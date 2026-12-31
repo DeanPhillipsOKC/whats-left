@@ -2,6 +2,8 @@ package dev.whatsleft.engine.home
 
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.Draft
+import dev.whatsleft.engine.backgroundOf
+import dev.whatsleft.engine.become
 import dev.whatsleft.engine.gear.drop
 import dev.whatsleft.engine.plusStack
 import dev.whatsleft.model.FenceSide
@@ -23,7 +25,7 @@ private fun Draft.damageHome() {
     record(HomeEvent.HomeDamaged(lost))
 }
 
-/** The next morning, with somebody new in the house. What the dead one had on them stays where they died. */
+/** The next morning, with somebody new in the house. What the dead one had on them stays where they died. The stranger brings what goes with who they were. */
 internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
     val rules = content.rules
     val dead = state.survivor
@@ -32,7 +34,9 @@ internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
     if (diedAtHome) changeHome { home -> home.copy(stash = dead.pack.fold(home.stash) { stash, stack -> stash.plusStack(stack) }) }
     damageHome()
     val names = RandomStream(state.home.seed).shuffled(rules.home.names.drop(1))
-    val name = names.getOrNull(former.size - 1)?.name ?: "Stranger ${former.size + 1}"
+    // You could have chosen one of these for yourself.
+    val used = former.map { it.name } + state.people.values.map { it.name }
+    val name = names.firstOrNull { it.name !in used }?.name ?: "Stranger ${former.size + 1}"
     changeHome { it.copy(former = former, danger = it.danger / 2) }
     endDay(content, neighborhood, isVisited = false)
     val stranger = Survivor(
@@ -44,4 +48,7 @@ internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
     setTurn(0)
     endRaid(state.home.places.firstOrNull() ?: raid)
     record(HomeEvent.MovedIn(name))
+    val background = content.backgroundOf(stranger.id.value, state.home.seed)
+    become(background, content)
+    record(HomeEvent.Settled(stranger.id, background))
 }

@@ -141,6 +141,7 @@ class PartsTest : RaidTest() {
         work("nap"),
         work("cook", bandage),
         HomeAction.MoveIn,
+        HomeAction.Settle(BackgroundId("background.nurse")),
         GearAction.TakeAlong(bandage),
         HomeAction.Learn(SkillId("skill.tough")),
     )
@@ -229,6 +230,7 @@ class PartsTest : RaidTest() {
         HomeEvent.ScrapChanged(-1),
         HomeEvent.HomeDamaged(null),
         HomeEvent.MovedIn("Jonas"),
+        HomeEvent.Settled(you, BackgroundId("background.nurse")),
         HomeEvent.WeaponImproved(knife),
         HomeEvent.ItemMade(knife),
         HomeEvent.FenceBuilt(2),

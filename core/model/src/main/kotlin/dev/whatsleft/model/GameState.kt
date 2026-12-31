@@ -119,6 +119,10 @@ data class Survivor(
     val techniques: List<MoveId> = emptyList(),
     /** Those of them that they never used. The first time costs nothing. */
     val untried: Set<MoveId> = emptySet(),
+    /** Their face, hair and coat. Without one they look the way their name always looks. */
+    val features: Features? = null,
+    /** What they were before all this. Null until it is chosen, which can be done once. */
+    val background: BackgroundId? = null,
 ) {
     init {
         val carried = pack.map { it.item }

@@ -31,6 +31,7 @@ import dev.whatsleft.engine.gear.take
 import dev.whatsleft.engine.gear.takeOff
 import dev.whatsleft.engine.gear.takeOneFromPack
 import dev.whatsleft.engine.gear.wear
+import dev.whatsleft.engine.helpTurns
 import dev.whatsleft.engine.jsonFor
 import dev.whatsleft.engine.jsonForEvents
 import dev.whatsleft.engine.limitsOf
@@ -49,6 +50,7 @@ import dev.whatsleft.engine.raid.of
 import dev.whatsleft.engine.restore
 import dev.whatsleft.engine.room
 import dev.whatsleft.engine.skill
+import dev.whatsleft.engine.useBy
 import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
@@ -171,7 +173,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             is IndoorAction.TakeOff -> costs.takeOff
             is IndoorAction.Drop -> ActionCost(turns = 0, noise = 0)
             is IndoorAction.Hold, is IndoorAction.PickUp, is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> ActionCost(turns = 1, noise = 0)
-            is IndoorAction.HelpUp -> ActionCost((content.rules.company.helpTurns - (state.raid.crowd?.fallen?.get(action.whom)?.helped ?: 0)).coerceAtLeast(1), noise = 0)
+            is IndoorAction.HelpUp -> ActionCost((content.helpTurns(person) - (state.raid.crowd?.fallen?.get(action.whom)?.helped ?: 0)).coerceAtLeast(1), noise = 0)
             is IndoorAction.PullOver -> ActionCost(turns = 1, content.rules.fight.topple.noise)
             is IndoorAction.AtDoor -> content.doorCost(action, state.raid, person)
         }
@@ -232,7 +234,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
         when (action) {
             is IndoorAction.Use -> if (isLast) asSomebody(action.who) {
                 takeOneFromPack(action.item)
-                content.use(action.item).let { restore(it.health, it.energy, content) }
+                content.useBy(state.survivor, action.item).let { restore(it.health, it.energy, content) }
             }
             is IndoorAction.Make -> if (isLast) make(action, content)
             is IndoorAction.Wear -> if (isLast) asSomebody(action.who) { wear(action.item, content) }
@@ -243,7 +245,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             is IndoorAction.AtDoor -> workAtDoor(action, isLast, content)
             is IndoorAction.Hold -> asSomebody(action.who) { hold(action.item) }
             is IndoorAction.PickUp -> inTheirRoom(action.who, content) { take(action.item, content) }
-            is IndoorAction.HelpUp -> helpUp(action.whom, content)
+            is IndoorAction.HelpUp -> helpUp(action.whom, action.who, content)
             is IndoorAction.PullOver -> pullOver(action, content)
             is IndoorAction.BringAlong -> bringAlong()
             is IndoorAction.LeaveBehind -> leaveBehind()

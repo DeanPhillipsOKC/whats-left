@@ -125,7 +125,7 @@ fun interface Player {
 }
 
 /** Plays one run in one style, or fights in another way than that. It never rolls dice, so a run can be repeated from its seed. */
-class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true, private val goesOut: Boolean = true, private val takesAlong: Boolean = true, private val fights: Fights = style.fights, private val order: Order = Order.PROTECT) : Player {
+class Bot(private val style: Style, private val content: GameContent, private val usesFeatures: Boolean = true, private val goesOut: Boolean = true, private val takesAlong: Boolean = true, private val fights: Fights = style.fights, private val order: Order = Order.PROTECT, private val wasSomebody: Boolean = true) : Player {
     private val fighter = Fighter(content)
     private val guards = fights != Fights.STRIKE
 
@@ -201,6 +201,8 @@ class Bot(private val style: Style, private val content: GameContent, private va
     /** Learns and eats, leaves at home what is of no use outside, and goes out again while there is time and health for it. */
     private fun atHome(view: View): GameAction {
         // All bots learn whatever comes first, which mixes everything over many runs.
+        // Everybody was something before. Which one belongs to the home, so that a run can be repeated.
+        view.legal.filterIsInstance<HomeAction.Settle>().let { all -> if (all.isNotEmpty() && wasSomebody) return all[view.homeNumber.mod(all.size)] }
         view.legal.firstOrNull { it is HomeAction.Learn }?.let { return it }
         equip(view)?.let { return it }
         useItem(view)?.let { return it }

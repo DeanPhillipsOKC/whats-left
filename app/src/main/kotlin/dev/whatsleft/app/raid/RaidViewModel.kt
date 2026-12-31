@@ -1,6 +1,7 @@
 package dev.whatsleft.app.raid
 
 import android.app.Application
+import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,12 +12,12 @@ import dev.whatsleft.app.home.saved
 import dev.whatsleft.app.journal.Journal
 import dev.whatsleft.app.journal.Told
 import dev.whatsleft.app.journal.scene
+import dev.whatsleft.app.who.Newcomer
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.journal.Rerun
 import dev.whatsleft.model.GameAction
-import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.storage.BestScore
 import dev.whatsleft.storage.HomeFile
 import dev.whatsleft.storage.JournalFiles
@@ -32,7 +33,7 @@ private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 /** Keeps the home and the building the survivor is in, also when Android closes the app. */
 class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
-    private val content = loadContent()
+    internal val content = loadContent()
     private val log = RaidLog(File(app.filesDir, "raids.txt"))
     private val longest = BestScore(File(app.filesDir, "days.txt"))
     private val run = RunFile(File(app.filesDir, "run.txt"))
@@ -87,10 +88,11 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
         longest.keep(days)
     }
 
-    /** After a death: the next morning with somebody else in the house, or a new one when it is lost. */
+    /** After a death: the next morning with somebody else in the house. */
     fun goOn() {
         val next = home.after(HomeAction.MoveIn)
-        if (next === home) return newHome()
+        // In a home that is lost there is no morning. Then somebody is chosen for a new one.
+        if (next === home) return
         home.let { before -> journal.add(before::scene, HomeAction.MoveIn, { Rerun.atHome(next.state) }, next.news) }
         keep(next)
     }
@@ -112,11 +114,11 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
         journal.look()
     }
 
-    /** From a building. After a death a stranger moves in, or there is a new home. */
+    /** From a building. After a death a stranger moves in. */
     fun goHome() {
         val inside = raid ?: return
         if (inside.summary != null) {
-            val next = HomeGame.afterDeath(inside, content) ?: return newHome()
+            val next = HomeGame.afterDeath(inside, content) ?: return
             journal.add(inside::scene, HomeAction.MoveIn, { Rerun.atHome(next.state) }, next.news)
             keep(next)
             return leave()
@@ -128,11 +130,18 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
         journal.look()
     }
 
-    fun newHome() {
-        keep(freshHome())
+    /** Somebody new in a new home. The one before is given up only now. */
+    fun newHome(who: Newcomer) {
+        val empty = HomeGame.start(content, seed = Random.nextLong(), who)
+        val next = empty.after(HomeAction.Settle(who.background)).run { saying(empty.news.first()) }
+        journal.add(empty::scene, HomeAction.Settle(who.background), { Rerun.atHome(next.state) }, next.news)
+        keep(next)
         leave()
         journal.look()
     }
+
+    /** Nobody can go on here. */
+    val isLost: Boolean get() = (raid?.summary ?: home.summary)?.home != null
 
     /** Every life that ended on this phone, oldest first. */
     fun pastRuns(): List<String> = log.read()

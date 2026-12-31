@@ -64,3 +64,8 @@ value class JobId(val value: String)
 @Serializable
 @JvmInline
 value class BookId(val value: String)
+
+/** What somebody was before all this. */
+@Serializable
+@JvmInline
+value class BackgroundId(val value: String)

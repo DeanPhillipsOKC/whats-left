@@ -26,7 +26,9 @@ import dev.whatsleft.app.raid.MoreScreen
 import dev.whatsleft.app.raid.RaidScreen
 import dev.whatsleft.app.raid.RaidViewModel
 import dev.whatsleft.app.raid.TitleScreen
+import dev.whatsleft.app.who.WhoScreen
 import java.io.File
+import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
     private val raid: RaidViewModel by viewModels()
@@ -47,6 +49,8 @@ class MainActivity : ComponentActivity() {
                 back = open
                 open = page
             }
+            // Nobody is left where they lived, so somebody else begins somewhere else.
+            fun orBegin(goOn: () -> Unit) = if (raid.isLost) show("who") else goOn()
             // Reading something else is not thinking about the next move.
             LaunchedEffect(open) { if (open == "") raid.look() }
             when (open) {
@@ -56,21 +60,22 @@ class MainActivity : ComponentActivity() {
                     JournalScreen(moves, remember { raid.pastRuns() }, onShare = { raid.shareJournal(::share) }, onClose = { open = back })
                 }
                 "more" -> MoreScreen(remember { raid.soundLicenses() }, raid.speaker.on, raid.speaker::turn, onClose = { open = back })
+                "who" -> WhoScreen(raid.content, Random::nextLong, onBack = { open = back }) {
+                    raid.newHome(it)
+                    open = ""
+                }
                 "title" -> TitleScreen(
                     raid.unfinished, raid.longestLife,
                     onContinue = { open = "" },
-                    onNewHome = {
-                        raid.newHome()
-                        open = ""
-                    },
+                    onNewHome = { show("who") },
                     onOpenJournal = { show("journal") }, onOpenMore = { show("more") },
                 )
                 else -> {
                     val inside = raid.raid
                     if (inside == null) {
-                        HomeScreen(raid.home, raid::choose, raid::goOut, raid::goOn, onOpenJournal = { show("journal") }, onOpenMore = { show("more") })
+                        HomeScreen(raid.home, raid::choose, raid::goOut, { orBegin(raid::goOn) }, onOpenJournal = { show("journal") }, onOpenMore = { show("more") })
                     } else {
-                        RaidScreen(inside, raid::goIn, { raid.choose(it.action) }, raid::goHome, onOpenJournal = { show("journal") }, onOpenMore = { show("more") }, raid.speaker)
+                        RaidScreen(inside, raid::goIn, { raid.choose(it.action) }, { orBegin(raid::goHome) }, onOpenJournal = { show("journal") }, onOpenMore = { show("more") }, raid.speaker)
                     }
                 }
             }

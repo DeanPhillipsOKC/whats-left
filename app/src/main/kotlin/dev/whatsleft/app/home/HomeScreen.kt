@@ -2,6 +2,7 @@ package dev.whatsleft.app.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -65,10 +66,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.whatsleft.app.R
-import dev.whatsleft.app.people.Features
 import dev.whatsleft.app.people.Figure
 import dev.whatsleft.app.people.Gallery
 import dev.whatsleft.app.people.Kind
+import dev.whatsleft.app.people.of
 import dev.whatsleft.app.people.person
 import dev.whatsleft.app.raid.AfterLife
 import dev.whatsleft.app.raid.Art
@@ -92,6 +93,7 @@ import dev.whatsleft.app.raid.Panel
 import dev.whatsleft.app.raid.Pick
 import dev.whatsleft.app.raid.Picture
 import dev.whatsleft.app.raid.PlainButton
+import dev.whatsleft.app.raid.Portrait
 import dev.whatsleft.app.raid.RunOver
 import dev.whatsleft.app.raid.RunSummary
 import dev.whatsleft.app.raid.TIRED
@@ -100,8 +102,11 @@ import dev.whatsleft.app.raid.Words
 import dev.whatsleft.app.raid.grown
 import dev.whatsleft.app.raid.haloStroke
 import dev.whatsleft.app.raid.plainDeed
+import dev.whatsleft.app.who.Pasts
+import dev.whatsleft.app.who.PersonSheet
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
+import dev.whatsleft.model.Features
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import kotlin.math.atan2
@@ -147,6 +152,9 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
     // What the last tap was about, until something is done.
     var asked by remember(game) { mutableStateOf<Spot?>(null) }
     var out by remember { mutableStateOf(false) }
+    // Whoever lives here from before it could be said is asked once. After that it waits on their page.
+    var asks by remember { mutableStateOf(true) }
+    var person by remember { mutableStateOf(false) }
     // On this day something else comes first. A button on the picture brings it back, and so does the next morning.
     var later by remember { mutableStateOf<Int?>(null) }
     var pack by remember { mutableStateOf(false) }
@@ -159,7 +167,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
     val scope = rememberCoroutineScope()
     val now by rememberUpdatedState(game)
     // Everything that covers the picture is a screen of its own to a finger.
-    val page = if (view.lessons.isNotEmpty() && later != view.day) 1 else if (out && view.places.isNotEmpty()) 2 else if (pack) 3 else if (build && view.plans.isNotEmpty()) 4 else 0
+    val page = if (asks && view.pasts.isNotEmpty()) PAST else if (person) PERSON else if (view.lessons.isNotEmpty() && later != view.day) 1 else if (out && view.places.isNotEmpty()) 2 else if (pack) 3 else if (build && view.plans.isNotEmpty()) 4 else 0
     LaunchedEffect(page) {
         ready = false
         delay(AFTER_SCREEN / if (page == 0) 3 else 1)
@@ -168,6 +176,8 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
 
     BackHandler(page != 0) {
         when (page) {
+            PAST -> asks = false
+            PERSON -> person = false
             1 -> later = view.day
             2 -> out = false
             3 -> pack = false
@@ -199,6 +209,8 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
             val top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             HomePicture(view, walker, spot.takeIf { !walker.busy }, Modifier.fillMaxSize(), top, NEWS.grown()) { if (walker.busy) walker.finish() else choose(it) }
             when (page) {
+                PAST -> Pasts("What did ${view.person.name} do before?", view.pasts.map { it.past }, option) { option = it }
+                PERSON -> PersonSheet(view.person) { person = false }
                 1 -> Lessons(view.lessons, option) { option = it }
                 2 -> Places(view.places, option) { option = it }
                 3 -> PackSheet(view.pack, thing?.pick ?: Pick.Here, { pick = it }, { pack = false }) {
@@ -207,8 +219,13 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
                 4 -> BuildSheet(view.plans, Pick.Plan(option), { option = (it as Pick.Plan).number }, { build = false }) { Words("${view.scrap} scrap, ${hours(view.light.value)} of light", color = Look.soft) }
                 else -> {
                     DayHud(view, touched?.noiseAfter)
+                    Portrait(
+                        view.figure,
+                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown(), end = 10.dp).size(54.dp).border(2.dp, Look.paper, RoundedCornerShape(10.dp)).clickable(role = Role.Button) { person = true }
+                            .semantics { contentDescription = "About ${view.person.name}" },
+                    )
                     if (view.lessons.isNotEmpty()) Box(
-                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown(), end = 6.dp).size(48.dp).clickable(role = Role.Button) {
+                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown() + 60.dp, end = 13.dp).size(48.dp).clickable(role = Role.Button) {
                             option = 0
                             later = null
                         }.semantics { contentDescription = "Something to learn" },
@@ -224,7 +241,10 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
             val station = view.stations.first { it.spot == spot }
             val lesson = view.lessons.getOrNull(option)
             val place = view.places.getOrNull(option)
+            val past = view.pasts.getOrNull(option)
             val offer = when (page) {
+                PAST -> Offer(past?.past?.name ?: "", "", null, past?.settle)
+                PERSON -> Offer(view.person.name, view.person.who, null, null)
                 1 -> Offer(lesson?.name ?: "", "", null, lesson?.learn)
                 2 -> Offer(place?.building ?: "", place?.prize ?: "", null, place?.go)
                 4 -> view.plans.getOrNull(option)?.offer ?: Offer("Nothing here", "", null, null)
@@ -239,6 +259,8 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
             Two(
                 { place ->
                     when (page) {
+                        PAST -> BigButton(plainDeed("Not now", "It can wait", R.drawable.icon_back), place, canAct, null, {}) { asks = false }
+                        PERSON -> BigButton(plainDeed("Back", "", R.drawable.icon_back), place, canAct, null, {}) { person = false }
                         1 -> BigButton(plainDeed("Not now", "It can wait", R.drawable.icon_back), place, canAct, null, {}) { later = view.day }
                         2 -> BigButton(plainDeed("Stay home", "", Art.of(HomeAction.Sleep)), place, canAct, null, {}) { out = false }
                         else -> button(offer.left, place)
@@ -251,6 +273,12 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
                             option = 0
                             out = true
                         }
+                    } else if (page == PERSON && view.pasts.isNotEmpty()) {
+                        BigButton(plainDeed("Before all this", "What did you do?", R.drawable.icon_journal), place, canAct, null, {}) {
+                            option = 0
+                            person = false
+                            asks = true
+                        }
                     } else {
                         button(offer.right, place)
                     }
@@ -260,8 +288,8 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
                 if (page == 3) Panel.PACK else if (page == 4) Panel.BUILD else null, "${view.pack.slots.value}/${view.pack.slots.max}", hungry = view.energy.value <= TIRED && view.stations.any { it.spot == Spot.STOVE && it.offer.left?.choice != null },
                 allowed = {
                     when (it) {
-                        Panel.PACK -> page == 0 || page >= 3
-                        Panel.BUILD -> view.plans.isNotEmpty() && (page == 0 || page >= 3)
+                        Panel.PACK -> page in listOf(0, 3, 4)
+                        Panel.BUILD -> view.plans.isNotEmpty() && page in listOf(0, 3, 4)
                         else -> true
                     }
                 }, onPackPlaced = {},
@@ -283,6 +311,10 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
         }
     }
 }
+
+/** The page about you, and the question what you were. */
+private const val PERSON = 6
+private const val PAST = 5
 
 /** What one thing changed, with its noise first. */
 private fun HomeView.changesTo(after: HomeView, deed: Deed): List<Rise> = listOfNotNull(

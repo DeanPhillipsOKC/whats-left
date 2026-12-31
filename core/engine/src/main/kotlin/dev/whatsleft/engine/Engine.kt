@@ -4,6 +4,7 @@ import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.AttackRules
 import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ItemUse
 import dev.whatsleft.content.Manner
 import dev.whatsleft.content.Move
 import dev.whatsleft.content.Outcome
@@ -168,6 +169,9 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** The health that sleep gives back now, once it is paid for. */
     fun sleepHealth(state: GameState): Int = content.sleepHealth(state.survivor)
         .coerceAtMost(limits(state).health - state.survivor.health + price(state, HomeAction.Sleep).health)
+
+    /** What this [item] gives back to you. */
+    fun use(state: GameState, item: ItemTypeId): ItemUse = content.useBy(state.survivor, item)
 
     /** The hours a legal [action] at home takes. */
     fun hours(state: GameState, action: GameAction): Int = partOf(action).effort(action, state, content).hours

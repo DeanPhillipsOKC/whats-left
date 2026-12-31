@@ -59,5 +59,7 @@ internal object Icons {
     /** All of it, and only the middle. */
     val far = Icon("M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", width = 2f)
     val close = Icon("M6 6l12 12M18 6L6 18", width = 2.4f)
+    val before = Icon("M15 5l-7 7 7 7", width = 2.6f)
+    val after = Icon("M9 5l7 7-7 7", width = 2.6f)
     val near = Icon("M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5", width = 2f)
 }

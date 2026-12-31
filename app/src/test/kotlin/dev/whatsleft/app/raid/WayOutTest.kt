@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -15,7 +14,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import dev.whatsleft.app.home.HomeGame
 import dev.whatsleft.app.home.HomeScreen
-import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.home.HomeAction
+import dev.whatsleft.model.BackgroundId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RaidStatus
@@ -112,11 +112,13 @@ class WayOutTest : Drawn() {
 
     @Test
     fun `everything that opens at home closes again`() {
-        val home = HomeGame.start(content, 1).let { HomeGame(content, it.state.copy(home = it.state.home.copy(things = listOf(ItemTypeId("item.workbench")))), it.tally, it.news) }
+        val home = HomeGame.start(content, 1).after(HomeAction.Settle(BackgroundId("background.cop"))).let { HomeGame(content, it.state.copy(home = it.state.home.copy(things = listOf(ItemTypeId("item.workbench")))), it.tally, it.news) }
         var gone = false
         fun shown(game: HomeGame) = show { HomeScreen(game, { chosen += it }, { gone = true }, {}, {}, {}) }
         shown(home)
         check("where to go", { press("Go outside") }, { isSeen("Where to?") }, { press("Stay home") })
+        check("the page about you", { tap("About") }, { isSeen("Here for") }, { tap("Close") })
+        check("the page about you, by its button", { tap("About") }, { isSeen("Here for") }, { press("Back") })
         check("the pack", ::openPack, { isSeen("Your pack") }, { tap("Close") })
         check("what can be built", { tab("Build") }, { isSeen("Close") }, { tap("Close") })
         val prize = HomeGame(content, home.state.copy(people = home.state.people.withPerson(home.state.survivor.copy(prizes = 1))), home.tally, home.news)
@@ -126,6 +128,11 @@ class WayOutTest : Drawn() {
         press("Not now")
         compose.waitForIdle()
         check("something to learn", { tap("Something to learn") }, { isSeen("You got better") }, { press("Not now") })
+        shown(HomeGame.start(content, 1))
+        compose.mainClock.advanceTimeBy(1_000)
+        press("Not now")
+        compose.waitForIdle()
+        check("what you were", { tap("About"); press("Before all this") }, { isSeen("do before?") }, { press("Not now") })
         assertFalse(gone)
     }
 
@@ -134,7 +141,16 @@ class WayOutTest : Drawn() {
     fun `the phone leads back to the title, which says where the game was left`() {
         check("the journal", { tab("Journal") }, { isSeen("Close") }, { tap("Close") })
         check("more", { tab("More") }, { isSeen("Close") }, { tap("Close") })
-        button("New home").performSemanticsAction(SemanticsActions.OnClick)
+        fun newHome() = button("New home").performSemanticsAction(SemanticsActions.OnClick)
+        check("who you are", ::newHome, { isSeen("Who are you?") }, { tap("Not now") })
+        newHome()
+        press("That’s me")
+        assertTrue(isSeen("What did you do before?"))
+        // One step back, and not all of them.
+        back()
+        assertTrue(isSeen("Who are you?"))
+        press("That’s me")
+        press("Begin")
         compose.waitForIdle()
         check("the journal", { tab("Journal") }, { isSeen("Close") }, { tap("Close") })
         back()

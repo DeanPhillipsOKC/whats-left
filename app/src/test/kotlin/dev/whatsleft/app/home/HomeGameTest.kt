@@ -7,6 +7,7 @@ import dev.whatsleft.app.raid.choices
 import dev.whatsleft.app.raid.lineAfter
 import dev.whatsleft.app.raid.resume
 import dev.whatsleft.app.raid.tap
+import dev.whatsleft.app.who.canBeDrawn
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
@@ -14,16 +15,17 @@ import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.town.TownAction
+import dev.whatsleft.model.BackgroundId
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.JobId
 import dev.whatsleft.model.Life
+import dev.whatsleft.model.MoveId
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.SkillId
 import dev.whatsleft.model.SurvivorId
-import dev.whatsleft.model.MoveId
 import dev.whatsleft.model.Task
 import dev.whatsleft.model.withPerson
 import dev.whatsleft.worldgen.RaidGenerator
@@ -166,9 +168,45 @@ class HomeGameTest {
         // It is from before there were techniques, so whatever is in hand is known.
         assertEquals(listOf(listOf(MoveId("move.throw_knife")), listOf(MoveId("move.hook_leg"))), home.state.people.values.map { it.techniques })
         // When this fails, the format has changed: add a file for the new one, and leave this one as it is.
-        val newest = File("src/test/resources/homes/version-6.json").readText()
+        val newest = File("src/test/resources/homes/version-7.json").readText()
         assertEquals(newest.trim(), assertNotNull(openHome(newest, content)).saved())
-        assertNull(openHome(newest.replaceFirst("\"version\":6", "\"version\":7"), content))
+        assertNull(openHome(newest.replaceFirst("\"version\":7", "\"version\":8"), content))
+    }
+
+    /** Done when, W-88. */
+    @Test
+    fun `whoever lives in an old home keeps their name and looks, and says once what they were`() {
+        for (version in 1..6) {
+            val old = assertNotNull(openHome(File("src/test/resources/homes/version-$version.json").readText(), content))
+            assertEquals(4, old.view.pasts.size)
+            assertEquals("Woman", old.view.person.who)
+            val after = old.after(HomeAction.Settle(BackgroundId("background.nurse")))
+            assertEquals(old.view.person.name to old.view.figure.features, after.view.person.name to after.view.figure.features)
+            assertEquals("Woman, was a nurse" to emptyList(), after.view.person.who to after.view.pasts)
+            assertEquals(after.view.person, assertNotNull(openHome(after.saved(), content)).view.person)
+        }
+        val newest = assertNotNull(openHome(File("src/test/resources/homes/version-7.json").readText(), content))
+        assertEquals(emptyList(), newest.view.pasts)
+        assertEquals(newest.state.survivor.features, newest.view.figure.features)
+        assertEquals("3, and 2 prizes out of them" to "11 of the dead", newest.view.person.facts.toMap().run { get("Buildings") to get("Put down") })
+        // A part that this game can't draw is no reason to lose anybody.
+        val strange = newest.state.survivor.run { copy(features = features!!.copy(hair = 99)) }
+        assertTrue(HomeGame(content, newest.state.copy(people = newest.state.people.withPerson(strange)), newest.tally, emptyList()).view.figure.features.canBeDrawn)
+    }
+
+    /** Done when, W-88: a stranger is somebody. */
+    @Test
+    fun `whoever moves in has a past, and says something about it`() {
+        val pasts = (1L..12L).map { seed ->
+            val dead = HomeGame.start(content, seed).let { home -> HomeGame(content, home.state.copy(people = home.state.people.withPerson(home.state.survivor.copy(health = 0))), home.tally, emptyList()) }
+            val next = dead.after(HomeAction.MoveIn)
+            val line = assertNotNull(next.view.person.line)
+            assertContains(next.news.single(), line)
+            assertContains(next.news.single(), next.view.person.who.substringAfter("was "))
+            assertTrue(next.view.pack.items.isNotEmpty())
+            next.view.person.who.substringAfter("was ")
+        }
+        assertEquals(4, pasts.toSet().size)
     }
 
     private fun herdNight(name: String) = assertNotNull(openHome(File("src/test/resources/herd-nights/$name.json").readText(), content))
@@ -227,8 +265,9 @@ class HomeGameTest {
         val next = dead.after(HomeAction.MoveIn)
         assertNull(next.summary)
         val name = next.state.survivor.name
-        assertEquals("Day 8. $name finds the house empty, and stays. The fence is down, and the propane grill is gone.", next.news.single())
-        assertEquals(0 to 0, next.tally.damage to next.view.pack.items.size)
+        val was = next.view.person.who.substringAfter("was ")
+        assertEquals("Day 8. $name, who was $was, moves in. “${next.view.person.line}” The fence is down, and the propane grill is gone.", next.news.single())
+        assertEquals(0, next.tally.damage)
 
         val last = HomeGame(content, next.state.copy(people = next.state.people.withPerson(next.state.survivor.copy(health = 0)), home = next.state.home.copy(day = 14)), next.tally, emptyList())
         val end = assertNotNull(last.summary)

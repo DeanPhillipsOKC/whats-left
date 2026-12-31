@@ -733,7 +733,7 @@ internal fun Engine.noteOf(person: Survivor, id: ItemTypeId, content: GameConten
 /** What an item is good for, in a few words. */
 internal fun Engine.purposeOf(state: GameState, id: ItemTypeId, content: GameContent): String {
     val item = content.items.getValue(id)
-    val use = item.use
+    val use = if (item.use == null) null else use(state, id)
     val wear = item.wear
     val attack = if (item.attack == null) null else attackWith(state, item.id)
     val hits = attack?.let { "${it.chance}% for ${it.hits}, +${it.noise} noise${if (it.energy > 0) ", −${it.energy} energy" else ""}" }

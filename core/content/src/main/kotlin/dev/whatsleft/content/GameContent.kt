@@ -1,5 +1,6 @@
 package dev.whatsleft.content
 
+import dev.whatsleft.model.BackgroundId
 import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.Box
 import dev.whatsleft.model.FurnitureId
@@ -27,6 +28,8 @@ class GameContent internal constructor(
     val jobs: Map<JobId, Job>,
     val furniture: Map<FurnitureId, FurnitureType>,
     val moves: Map<MoveId, Move>,
+    /** What somebody can have been before all this, in the order of the file. */
+    val backgrounds: Map<BackgroundId, Background>,
 ) {
     /** False for what waits on a later rule. Nothing like that is ever found. */
     fun worksInARaid(item: ItemTypeId): Boolean =

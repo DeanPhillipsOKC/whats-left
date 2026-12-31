@@ -17,9 +17,9 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [W-124](items/W-124.md) A way back out of Tactics | build | Done | 1 | 5 |
-| 2 | [W-88](items/W-88.md) Who you are | build | Todo | 3 | 4 |
+| 2 | [W-88](items/W-88.md) Who you are | build | Done | 3 | 4 |
 | 3 | [W-84](items/W-84.md) Left for dead | build | Todo | 4 | 5 |
-| 4 | [W-125](items/W-125.md) Somebody to be | playtest | Todo, waits for W-88, W-84 | 1 | 5 |
+| 4 | [W-125](items/W-125.md) Somebody to be | playtest | Todo, waits for W-84 | 1 | 5 |
 | 5 | [W-86](items/W-86.md) A town with near and far | build | Todo, waits for W-125 | 5 | 5 |
 | 6 | [W-85](items/W-85.md) Skills that grow | build | Todo, waits for W-125 | 5 | 5 |
 | 7 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85, W-86 | 4 | 4 |
@@ -34,4 +34,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-103 done, 15 dropped.
+104 done, 15 dropped.

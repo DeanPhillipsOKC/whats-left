@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
+import dev.whatsleft.model.Features
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.cos

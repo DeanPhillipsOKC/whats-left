@@ -35,6 +35,9 @@ data class Tally(
     val met: Set<EnemyKind> = emptySet(),
     /** Where you fell, while somebody else went on. */
     val fellIn: RoomId? = null,
+    /** How many buildings they went into, and how many of the dead they put down. */
+    val buildings: Int = 0,
+    val killed: Int = 0,
 ) {
     fun after(before: GameState, step: Step): Tally {
         val hits = step.events.mapNotNull { event ->
@@ -53,10 +56,20 @@ data class Tally(
             peakNoise = maxOf(peakNoise, step.state.raid.noise),
             damage = damage + hits.sumOf { it.second },
             hungry = this.hungry || hungry,
+            killed = killed + step.killsOf(before.you),
             fellIn = fellIn ?: before.raid.room.takeIf { fell },
             found = finds.fold(found) { all, stack -> all + (stack.item to (all[stack.item] ?: 0) + stack.count) },
             lastHitBy = if (fell && step.events.any { it is RaidEvent.RoomBurned }) FIRE else if (fell && hungry) HUNGER else hits.lastOrNull()?.let { kinds.getValue(it.first).title.lowercase() } ?: lastHitBy,
         )
+    }
+}
+
+/** Whoever goes down after a blow went down by it. */
+private fun Step.killsOf(who: SurvivorId): Int {
+    var by: SurvivorId? = null
+    return events.count { event ->
+        if (event is FightEvent.PersonStruck) by = event.action.who
+        event is FightEvent.DeadHurt && event.dies && by == who
     }
 }
 

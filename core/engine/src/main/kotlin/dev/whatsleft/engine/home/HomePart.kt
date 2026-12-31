@@ -8,6 +8,7 @@ import dev.whatsleft.engine.Part
 import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.Toll
 import dev.whatsleft.engine.Turn
+import dev.whatsleft.engine.become
 import dev.whatsleft.engine.jsonFor
 import dev.whatsleft.engine.town.lightLeft
 import dev.whatsleft.model.GameState
@@ -18,7 +19,7 @@ internal object HomePart : Part<HomeAction>(HomeAction::class) {
     override val saved = listOf(HomePiece)
 
     override fun offers(moment: Moment, state: GameState, content: GameContent): List<HomeAction> = when (moment) {
-        Moment.HOME -> lessons(state, content).map(HomeAction::Learn) + HomeAction.Sleep + workActions(state, content, state.lightLeft(content.rules.day, content.rules.hour))
+        Moment.HOME -> (if (state.survivor.background == null) content.backgrounds.keys.map(HomeAction::Settle) else emptyList()) + lessons(state, content).map(HomeAction::Learn) + HomeAction.Sleep + workActions(state, content, state.lightLeft(content.rules.day, content.rules.hour))
         // Only a stranger can move in, or nobody when there is nothing left to live in.
         Moment.OVER -> if (state.home.isBare()) emptyList() else listOf(HomeAction.MoveIn)
         Moment.RAID, Moment.FIGHT -> emptyList()
@@ -37,6 +38,10 @@ internal object HomePart : Part<HomeAction>(HomeAction::class) {
     override fun Draft.perform(action: HomeAction, turn: Turn) = when (action) {
         is HomeAction.Sleep -> endDay(turn.content, turn.neighborhood)
         is HomeAction.MoveIn -> moveIn(turn.content, turn.neighborhood)
+        is HomeAction.Settle -> {
+            become(action.background, turn.content)
+            record(HomeEvent.Settled(state.you, action.background))
+        }
         is HomeAction.Learn -> learn(action, turn.content)
         is HomeAction.Work -> doWork(action, turn.content)
     }

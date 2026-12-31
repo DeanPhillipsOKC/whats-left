@@ -20,6 +20,7 @@ internal const val SKILLS_FILE = "skills.json"
 internal const val JOBS_FILE = "jobs.json"
 internal const val FURNITURE_FILE = "furniture.json"
 internal const val MOVES_FILE = "moves.json"
+internal const val BACKGROUNDS_FILE = "backgrounds.json"
 internal const val STORIES_FILE = "stories.json"
 
 /** Loads the content shipped with the game. Throws [ContentException] listing every mistake found. */
@@ -37,6 +38,7 @@ fun loadContent(read: (file: String) -> String): GameContent {
     val jobs = parse<List<Job>>(JOBS_FILE, read, problems)
     val furniture = parse<List<FurnitureType>>(FURNITURE_FILE, read, problems)
     val moves = parse<List<Move>>(MOVES_FILE, read, problems)
+    val backgrounds = parse<List<Background>>(BACKGROUNDS_FILE, read, problems)
     val stories = parse<Stories>(STORIES_FILE, read, problems)
 
     if (rules != null) problems += validateRules(rules, items, recipes)
@@ -47,6 +49,7 @@ fun loadContent(read: (file: String) -> String): GameContent {
     if (furniture != null) problems += validateFurniture(furniture, rooms.orEmpty())
     if (recipes != null && items != null) problems += validateRecipes(recipes, items)
     if (skills != null) problems += validateSkills(skills, rules)
+    if (backgrounds != null && items != null && moves != null && rules != null) problems += validateBackgrounds(backgrounds, items, moves, rules)
     if (jobs != null && items != null && rules != null) problems += validateJobs(jobs, items, skills, rules)
     if (buildings != null && rooms != null && items != null) problems += validateBuildings(buildings, rooms, items)
     // The texts are checked against everything else, so a mistake there would show up here again.
@@ -54,7 +57,7 @@ fun loadContent(read: (file: String) -> String): GameContent {
         problems += validateStories(stories, buildings, rooms, items)
     }
 
-    if (rules == null || rooms == null || items == null || buildings == null || recipes == null || stories == null || skills == null || jobs == null || furniture == null || moves == null) {
+    if (rules == null || rooms == null || items == null || buildings == null || recipes == null || stories == null || skills == null || jobs == null || furniture == null || moves == null || backgrounds == null) {
         throw ContentException(problems)
     }
     if (problems.isNotEmpty()) throw ContentException(problems)
@@ -69,6 +72,7 @@ fun loadContent(read: (file: String) -> String): GameContent {
         jobs.associateBy { it.id },
         furniture.associateBy { it.id },
         moves.associateBy { it.id },
+        backgrounds.associateBy { it.id },
     )
 }
 

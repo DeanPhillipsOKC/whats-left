@@ -8,27 +8,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import dev.whatsleft.app.raid.Tally
 import dev.whatsleft.app.raid.Drawn
 import dev.whatsleft.app.raid.LocalReader
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
+import dev.whatsleft.model.BackgroundId
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.Home
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.SkillId
 import dev.whatsleft.model.withPerson
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HomeScreensTest : Drawn() {
-    private val morning by lazy { HomeGame.start(content, 1) }
+    private val morning by lazy { HomeGame.start(content, 1).was("carpenter") }
+
+    private fun HomeGame.was(what: String) = after(HomeAction.Settle(BackgroundId("background.$what"))).saying(news.first())
 
     private fun HomeGame.with(hour: Int = 0, health: Int = 10, energy: Int = 10, pack: List<String> = emptyList(), change: (Home) -> Home = { it }) = HomeGame(
         content,
         state.copy(
             home = change(state.home.copy(hour = hour)),
-            people = state.people.withPerson(state.survivor.copy(health = health, energy = energy, pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) })),
+            people = state.people.withPerson(state.survivor.copy(health = health, energy = energy, inHand = null, pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) })),
         ),
         tally, news,
     )
@@ -86,18 +91,38 @@ class HomeScreensTest : Drawn() {
 
     private val dead by lazy { morning.with(health = 0, change = { loud(it).copy(day = 7, danger = 7) }) }
 
+    /** All about you, behind the face on the picture. */
+    @Test
+    fun person() = picture("home-person", before = { tap("About") }) { Screen(HomeGame(content, stranger.state, Tally(damage = 3, buildings = 4, killed = 17), stranger.news)) }
+
+    private val stranger by lazy { dead.after(HomeAction.MoveIn).let { HomeGame(content, it.state.copy(home = it.state.home.copy(day = 12), people = it.state.people.withPerson(it.state.survivor.copy(prizes = 2, skills = listOf(SkillId("skill.tough"), SkillId("skill.tough"))))), it.tally, it.news) } }
+
+    /** Done when, W-88: in a home from before this, it is asked once. */
+    @Test
+    fun before() {
+        var chosen: GameAction? = null
+        picture("home-before") { Screen(HomeGame.start(content, 1), onAct = { chosen = it }) }
+        press("Not now")
+        compose.waitForIdle()
+        tap("About")
+        press("Before all this")
+        chip("Nurse").performClick()
+        press("That was me")
+        assertEquals(HomeAction.Settle(BackgroundId("background.nurse")), chosen)
+    }
+
     @Test
     fun places() = picture("places", before = { press("Go outside") }) { Screen(offered) }
 
     /** The first morning on which a building has something for the home. */
-    private val offered by lazy { generateSequence(1L) { it + 1 }.map { HomeGame.start(content, it) }.first { home -> home.view.places.any { it.forHome != null } } }
+    private val offered by lazy { generateSequence(1L) { it + 1 }.map { HomeGame.start(content, it).was("carpenter") }.first { home -> home.view.places.any { it.forHome != null } } }
 
     @Test
     fun stash() = picture("home-pack", before = ::openPack) { Screen(morning.with(pack = listOf("fire_axe", "jerky", "boards", "bandage", "leather_jacket"), energy = 4)) }
 
     /** After a prize, and once in this life before it. */
     private val taught: HomeGame
-        get() = found ?: HomeGame.back(firstMoment(careful = true) { it.isOut && HomeGame.back(it, content).view.run { lessons.isNotEmpty() && pack.learned != null } }, content).also { found = it }
+        get() = found ?: HomeGame.back(firstMoment(careful = true) { it.isOut && HomeGame.back(it, content).view.run { lessons.isNotEmpty() && pack.learned != null } }, content).was("nurse").also { found = it }
 
     @Test
     fun lesson() {

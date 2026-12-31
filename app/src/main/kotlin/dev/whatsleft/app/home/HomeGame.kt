@@ -4,6 +4,7 @@ import dev.whatsleft.app.raid.RaidGame
 import dev.whatsleft.app.raid.RunSummary
 import dev.whatsleft.app.raid.Tally
 import dev.whatsleft.app.raid.summaryOf
+import dev.whatsleft.app.who.Newcomer
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.home.HomeAction
@@ -25,7 +26,7 @@ class HomeGame internal constructor(
     private val generator = RaidGenerator(content)
     private val engine = Engine(content, generator)
 
-    val view = homeView(state, engine, content)
+    val view = homeView(state, tally, engine, content)
 
     /** How a life ended here, or null while the survivor is alive and has a home. */
     val summary: RunSummary? = if (state.isOver) summaryOf(state, tally, content, engine.isLost(state)) else null
@@ -43,16 +44,16 @@ class HomeGame internal constructor(
     fun goOut(action: TownAction.GoOut): RaidGame? {
         if (action !in engine.legalActions(state)) return null
         val random = generator.randomFor(state.home, action.to)
-        return RaidGame.enter(engine.reduce(state, action, random).state, random, tally, content)
+        return RaidGame.enter(engine.reduce(state, action, random).state, random, tally.copy(buildings = tally.buildings + 1), content)
     }
 
     /** The same moment, with other news. */
     internal fun saying(line: String) = HomeGame(content, state, tally, listOf(line))
 
     companion object {
-        /** The first morning in a new home. */
-        fun start(content: GameContent, seed: Long): HomeGame =
-            HomeGame(content, RaidGenerator(content).startHome(seed), Tally(), listOf("Day 1. This house is still standing. Quiet work is on the left, and loud work on the right."))
+        /** The first morning in a new home. Without a [who] it is not known yet what they were. */
+        fun start(content: GameContent, seed: Long, who: Newcomer? = null): HomeGame =
+            HomeGame(content, RaidGenerator(content).startHome(seed, who?.name, who?.features), Tally(), listOf("Day 1. This house is still standing. Quiet work is on the left, and loud work on the right."))
 
         /** The morning after a death in a building, or null when the home is lost. */
         fun afterDeath(raid: RaidGame, content: GameContent): HomeGame? {

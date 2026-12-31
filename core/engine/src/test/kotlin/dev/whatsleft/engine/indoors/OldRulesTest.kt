@@ -248,6 +248,11 @@ class OldRulesTest : TwoRooms() {
         val within = known.with { crowd -> crowd.copy(people = mapOf(YOU to crowd.people.getValue(YOU).copy(at = Place(60, 12)))) }
         assertFalse(within.can(IndoorAction.UseFeature(YOU)))
         assertEquals(RaidStatus.DIED, within.does(FightAction.Shoot(YOU, EnemyId(1))).state.raid.status)
+        // Also with somebody beside them, who burns first.
+        val both = within.copy(people = within.people + (MARA to within.survivor.copy(id = MARA)), raid = within.raid.copy(team = listOf(YOU, MARA))).with { crowd -> crowd.copy(people = crowd.people + (MARA to Stand(Place(52, 12), Facing(1, 0)))) }
+        val step = both.does(FightAction.Shoot(YOU, EnemyId(1)))
+        assertEquals(RaidStatus.DIED, step.state.raid.status)
+        assertEquals(listOf(MARA, YOU), step.events.filterIsInstance<FightEvent.PersonFell>().map { it.who })
     }
 
     @Test

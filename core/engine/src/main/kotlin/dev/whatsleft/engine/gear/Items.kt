@@ -5,6 +5,7 @@ import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.limitsOf
 import dev.whatsleft.engine.minusOne
 import dev.whatsleft.engine.restore
+import dev.whatsleft.engine.useBy
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
 
@@ -19,7 +20,7 @@ internal fun itemActions(state: GameState, content: GameContent): List<GearActio
 }
 
 internal fun Draft.useItem(action: GearAction.UseItem, content: GameContent) {
-    val use = checkNotNull(content.items.getValue(action.item).use)
+    val use = content.useBy(state.survivor, action.item)
     if (state.survivor.pack.any { it.item == action.item }) {
         takeOneFromPack(action.item)
     } else {

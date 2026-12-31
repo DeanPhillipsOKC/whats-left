@@ -87,4 +87,4 @@ private fun Member(person: PersonView, isMeant: Boolean, modifier: Modifier, onT
 
 /** A face in a circle. */
 @Composable
-private fun Portrait(figure: Figure, modifier: Modifier) = Spacer(modifier.clip(RoundedCornerShape(10.dp)).background(Look.soft).drawWithCache { onDrawBehind { portrait(figure) } })
+internal fun Portrait(figure: Figure, modifier: Modifier) = Spacer(modifier.clip(RoundedCornerShape(10.dp)).background(Look.soft).drawWithCache { onDrawBehind { portrait(figure) } })

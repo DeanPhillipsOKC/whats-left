@@ -3,29 +3,34 @@ package dev.whatsleft.app.home
 import androidx.compose.ui.geometry.Offset
 import dev.whatsleft.app.people.Figure
 import dev.whatsleft.app.people.Mood
+import dev.whatsleft.app.raid.Tally
 import dev.whatsleft.app.raid.Art
 import dev.whatsleft.app.raid.BuildPlan
 import dev.whatsleft.app.raid.Choice
 import dev.whatsleft.app.raid.Deed
 import dev.whatsleft.app.raid.Icon
 import dev.whatsleft.app.raid.Icons
+import dev.whatsleft.app.raid.Later
 import dev.whatsleft.app.raid.Meter
 import dev.whatsleft.app.raid.NoiseMark
-import dev.whatsleft.app.raid.Later
 import dev.whatsleft.app.raid.Offer
-import dev.whatsleft.app.raid.figure
 import dev.whatsleft.app.raid.PackView
 import dev.whatsleft.app.raid.Pick
 import dev.whatsleft.app.raid.Subject
 import dev.whatsleft.app.raid.doesWhat
+import dev.whatsleft.app.raid.figure
 import dev.whatsleft.app.raid.forHome
 import dev.whatsleft.app.raid.givesBack
 import dev.whatsleft.app.raid.learned
 import dev.whatsleft.app.raid.nameOf
-import dev.whatsleft.app.raid.prizeName
 import dev.whatsleft.app.raid.noteOf
+import dev.whatsleft.app.raid.prizeName
 import dev.whatsleft.app.raid.purposeOf
 import dev.whatsleft.app.raid.statsOf
+import dev.whatsleft.app.who.Past
+import dev.whatsleft.app.who.PersonPage
+import dev.whatsleft.app.who.pastOf
+import dev.whatsleft.app.who.personPage
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Job
@@ -38,6 +43,7 @@ import dev.whatsleft.engine.gear.GearEvent
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.home.SideVisit
+import dev.whatsleft.engine.lineOf
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.FenceSide
@@ -81,8 +87,12 @@ data class HomeView(
     val fence: List<Meter>,
     /** One line about each thing, on the very first day only. */
     val hints: Map<Spot, String>,
+    /** All about you. */
+    val person: PersonPage,
+    /** What you can have been before all this, until you have said it. */
+    val pasts: List<PastOffer>,
 ) {
-    val deeds: List<Deed> get() = (stations.map { it.offer } + (pack.items + pack.others).mapNotNull { it.offer }).flatMap { it.deeds } + plans.flatMap { it.offer.deeds } + places.map { it.go } + lessons.map { it.learn }
+    val deeds: List<Deed> get() = (stations.map { it.offer } + (pack.items + pack.others).mapNotNull { it.offer }).flatMap { it.deeds } + plans.flatMap { it.offer.deeds } + places.map { it.go } + lessons.map { it.learn } + pasts.map { it.settle }
 }
 
 private val HINTS = mapOf(
@@ -111,6 +121,9 @@ data class Station(val spot: Spot, val offer: Offer)
 /** Something to get better at, and what it does. */
 data class Lesson(val name: String, val detail: String, val picture: Int, val learn: Deed)
 
+/** What you can have been, and the button that says so. */
+data class PastOffer(val past: Past, val settle: Deed)
+
 /** One building to go to, with what is known about it from outside. */
 data class Place(
     val type: BuildingTypeId, val building: String, val dead: IntRange, val risky: Boolean,
@@ -122,9 +135,9 @@ data class Place(
     val detail: String, val go: Deed,
 )
 
-internal fun homeView(state: GameState, engine: Engine, content: GameContent): HomeView = HomeViewMaker(state, engine, content).build()
+internal fun homeView(state: GameState, tally: Tally, engine: Engine, content: GameContent): HomeView = HomeViewMaker(state, tally, engine, content).build()
 
-private class HomeViewMaker(private val state: GameState, private val engine: Engine, private val content: GameContent) {
+private class HomeViewMaker(private val state: GameState, private val tally: Tally, private val engine: Engine, private val content: GameContent) {
     private val rules = content.rules
     private val home = state.home
     private val survivor = state.survivor
@@ -148,7 +161,9 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
             survivor.pack.sortedBy { it.item != survivor.inHand && it.item !in survivor.worn }.map { thing(it, stashed = false) }, Meter(engine.slotsUsed(state), limits.packSlots),
             home.stash.map { thing(it, stashed = true) }, "At home", engine.statsOf(state), content.learned(survivor),
         ),
-        figure = survivor.figure(Mood.CALM, content),
+        figure = figure,
+        person = personPage(state, tally, figure, content),
+        pasts = legal.filterIsInstance<HomeAction.Settle>().map { PastOffer(content.pastOf(content.backgrounds.getValue(it.background)), deed(it, "That was me", "")) },
         noise = Meter(home.noise, own.noise.max),
         noiseMarks = own.noise.visits.map { NoiseMark(it.from, "${it.dead} come at night") },
         tonight = visitors.size.let { if (it == 0) "nobody hears you" else "$it ${if (it == 1) "comes" else "come"} tonight" },
@@ -162,6 +177,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         hints = if (home.day == 1 && home.former.isEmpty()) HINTS else emptyMap(),
     )
 
+    private val figure = survivor.figure(Mood.CALM, content)
     private val own get() = rules.home
     private val visitors = engine.visitors(state)
     private val fire = home.things.mapNotNull { content.items.getValue(it).cooks }.minOrNull().let { if (it == null) HomeLook.Fire.WOOD else if (it > 0) HomeLook.Fire.GRILL else HomeLook.Fire.PLATE }
@@ -248,7 +264,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
 
     private fun eat(meal: ItemStack?): Deed {
         val item = meal?.item ?: ANY_MEAL
-        val use = checkNotNull(content.items.getValue(item).use)
+        val use = engine.use(state, item)
         return deed(GearAction.UseItem(item), "Eat it cold", givesBack(use.health, use.energy), blocked = if (meal == null) "Nothing to eat" else if (survivor.energy == limits.energy) "Not hungry" else null)
     }
 
@@ -256,7 +272,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
         val item = meal?.item ?: ANY_MEAL
         val blocked = if (meal == null) "Nothing to eat" else if (survivor.energy == limits.energy && survivor.health == limits.health) "Not hungry" else null
         val job = jobs<Outcome.Meal>().first()
-        return (job.result as Outcome.Meal).let { work(job, givesBack(it.health, checkNotNull(content.items.getValue(item).use).energy + it.energy), blocked, item) }
+        return (job.result as Outcome.Meal).let { work(job, givesBack(it.health, engine.use(state, item).energy + it.energy), blocked, item) }
     }
 
     private fun place(raid: Raid): Place {
@@ -288,7 +304,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
 
     private fun use(id: ItemTypeId, stashed: Boolean): Deed? {
         val item = content.items.getValue(id)
-        val use = item.use
+        val use = if (item.use == null) null else engine.use(state, id)
         return when {
             use != null -> deed(GearAction.UseItem(id), if (ItemTag.FOOD in item.tags) "Eat" else "Use", givesBack(use.health, use.energy), "Not needed now")
             item.scrap != null -> work(jobs<Outcome.BreakUp>().first(), "+${item.scrap} scrap", on = id)
@@ -333,6 +349,7 @@ internal fun homeNews(before: GameState, action: GameAction, step: Step, content
     if (action is HomeAction.MoveIn) return listOf(strangerNews(step, content))
     return step.events.mapNotNull { event ->
         when (event) {
+            is HomeEvent.Settled -> "You were a ${content.backgrounds.getValue(event.background).name.lowercase()}. Some of it is still in your hands."
             is HomeEvent.DayBegan -> if (step.events.any { it is HomeEvent.NightVisit }) null else "Day ${event.day}. Nobody came. You slept right through."
             is HomeEvent.NightVisit -> "Day ${home.day}. " + visitNews(event, content)
             is GearEvent.ItemUsed -> content.items.getValue(event.item).let { if (ItemTag.FOOD in it.tags) "Cold, and straight from the pack. It works." else "${it.name}. That helps." }
@@ -380,5 +397,7 @@ private fun visitNews(visit: HomeEvent.NightVisit, content: GameContent): String
 private fun strangerNews(step: Step, content: GameContent): String {
     val lost = step.events.firstNotNullOf { it as? HomeEvent.HomeDamaged }.lost
     val damage = if (lost == null) "The fence is down." else "The fence is down, and the ${content.items.getValue(lost).name.lowercase()} is gone."
-    return "Day ${step.state.home.day}. ${step.state.survivor.name} finds the house empty, and stays. $damage"
+    val stranger = step.state.survivor
+    val was = stranger.background?.let { ", who was a ${content.backgrounds.getValue(it).name.lowercase()}," } ?: ""
+    return "Day ${step.state.home.day}. ${stranger.name}$was moves in. " + (content.lineOf(stranger, step.state)?.let { "“$it” " } ?: "") + damage
 }

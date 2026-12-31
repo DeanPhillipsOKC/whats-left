@@ -531,7 +531,7 @@ internal class OfferMaker(
         val limits = engine.limits(state)
         val hurt = limits.health - state.survivor.health
         val tired = limits.energy - state.survivor.energy
-        val uses = state.survivor.pack.mapNotNull { stack -> content.items.getValue(stack.item).use?.let { stack.item to it } }.filter { (item, _) -> IndoorAction.Use(you, item) in legal }
+        val uses = state.survivor.pack.mapNotNull { stack -> stack.item.takeIf { content.items.getValue(it).use != null }?.let { it to engine.use(state, it) } }.filter { (item, _) -> IndoorAction.Use(you, item) in legal }
         val heals = uses.filter { (_, use) -> use.health > 0 && hurt > 0 }.maxByOrNull { (_, use) -> minOf(use.health, hurt) }
         val feeds = uses.filter { (_, use) -> use.energy > 0 && tired >= use.energy }.maxByOrNull { (_, use) -> use.energy }
         val (item, use) = heals ?: feeds ?: return cannot("Patch up", if (hurt == 0) "You are not hurt" else "Nothing for it", R.drawable.icon_bandage)
@@ -615,7 +615,7 @@ internal class OfferMaker(
         val type = content.items.getValue(item)
         fun quick(action: GameAction, name: String, line: String, not: String) = deed(action, name, line, blocked = if (action in legal) null else if (fighting) "Not in a fight" else not)
         val use = when {
-            type.use != null -> quick(IndoorAction.Use(you, item), "Use", givesBack(type.use!!.health, type.use!!.energy), "Not needed now")
+            type.use != null -> quick(IndoorAction.Use(you, item), "Use", engine.use(state, item).let { givesBack(it.health, it.energy) }, "Not needed now")
             type.attack != null -> deed(IndoorAction.Hold(you, item), "Hold", "Takes it in hand", blocked = if (item == state.survivor.inHand) "In hand already" else null)
             type.armor != null && item in state.survivor.worn -> quick(IndoorAction.TakeOff(you, item), "Take off", "Back in the pack", "Not now")
             ItemTag.CLOTHING in type.tags -> quick(IndoorAction.Wear(you, item), "Wear", "Helps while worn", if (item in state.survivor.worn) "Worn already" else "Not now")
