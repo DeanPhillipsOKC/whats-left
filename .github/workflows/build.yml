@@ -11,6 +11,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The bot games take as long as everything else together, so they have a machine of their own.
+  bots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :tools:simulator:test
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -34,7 +47,7 @@ jobs:
           mkdir -p ~/.android
           printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode --ignore-garbage > ~/.android/debug.keystore
           keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey
-      - run: ./gradlew build
+      - run: ./gradlew build -x :tools:simulator:test
       # The screens that no longer match docs/screens, as they are now.
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -42,8 +55,24 @@ jobs:
           name: changed-screens
           path: app/build/screens
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: untested
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  # Only when every test has passed.
+  apk:
+    needs: [bots, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@{"message":"GitHub access to this repository is not enabled for this session
+        with:
+          name: untested
+      - run: mv app-debug.apk whats-left.apk
       # Not in a zip, so that a phone can install it right after the download.
-      - run: cp app/build/outputs/apk/debug/app-debug.apk whats-left.apk
       - uses: actions/upload-artifact@v7
         with:
           path: whats-left.apk
