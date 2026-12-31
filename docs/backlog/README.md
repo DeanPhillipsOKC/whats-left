@@ -4,7 +4,17 @@
 
 ## Waiting on Dean
 
-Nothing right now.
+- **[W-125](items/W-125.md) Somebody to be** (5 minutes for the pictures, and then about 30 minutes to play.)
+  1. Give the four pictures in [`docs/playtests/w-125`](../../playtests/w-125) to Claude in the chat first. If it finds something that has to be fixed, bring that here, and wait with playing.
+  2. Install `whats-left.apk` from the newest build of `main` over the old app. Do not uninstall first.
+  3. Open it and **hold** New home. Your old home is only given up when you press Begin.
+  4. Make a face, choose woman or man, and choose what you did before.
+  5. Play a few days, as you like.
+  6. If you didn't fall by then, do it on purpose: go into a building, make noise until the dead come, and tap Tactics and then Wait until you go down. The last one has to be held.
+  7. Wake up, look at your health bar and at "Where to?", and go back for your pack.
+  8. Answer: did you care who you picked?
+  9. Answer: did the start feel different because of it?
+  10. Answer: did a fall feel fair?
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -19,7 +29,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 1 | [W-124](items/W-124.md) A way back out of Tactics | build | Done | 1 | 5 |
 | 2 | [W-88](items/W-88.md) Who you are | build | Done | 3 | 4 |
 | 3 | [W-84](items/W-84.md) Left for dead | build | Done | 4 | 5 |
-| 4 | [W-125](items/W-125.md) Somebody to be | playtest | Todo | 1 | 5 |
+| 4 | [W-125](items/W-125.md) Somebody to be | playtest | Needs Dean | 1 | 5 |
 | 5 | [W-86](items/W-86.md) A town with near and far | build | Todo, waits for W-125 | 5 | 5 |
 | 6 | [W-85](items/W-85.md) Skills that grow | build | Todo, waits for W-125 | 5 | 5 |
 | 7 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85, W-86 | 4 | 4 |
