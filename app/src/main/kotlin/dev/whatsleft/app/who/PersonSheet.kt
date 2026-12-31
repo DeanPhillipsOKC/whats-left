@@ -52,6 +52,7 @@ internal fun personPage(state: GameState, tally: Tally, figure: Figure, content:
             "Techniques" to survivor.techniques.joinToString { content.moves.getValue(it).name }.ifEmpty { "None yet" },
             "Buildings" to if (tally.buildings == 0) "None yet" else "${tally.buildings}, and ${count(survivor.prizes, "prize")} out of them",
             "Put down" to if (tally.killed == 0) "None of the dead yet" else "${tally.killed} of the dead",
+            (if (survivor.falls == 0) null else "Left for dead" to count(survivor.falls, "time") + if (survivor.healsIn > 0) ". Wounded for ${count(survivor.healsIn, "more night")}" else ""),
             "Took" to if (tally.damage == 0) "Not one bite" else "${tally.damage} damage",
         ),
     )

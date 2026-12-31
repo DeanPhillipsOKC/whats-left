@@ -8,7 +8,6 @@ import dev.whatsleft.engine.gear.drop
 import dev.whatsleft.engine.plusStack
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.Home
-import dev.whatsleft.model.Life
 import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Survivor
@@ -30,19 +29,21 @@ internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
     val rules = content.rules
     val dead = state.survivor
     val diedAtHome = state.isAtHome
-    val former = state.home.former + Life(dead.name, state.home.day - dead.movedIn + 1)
+    val left = dead.honed
+    bury(content, neighborhood)
+    changeHome { it.withDead(dead.name, dead.movedIn) }
+    val former = state.home.former
     if (diedAtHome) changeHome { home -> home.copy(stash = dead.pack.fold(home.stash) { stash, stack -> stash.plusStack(stack) }) }
     damageHome()
     val names = RandomStream(state.home.seed).shuffled(rules.home.names.drop(1))
     // You could have chosen one of these for yourself.
     val used = former.map { it.name } + state.people.values.map { it.name }
     val name = names.firstOrNull { it.name !in used }?.name ?: "Stranger ${former.size + 1}"
-    changeHome { it.copy(former = former, danger = it.danger / 2) }
     endDay(content, neighborhood, isVisited = false)
     val stranger = Survivor(
         SurvivorId(maxOf(state.people.keys.maxOf { it.value }, former.size) + 1), name, rules.survivor.health, rules.survivor.energy, rules.survivor.stats, pack = emptyList(), inHand = null, worn = emptySet(),
         // The work that went into a weapon is still in it.
-        honed = dead.honed.filterKeys { weapon -> state.home.stash.any { it.item == weapon } }, movedIn = state.home.day,
+        honed = left.filterKeys { weapon -> state.home.stash.any { it.item == weapon } }, movedIn = state.home.day,
     )
     replaceYou(stranger)
     setTurn(0)

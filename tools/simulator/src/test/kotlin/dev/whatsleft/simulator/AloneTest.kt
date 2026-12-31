@@ -71,7 +71,8 @@ class AloneTest {
             // Only those who are here count, so nobody hears it from outside.
             state = engine.reduce(state, action, random).state.let { it.copy(raid = it.raid.copy(noise = 0, arrivals = emptyList())) }
         }
-        val died = state.raid.status == RaidStatus.DIED
+        // A fall is a lost fight too, even though it is no death any more.
+        val died = state.raid.status == RaidStatus.DIED || state.raid.status == RaidStatus.FELL
         return End(died, start.survivor.health - state.survivor.health, used)
     }
 

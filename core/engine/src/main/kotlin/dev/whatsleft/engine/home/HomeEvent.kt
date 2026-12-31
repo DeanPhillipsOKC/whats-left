@@ -94,6 +94,16 @@ sealed interface HomeEvent : GameEvent {
     @SerialName("moved_in")
     data class MovedIn(val name: String) : HomeEvent
 
+    /** Left for dead yesterday, and alive. Somebody brought them, or they came back with nothing. */
+    @Serializable
+    @SerialName("woke_up")
+    data class WokeUp(val who: SurvivorId, val by: String?) : HomeEvent
+
+    /** You are dead, and from now on you are them. */
+    @Serializable
+    @SerialName("goes_on")
+    data class GoesOn(val who: SurvivorId) : HomeEvent
+
     /** From now on it is known what they were. */
     @Serializable
     @SerialName("settled")

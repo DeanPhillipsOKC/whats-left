@@ -45,6 +45,12 @@ class ContentTest {
     }
 
     @Test
+    fun `how many falls somebody gets through is one of the choices`() {
+        assertOnly(problemsAfter("rules.json", "\"survives\": 1, \"nights\"", "\"survives\": 2, \"nights\""), "rules.json", "falls.choices", "not among them")
+        assertOnly(problemsAfter("rules.json", "\"survives\": 0", "\"survives\": 1000"), "rules.json", "falls.choices", "the same")
+    }
+
+    @Test
     fun `the shipped content loads`() {
         val content = loadContent()
         assertEquals(27, content.rooms.size)

@@ -4,6 +4,8 @@ import dev.whatsleft.app.raid.Deed
 import dev.whatsleft.app.raid.HomeEnd
 import dev.whatsleft.app.raid.RaidGame
 import dev.whatsleft.app.raid.choices
+import dev.whatsleft.app.raid.goesHome
+import dev.whatsleft.app.raid.isBetween
 import dev.whatsleft.app.raid.lineAfter
 import dev.whatsleft.app.raid.resume
 import dev.whatsleft.app.raid.tap
@@ -16,6 +18,7 @@ import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.BackgroundId
+import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
@@ -64,7 +67,7 @@ class HomeGameTest {
             }
             var raid = assertNotNull(home.goOut(action))
             val lines = mutableListOf(raid.lineAfter(null))
-            while (!raid.isOut && raid.summary == null) {
+            while (!raid.isBetween && raid.summary == null) {
                 // Somebody who tries everything, but goes when they can and it hurts.
                 val leave = raid.view.choices().firstOrNull { it.action is IndoorAction.Leave }?.takeIf { seed % 4 != 0L && (raid.view.health.value < 9 || raid.view.turn % 3 == 0) }
                 val next = leave?.action ?: checkNotNull(raid.tap(dice, leaves = seed % 4 != 0L))
@@ -72,7 +75,7 @@ class HomeGameTest {
                 lines += raid.lineAfter(next)
             }
             val again = assertNotNull(resume(lines, content))
-            home = if (raid.summary == null) HomeGame.back(again, content) else HomeGame.afterDeath(again, content) ?: return home to raid
+            home = if (raid.summary == null || again.morning != null) again.goesHome(content) else return home to raid
         }
         return home to null
     }
@@ -168,9 +171,9 @@ class HomeGameTest {
         // It is from before there were techniques, so whatever is in hand is known.
         assertEquals(listOf(listOf(MoveId("move.throw_knife")), listOf(MoveId("move.hook_leg"))), home.state.people.values.map { it.techniques })
         // When this fails, the format has changed: add a file for the new one, and leave this one as it is.
-        val newest = File("src/test/resources/homes/version-7.json").readText()
+        val newest = File("src/test/resources/homes/version-8.json").readText()
         assertEquals(newest.trim(), assertNotNull(openHome(newest, content)).saved())
-        assertNull(openHome(newest.replaceFirst("\"version\":7", "\"version\":8"), content))
+        assertNull(openHome(newest.replaceFirst("\"version\":8", "\"version\":9"), content))
     }
 
     /** Done when, W-88. */
@@ -192,6 +195,18 @@ class HomeGameTest {
         // A part that this game can't draw is no reason to lose anybody.
         val strange = newest.state.survivor.run { copy(features = features!!.copy(hair = 99)) }
         assertTrue(HomeGame(content, newest.state.copy(people = newest.state.people.withPerson(strange)), newest.tally, emptyList()).view.figure.features.canBeDrawn)
+    }
+
+    /** Done when, W-84. */
+    @Test
+    fun `a home from before falls has nobody wounded, and a new one keeps the wound and the pack`() {
+        val old = assertNotNull(openHome(File("src/test/resources/homes/version-7.json").readText(), content))
+        assertEquals(listOf(0, 0, 0), old.state.survivor.run { listOf(falls, wounds, healsIn) })
+        assertEquals(null to emptyList(), old.state.home.falls to old.state.home.left)
+        assertNull(old.view.wounded)
+        val now = assertNotNull(openHome(File("src/test/resources/homes/version-8.json").readText(), content))
+        assertNotNull(now.view.wounded)
+        assertEquals(listOf(BuildingId(7)), now.state.home.places.filter { it.packs.isNotEmpty() }.map { it.building.id })
     }
 
     /** Done when, W-88: a stranger is somebody. */

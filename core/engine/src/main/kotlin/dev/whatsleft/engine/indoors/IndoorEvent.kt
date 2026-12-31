@@ -78,6 +78,11 @@ sealed interface IndoorEvent : GameEvent {
     @SerialName("person_gave")
     data class PersonGave(val who: SurvivorId, val given: List<ItemStack>) : IndoorEvent
 
+    /** Out of the pack that somebody of this [name] lost. */
+    @Serializable
+    @SerialName("pack_taken")
+    data class PackTaken(val who: SurvivorId, val name: String, val taken: List<ItemStack>, val left: List<ItemStack>) : IndoorEvent
+
     /** Somebody was helped up. */
     @Serializable
     @SerialName("person_stands")

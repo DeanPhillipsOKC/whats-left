@@ -204,15 +204,17 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
         }
     }
     val thing = (view.pack.items + view.pack.others).let { all -> all.firstOrNull { it.pick == pick } ?: all.firstOrNull() }
+    // Whoever is wounded has one more line at the top.
+    val hud = HUD.grown() + if (view.wounded == null) 0.dp else 24.dp.grown()
     Column(Modifier.fillMaxSize().background(Look.night)) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            val top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            val top = hud + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             HomePicture(view, walker, spot.takeIf { !walker.busy }, Modifier.fillMaxSize(), top, NEWS.grown()) { if (walker.busy) walker.finish() else choose(it) }
             when (page) {
                 PAST -> Pasts("What did ${view.person.name} do before?", view.pasts.map { it.past }, option) { option = it }
                 PERSON -> PersonSheet(view.person) { person = false }
                 1 -> Lessons(view.lessons, option) { option = it }
-                2 -> Places(view.places, option) { option = it }
+                2 -> Places(view.places, option, view.warning) { option = it }
                 3 -> PackSheet(view.pack, thing?.pick ?: Pick.Here, { pick = it }, { pack = false }) {
                     if (view.pack.items.isNotEmpty()) PlainButton("Put everything away", Modifier.fillMaxWidth()) { for (item in view.pack.items) item.offer?.right?.choice?.let { onAct(it.action) } }
                 }
@@ -221,11 +223,11 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
                     DayHud(view, touched?.noiseAfter)
                     Portrait(
                         view.figure,
-                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown(), end = 10.dp).size(54.dp).border(2.dp, Look.paper, RoundedCornerShape(10.dp)).clickable(role = Role.Button) { person = true }
+                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = hud, end = 10.dp).size(54.dp).border(2.dp, Look.paper, RoundedCornerShape(10.dp)).clickable(role = Role.Button) { person = true }
                             .semantics { contentDescription = "About ${view.person.name}" },
                     )
                     if (view.lessons.isNotEmpty()) Box(
-                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown() + 60.dp, end = 13.dp).size(48.dp).clickable(role = Role.Button) {
+                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = hud + 60.dp, end = 13.dp).size(48.dp).clickable(role = Role.Button) {
                             option = 0
                             later = null
                         }.semantics { contentDescription = "Something to learn" },
@@ -343,6 +345,7 @@ private fun DayHud(view: HomeView, noiseAfter: Int?) = Column(
         Health(view.health, Modifier.weight(1f))
         Energy(view.energy, Modifier.weight(1f))
     }
+    view.wounded?.let { Words(it, size = 15, bold = true, color = Look.alarm, lines = 1, least = 10) }
     NoiseBar("Noise at home", view.noise, view.noiseMarks, view.tonight, isDanger = view.visitors.isNotEmpty(), noiseAfter)
 }
 

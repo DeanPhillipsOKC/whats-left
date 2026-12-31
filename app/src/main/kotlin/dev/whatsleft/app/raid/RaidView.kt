@@ -119,7 +119,7 @@ data class RaidView(
 }
 
 /** Somebody inside. [risk] is the health that bites take from them if nobody does anything. [doing] is their job in a word or two, and empty for you. */
-data class PersonView(val id: SurvivorId, val name: String, val figure: Figure, val health: Meter, val risk: Int, val isYou: Boolean, val doing: String = "", val energy: Meter? = null)
+data class PersonView(val id: SurvivorId, val name: String, val figure: Figure, val health: Meter, val risk: Int, val isYou: Boolean, val doing: String = "", val energy: Meter? = null, /** The next fall is the end. */ val warning: String? = null)
 
 /** What the pack shows, in a building and at home. */
 data class PackView(
@@ -203,6 +203,8 @@ data class PlanView(
     val others: List<PlanPerson> = emptyList(),
     /** Somebody who hasn't been talked to. */
     val waiting: PlanPerson? = null,
+    /** Those who died in here before, and where. */
+    val bodies: List<Pair<Figure, Place>> = emptyList(),
 ) {
     /** You come first. */
     val people get() = listOf(you) + others
@@ -217,6 +219,8 @@ data class PlanPerson(
 data class PlanMark(
     /** Null for what is only good to know. */
     val pick: Pick?, val name: String, val picture: Int, val room: Area?, val near: Offset, val where: String,
+    /** Right there, and not only about there. */
+    val exact: Boolean = false,
 )
 
 /** Something that covers this [area], in squares from its [corner]. */
@@ -435,7 +439,7 @@ private class RaidViewBuilder(
         guard = if (isOn) offers.guard() else null,
         people = people(),
         orders = orders(),
-        goal = if (raid.building.prize.opened) "You have it. Get out." else "Find the ${prizeType.name.lowercase()} ${if (raid.building.prize.room in seen) prizeWhere() else engine.roughSpot(raid.building).brief}.",
+        goal = raid.packs.firstOrNull { it.pack.isNotEmpty() }?.let { "${it.title(state.survivor)} is in the ${nameOf(it.room).lowercase()}." } ?: if (raid.building.prize.opened) "You have it. Get out." else "Find the ${prizeType.name.lowercase()} ${if (raid.building.prize.room in seen) prizeWhere() else engine.roughSpot(raid.building).brief}.",
         risks = risks,
     )
 
@@ -444,7 +448,7 @@ private class RaidViewBuilder(
         return (crowd.people.keys + crowd.fallen.keys).map { id ->
             val person = state.people.getValue(id)
             val most = engine.limits(state.copy(you = id))
-            PersonView(id, person.name, figureOf(person), Meter(person.health, most.health), (risks[id] ?: 0).coerceAtMost(person.health), isYou = id == state.you, doing = if (id == state.you) "" else doing(id), energy = if (id == state.you) Meter(person.energy, most.energy) else null)
+            PersonView(id, person.name, figureOf(person), Meter(person.health, most.health), (risks[id] ?: 0).coerceAtMost(person.health), isYou = id == state.you, doing = if (id == state.you) "" else doing(id), energy = if (id == state.you) Meter(person.energy, most.energy) else null, warning = if (id == state.you && engine.fallsLeft(state) == 0) (if (person.healsIn > 0) "Wounded: a fall kills" else "A fall kills") else null)
         }
     }
 
@@ -550,9 +554,10 @@ private class RaidViewBuilder(
             you = you(),
             others = if (isOn) raid.crowd?.people.orEmpty().filter { (id, stand) -> id != state.you && stand.at.below == below }.keys.mapNotNull(::person) + fallen() else emptyList(),
             waiting = waiting(),
+            bodies = lost.filter { (_, it) -> it.died && it.at.below == below && it.room in inSight && it.room in seen }.map { (_, it) -> it.figure(content) to it.at },
             alarms = if (isOn) alarms() else emptyList(),
             lures = raid.lures.filter { it.until > state.turn && it.noise > 0 && it.room != offMap }.map(::placeOf).distinct(),
-            fate = if (isOn) Fate.INSIDE else if (fell || last == null && raid.status == RaidStatus.DIED) Fate.DEAD else Fate.OUT,
+            fate = if (isOn) Fate.INSIDE else if (fell || last == null && (raid.status == RaidStatus.DIED || raid.status == RaidStatus.FELL)) Fate.DEAD else Fate.OUT,
             marks = marks(width, height),
             tall = tall(),
             things = things(),
@@ -562,6 +567,8 @@ private class RaidViewBuilder(
         )
     }
 
+    private val lost get() = raid.packs.withIndex().map { it.index to it.value }
+
     private fun placeOf(lure: Lure): Place = lure.at ?: rooms.getValue(lure.room).area.run { Place((2 * x + width) * POINTS_PER_SQUARE / 2, (2 * y + height) * POINTS_PER_SQUARE / 2) }
 
     /** The nearest of the dead come first, and those that bite before all others. */
@@ -569,6 +576,7 @@ private class RaidViewBuilder(
         addAll(enemies.map { it.mood to enemy(it) }.sortedWith(compareBy({ (_, enemy) -> enemy.foe!!.bites == null }, { (mood, _) -> mood != Mood.HUNTING }, { (_, enemy) -> enemy.foe!!.away })).map { it.second })
         somebody()?.let(::add)
         for (id in raid.crowd?.fallen.orEmpty().keys) Pick.Friend(id).let { add(Subject(null, state.people.getValue(id).name, "Down", pick = it, asked = Later { offers.friend(id) })) }
+        for ((index, pack) in lost) if (pack.room == raid.room && pack.pack.isNotEmpty()) Pick.Lost(index).let { add(Subject(null, pack.title(state.survivor), if (pack.died) "${pack.name} died here" else "Where you went down", pick = it, asked = Later { offers.lost(index) })) }
         add(room())
         feature()?.let(::add)
         if (!raid.building.prize.opened && raid.building.prize.room == raid.room) add(prize())
@@ -687,10 +695,11 @@ private class RaidViewBuilder(
 
     private fun marks(width: Int, height: Int): List<PlanMark> {
         val prize = raid.building.prize
-        if (prize.opened) return listOfNotNull(featureMark(), mealMark())
+        val packs = lost.filter { (_, it) -> it.pack.isNotEmpty() && it.at.below == below }.map { (index, it) -> PlanMark(Pick.Lost(index), it.title(state.survivor), R.drawable.icon_pack, rooms.getValue(it.room).area, it.at.squares(), "in the ${nameOf(it.room).lowercase()}", exact = true) }
+        if (prize.opened) return packs + listOfNotNull(featureMark(), mealMark())
         val rough = engine.roughSpot(raid.building)
         val near = Offset((rough.column + 0.5f) * width / 3, (rough.row + 0.5f) * height / 3)
-        return listOf(PlanMark(Pick.Prize, prizeType.name, R.drawable.icon_loot, rooms.getValue(prize.room).area.takeIf { prize.room in inSight }, near, prizeWhere())) + listOfNotNull(featureMark(), mealMark())
+        return packs + listOf(PlanMark(Pick.Prize, prizeType.name, R.drawable.icon_loot, rooms.getValue(prize.room).area.takeIf { prize.room in inSight }, near, prizeWhere())) + listOfNotNull(featureMark(), mealMark())
     }
 
     /** Everybody knows where it is, until it has been found. */

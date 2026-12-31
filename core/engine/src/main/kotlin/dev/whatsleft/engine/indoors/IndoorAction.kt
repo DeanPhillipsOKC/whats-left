@@ -130,6 +130,11 @@ sealed interface IndoorAction : GameAction {
     @SerialName("pull_over")
     data class PullOver(override val who: SurvivorId, val room: RoomId, val index: Int) : Deed
 
+    /** Takes what fits out of the pack at this [index], which somebody lost in here. The rest stays in it. */
+    @Serializable
+    @SerialName("take_the_pack")
+    data class TakePack(override val who: SurvivorId, val index: Int) : Deed
+
     /** Stays beside [whom] until they stand again. */
     @Serializable
     @SerialName("help_up")

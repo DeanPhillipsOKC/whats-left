@@ -5,6 +5,7 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.HourRules
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.home.changeHomeNoise
+import dev.whatsleft.engine.home.markPlace
 import dev.whatsleft.engine.home.passHours
 import dev.whatsleft.engine.home.unpackForHome
 import dev.whatsleft.engine.indoors.sayGoodbye
@@ -39,6 +40,7 @@ internal fun Draft.goOut(action: TownAction.GoOut, content: GameContent, random:
 internal fun Draft.comeHome(content: GameContent, neighborhood: Neighborhood) {
     val turns = content.rules.hour.turns
     passHours((state.turn - raid.startedAt + turns - 1) / turns + content.rules.day.road)
+    markPlace(neighborhood)
     val noise = content.rules.home.noise
     val isLate = state.home.hour > content.rules.day.light
     val isLoud = raid.loudest >= noise.loudFrom

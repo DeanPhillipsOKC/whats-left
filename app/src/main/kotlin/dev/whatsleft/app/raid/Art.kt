@@ -132,6 +132,7 @@ internal object Art {
         is IndoorAction.Drop -> R.drawable.icon_drop
         is IndoorAction.BringAlong -> R.drawable.icon_walk
         is IndoorAction.LeaveBehind -> R.drawable.icon_slip_past
+        is IndoorAction.TakePack -> R.drawable.icon_pack
         is IndoorAction.HelpUp -> R.drawable.icon_shove
         is IndoorAction.Shout -> when (action.order) {
             Order.PROTECT -> R.drawable.icon_guard
@@ -153,8 +154,8 @@ internal object Art {
     private fun of(action: HomeAction, weapon: ItemTypeId?): Int? = when (action) {
         is HomeAction.Sleep -> R.drawable.icon_sleep
         is HomeAction.Work -> weapon?.let { of(it) } ?: jobs[action.job] ?: R.drawable.icon_build
-        is HomeAction.MoveIn -> R.drawable.icon_walk
-        is HomeAction.Learn, is HomeAction.Settle -> R.drawable.icon_journal
+        is HomeAction.MoveIn, is HomeAction.GoOnAs, is HomeAction.WakeUp -> R.drawable.icon_walk
+        is HomeAction.Learn, is HomeAction.Settle, is HomeAction.AllowFalls -> R.drawable.icon_journal
     }
 
     private val jobs = mapOf(

@@ -812,6 +812,14 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
     }
     if (rules.home.names.isEmpty() || rules.home.names.distinctBy { it.name }.size != rules.home.names.size) problem("home.names", "needs names that are all different")
     range("lessonsOffered", rules.lessonsOffered, 1..4)
+    at("falls") {
+        val falls = rules.falls
+        range("survives", falls.survives, 0..1000)
+        range("nights", falls.nights, 1..30)
+        falls.choices.forEachIndexed { index, choice -> range("choices[$index].survives", choice.survives, 0..1000) }
+        if (falls.choices.none { it.survives == falls.survives }) problem("choices", "${falls.survives} is not among them")
+        if (falls.choices.distinctBy { it.survives }.size != falls.choices.size) problem("choices", "two are the same")
+    }
     at("company") {
         val company = rules.company
         range("hurtAt", company.hurtAt, 0..rules.survivor.health)

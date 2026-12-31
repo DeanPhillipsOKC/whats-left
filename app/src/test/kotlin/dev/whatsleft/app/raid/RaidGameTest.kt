@@ -295,7 +295,7 @@ class RaidGameTest : RaidRuns() {
             val taken = now.motion.beats.sumOf { (it.event as? FightEvent.PersonBitten)?.takeIf { bite -> bite.who == before.view.plan.you.id }?.damage ?: 0 }
             assertEquals(risk, taken.coerceAtMost(before.view.health.value))
             assertTrue(before.view.end!!.run {
-                if (risk >= before.view.health.value) line == "The bites kill you" && warning && hold && name == "Hold to wait"
+                if (risk >= before.view.health.value) line == (if (engine.fallsLeft(before.state) > 0) "The bites put you down" else "The bites kill you") && warning && hold && name == "Hold to wait"
                 else if (risk > 0) line.startsWith("You lose $risk") && warning && !hold else "You lose" !in line && !hold
             }, "$risk: ${before.view.end}")
             if (risk > 0) bites++

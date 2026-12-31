@@ -40,6 +40,7 @@ internal fun Draft.endDay(content: GameContent, neighborhood: Neighborhood, isVi
     if (isVisited) nightVisit(content)
     changeHomeNoise(-content.rules.home.noise.fallsPerNight, content)
     for (id in atHome) asSomebody(id) { restore(content.sleepHealth(state.survivor), energy = 0, content) }
+    for (id in atHome) changePerson(id) { if (it.healsIn > 1) it.copy(healsIn = it.healsIn - 1) else it.copy(healsIn = 0, wounds = 0) }
     changeHome { it.copy(day = it.day + 1, danger = it.danger + 1, hour = 0, loudRaids = 0) }
     changeHome { it.copy(places = neighborhood.placesFor(it)) }
     record(HomeEvent.DayBegan(state.home.day))

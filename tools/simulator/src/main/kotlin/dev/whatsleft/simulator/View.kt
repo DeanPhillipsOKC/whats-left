@@ -50,6 +50,12 @@ class View(private val state: GameState, private val engine: Engine) {
     val places: Map<GameAction, Boolean> =
         if (isHome) state.home.places.associate { TownAction.GoOut(it.building.id) to it.risky }.filterKeys { it in legal } else emptyMap()
 
+    /** Of those, where a pack lies. */
+    val left: List<GameAction> = state.home.left.map { TownAction.GoOut(it.place) }.filter { it in places }
+
+    /** Where to go for a pack that lies in here. */
+    val packs: List<Pair<Int, RoomId>> = state.raid.packs.withIndex().filter { it.value.pack.isNotEmpty() }.map { it.index to it.value.room }
+
     private val stand: Stand? = state.raid.crowd?.people?.get(you).takeIf { !isHome }
     val ground: Ground by lazy { engine.ground(state) }
     val at: Place get() = checkNotNull(stand).at
@@ -84,11 +90,11 @@ class View(private val state: GameState, private val engine: Engine) {
     private val ways by lazy { engine.ways(state, you) }
 
     /** Every place that they get to in this turn. */
-    val near: List<Place> by lazy { if (stand == null || state.isOver) emptyList() else engine.reach(state, you).let { reach -> ways.places.filter { place -> place != at && checkNotNull(ways.lengthTo(place)) <= reach } } }
+    val near: List<Place> by lazy { if (stand == null || state.isOver || state.hasFallen) emptyList() else engine.reach(state, you).let { reach -> ways.places.filter { place -> place != at && checkNotNull(ways.lengthTo(place)) <= reach } } }
 
     /** The nearest place that [isGood], however far away it is, when there is one that isn't right here. */
     fun walkWhere(isGood: (Place) -> Boolean): GameAction? =
-        if (stand == null || state.isOver) null else ways.nearest { it != at && isGood(it) }?.let { FightAction.Walk(you, it) }?.takeIf { engine.isLegal(state, it) }
+        if (stand == null || state.isOver || state.hasFallen) null else ways.nearest { it != at && isGood(it) }?.let { FightAction.Walk(you, it) }?.takeIf { engine.isLegal(state, it) }
 
     fun walkTo(room: RoomId): GameAction? = walkWhere { ground.roomAt(it)?.id == room }
 

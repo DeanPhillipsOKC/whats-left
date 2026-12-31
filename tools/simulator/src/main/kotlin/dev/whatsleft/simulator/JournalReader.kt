@@ -43,8 +43,8 @@ class JournalReader(private val content: GameContent, private val tries: Int = 1
     fun raids(stretch: Stretch): List<RaidReport> {
         val raids = mutableListOf<MutableList<Played>>()
         for (played in stretch.played) {
-            if (played.before.state.isAtHome || played.before.state.isOver) continue
-            val isNew = raids.lastOrNull()?.last()?.let { it.after.state.isAtHome || it.after.state.isOver } ?: true
+            if (played.before.state.isAtHome || played.before.state.isLost) continue
+            val isNew = raids.lastOrNull()?.last()?.let { it.after.state.isAtHome || it.after.state.isLost } ?: true
             if (isNew) raids += mutableListOf(played) else raids.last() += played
         }
         return raids.map(::report)
@@ -59,11 +59,14 @@ class JournalReader(private val content: GameContent, private val tries: Int = 1
         })
     }
 
+    /** Dead or left for dead. Either way nobody got home on their own feet. */
+    private val GameState.isLost get() = isOver || hasFallen
+
     private fun nameOfRoom(state: GameState) = content.rooms.getValue(state.raid.building.rooms.first { it.id == state.raid.room }.type).name
 
     /** The bot only knows what the player could know, and every try has other luck. */
     fun prospect(moment: Snapshot): Prospect {
-        if (moment.state.isOver) return Prospect(0, 0.0)
+        if (moment.state.isLost) return Prospect(0, 0.0)
         if (moment.state.isAtHome) return Prospect(100, moment.state.survivor.health.toDouble())
         val ends = IntStream.range(0, tries).parallel().map { finish(moment.state, it) }.toArray()
         return Prospect((100.0 * ends.count { it > 0 } / tries).roundToInt(), ends.average())
@@ -75,7 +78,7 @@ class JournalReader(private val content: GameContent, private val tries: Int = 1
         val random = RandomStreams.fromSeed(LUCK + luck)
         var state = from
         repeat(MOST_MOVES) {
-            if (state.isOver) return 0
+            if (state.isLost) return 0
             if (state.isAtHome) return state.survivor.health
             state = engine.reduce(state, bot.choose(View(state, engine)), random).state
         }
@@ -103,7 +106,7 @@ class JournalReader(private val content: GameContent, private val tries: Int = 1
         val first = raid.moves.first()
         val state = first.before.state
         val start = raid.turns.first().before
-        val outcome = if (raid.end.isOver) "died" else if (raid.end.isAtHome) "got home with ${raid.end.survivor.health} health" else "not finished"
+        val outcome = if (raid.end.isOver) "died" else if (raid.end.hasFallen) "fell" else if (raid.end.isAtHome) "got home with ${raid.end.survivor.health} health" else "not finished"
         appendLine("\nDay ${state.home.day}, ${content.buildings.getValue(state.raid.building.type).name}${if (state.raid.risky) " (risky)" else ""}, ${first.move.at}: ${state.survivor.name} $outcome after ${raid.end.turn - state.raid.startedAt} turns.")
         appendLine("  A good bot gets home from here ${start.home}% of the time, with ${"%.1f".format(start.health)} health.")
         appendLine("  Luck: ${raid.misses} misses in ${raid.rolls.size} tries, ${"%.1f".format(raid.normalMisses)} is normal.")

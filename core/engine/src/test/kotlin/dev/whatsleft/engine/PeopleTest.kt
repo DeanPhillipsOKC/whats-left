@@ -68,13 +68,17 @@ class PeopleTest : RaidTest() {
     }
 
     @Test
-    fun `after a death the stranger gets an id of their own, and whoever lives here stays`() {
+    fun `after a death somebody from home goes on, and a stranger gets an id of their own`() {
         val dead = two().let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 0)), home = it.home.copy(things = listOf(rules.home.bench.item))) }
-        val next = dead.after(HomeAction.MoveIn).state
-        assertEquals(setOf(jonas, SurvivorId(3)), next.people.keys)
-        assertEquals(SurvivorId(3) to 2, next.you to next.survivor.movedIn)
-        assertEquals("Jonas" to 3, next.people.getValue(jonas).run { name to movedIn })
+        // A stranger only comes when nobody is left (W-84).
+        assertEquals(listOf<GameAction>(HomeAction.GoOnAs(jonas)), engine.legalActions(dead))
+        val next = dead.after(HomeAction.GoOnAs(jonas)).state
+        assertEquals(setOf(jonas) to jonas, next.people.keys to next.you)
+        assertEquals("Jonas" to 3, next.survivor.run { name to movedIn })
         assertEquals(listOf(Life("Mara", 1)), next.home.former)
+        val alone = dead.copy(people = dead.people - jonas).after(HomeAction.MoveIn).state
+        assertEquals(alone.you to 2, alone.people.keys.single() to alone.survivor.movedIn)
+        assertTrue(alone.you != dead.you)
     }
 
     private fun GameState.doing(who: SurvivorId, task: Task?) = copy(people = people.withPerson(people.getValue(who).copy(task = task)))
@@ -132,11 +136,12 @@ class PeopleTest : RaidTest() {
         val scraps = poor.at { it.copy(stash = it.stash + ItemStack(rules.home.scrap.item, 1), boards = FenceSide.entries.associateWith { 1 }) }.after(HomeAction.Sleep)
         assertEquals(listOf(jonas to "job.fence_quiet"), scraps.done())
         assertTrue(scraps.state.home.boards.values.all { it == 2 } && scraps.state.home.stash.none { it.item == rules.home.scrap.item })
-        // The day also ends for them when somebody dies and a stranger comes.
-        val dead = two().doing(jonas, Task(JobId("job.tend"))).at { it.copy(garden = 0, things = listOf(rules.home.bench.item)) }.let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 0))) }
-        val next = dead.after(HomeAction.MoveIn)
-        assertEquals(listOf(jonas to "job.tend"), next.done())
-        assertEquals(setOf(jonas, SurvivorId(3)), next.state.people.keys)
+        // The day also ends for them when somebody dies and another one goes on.
+        val third = SurvivorId(3)
+        val dead = two().let { it.copy(people = it.people.withPerson(it.people.getValue(jonas).copy(id = third))) }.doing(third, Task(JobId("job.tend"))).at { it.copy(garden = 0, things = listOf(rules.home.bench.item)) }.let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 0))) }
+        val next = dead.after(HomeAction.GoOnAs(jonas))
+        assertEquals(listOf(third to "job.tend"), next.done())
+        assertEquals(setOf(jonas, third), next.state.people.keys)
     }
 
     @Test

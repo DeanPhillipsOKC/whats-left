@@ -56,6 +56,9 @@ sealed interface Pick {
     /** Whoever waits here and hasn't been talked to. */
     data object Somebody : Pick
 
+    /** What somebody lost in here, by its place in the list. */
+    data class Lost(val index: Int) : Pick
+
     /** Somebody who is with you, and is down. */
     data class Friend(val id: SurvivorId) : Pick
 
@@ -230,7 +233,7 @@ internal class OfferMaker(
         val theirs = other?.let { risks[it.id] } ?: 0
         val kills = risk >= state.survivor.health
         val line = when {
-            kills -> "The bites kill you"
+            kills -> if (engine.fallsLeft(state) > 0) "The bites put you down" else "The bites kill you"
             risk > 0 -> "You lose $risk" + if (theirs > 0) ", ${other!!.name} $theirs" else ""
             theirs > 0 -> "${other!!.name} loses $theirs"
             else -> "Nobody gets bitten"
@@ -250,6 +253,14 @@ internal class OfferMaker(
         val name = meeting.person.name
         fun talk(action: IndoorAction, name: String, line: String) = reaching(action, name, line)
         return offer(name, "“${meeting.line}”", talk(IndoorAction.BringAlong(you), "Take along", "Comes with you"), talk(IndoorAction.LeaveBehind(you), "Leave", "You won’t meet again"))
+    }
+
+    /** A pack that lies in here, and perhaps whoever carried it. */
+    fun lost(index: Int): Offer {
+        val lost = raid.packs[index]
+        val action = IndoorAction.TakePack(you, index)
+        val things = lost.pack.joinToString { content.nameOf(it) }
+        return offer(lost.title(state.survivor), things, reaching(action, "Take it", "All that fits", { if (can(FightAction.Walk(you, lost.at)) || ground.canTouch(stand!!.at, lost.at)) "No room in the pack" else whyNot(it) }))
     }
 
     /** Somebody who can't get up alone. */
@@ -412,6 +423,7 @@ internal class OfferMaker(
         is Pick.Way -> raid.building.passages.firstOrNull { way -> way.id == pick.id && listOfNotNull(way.from, way.to).any { isSeen(it) } }?.let { way ->
             way(way, if (way.id == raid.building.frontDoor) "Front door" else way.look().title, beyond(way)?.let { if (isSeen(it)) content.rooms.getValue(rooms.getValue(it).type).name else UNSEEN } ?: "Street")
         }
+        is Pick.Lost -> raid.packs.getOrNull(pick.index)?.takeIf { isSeen(it.room) && it.pack.isNotEmpty() }?.let { lost(pick.index) }
         is Pick.Prize -> prize(prizeName, "In the ${content.rooms.getValue(rooms.getValue(raid.building.prize.room).type).name.lowercase()}").takeIf { isSeen(raid.building.prize.room) && !raid.building.prize.opened }
         is Pick.Feature -> engine.feature(state)?.takeIf { it !is SleepingWard && it !is Cellar && raid.building.feature?.room?.let(::isSeen) == true && (it !is Alarm || raid.building.prize.opened) }?.let(::feature)
         else -> null
@@ -690,7 +702,7 @@ internal fun RaidView.startPick(before: Pick?, last: RaidView? = null): Pick {
     // Whoever chose one that hasn't noticed them wants to get to it.
     if (before is Pick.Dead && dead.any { it.pick == before }) return before
     val known = if (last == null || last.fighting) emptySet() else last.subjects.map { it.pick }.toSet() - setOfNotNull(before)
-    return if (fighting) Pick.Here else subjects.map { it.pick }.filter { it == Pick.Somebody || it is Pick.Friend || it == Pick.Prize }.firstOrNull { it !in known } ?: Pick.Here
+    return if (fighting) Pick.Here else subjects.map { it.pick }.filter { it == Pick.Somebody || it is Pick.Friend || it is Pick.Lost || it == Pick.Prize }.firstOrNull { it !in known } ?: Pick.Here
 }
 
 /** Null when it is not there any more. */

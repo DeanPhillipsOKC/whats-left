@@ -365,7 +365,8 @@ private class Cast(
             val living = people.map { (person, pose) -> person.figure to if (still && person.guards) pose.copy(reach = 1f) else pose } + listOfNotNull(waiting?.let { it.person.figure to it.pose })
             if (still && chosen == Pick.Somebody && waiting != null) ring(waiting.pose, Look.lamp, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
             val arrows = if (still) layout.bites.toMutableList() else mutableListOf()
-            for ((figure, pose) in (dead.map { (enemy, pose) -> enemy.figure to pose } + living).sortedWith(compareBy({ (_, pose) -> pose.lies < 0.5f }, { (_, pose) -> pose.at.y }))) {
+            val bodies = plan.bodies.map { (figure, at) -> figure to Pose(layout.at(at.squares()), PlanLayout.TALL, 0f, 1f, lies = 1f) }
+            for ((figure, pose) in (bodies + dead.map { (enemy, pose) -> enemy.figure to pose } + living).sortedWith(compareBy({ (_, pose) -> pose.lies < 0.5f }, { (_, pose) -> pose.at.y }))) {
                 if (pose.lies < 0.5f) arrows.filter { layout.covers(it, pose.at) }.forEach { bite(it.first, it.second) }
                 arrows.removeAll { pose.lies < 0.5f && layout.covers(it, pose.at) }
                 person(gallery, figure, pose.at + Offset(0f, PlanLayout.FEET * layout.square), PlanLayout.TALL * layout.square, pose.angle, pose.step, pose.busy, pose.lies, pose.alpha, pose.low)

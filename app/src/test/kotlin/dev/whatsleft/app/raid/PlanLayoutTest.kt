@@ -28,7 +28,7 @@ class PlanLayoutTest {
     private val games: List<RaidGame> by lazy {
         (1L..60L).flatMap { seed ->
             val dice = RandomStream(seed)
-            generateSequence(RaidGame.start(content, seed).goIn()) { game -> if (game.isOut) game.onward(content).goIn() else game.tap(dice)?.let(game::after) }.filter { it.view.status == RaidStatus.ACTIVE }.take(150).toList()
+            generateSequence(RaidGame.start(content, seed).goIn()) { game -> if (game.isBetween) game.onward(content).goIn() else game.tap(dice)?.let(game::after) }.filter { it.view.status == RaidStatus.ACTIVE }.take(150).toList()
         }.distinctBy { it.view.plan }
     }
     private val plans get() = games.map { it.view.plan }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import dev.whatsleft.app.home.FallOption
 import dev.whatsleft.app.home.HomeGame
 import dev.whatsleft.app.home.openHome
 import dev.whatsleft.app.home.saved
@@ -90,10 +91,10 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** After a death: the next morning with somebody else in the house. */
     fun goOn() {
-        val next = home.after(HomeAction.MoveIn)
         // In a home that is lost there is no morning. Then somebody is chosen for a new one.
-        if (next === home) return
-        home.let { before -> journal.add(before::scene, HomeAction.MoveIn, { Rerun.atHome(next.state) }, next.news) }
+        val action = home.morning ?: return
+        val next = home.after(action)
+        home.let { before -> journal.add(before::scene, action, { Rerun.atHome(next.state) }, next.news) }
         keep(next)
     }
 
@@ -114,12 +115,13 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
         journal.look()
     }
 
-    /** From a building. After a death a stranger moves in. */
+    /** From a building. After a fall that is the next morning, and after a death somebody else goes on. */
     fun goHome() {
         val inside = raid ?: return
-        if (inside.summary != null) {
-            val next = HomeGame.afterDeath(inside, content) ?: return
-            journal.add(inside::scene, HomeAction.MoveIn, { Rerun.atHome(next.state) }, next.news)
+        if (inside.summary != null || inside.fall != null) {
+            val action = inside.morning ?: return
+            val next = HomeGame.nextMorning(inside, action, content)
+            journal.add(inside::scene, action, { Rerun.atHome(next.state) }, next.news)
             keep(next)
             return leave()
         }
@@ -132,13 +134,16 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Somebody new in a new home. The one before is given up only now. */
     fun newHome(who: Newcomer) {
-        val empty = HomeGame.start(content, seed = Random.nextLong(), who)
+        val empty = HomeGame.start(content, seed = Random.nextLong(), who, home.state.home.falls)
         val next = empty.after(HomeAction.Settle(who.background)).run { saying(empty.news.first()) }
         journal.add(empty::scene, HomeAction.Settle(who.background), { Rerun.atHome(next.state) }, next.news)
         keep(next)
         leave()
         journal.look()
     }
+
+    /** How many falls somebody gets through, for the options. It is only chosen at home. */
+    val falls: List<FallOption>? get() = if (raid == null) home.falls else null
 
     /** Nobody can go on here. */
     val isLost: Boolean get() = (raid?.summary ?: home.summary)?.home != null

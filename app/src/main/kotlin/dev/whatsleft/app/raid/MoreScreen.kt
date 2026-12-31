@@ -1,6 +1,7 @@
 package dev.whatsleft.app.raid
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,12 +26,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.whatsleft.app.home.FallOption
 import dev.whatsleft.app.journal.Told
+import dev.whatsleft.model.GameAction
 
 /** A screen on paper, with one button at the bottom to go back. */
 @Composable
@@ -108,11 +114,25 @@ private fun Entry(run: PastRun) {
 
 /** The switch for sound, and who made what is in the game. [sounds] is the license list of the sounds. Its first lines are the credit that one pack asks for, and the packs follow. */
 @Composable
-fun MoreScreen(sounds: List<String>, sound: Boolean, onSound: (Boolean) -> Unit, onClose: () -> Unit) = Page("More", onClose) {
+fun MoreScreen(sounds: List<String>, sound: Boolean, onSound: (Boolean) -> Unit, falls: List<FallOption>?, onFalls: (GameAction) -> Unit, onClose: () -> Unit) = Page("More", onClose) {
     item { PlainButton(if (sound) "Sound is on" else "Sound is off", Modifier.fillMaxWidth()) { onSound(!sound) } }
+    // It is about the next time somebody goes out, so it is chosen at home.
+    if (falls != null) {
+        item { Words("Getting up after a fall", Modifier.padding(top = 10.dp), size = 20, bold = true) }
+        items(falls) { FallChoice(it) { onFalls(it.choose) } }
+    }
     item { Words("Credits", Modifier.padding(top = 10.dp), size = 20, bold = true) }
     item { Words("Pictures by Dean.", color = Look.soft) }
     items(sounds.takeWhile { it.isNotEmpty() }) { Words(it, color = Look.soft) }
     items(sounds.dropWhile { it.isNotEmpty() }.drop(2).map { it.split(" | ") }.map { "${it[1]} · ${it[2]}" }.distinct().sorted()) { Words(it, color = Look.soft) }
     item { Words("Letters: Newsreader, by Production Type, under the SIL Open Font License 1.1.", color = Look.soft) }
+}
+
+@Composable
+private fun FallChoice(option: FallOption, onChoose: () -> Unit) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (option.isOn) Look.ink else Look.card).border(1.dp, if (option.isOn) Look.ink else Look.edge, RoundedCornerShape(14.dp))
+        .selectable(option.isOn, role = Role.RadioButton, onClick = onChoose).padding(horizontal = 14.dp, vertical = 10.dp),
+) {
+    Words(option.name, size = 17, bold = true, color = if (option.isOn) Look.paper else Look.ink)
+    Words(option.line, size = 15, color = if (option.isOn) Look.paper else Look.soft)
 }

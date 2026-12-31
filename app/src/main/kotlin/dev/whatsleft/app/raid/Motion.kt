@@ -361,7 +361,7 @@ private class MotionMaker(before: GameState, private val plan: PlanView, afterPl
             if (index < parts.lastIndex || rest.any { it is IndoorEvent.SearchedAt && it.who == you }) work(rest)
             pass(rest)
         }
-        if (action is IndoorAction.Hold || action is IndoorAction.Drop || action is IndoorAction.PickUp || action is IndoorAction.BringAlong || action is IndoorAction.LeaveBehind || action is FightAction.Guard) tail = maxOf(tail, now + Ms.HANDY)
+        if (action is IndoorAction.Hold || action is IndoorAction.Drop || action is IndoorAction.PickUp || action is IndoorAction.TakePack || action is IndoorAction.BringAlong || action is IndoorAction.LeaveBehind || action is FightAction.Guard) tail = maxOf(tail, now + Ms.HANDY)
         settle()
         now = maxOf(now, stowed)
         beats.sortBy { it.at }

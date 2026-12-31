@@ -31,7 +31,10 @@ data class GameState(
         get() = raid.status == RaidStatus.LEFT || you !in raid.team
 
     /** You are dead, and nobody who was with you is still inside. Somebody else can still move in, as long as there is a home. */
-    val isOver: Boolean get() = raid.status == RaidStatus.DIED && you in raid.team || survivor.health <= 0 && (isAtHome || raid.crowd?.people.isNullOrEmpty())
+    val isOver: Boolean get() = !hasFallen && (raid.status == RaidStatus.DIED && you in raid.team || survivor.health <= 0 && (isAtHome || raid.crowd?.people.isNullOrEmpty()))
+
+    /** You are down and left for dead, but you aren't. The next thing is a morning at home. */
+    val hasFallen: Boolean get() = raid.status == RaidStatus.FELL && you in raid.team
 
     companion object {
         /** A home with only you in it. In a [raid] that has begun, you are the one inside. */
@@ -71,6 +74,31 @@ data class Home(
     val former: List<Life> = emptyList(),
     /** How many raids of today were loud. Only the first is heard at home. */
     val loudRaids: Int = 0,
+    /** Where somebody lost their pack, until somebody has taken it. */
+    val left: List<LeftPlace> = emptyList(),
+    /** How many falls in a row somebody gets through here, when that was chosen. Null means as many as in the content. */
+    val falls: Int? = null,
+)
+
+/**
+ * A building where somebody lost their pack, as it was left. The building itself is made again from its number and [since], the day it was last
+ * searched before. So many of the [dead] were still up in it.
+ */
+@Serializable
+data class LeftPlace(val place: BuildingId, val since: Int, val searched: Set<RoomId>, val prizeOpened: Boolean, val featureUsed: Boolean, val dead: Int, val packs: List<LeftPack>)
+
+/** Everything that somebody of this [name] had with them, where they went down. When they [died] there, they lie beside it, and never get up. */
+@Serializable
+data class LeftPack(
+    val name: String,
+    val died: Boolean,
+    val room: RoomId,
+    val at: Place,
+    /** Empty once it is taken. */
+    val pack: List<ItemStack>,
+    /** The work that went into the weapons in it. */
+    val honed: Map<ItemTypeId, Int> = emptyMap(),
+    val features: Features? = null,
 )
 
 /** Somebody who is dead now, and how many days they lived in this home. */
@@ -123,6 +151,12 @@ data class Survivor(
     val features: Features? = null,
     /** What they were before all this. Null until it is chosen, which can be done once. */
     val background: BackgroundId? = null,
+    /** How many times they were left for dead. */
+    val falls: Int = 0,
+    /** How many of those are not healed yet. */
+    val wounds: Int = 0,
+    /** So many more nights until every wound is healed. */
+    val healsIn: Int = 0,
 ) {
     init {
         val carried = pack.map { it.item }
@@ -173,6 +207,14 @@ data class Raid(
     val meeting: Meeting? = null,
     /** Whoever was found in here and came along, as they were then. They go their own way once everybody is out. */
     val companion: Survivor? = null,
+    /** The last day that this place was searched before today, or 0. Together with its number it makes the same building again. */
+    val since: Int = 0,
+    /** What others lost in here, or you did before. */
+    val packs: List<LeftPack> = emptyList(),
+    /** Where you went down. */
+    val fellAt: Place? = null,
+    /** Who brings you and your pack home. */
+    val broughtBy: String? = null,
 ) {
     init {
         require(team.size <= MOST_IN_A_TEAM && team.distinct().size == team.size) { "Not a team: $team" }
@@ -208,6 +250,9 @@ enum class RaidStatus {
     @SerialName("active") ACTIVE,
     @SerialName("left") LEFT,
     @SerialName("died") DIED,
+
+    /** You went down and lived. */
+    @SerialName("fell") FELL,
 }
 
 @Serializable

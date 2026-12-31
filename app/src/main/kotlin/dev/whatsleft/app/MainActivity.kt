@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) { raid.readJournal { moves = it } }
                     JournalScreen(moves, remember { raid.pastRuns() }, onShare = { raid.shareJournal(::share) }, onClose = { open = back })
                 }
-                "more" -> MoreScreen(remember { raid.soundLicenses() }, raid.speaker.on, raid.speaker::turn, onClose = { open = back })
+                "more" -> MoreScreen(remember { raid.soundLicenses() }, raid.speaker.on, raid.speaker::turn, raid.falls, raid::choose, onClose = { open = back })
                 "who" -> WhoScreen(raid.content, Random::nextLong, onBack = { open = back }) {
                     raid.newHome(it)
                     open = ""

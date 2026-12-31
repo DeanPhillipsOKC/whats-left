@@ -157,7 +157,7 @@ class DayTest : RaidTest() {
 
     @Test
     fun `nothing but moving in can be done once the survivor is dead`() {
-        val dead = start(health = 1, dead = listOf(dead(1, room = 0, at = Place(9, 26)))).passes().state
+        val dead = start(health = 1, dead = listOf(dead(1, room = 0, at = Place(9, 26)))).mortal().passes().state
         assertEquals(RaidStatus.DIED to true, dead.raid.status to dead.isOver)
         assertEquals(listOf<GameAction>(HomeAction.MoveIn), engine.legalActions(dead.copy(home = dead.home.copy(things = listOf(rules.home.bench.item)))))
         assertEquals(emptyList(), engine.legalActions(dead.copy(home = dead.home.copy(things = emptyList(), boards = emptyMap()))))

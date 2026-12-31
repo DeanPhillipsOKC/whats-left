@@ -61,9 +61,10 @@ class JournalTest {
                 home = HomeGame.back(inside, content)
                 journal.look()
                 raid = null
-            } else if (inside != null && inside.summary != null) {
-                val next = HomeGame.afterDeath(inside, content) ?: return moment
-                journal.add(inside::scene, HomeAction.MoveIn, { Rerun.atHome(next.state) }, next.news)
+            } else if (inside != null && (inside.summary != null || inside.fall != null)) {
+                val action = inside.morning ?: return moment
+                val next = HomeGame.nextMorning(inside, action, content)
+                journal.add(inside::scene, action, { Rerun.atHome(next.state) }, next.news)
                 home = next
                 raid = null
             } else {

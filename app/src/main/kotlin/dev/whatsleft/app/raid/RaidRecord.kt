@@ -102,6 +102,38 @@ data class RunSummary(
 /** A home that stood for so many [days], and the [longest] that one person lived in it. */
 data class HomeEnd(val days: Int, val longest: Int, val name: String)
 
+/** Down, and still alive. */
+data class Fall(
+    val title: String,
+    val building: BuildingTypeId,
+    /** How they get home. */
+    val home: String,
+    val wounded: String,
+    /** What stays behind. Empty when somebody carries it home. */
+    val lost: List<Carried>,
+)
+
+/** What a fall costs. So many more are [left] before the next one is the end. */
+internal fun fallOf(state: GameState, content: GameContent, left: Int): Fall {
+    val raid = state.raid
+    val by = raid.broughtBy
+    val nights = content.rules.falls.nights
+    return Fall(
+        "You went down in the ${roomOf(state, content)}.", raid.building.type,
+        if (by != null) "$by carries you home." else if (state.survivor.pack.isEmpty()) "You crawl home." else "Your pack stays there.",
+        "Wounded for $nights nights." + if (left <= 1) " Another fall kills." else "",
+        if (by != null) emptyList() else state.survivor.pack.map { Carried(it.item, content.nameOf(it), it.count) },
+    )
+}
+
+/** Where you went down. */
+private fun roomOf(state: GameState, content: GameContent): String {
+    val raid = state.raid
+    val at = raid.fellAt
+    val room = raid.building.rooms.firstOrNull { at != null && it.area.holds(at.squares()) } ?: raid.building.rooms.first { it.id == raid.room }
+    return content.rooms.getValue(room.type).name.lowercase()
+}
+
 data class Carried(val item: ItemTypeId, val name: String, val count: Int)
 
 /** The end of one life. [isLost] says that nobody can move in after it. */

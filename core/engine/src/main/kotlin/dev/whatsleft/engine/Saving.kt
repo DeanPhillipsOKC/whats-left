@@ -113,11 +113,15 @@ private data class SavedPerson(
     val features: Features? = null,
     /** Before there were any, nobody had one. Then it is chosen once. */
     val background: String? = null,
+    val falls: Int = 0,
+    val wounds: Int = 0,
+    val healsIn: Int = 0,
 ) {
     constructor(person: Survivor) : this(
         person.id.value, person.name, person.health, person.energy, person.pack.counts(), person.inHand?.value, person.worn.map { it.value },
         person.skills.map { it.value }, person.honed.mapKeys { it.key.value }, person.prizes, person.read.mapKeys { it.key.value }, person.movedIn,
         person.task?.let { SavedTask(it.job.value, it.on?.value) }, person.practice.mapKeys { it.key.value }, person.techniques.map { it.value }, person.untried.map { it.value }, person.features, person.background?.value,
+        person.falls, person.wounds, person.healsIn,
     )
 
     fun open(content: GameContent): Survivor {
@@ -132,6 +136,7 @@ private data class SavedPerson(
             // Somebody may need fewer than they already have, since the content changed.
             practice.mapKeys { ItemTypeId(it.key) }.filter { (item, times) -> times > 0 && content.items[item]?.move?.let { it !in known } == true }.mapValues { minOf(it.value, content.rules.fight.learnsAfter - 1) }.filterValues { it > 0 },
             known, untried.map(::MoveId).filter { it in known }.toSet(), features, background?.let(::BackgroundId)?.takeIf { it in content.backgrounds },
+            falls.coerceAtLeast(0), wounds.coerceAtLeast(0), healsIn.coerceIn(0, content.rules.falls.nights),
         )
         // The most that anybody can have depends on what they have learned.
         val most = content.limitsOf(person)

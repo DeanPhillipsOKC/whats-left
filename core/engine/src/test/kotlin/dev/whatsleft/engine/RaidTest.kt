@@ -115,6 +115,9 @@ abstract class RaidTest {
         state.changed { it.copy(met = seen) }
     }
 
+    /** Where the first fall is the end. */
+    protected fun GameState.mortal() = copy(home = home.copy(falls = 0))
+
     protected fun GameState.crowd() = checkNotNull(raid.crowd)
 
     protected fun GameState.changed(change: (Crowd) -> Crowd) = copy(raid = raid.copy(crowd = change(crowd())))

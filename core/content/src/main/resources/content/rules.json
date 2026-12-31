@@ -52,6 +52,14 @@
     "hurtAt": 2, "afraidTurns": 4, "bringsBack": 4, "helpTurns": 2, "helpedHealth": 2, "comesFrom": 16,
     "manner": { "alarmedAt": 18, "goesAhead": 100 }
   },
+  "falls": {
+    "survives": 1, "nights": 3,
+    "choices": [
+      { "name": "Never", "line": "The first fall is the end", "survives": 0 },
+      { "name": "Until it heals", "line": "A fall while wounded is the end", "survives": 1 },
+      { "name": "Always", "line": "Nobody dies in a building", "survives": 1000 }
+    ]
+  },
   "meetings": {
     "percent": 65,
     "nearPercent": 80,

@@ -86,6 +86,19 @@ internal fun RunOver(summary: RunSummary) = Night {
     Carrying(summary.carried)
 }
 
+/** Down, but not dead: how they get home, and what that costs. */
+@Composable
+internal fun LeftForDead(fall: Fall) = Night {
+    Words(fall.title, size = 28, bold = true, color = Look.paper)
+    Words(fall.home, size = 19, color = DIM)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Picture(Icons.heart, 30.dp, Look.alarm)
+        Words(fall.wounded, size = 19, color = Look.paper)
+    }
+    FrontOf(fall.building, 5, Modifier.fillMaxWidth().weight(1f).clip(LARGE))
+    Carrying(fall.lost)
+}
+
 @Composable
 private fun Days(days: Int, what: String, size: Int) = Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
     Words("$days", size = size, bold = true, color = Look.lamp, lines = 1)

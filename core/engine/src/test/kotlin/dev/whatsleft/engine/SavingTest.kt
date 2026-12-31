@@ -31,6 +31,7 @@ class SavingTest : RaidTest() {
             read = mapOf(BookId("book.carpentry") to 1), movedIn = 6, task = Task(JobId("job.cook"), beans),
             practice = mapOf(ItemTypeId("item.hammer") to 3), techniques = listOf(MoveId("move.home_run"), MoveId("move.wide_cut")), untried = setOf(MoveId("move.wide_cut")),
             features = Features(true, 1, 2, 3, 4, 1, 2, 3, 9, 5, 0, 2, 3, 6), background = BackgroundId("background.nurse"),
+            falls = 4, wounds = 2, healsIn = 3,
         )
         val vest = content.items.values.first { it.armor != null }.id
         val other = you.copy(id = SurvivorId(2), name = "Jonas", pack = listOf(ItemStack(vest, 1)), inHand = null, worn = setOf(vest), task = Task(JobId("job.tend")))
@@ -39,6 +40,8 @@ class SavingTest : RaidTest() {
             home = first.home.copy(
                 day = 8, hour = 3, danger = 7, stash = listOf(ItemStack(beans, 4)), searched = mapOf(BuildingId(3) to 2), noise = 41, garden = 3,
                 things = listOf(ItemTypeId("item.workbench")), boards = FenceSide.entries.associateWith { it.ordinal }, former = listOf(Life("Mara", 5)), loudRaids = 1,
+                left = listOf(LeftPlace(BuildingId(6), since = 5, setOf(RoomId(2)), prizeOpened = true, featureUsed = true, dead = 3, listOf(LeftPack("Mara", died = true, RoomId(1), Place(30, 9, below = true), listOf(ItemStack(beans, 2)), mapOf(beans to 1), Features(true, 1, 2, 3, 4, 1, 2, 3, 9, 5, 0, 2, 3, 6))))),
+                falls = 0,
             ),
         )
     }
@@ -70,7 +73,7 @@ class SavingTest : RaidTest() {
         }
         look(GameState.serializer().descriptor, json(full))
         fun names(form: SerialDescriptor) = form.elementNames.map { form.serialName.substringAfterLast('.') + "." + it }
-        val all = listOf(GameState.serializer(), Home.serializer(), Survivor.serializer(), Features.serializer(), Task.serializer(), Life.serializer(), ItemStack.serializer()).flatMap { names(it.descriptor) }
+        val all = listOf(GameState.serializer(), Home.serializer(), Survivor.serializer(), Features.serializer(), Task.serializer(), Life.serializer(), ItemStack.serializer(), LeftPlace.serializer(), LeftPack.serializer(), Place.serializer()).flatMap { names(it.descriptor) }
         assertEquals(emptySet(), all.toSet() - seen - notSaved, "Give these a value of their own in the full state")
         assertEquals(emptySet(), seen - all.toSet(), "Something new is kept in the state, so it belongs in the list above")
 
@@ -85,10 +88,10 @@ class SavingTest : RaidTest() {
         val saved = saveGame(full)
         assertEquals(listOf("people", "home", "town"), saved.keys.toList())
         assertEquals(beginning, openGame(JsonObject(emptyMap()), beginning, content))
-        assertEquals(beginning.home.copy(danger = 7, searched = full.home.searched), openGame(JsonObject(saved - "home"), beginning, content).home)
+        assertEquals(beginning.home.copy(danger = 7, searched = full.home.searched, left = full.home.left), openGame(JsonObject(saved - "home"), beginning, content).home)
         assertEquals(beginning.people to full.home, openGame(JsonObject(saved - "people"), beginning, content).let { it.people to it.home })
         // Without a word about the town, the dead are as close as the day says.
-        assertEquals(full.home.copy(danger = 8, searched = emptyMap()), openGame(JsonObject(saved - "town"), beginning, content).home)
+        assertEquals(full.home.copy(danger = 8, searched = emptyMap(), left = emptyList()), openGame(JsonObject(saved - "town"), beginning, content).home)
         // The same inside a piece.
         val empty = JsonObject(saved + ("home" to JsonObject(emptyMap())))
         assertEquals(rules.home.garden.start to rules.home.fence.boards, openGame(empty, beginning, content).home.let { it.garden to it.boards.getValue(FenceSide.FRONT) })

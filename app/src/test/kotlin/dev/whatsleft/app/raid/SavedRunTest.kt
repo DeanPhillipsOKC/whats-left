@@ -28,8 +28,8 @@ class SavedRunTest {
         var lines = listOf(game.lineAfter(null))
         moments += game to lines
         while (game.summary == null && moments.size < 400) {
-            val action = if (game.opening != null || game.isOut) null else game.tap(dice)
-            game = if (game.isOut) game.onward(content) else if (action == null) game.goIn() else game.after(action)
+            val action = if (game.opening != null || game.isBetween) null else game.tap(dice)
+            game = if (game.isBetween) game.onward(content) else if (action == null) game.goIn() else game.after(action)
             lines = if (game.door != null) listOf(game.lineAfter(action)) else lines + game.lineAfter(action)
             moments += game to lines
         }

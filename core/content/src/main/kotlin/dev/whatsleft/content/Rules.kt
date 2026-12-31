@@ -20,6 +20,7 @@ data class Rules(
     val lessonsOffered: Int,
     val meetings: MeetingRules,
     val company: CompanyRules,
+    val falls: FallRules,
     val noise: NoiseRules,
     val actions: ActionRules,
     val survivor: SurvivorRules,
@@ -47,6 +48,16 @@ data class Manner(val alarmedAt: Int, val goesAhead: Int)
  */
 @Serializable
 data class CompanyRules(val hurtAt: Int, val afraidTurns: Int, val bringsBack: Int, val helpTurns: Int, val helpedHealth: Int, val comesFrom: Int, val manner: Manner)
+
+/**
+ * Whoever falls in a building isn't dead yet. They get through so many falls that [survives] says, and are wounded for so many [nights] after
+ * each. Once those are over it counts from the start again. With 0 every fall is a death. The player can choose something else out of [choices].
+ */
+@Serializable
+data class FallRules(val survives: Int, val nights: Int, val choices: List<FallChoice>)
+
+@Serializable
+data class FallChoice(val name: String, val line: String, val survives: Int)
 
 @Serializable
 enum class Looks {

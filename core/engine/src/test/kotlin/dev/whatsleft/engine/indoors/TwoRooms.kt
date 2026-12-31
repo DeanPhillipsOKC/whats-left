@@ -47,6 +47,9 @@ abstract class TwoRooms {
         return state.with { it.copy(met = seen) }
     }
 
+    /** Where the first fall is the end. */
+    internal fun GameState.mortal() = copy(home = home.copy(falls = 0))
+
     internal fun GameState.crowd() = raid.crowd!!
 
     internal fun GameState.with(change: (Crowd) -> Crowd) = copy(raid = raid.copy(crowd = change(crowd())))

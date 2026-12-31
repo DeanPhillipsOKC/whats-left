@@ -128,7 +128,7 @@ class CompanyTest : TwoRooms() {
 
     @Test
     fun `when you fall it is over for both, and a home goes on as after any other death`() {
-        val weak = rooms(Place(12, 12), dead(1, 16, 12), mara = Place(28, 28), door = front).let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 1))) }.inside { it.copy(companion = nora.copy(id = MARA)) }
+        val weak = rooms(Place(12, 12), dead(1, 16, 12), mara = Place(28, 28), door = front).let { it.copy(people = it.people.withPerson(it.survivor.copy(health = 1))) }.inside { it.copy(companion = nora.copy(id = MARA)) }.mortal()
         val fallen = weak.does(IndoorAction.Wait)
         assertEquals(RaidStatus.DIED to true, fallen.state.raid.status to fallen.state.isOver)
         assertEquals(setOf(YOU), fallen.state.people.keys)

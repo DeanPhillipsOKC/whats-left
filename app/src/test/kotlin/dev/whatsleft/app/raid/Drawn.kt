@@ -101,7 +101,7 @@ abstract class Drawn {
         val dice = RandomStream(seed)
         return generateSequence(from ?: RaidGame.start(content, seed).changing(content) { it.copy(techniques = content.moves.keys.toList()) }.goIn()) { game ->
             val view = game.view
-            if (game.isOut) return@generateSequence game.onward(content).goIn()
+            if (game.isBetween) return@generateSequence game.onward(content).goIn()
             fun tap() = game.tap(dice)?.takeIf { drops || it !is IndoorAction.Drop }
             val wise = if (!careful) null else view.subjects.firstOrNull { it.pick == Pick.Prize }?.offer?.deeds.orEmpty().mapNotNull { it.choice?.action }.firstOrNull { it is IndoorAction.OpenPrize }
                 ?: generateSequence(::tap).take(8).firstOrNull { engine.price(game.state, it).health == 0 }

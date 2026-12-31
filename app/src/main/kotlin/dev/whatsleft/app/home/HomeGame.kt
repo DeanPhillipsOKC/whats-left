@@ -34,11 +34,18 @@ class HomeGame internal constructor(
     /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
     fun after(action: GameAction): HomeGame {
         require(action !is TownAction.GoOut) { "Going out leads to a raid" }
-        if (action !in engine.legalActions(state)) return this
+        if (!engine.isLegal(state, action)) return this
         // Nothing at home is left to chance.
         val step = engine.reduce(state, action, RandomStreams.fromSeed(state.home.seed))
-        return HomeGame(content, step.state, if (action is HomeAction.MoveIn) Tally() else tally, homeNews(state, action, step, content))
+        return HomeGame(content, step.state, tally.after(action), if (action is HomeAction.AllowFalls) news else homeNews(state, action, step, content))
     }
+
+    /** Who goes on when this life is over, or null when nobody can. */
+    internal val morning: GameAction? get() = engine.morning(state)
+
+    /** What can be chosen for how many falls somebody gets through. */
+    internal val falls: List<FallOption>
+        get() = content.rules.falls.choices.map { FallOption(it.name, it.line, isOn = it.survives == (state.home.falls ?: content.rules.falls.survives), HomeAction.AllowFalls(it.survives)) }
 
     /** Null when that place is not there any more, or it is too late. */
     fun goOut(action: TownAction.GoOut): RaidGame? {
@@ -52,16 +59,14 @@ class HomeGame internal constructor(
 
     companion object {
         /** The first morning in a new home. Without a [who] it is not known yet what they were. */
-        fun start(content: GameContent, seed: Long, who: Newcomer? = null): HomeGame =
-            HomeGame(content, RaidGenerator(content).startHome(seed, who?.name, who?.features), Tally(), listOf("Day 1. This house is still standing. Quiet work is on the left, and loud work on the right."))
+        fun start(content: GameContent, seed: Long, who: Newcomer? = null, falls: Int? = null): HomeGame =
+            HomeGame(content, RaidGenerator(content).startHome(seed, who?.name, who?.features, falls), Tally(), listOf("Day 1. This house is still standing. Quiet work is on the left, and loud work on the right."))
 
-        /** The morning after a death in a building, or null when the home is lost. */
-        fun afterDeath(raid: RaidGame, content: GameContent): HomeGame? {
+        /** The morning after a fall or a death in a building, by [action]. */
+        fun nextMorning(raid: RaidGame, action: GameAction, content: GameContent): HomeGame {
             val state = raid.snapshot.state
-            val engine = Engine(content, RaidGenerator(content))
-            if (HomeAction.MoveIn !in engine.legalActions(state)) return null
-            val step = engine.reduce(state, HomeAction.MoveIn, RandomStreams.fromSeed(state.home.seed))
-            return HomeGame(content, step.state, Tally(), homeNews(state, HomeAction.MoveIn, step, content))
+            val step = Engine(content, RaidGenerator(content)).reduce(state, action, RandomStreams.fromSeed(state.home.seed))
+            return HomeGame(content, step.state, raid.tally.after(action), homeNews(state, action, step, content))
         }
 
         /** Back from a building, with everything that was found. */
@@ -77,6 +82,19 @@ class HomeGame internal constructor(
             return HomeGame(content, state, raid.tally, news)
         }
     }
+}
+
+/** One choice in the options, and [choose] for whoever takes it. */
+data class FallOption(val name: String, val line: String, val isOn: Boolean, val choose: GameAction)
+
+/** The way on when you are down or dead: your own next morning, somebody from here, or a stranger. */
+internal fun Engine.morning(state: GameState): GameAction? = legalActions(state).firstOrNull { it is HomeAction.WakeUp || it is HomeAction.GoOnAs || it is HomeAction.MoveIn }
+
+/** Somebody else starts from nothing. */
+private fun Tally.after(action: GameAction): Tally = when (action) {
+    is HomeAction.MoveIn, is HomeAction.GoOnAs -> Tally()
+    is HomeAction.WakeUp -> copy(fellIn = null)
+    else -> this
 }
 
 internal fun hours(count: Int) = if (count == 1) "1 hour" else "$count hours"

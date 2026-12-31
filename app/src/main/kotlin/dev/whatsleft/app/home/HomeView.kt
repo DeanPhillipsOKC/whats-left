@@ -3,7 +3,6 @@ package dev.whatsleft.app.home
 import androidx.compose.ui.geometry.Offset
 import dev.whatsleft.app.people.Figure
 import dev.whatsleft.app.people.Mood
-import dev.whatsleft.app.raid.Tally
 import dev.whatsleft.app.raid.Art
 import dev.whatsleft.app.raid.BuildPlan
 import dev.whatsleft.app.raid.Choice
@@ -15,8 +14,10 @@ import dev.whatsleft.app.raid.Meter
 import dev.whatsleft.app.raid.NoiseMark
 import dev.whatsleft.app.raid.Offer
 import dev.whatsleft.app.raid.PackView
+import dev.whatsleft.app.raid.title
 import dev.whatsleft.app.raid.Pick
 import dev.whatsleft.app.raid.Subject
+import dev.whatsleft.app.raid.Tally
 import dev.whatsleft.app.raid.doesWhat
 import dev.whatsleft.app.raid.figure
 import dev.whatsleft.app.raid.forHome
@@ -91,6 +92,10 @@ data class HomeView(
     val person: PersonPage,
     /** What you can have been before all this, until you have said it. */
     val pasts: List<PastOffer>,
+    /** Next to the health, and before going out: they are wounded, or the next fall is the end. Null while neither is so. */
+    val wounded: String? = null,
+    /** Before going out. */
+    val warning: String? = null,
 ) {
     val deeds: List<Deed> get() = (stations.map { it.offer } + (pack.items + pack.others).mapNotNull { it.offer }).flatMap { it.deeds } + plans.flatMap { it.offer.deeds } + places.map { it.go } + lessons.map { it.learn } + pasts.map { it.settle }
 }
@@ -133,6 +138,8 @@ data class Place(
     val forHome: Int?,
     val meal: String, val mealPicture: Int,
     val detail: String, val go: Deed,
+    /** Whose pack lies in there, and in which room. */
+    val left: String? = null,
 )
 
 internal fun homeView(state: GameState, tally: Tally, engine: Engine, content: GameContent): HomeView = HomeViewMaker(state, tally, engine, content).build()
@@ -174,10 +181,13 @@ private class HomeViewMaker(private val state: GameState, private val tally: Tal
         plans = if (hasBench) weapons.map(::improve) + made else emptyList(),
         fire = fire,
         fence = FenceSide.entries.map { Meter(home.boards[it] ?: 0, own.fence.most) },
+        wounded = if (survivor.healsIn > 0) "Wounded, ${count(survivor.healsIn, "night")}" + (if (lastFall) ": a fall kills" else "") else if (lastFall) "A fall kills" else null,
+        warning = if (!lastFall) null else if (survivor.healsIn > 0) "You are wounded. If you fall today, you die." else "If you fall, you die.",
         hints = if (home.day == 1 && home.former.isEmpty()) HINTS else emptyMap(),
     )
 
     private val figure = survivor.figure(Mood.CALM, content)
+    private val lastFall = engine.fallsLeft(state) == 0
     private val own get() = rules.home
     private val visitors = engine.visitors(state)
     private val fire = home.things.mapNotNull { content.items.getValue(it).cooks }.minOrNull().let { if (it == null) HomeLook.Fire.WOOD else if (it > 0) HomeLook.Fire.GRILL else HomeLook.Fire.PLATE }
@@ -282,10 +292,14 @@ private class HomeViewMaker(private val state: GameState, private val tally: Tal
         val meal = raid.building.meal.item
         val name = content.items.getValue(meal).name
         val prize = content.prizeName(raid.building)
+        val left = home.left.firstOrNull { it.place == raid.building.id }?.packs?.firstOrNull()?.let { pack ->
+            val room = content.rooms.getValue(raid.building.rooms.first { it.id == pack.room }.type).name.lowercase()
+            pack.title(survivor) + ", in the " + room
+        }
         return Place(
             type.id, type.name, dead, raid.risky, prize, content.forHome(raid.building)?.let(Art::of), name, checkNotNull(Art.of(meal)),
-            "${if (raid.risky) "risky, " else ""}${dead.first} to ${dead.last} dead, $prize, $name" + if (raid.risky) ", more to find" else "",
-            deed(TownAction.GoOut(raid.building.id), "Go there", "And the same back", hours = rules.day.road),
+            "${left?.let { "$it, " } ?: ""}${if (raid.risky) "risky, " else ""}${dead.first} to ${dead.last} dead, $prize, $name" + if (raid.risky) ", more to find" else "",
+            deed(TownAction.GoOut(raid.building.id), "Go there", "And the same back", hours = rules.day.road), left,
         )
     }
 
@@ -349,8 +363,10 @@ internal fun homeNews(before: GameState, action: GameAction, step: Step, content
     if (action is HomeAction.MoveIn) return listOf(strangerNews(step, content))
     return step.events.mapNotNull { event ->
         when (event) {
+            is HomeEvent.WokeUp -> "Day ${home.day}. " + (event.by?.let { "$it carried you home, and your pack is here. " } ?: if (before.survivor.pack.isEmpty()) "You made it home. " else "You made it home, and your pack didn’t. ") + "You are wounded."
+            is HomeEvent.GoesOn -> "Day ${home.day}. ${before.survivor.name} is dead. ${step.state.survivor.name} goes on."
             is HomeEvent.Settled -> "You were a ${content.backgrounds.getValue(event.background).name.lowercase()}. Some of it is still in your hands."
-            is HomeEvent.DayBegan -> if (step.events.any { it is HomeEvent.NightVisit }) null else "Day ${event.day}. Nobody came. You slept right through."
+            is HomeEvent.DayBegan -> if (action is HomeAction.WakeUp || action is HomeAction.GoOnAs || step.events.any { it is HomeEvent.NightVisit }) null else "Day ${event.day}. Nobody came. You slept right through."
             is HomeEvent.NightVisit -> "Day ${home.day}. " + visitNews(event, content)
             is GearEvent.ItemUsed -> content.items.getValue(event.item).let { if (ItemTag.FOOD in it.tags) "Cold, and straight from the pack. It works." else "${it.name}. That helps." }
             is HomeEvent.MealCooked -> when (step.state.home.noise - before.home.noise) {

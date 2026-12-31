@@ -2,7 +2,9 @@ package dev.whatsleft.engine
 
 import dev.whatsleft.content.ActionCost
 import dev.whatsleft.engine.fight.FightAction
+import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.gear.GearAction
+import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.raid.RaidEvent
@@ -288,18 +290,20 @@ class EngineTest : RaidTest() {
                 start(room = (seed % 5).toInt(), pack = pistol + gear, worn = setOf(gear[1].item), loot = loot, dead = dead, places = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true))),
                 RandomStreams.fromSeed(seed).positions(),
             ).let { it.copy(state = it.state.withFeature("hardware_store", room = 1).withFurniture(shelf).let { state -> state.copy(people = state.people.withPerson(state.survivor.copy(prizes = 1, techniques = if (seed % 4 == 0L) emptyList() else content.moves.keys.toList())), home = state.home.copy(stash = state.home.stash + ItemStack(rules.home.scrap.item, 20))) }.let { state -> if (seed <= 200) state else state.withSomebody() }) }
+                .let { it.copy(state = it.state.withFalls(seed)) }
             val bot = Random(seed)
             val actions = mutableListOf<GameAction>()
             val played = play(opening) { state ->
                 if (actions.size == 90) return@play null
-                val who = state.you.takeIf { !state.isOver && !state.isAtHome }
+                val who = state.you.takeIf { !state.isOver && !state.hasFallen && !state.isAtHome }
                 val walks = if (who == null) emptyList() else engine.ways(state, who).places
                 val action = if (walks.isNotEmpty() && bot.nextInt(3) == 0) walks.random(bot).let { to -> if (bot.nextInt(8) == 0) FightAction.ThrowTo(who!!, gear.last().item, to) else FightAction.Walk(who!!, to) }.takeIf { engine.isLegal(state, it) } else null
                 // At home there is so much else to do that nobody would ever eat or dress.
                 val gears = if (state.isAtHome && bot.nextInt(3) == 0) engine.legalActions(state).filterIsInstance<GearAction>().randomOrNull(bot) else null
                 // Whoever is with them is weak, and gets up again when there is time for it.
                 val help = if (bot.nextInt(2) == 0) engine.legalActions(state).firstOrNull { it is IndoorAction.HelpUp || it is IndoorAction.BringAlong } else null
-                (gears ?: help ?: action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
+                val falls = if (state.isAtHome && !state.isOver && bot.nextInt(20) == 0) HomeAction.AllowFalls(rules.falls.choices.random(bot).survives) else null
+                (falls ?: gears ?: help ?: action ?: engine.legalActions(state).filter { it !is IndoorAction.Leave || bot.nextInt(5) == 0 }.randomOrNull(bot))?.also { actions += it }
             }
             actions.mapTo(kinds) { it.javaClass }
 
@@ -310,6 +314,12 @@ class EngineTest : RaidTest() {
         }
         assertEquals(emptySet<Any>(), everyAction - kinds)
     }
+
+    /** There is a pack in the room where it starts, some are wounded already, and somebody stayed home now and then. */
+    private fun GameState.withFalls(seed: Long): GameState = copy(
+        raid = raid.copy(packs = listOf(LeftPack("Jonas", died = true, raid.room, content.groundOf(raid).middleOf(raid.building.rooms.first { it.id == raid.room }), listOf(ItemStack(beans, 1)), emptyMap(), null))),
+        people = people.withPerson(survivor.copy(wounds = (seed % 2).toInt(), healsIn = 3)).let { if (seed % 3 == 0L) it.withPerson(survivor.copy(id = SurvivorId(9), name = "Lin")) else it },
+    )
 
     /** Somebody waits in the room where it starts. */
     private fun GameState.withSomebody(): GameState {

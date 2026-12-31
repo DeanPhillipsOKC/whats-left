@@ -164,7 +164,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
     }
 
     private fun decide(view: View): GameAction {
-        if (HomeAction.MoveIn in view.legal) return HomeAction.MoveIn
+        view.legal.firstOrNull { it is HomeAction.WakeUp || it is HomeAction.GoOnAs || it is HomeAction.MoveIn }?.let { return it }
         if (view.isHome) {
             leaving = false
             leftAlone.clear()
@@ -189,6 +189,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
             useFeature(view)?.let { return it }
             equip(view)?.let { return it }
             useItem(view)?.let { return it }
+            view.legal.firstOrNull { it is IndoorAction.TakePack }?.let { return it }
             view.legal.firstOrNull { it is IndoorAction.OpenPrize }?.let { return it }
             if (style.goal == Goal.PRIZE) headForPrize(view, here)?.let { return it }
             explore(view, here)?.let { return it }
@@ -210,6 +211,8 @@ class Bot(private val style: Style, private val content: GameContent, private va
         if (!hasFood(view)) view.legal.firstOrNull { it is GearAction.TakeAlong && isFood(it.item) }?.let { return it }
         val fit = view.survivor.health * 100 > style.leavesAtHealthPercent * view.limits.health
         if (view.places.isEmpty() || view.lightLeft < SHORTEST_TRIP || !fit || !goesOut) return chore(view) ?: HomeAction.Sleep
+        // Whoever knows where a pack lies goes for that first.
+        view.left.firstOrNull()?.let { return it }
         val brave = view.survivor.health * 100 > style.takesRisksAbovePercent * view.limits.health
         return view.places.entries.firstOrNull { it.value == brave }?.key ?: view.places.keys.first()
     }

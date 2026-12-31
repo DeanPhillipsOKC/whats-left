@@ -4,17 +4,15 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.counts
-import dev.whatsleft.engine.fight.Scene
 import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.facingTo
+import dev.whatsleft.engine.home.fallsLeft
+import dev.whatsleft.engine.plusStack
 import dev.whatsleft.engine.raid.RaidEvent
-import dev.whatsleft.engine.walking.Ground
-import dev.whatsleft.model.Crowd
 import dev.whatsleft.model.Facing
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.PassageId
-import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.Stand
@@ -47,7 +45,7 @@ internal fun Draft.leaveBehind() {
     record(IndoorEvent.PersonLeftBehind(name))
 }
 
-/** The raid is over when you are out, or have fallen. */
+/** The raid is over when you are out, or have fallen. Then somebody who still stands gets you out, and if nobody does you are left for dead. */
 internal fun Draft.end(content: GameContent, through: PassageId = raid.building.frontDoor) {
     if (state.survivor.health > 0) {
         for (who in crowd.fallen.keys + crowd.people.keys - state.you) if (content.staysBehind(who, state.you, through, raid)) lose(who)
@@ -56,7 +54,14 @@ internal fun Draft.end(content: GameContent, through: PassageId = raid.building.
         endRaid()
         return record(RaidEvent.SurvivorLeft(through))
     }
-    sayGoodbye(content)
+    val lives = content.fallsLeft(state) > 0
+    val by = (raid.team - state.you).filter { it !in crowd.fallen }.map(state.people::getValue).firstOrNull { it.health > 0 }?.name.takeIf { lives }
+    val given = sayGoodbye(content, isCarried = by != null)
+    if (lives) {
+        changeHome { it.copy(stash = given.fold(it.stash) { stash, stack -> stash.plusStack(stack) }) }
+        changeRaid { it.copy(status = RaidStatus.FELL, broughtBy = by) }
+        return record(RaidEvent.SurvivorFell(state.you, raid.room, by))
+    }
     changeRaid { it.copy(status = RaidStatus.DIED) }
     record(RaidEvent.SurvivorDied(state.you, raid.room))
 }
@@ -73,13 +78,13 @@ private fun Draft.lose(who: SurvivorId) {
 }
 
 /** Whoever came along goes. What they have now and didn't have before is for you, but for keys that fit nothing at home. */
-internal fun Draft.sayGoodbye(content: GameContent): List<ItemStack> {
+internal fun Draft.sayGoodbye(content: GameContent, isCarried: Boolean = false): List<ItemStack> {
     val before = raid.companion ?: return emptyList()
     val person = state.people.getValue(before.id)
     part(before.id)
     if (person.health == 0) return emptyList()
     val had = before.pack.counts()
-    val given = if (state.survivor.health == 0) emptyList() else person.pack.filter { ItemTag.KEY !in content.items.getValue(it.item).tags }
+    val given = if (state.survivor.health == 0 && !isCarried) emptyList() else person.pack.filter { ItemTag.KEY !in content.items.getValue(it.item).tags }
         .mapNotNull { stack -> (stack.count - (had[stack.item.value] ?: 0)).takeIf { it > 0 }?.let { stack.copy(count = it) } }
     record(IndoorEvent.SaidGoodbye(person.name, given))
     return given

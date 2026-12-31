@@ -183,7 +183,7 @@ class Simulator(private val content: GameContent) {
                     else -> Unit
                 }
                 visitors += step.events.sumOf { (it as? HomeEvent.NightVisit)?.sides?.sumOf { side -> side.dead } ?: 0 }
-                val wasInside = !state.isAtHome && !state.isOver
+                val wasInside = !state.isAtHome && !state.isOver && !state.hasFallen
                 if (wasInside) {
                     moves.merge(action.title, 1, Int::plus)
                     if (action is IndoorAction.Search && state.raid.building.rooms.any { it.id == view.here && it.searching != null }) finished++
@@ -211,7 +211,7 @@ class Simulator(private val content: GameContent) {
                 if (isInside || wasInside) peakNoise = maxOf(peakNoise, state.raid.noise)
                 found += step.events.filterIsInstance<RaidEvent.ItemFound>().map { it.found }
                 // What was eaten at home before it counts for the next building.
-                if (wasInside && (!isInside || state.isOver)) finishRaid()
+                if (wasInside && (!isInside || state.isOver || state.hasFallen)) finishRaid()
             }
         }
         return RunResult(seed, ending, raids, minOf(state.home.day, days), starved, bled, couldMake, damage, blocked, woreArmor, visitors)
@@ -224,7 +224,7 @@ class Simulator(private val content: GameContent) {
     private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int, dry: Boolean, tally: Tally) = RaidResult(
         state.raid.building.type,
         risky = state.raid.risky,
-        died = state.raid.status == RaidStatus.DIED,
+        died = state.raid.status == RaidStatus.DIED || state.raid.status == RaidStatus.FELL,
         turns = state.turn - state.raid.startedAt,
         peakNoise,
         countLoot(found),

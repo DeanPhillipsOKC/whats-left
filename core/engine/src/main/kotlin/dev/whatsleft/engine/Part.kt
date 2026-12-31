@@ -23,7 +23,7 @@ import kotlinx.serialization.modules.subclassesOfSealed
 import kotlin.reflect.KClass
 
 /** Where you are, which decides what each part has to offer. */
-internal enum class Moment { HOME, RAID, FIGHT, OVER }
+internal enum class Moment { HOME, RAID, FIGHT, FALLEN, OVER }
 
 /** What the rules can use while an action is carried out. [before] is the state from before anything was paid for it. */
 internal class Turn(val content: GameContent, val neighborhood: Neighborhood, val random: RandomStreams, val before: GameState)

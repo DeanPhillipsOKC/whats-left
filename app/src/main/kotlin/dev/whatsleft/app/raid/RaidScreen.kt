@@ -233,6 +233,7 @@ fun RaidScreen(
                     panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose, seat::close)
                     panel == Panel.BUILD -> BuildSheet(view.plans, seat.pick, seat::choose, seat::close) { view.lures.forEach { Words("${it.title}. ${it.detail}.", color = Look.soft) } }
                     shown.isOut && !show.busy -> GotOut(view, shown.snapshot.state, shown.farewell)
+                    shown.fall != null && !show.busy -> LeftForDead(shown.fall)
                     shown.summary != null && !show.busy -> RunOver(shown.summary)
                 }
             }
@@ -346,12 +347,14 @@ private fun ColumnScope.Quiet(game: RaidGame, ready: Boolean, onGoIn: () -> Unit
     val view = game.view
     if (game.summary != null) return AfterLife(game.summary, ready, onGoHome)
     val (name, line) = when {
+        game.fall != null -> "Left for dead" to ""
         game.isOut -> "On the road" to ""
         else -> view.building to (view.prize?.let { "${it.title}: ${it.detail}" } ?: "")
     }
     Head(name, line)
     if (game.opening != null) Box(Modifier.fillMaxWidth().padding(top = BREAK, bottom = BREAK + 4.dp).height(74.dp.grown()), Alignment.CenterStart) { Words(view.rule, size = 17, lines = 2, least = 11) } else Spacer(Modifier.height(BREAK))
     val deed = when {
+        game.fall != null -> plainDeed("Wake up", "", R.drawable.icon_sleep)
         game.isOut -> plainDeed("Go home", "", R.drawable.icon_walk)
         else -> plainDeed("Go in", "Quietly", R.drawable.icon_walk)
     }

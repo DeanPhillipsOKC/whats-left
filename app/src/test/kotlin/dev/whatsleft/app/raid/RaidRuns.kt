@@ -45,7 +45,7 @@ abstract class RaidRuns {
             game = RaidGame.enter(state.copy(people = state.people.withPerson(state.survivor.copy(energy = energy))), RandomStreams.fromSeed(seed), Tally(), content)
         }
         while (game.summary == null) {
-            val next = if (game.isOut) game.onward(content, dice.nextInt(3)) else game.after(checkNotNull(game.tap(dice)))
+            val next = if (game.isBetween) game.onward(content, dice.nextInt(3)) else game.after(checkNotNull(game.tap(dice)))
             check(game, next)
             game = next
         }
@@ -61,7 +61,7 @@ abstract class RaidRuns {
             if (seed % 2 == 0L) game = game.changing(content) { it.copy(techniques = content.moves.keys.toList()) }
             check(null, game)
             while (game.summary == null && game.view.turn < 200) {
-                val action = if (game.isOut) null else checkNotNull(game.tap(dice, leaves = false))
+                val action = if (game.isBetween) null else checkNotNull(game.tap(dice, leaves = false))
                 val next = if (action == null) game.onward(content) else game.after(action)
                 check(game, next)
                 game = next

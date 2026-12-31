@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -49,6 +48,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.whatsleft.app.home.HomeGame
 import dev.whatsleft.app.journal.Told
 import dev.whatsleft.app.journal.scene
 import dev.whatsleft.app.people.Figure
@@ -62,6 +62,7 @@ import dev.whatsleft.app.people.portrait
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.Features
 import dev.whatsleft.model.GameAction
@@ -586,9 +587,65 @@ class ScreensTest : Drawn() {
         picture("death") { Raid(game) }
     }
 
+    /** Done when, W-84. */
+    @Test
+    fun fall() = picture("fall") { Raid(fallen.still()) }
+
+    private val fallen by lazy { firstMoment { it.fall?.lost.orEmpty().size >= 4 } }
+
+    /** Somebody who still stands brings you home, and your pack with you. */
+    @Test
+    fun carriedHome() {
+        val game = firstMoment { it.fall != null && it.state.raid.broughtBy != null }
+        picture("carried-home") { Raid(game.still()) }
+        assertEquals(emptyList<Carried>(), game.fall!!.lost)
+    }
+
+    /** The next fall is the end, and it says so beside the health. */
+    @Test
+    fun wounded() {
+        val game = fallen.goesHome(content).out(content).goIn()
+        picture("wounded") { Raid(game) }
+        assertTrue(isSeen("Wounded: a fall kills"))
+    }
+
+    /** Back at the place where it lies, in the room that they came in through. */
+    private fun backFor(died: Boolean): RaidGame {
+        val home = fallen.goesHome(content)
+        val left = home.state.home.left.single()
+        val pack = left.packs.single().run { if (died) copy(name = "Jonas", died = true, features = null) else this }
+        val state = home.state.let { it.copy(home = it.home.copy(places = it.home.places.map { place -> if (place.building.id == left.place) place.copy(packs = listOf(pack), enemies = emptyList()) else place })) }
+        val game = checkNotNull(HomeGame(content, state, home.tally, emptyList()).goOut(TownAction.GoOut(left.place)))
+        val inside = game.state.raid
+        val at = engine.reach(game.state, game.state.you).let { reach -> engine.ways(game.state, game.state.you).run { places.filter { lengthTo(it)!! in 3..reach }.maxWith(compareBy({ lengthTo(it) }, { it.x }, { -it.y })) } }
+        val here = inside.copy(packs = listOf(pack.copy(room = inside.room, at = at)))
+        return RaidGame.at(checkNotNull(game.door).run { copy(snapshot = snapshot.copy(state = snapshot.state.copy(raid = here))) }, content).goIn()
+    }
+
+    /** Done when, W-84: the pack lies there with everything in it, until somebody takes it. */
+    @Test
+    fun lostPack() {
+        var game by mutableStateOf(backFor(died = false))
+        val lost = game.state.raid.packs.single()
+        picture("lost-pack") { Raid(game, onChoose = { game = game.after(it.action) }) }
+        // It is chosen already, because there is nothing that matters more.
+        compose.mainClock.advanceTimeBy(1_000)
+        tap("Take it")
+        compose.waitForIdle()
+        assertTrue(game.state.survivor.pack.map { it.item }.containsAll(lost.pack.map { it.item }))
+        assertEquals(null, game.view.subjects.firstOrNull { it.pick is Pick.Lost })
+    }
+
+    @Test
+    fun body() {
+        val game = backFor(died = true)
+        picture("lost-body", before = { choose(game.view.subjects.first { it.pick == Pick.Lost(0) }) }) { Raid(game) }
+        assertTrue(isSeen("Jonas’s pack"))
+    }
+
     @Test
     fun runOver() {
-        val game = firstMoment { it.summary != null && it.view.day >= 2 }
+        val game = firstMoment { it.summary != null && it.view.day >= 4 }
         picture("run-over") { Raid(game) }
     }
 
@@ -629,8 +686,8 @@ class ScreensTest : Drawn() {
             Regex("[A-Za-z’]+").findAll(names.fold(text) { rest, name -> rest.replace(name, "", ignoreCase = true) }).count { it.value != "s" }
         }
         val runs = (1L..6L).map { seed -> "2026-01-01 20:15 · " + play(seed).first { it.record != null }.record!! }
-        val moments = (1L..60L).flatMap { seed -> play(seed).filter { it.isOut || it.summary != null }.take(6) }
-        assertTrue(moments.any { it.isOut } && moments.any { it.summary != null })
+        val moments = (1L..60L).flatMap { seed -> play(seed).filter { it.isBetween || it.summary != null }.take(6) }
+        assertTrue(moments.any { it.isOut } && moments.any { it.fall != null } && moments.any { it.summary != null })
         for (scale in listOf(1f, 1.3f)) {
             val texts = mutableListOf<String>()
             val cut = mutableSetOf<String>()
@@ -667,7 +724,7 @@ class ScreensTest : Drawn() {
     }
 
     @Test
-    fun more() = picture("more") { MoreScreen(File("src/main/assets/licenses/sounds.txt").readLines(), sound = true, onSound = {}, onClose = {}) }
+    fun more() = picture("more") { MoreScreen(File("src/main/assets/licenses/sounds.txt").readLines(), sound = true, onSound = {}, HomeGame.start(content, 1).falls, onFalls = {}, onClose = {}) }
 
     @Test
     fun `the map looks the same and stays in place when only the rest changes`() {

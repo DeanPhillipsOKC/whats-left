@@ -44,9 +44,14 @@ internal fun GameContent.withPlaces(state: GameState, random: RandomStream): Gam
         val middle = ground.middleOf(room)
         ground.placesIn(room).filter { place -> ground.isFree(place, people.map { it.second.at } + dead.map { it.at }) }.minByOrNull { it.squaredTo(middle) }
     }
+    // A later game may build this place in another way. Then it lies as near to there as it can.
+    val packs = raid.packs.map { lost ->
+        val room = raid.building.rooms.firstOrNull { it.id == lost.room } ?: raid.building.rooms.last()
+        if (ground.fits(lost.at) && ground.roomAt(lost.at).let { it == null || it.id == room.id }) lost else ground.middleOf(room).let { middle -> lost.copy(room = room.id, at = ground.placesIn(room).minByOrNull { it.squaredTo(middle) } ?: middle) }
+    }
     val crowd = Crowd(people.toMap(), dead, waiting = waiting)
     val seen = crowd.inView(ground).map { it.id }.toSet()
-    return state.copy(raid = raid.copy(enemies = emptyList(), crowd = crowd.copy(met = seen), meeting = raid.meeting?.takeIf { waiting != null }))
+    return state.copy(raid = raid.copy(enemies = emptyList(), packs = packs, crowd = crowd.copy(met = seen), meeting = raid.meeting?.takeIf { waiting != null }))
 }
 
 /** Two and a half steps, and five of them. Both are squares, in points. */

@@ -2,6 +2,7 @@ package dev.whatsleft.engine
 
 import dev.whatsleft.content.Outcome
 import dev.whatsleft.engine.gear.GearEvent
+import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.raid.RaidEvent
@@ -78,7 +79,7 @@ class CarryingTest : RaidTest() {
 
     /** Everything carried, hidden and lying about, in every room. */
     private fun GameState.everything(): Map<ItemTypeId, Int> =
-        (survivor.pack + raid.building.rooms.flatMap { it.loot + it.floor } + raid.building.prize.holds + home.stash).groupBy { it.item }.mapValues { (_, all) -> all.sumOf { it.count } }
+        (survivor.pack + raid.building.rooms.flatMap { it.loot + it.floor } + raid.building.prize.holds + home.stash + (if (isAtHome) home.left.flatMap { it.packs } else raid.packs).flatMap { it.pack }).groupBy { it.item }.mapValues { (_, all) -> all.sumOf { it.count } }
 
     @Test
     fun `an item is never lost or in two places`() {
@@ -92,7 +93,7 @@ class CarryingTest : RaidTest() {
                 dead = listOf(dead(1, room = 3)),
             )
             repeat(80) {
-                val action = engine.legalActions(state).filter { it !is IndoorAction.Leave && it !is TownAction.GoOut && !it.leadsTo<Outcome.Harvest>() }.randomOrNull(dice) ?: return@repeat
+                val action = engine.legalActions(state).filter { it !is IndoorAction.Leave && it !is TownAction.GoOut && it !is HomeAction.Settle && !it.leadsTo<Outcome.Harvest>() }.randomOrNull(dice) ?: return@repeat
                 val step = engine.reduce(state, action, random)
                 val used = step.events.mapNotNull { (it as? GearEvent.ItemUsed)?.item ?: (it as? HomeEvent.MealCooked)?.item }.groupingBy { it }.eachCount() +
                     step.events.filterIsInstance<HomeEvent.NightVisit>().flatMap { it.took }.associate { it.item to it.count }

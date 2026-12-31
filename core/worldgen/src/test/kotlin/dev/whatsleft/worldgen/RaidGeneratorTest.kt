@@ -263,8 +263,8 @@ class RaidGeneratorTest {
                 val next = engine.reduce(state, actions[dice.nextInt(actions.size)], random).state
                 if (next.home.day != state.home.day) assertEquals(generator.placesFor(next.home), next.home.places)
                 if (state.isAtHome && !next.isAtHome) {
-                    // A flashlight in the pack shows more of it at once, and everybody has a place now.
-                    fun Raid.dark() = copy(startedAt = 0, team = emptyList(), crowd = null, enemies = emptyList(), building = building.copy(rooms = building.rooms.map { it.copy(seen = false) }))
+                    // A flashlight in the pack shows more of it at once, and everybody has a place now. A pack that was lost there is moved out of the furniture.
+                    fun Raid.dark() = copy(startedAt = 0, team = emptyList(), crowd = null, enemies = emptyList(), building = building.copy(rooms = building.rooms.map { it.copy(seen = false) }), packs = packs.map { it.copy(at = Place(0, 0)) })
                     assertTrue(next.raid.dark() in state.home.places.map { it.dark() })
                 }
                 state = next

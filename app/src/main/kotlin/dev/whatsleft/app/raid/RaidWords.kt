@@ -31,6 +31,7 @@ import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
+import dev.whatsleft.model.LeftPack
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Noise
 import dev.whatsleft.model.Order
@@ -223,6 +224,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             is IndoorEvent.PersonJoined -> "${nameOf(event.who)} comes along."
             is IndoorEvent.PersonLeftBehind -> "${did("leave", "leaves")} ${event.name} behind."
             is IndoorEvent.PersonGave -> "${nameOf(event.who)} gives you ${event.given.joinToString { content.nameOf(it) }}."
+            is IndoorEvent.PackTaken -> "${did("take", "takes", event.who)} ${event.taken.joinToString { content.nameOf(it).lowercase() }}." + if (event.left.isEmpty()) "" else " The rest stays in the pack."
             is IndoorEvent.PersonStands -> "${nameOf(event.who)} is on their feet again."
             is IndoorEvent.PersonLost -> "${event.name} is still in there."
             is IndoorEvent.PulledOver -> "It comes crashing down."
@@ -285,6 +287,9 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
         )
     } + lines + things
 }
+
+/** Whose pack this is, for [you]. */
+internal fun LeftPack.title(you: Survivor): String = if (!died && name == you.name) "Your pack" else "$name’s pack"
 
 /** What is called out: your orders, and what they say to that or to what they see. The last thing that somebody said counts. */
 internal fun calls(before: GameState, step: Step): Map<SurvivorId, String> = buildMap {

@@ -8,9 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
-import dev.whatsleft.app.raid.Tally
 import dev.whatsleft.app.raid.Drawn
 import dev.whatsleft.app.raid.LocalReader
+import dev.whatsleft.app.raid.Tally
+import dev.whatsleft.app.raid.goesHome
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.BackgroundId
@@ -22,6 +23,7 @@ import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.SkillId
 import dev.whatsleft.model.withPerson
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeScreensTest : Drawn() {
@@ -111,6 +113,23 @@ class HomeScreensTest : Drawn() {
         assertEquals(HomeAction.Settle(BackgroundId("background.nurse")), chosen)
     }
 
+    /** Done when, W-84: wounded, on the morning after a fall. */
+    @Test
+    fun wounded() {
+        picture("home-wounded") { Screen(hurt) }
+        assertTrue(isSeen("a fall kills"))
+    }
+
+    /** Where to go with a wound, and one more card for the pack. */
+    @Test
+    fun leftBehind() {
+        picture("places-left", before = { press("Go outside") }) { Screen(hurt) }
+        assertTrue(isSeen("You are wounded. If you fall today, you die."))
+        assertTrue(isSeen("Your pack, in the"))
+    }
+
+    private val hurt by lazy { firstMoment { it.fall?.lost.orEmpty().size >= 4 }.goesHome(content).was("cop") }
+
     @Test
     fun places() = picture("places", before = { press("Go outside") }) { Screen(offered) }
 
@@ -167,6 +186,7 @@ class HomeScreensTest : Drawn() {
     fun `no words are cut off at home, also when the phone shows them larger`() {
         // Found before anything is drawn, because it takes a while, and a busy machine gives up on a screen that isn't ready in time.
         val lesson = taught
+        val wounded = hurt
         for (scale in listOf(1f, 1.3f)) {
             val cut = mutableSetOf<String>()
             fun check(before: () -> Unit = {}, screen: @Composable () -> Unit) {
@@ -178,6 +198,8 @@ class HomeScreensTest : Drawn() {
             for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning) }
             for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning.with(hour = 11, health = 4, energy = 3)) }
             check({ press("Go outside") }) { Screen(morning) }
+            check { Screen(wounded) }
+            check({ press("Go outside") }) { Screen(wounded) }
             for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning.with(hour = 3, health = 4, energy = 3, change = loud)) }
             for (spot in listOf("Bench", "Fence")) check({ station(spot) }) { Screen(morning.with(change = workshop)) }
             check({ tab("Build") }) { Screen(morning.with(change = workshop)) }

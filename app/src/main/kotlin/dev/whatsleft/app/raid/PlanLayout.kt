@@ -182,16 +182,19 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
     /** In a corner of its room, away from the doors. Nobody has seen the others, so they are in the dark near where they should be. */
     private fun placeMarks(): List<MarkSpot> {
         val placed = mutableListOf<MarkSpot>()
-        for (mark in plan.marks) {
+        // What lies somewhere comes before what is only somewhere in the room.
+        for (mark in plan.marks.sortedBy { !it.exact }) {
             val spots = if (mark.room != null) {
                 val inside = screen(mark.room).deflate(letterRadius + RoomArt.THICK * square + 2 * dp)
                 (0..12).flatMap { y -> (0..12).map { x -> inside.topLeft + Offset(inside.width * x / 12, inside.height * y / 12) } }
             } else {
                 (0..<plan.height).flatMap { y -> (0..<plan.width).map { x -> Offset(x + 0.5f, y + 0.5f) } }.filter { at -> plan.rooms.none { it.area.holds(at) } }.map(::at)
-            }
+            }.let { all -> if (mark.exact) all + at(mark.near + BESIDE).let { it.within(screen(mark.room!!).deflate(letterRadius + RoomArt.THICK * square)) } else all }
             val taken = letters.map { it.at } + placed.map { it.at }
-            val free = spots.filter { at -> taken.none { (it - at).getDistance() < 2 * letterRadius + dp } }.ifEmpty { spots }.let { far -> far.filter(::isClear).ifEmpty { far } }
-            val at = if (mark.room == null) {
+            val free = spots.filter { at -> taken.none { (it - at).getDistance() < 2 * letterRadius + dp } }.ifEmpty { spots }.let { far -> if (mark.exact) far else far.filter(::isClear).ifEmpty { far } }
+            val at = if (mark.exact) {
+                free.minBy { (it - at(mark.near + BESIDE)).getDistanceSquared() }
+            } else if (mark.room == null) {
                 free.minByOrNull { (it - at(mark.near)).getDistanceSquared() } ?: continue
             } else {
                 val doors = plan.ways.map { middle(it.spot) }
@@ -208,6 +211,9 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
         /** How tall somebody is, in squares, and how far in front of their place their feet are. A square is two steps, and nobody is taller than a step and a half. */
         const val TALL = 0.75f
         const val FEET = 0.09f
+
+        /** From where somebody lies to what they had with them. */
+        private val BESIDE = Offset(0f, -0.35f)
 
         /** Half as wide as somebody with their arms. */
         private const val WIDE = 0.24f

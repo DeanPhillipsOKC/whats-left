@@ -28,6 +28,7 @@ import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.boardsAdded
 import dev.whatsleft.engine.home.canImprove
 import dev.whatsleft.engine.home.changeHomeNoise
+import dev.whatsleft.engine.home.fallsLeft
 import dev.whatsleft.engine.home.passHours
 import dev.whatsleft.engine.home.scrapAt
 import dev.whatsleft.engine.home.sleepHealth
@@ -87,6 +88,7 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     private fun momentOf(state: GameState): Moment = when {
         state.isOver -> Moment.OVER
+        state.hasFallen -> Moment.FALLEN
         state.isAtHome -> Moment.HOME
         isFight(state) -> Moment.FIGHT
         else -> Moment.RAID
@@ -197,6 +199,9 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** The survivor is dead, and nobody can move in after them. */
     fun isLost(state: GameState): Boolean = state.isOver && legalActions(state).isEmpty()
 
+    /** How many more times you can fall before you are dead. At 0 the next one is the end. */
+    fun fallsLeft(state: GameState): Int = content.fallsLeft(state)
+
     /** The turn on which the hour strikes next. */
     fun nextHour(state: GameState): Int = state.nextHour(content.rules.hour)
 
@@ -268,7 +273,7 @@ class Engine internal constructor(private val content: GameContent, private val 
         val part = partOf(action)
         val turn = Turn(content, neighborhood, random, before = state)
         val draft = Draft(state)
-        if (state.isOver) {
+        if (state.isOver || state.hasFallen) {
             // Nobody is left to pay for anything, and no time passes for the dead.
             with(part) { draft.perform(action, turn) }
             return Step(draft.state, draft.events)

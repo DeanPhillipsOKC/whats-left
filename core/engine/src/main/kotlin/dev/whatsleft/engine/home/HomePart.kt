@@ -20,10 +20,15 @@ internal object HomePart : Part<HomeAction>(HomeAction::class) {
 
     override fun offers(moment: Moment, state: GameState, content: GameContent): List<HomeAction> = when (moment) {
         Moment.HOME -> (if (state.survivor.background == null) content.backgrounds.keys.map(HomeAction::Settle) else emptyList()) + lessons(state, content).map(HomeAction::Learn) + HomeAction.Sleep + workActions(state, content, state.lightLeft(content.rules.day, content.rules.hour))
-        // Only a stranger can move in, or nobody when there is nothing left to live in.
-        Moment.OVER -> if (state.home.isBare()) emptyList() else listOf(HomeAction.MoveIn)
+        // Somebody from here goes on. If nobody is left a stranger moves in, or nobody when there is nothing left to live in.
+        Moment.OVER -> heirs(state).map(HomeAction::GoOnAs).ifEmpty { if (state.home.isBare()) emptyList() else listOf(HomeAction.MoveIn) }
+        Moment.FALLEN -> listOf(HomeAction.WakeUp)
         Moment.RAID, Moment.FIGHT -> emptyList()
     }
+
+    /** How many falls somebody gets through is chosen in the options, so it isn't one of the things to do at home. */
+    override fun allows(action: HomeAction, moment: Moment, state: GameState, content: GameContent): Boolean =
+        if (action is HomeAction.AllowFalls) moment == Moment.HOME && content.rules.falls.choices.any { it.survives == action.survives } else super.allows(action, moment, state, content)
 
     override fun effort(action: HomeAction, state: GameState, content: GameContent): Effort =
         if (action is HomeAction.Work) content.effortOf(action, state) else super.effort(action, state, content)
@@ -38,6 +43,9 @@ internal object HomePart : Part<HomeAction>(HomeAction::class) {
     override fun Draft.perform(action: HomeAction, turn: Turn) = when (action) {
         is HomeAction.Sleep -> endDay(turn.content, turn.neighborhood)
         is HomeAction.MoveIn -> moveIn(turn.content, turn.neighborhood)
+        is HomeAction.GoOnAs -> goOnAs(action, turn.content, turn.neighborhood)
+        is HomeAction.WakeUp -> wakeUp(turn.content, turn.neighborhood)
+        is HomeAction.AllowFalls -> changeHome { it.copy(falls = action.survives) }
         is HomeAction.Settle -> {
             become(action.background, turn.content)
             record(HomeEvent.Settled(state.you, action.background))

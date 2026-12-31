@@ -1,5 +1,6 @@
 package dev.whatsleft.app.raid
 
+import dev.whatsleft.app.home.morning
 import dev.whatsleft.content.DOOR_SLOT
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.director.BuildingStory
@@ -64,6 +65,9 @@ class RaidGame private constructor(
     /** How it ended, or null while they live. */
     val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, content, engine.isLost(snapshot.state)) else null
 
+    /** They went down and live, or null. */
+    val fall: Fall? = if (snapshot.state.hasFallen) fallOf(snapshot.state, content, engine.fallsLeft(snapshot.state)) else null
+
     /** Every other place that they get to in this turn. */
     val near: Set<Place> by lazy {
         if (view.status == RaidStatus.ACTIVE) engine.ways(state, you).let { ways -> engine.reach(state, you).let { reach -> ways.places.filterTo(mutableSetOf()) { checkNotNull(ways.lengthTo(it)) in 1..reach } } } else emptySet()
@@ -120,6 +124,9 @@ class RaidGame private constructor(
 
     /** A tap on the floor is enough for this. When somebody would be bitten for it, the button has to say so first. */
     fun isHarmless(action: GameAction) = engine.isLegal(state, action) && (!view.fighting || engine.bitesAfter(state, action).values.none { it.damage > 0 })
+
+    /** What comes after a fall or a death, or null when nobody can go on. */
+    internal val morning: GameAction? get() = if (summary != null || fall != null) engine.morning(state) else null
 
     /** The survivor got out, and there is only the way home. */
     val isOut: Boolean get() = snapshot.state.isAtHome

@@ -58,7 +58,7 @@ internal fun Orders(orders: List<OrderView>, ready: Boolean, onAct: (Deed) -> Un
 /** A face with a name, health, and for you energy too. */
 @Composable
 private fun Member(person: PersonView, isMeant: Boolean, modifier: Modifier, onTap: (() -> Unit)?) {
-    val words = "${person.name}, health ${person.health.value} of ${person.health.max}" + (if (person.risk > 0) ", ${person.risk} at risk" else "") + (person.energy?.let { ", energy ${it.value} of ${it.max}" } ?: "") + if (person.doing.isEmpty()) "" else ", ${person.doing}"
+    val words = "${person.name}, health ${person.health.value} of ${person.health.max}" + (if (person.risk > 0) ", ${person.risk} at risk" else "") + (person.warning?.let { ", $it" } ?: "") + (person.energy?.let { ", energy ${it.value} of ${it.max}" } ?: "") + if (person.doing.isEmpty()) "" else ", ${person.doing}"
     val shape = RoundedCornerShape(14.dp)
     Row(
         modifier.fillMaxHeight().clip(shape).background(Look.line.copy(alpha = 0.55f)).then(if (isMeant) Modifier.border(2.5.dp, Look.lamp, shape) else Modifier)
@@ -77,6 +77,7 @@ private fun Member(person: PersonView, isMeant: Boolean, modifier: Modifier, onT
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Words(if (person.isYou) "You" else person.name, size = 15, bold = true, lines = 1, least = 10)
+                person.warning?.let { Words(it, Modifier.weight(1f), size = 13, bold = true, color = Look.danger, lines = 1, least = 8) }
                 if (person.doing.isNotEmpty()) Words(person.doing, Modifier.weight(1f), size = 13, color = Look.soft, lines = 1, least = 8)
             }
             Points("Health", Icons.heart, person.health, person.health.value <= LOW, Modifier.fillMaxWidth(), onPaper = true, risk = person.risk, small = true)

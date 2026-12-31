@@ -101,6 +101,7 @@ internal class Toward private constructor(private val state: GameState, private 
             is IndoorAction.OpenPrize -> inRoom(raid.building.prize.room)
             is IndoorAction.UseFeature -> raid.building.feature?.room?.let(raid::room)?.takeIf { it.seen }?.let { { place -> content.canUseFeature(state.at(place), who, ground) } }
             is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> crowd.waiting?.takeIf { at -> crowd.people.values.any { ground.canSee(it.at, at) } }?.let { at -> { place -> ground.canTouch(place, at) } }
+            is IndoorAction.TakePack -> raid.packs.getOrNull(what.index)?.takeIf { raid.room(it.room).seen }?.let { pack -> { place -> ground.canTouch(place, pack.at) } }
             is IndoorAction.HelpUp -> crowd.fallen[what.whom]?.let { fallen -> { place -> ground.canTouch(place, fallen.at) } }
             is IndoorAction.PullOver -> raid.building.rooms.firstOrNull { it.id == what.room && it.seen }?.let { placesToPull(who, it, what.index, crowd, content, ground) }
             // With what they have on them, wherever they are.

@@ -17,9 +17,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.whatsleft.app.R
 import dev.whatsleft.app.raid.FrontOf
+import dev.whatsleft.app.raid.Icons
 import dev.whatsleft.app.raid.Look
 import dev.whatsleft.app.raid.Night
 import dev.whatsleft.app.raid.Painted
+import dev.whatsleft.app.raid.Picture
 import dev.whatsleft.app.raid.Words
 import dev.whatsleft.app.raid.choice
 
@@ -32,8 +34,12 @@ internal fun Lessons(lessons: List<Lesson>, chosen: Int, onPick: (Int) -> Unit) 
 
 /** Where to go today. */
 @Composable
-internal fun Places(places: List<Place>, chosen: Int, onPick: (Int) -> Unit) = Night {
+internal fun Places(places: List<Place>, chosen: Int, warning: String?, onPick: (Int) -> Unit) = Night {
     Words("Where to?", size = 26, bold = true, color = Look.paper)
+    if (warning != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Picture(Icons.heart, 22.dp, Look.alarm)
+        Words(warning, size = 18, bold = true, color = Look.alarm, lines = 2)
+    }
     places.forEachIndexed { index, place -> PlaceCard(place, index == chosen, Modifier.weight(1f)) { onPick(index) } }
 }
 
@@ -48,7 +54,11 @@ private fun PlaceCard(place: Place, picked: Boolean, modifier: Modifier, onPick:
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Words(place.building, size = 23, bold = true, color = Look.paper, lines = 1, least = 14)
-                Words(if (place.risky) "${place.prize}, more to find" else place.prize, size = 16, color = Look.lamp, lines = 1, least = 10)
+                // What it is known for is in the dock too, and a pack comes before that.
+                if (place.left == null) Words(if (place.risky) "${place.prize}, more to find" else place.prize, size = 16, color = Look.lamp, lines = 1, least = 10) else Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Painted(R.drawable.icon_pack, Modifier.size(24.dp))
+                    Words(place.left, size = 17, bold = true, color = Look.lamp, lines = 1, least = 9)
+                }
             }
             if (place.forHome != null) Painted(place.forHome, Modifier.size(46.dp))
             Painted(place.mealPicture, Modifier.size(34.dp))

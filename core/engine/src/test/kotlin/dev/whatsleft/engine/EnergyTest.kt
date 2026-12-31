@@ -44,7 +44,7 @@ class EnergyTest : RaidTest() {
         val worn = start(turn = 9, energy = 0, health = 2).passes()
         assertEquals(listOf(SharedEvent.EnergySpent(0, 1, Toll.CLOCK, SurvivorId(1))), worn.tolls())
         assertEquals(1 to RaidStatus.ACTIVE, worn.state.survivor.health to worn.state.raid.status)
-        val dead = start(turn = 9, energy = 0, health = 1).passes()
+        val dead = start(turn = 9, energy = 0, health = 1).mortal().passes()
         assertEquals(0 to RaidStatus.DIED, dead.state.survivor.health to dead.state.raid.status)
         assertEquals(RaidEvent.SurvivorDied(SurvivorId(1), RoomId(0)), dead.events.last())
         // Whoever gets out in that turn is out.

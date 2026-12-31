@@ -47,8 +47,8 @@ private data class SavedRecord(
     val killed: Int = 0,
 )
 
-/** Since 5 there are pieces, since 6 there are techniques, and since 7 everybody was something before. */
-private const val VERSION = 7
+/** Since 5 there are pieces, since 6 there are techniques, since 7 everybody was something before, and since 8 a fall is not the end. */
+private const val VERSION = 8
 
 internal fun HomeGame.saved(): String = SaveJson.encodeToString(SavedGame(seed = state.home.seed, pieces = saveGame(state), record = tally.saved()))
 

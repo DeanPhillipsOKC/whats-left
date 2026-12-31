@@ -84,13 +84,13 @@ class JournalReaderTest {
             assertEquals(raid.moves.size, raid.used.sumOf { it.second })
             assertTrue(raid.normalMisses <= raid.rolls.size)
             assertEquals(raid.moves, raid.turns.flatMap { it.moves })
-            if (raid.end.isOver) assertEquals(0, raid.turns.last().after.home)
+            if (raid.end.isOver || raid.end.hasFallen) assertEquals(0, raid.turns.last().after.home)
             if (raid.end.isAtHome) assertEquals(100, raid.turns.last().after.home)
         }
         // From the first turn, somebody careful does better than somebody who died.
         assertTrue(raids.first { it.end.isOver }.turns.first().before.home > 0)
         val text = reader.report(lines)
-        for (part in listOf("A good bot gets home", "is normal", "Moves: ", "Where | What was done", "died after")) assertContains(text, part)
+        for (part in listOf("A good bot gets home", "is normal", "Moves: ", "Where | What was done", "died after", "fell after")) assertContains(text, part)
         assertEquals(text, reader.report(lines))
     }
 }

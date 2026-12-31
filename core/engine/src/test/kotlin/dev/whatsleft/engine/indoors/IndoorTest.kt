@@ -260,7 +260,7 @@ class IndoorTest : TwoRooms() {
             var bites = 0
             var stops = 0
             for (move in 1..60) {
-                if (state.isOver || state.isAtHome) break
+                if (state.isOver || state.hasFallen || state.isAtHome) break
                 val can = engine.legalActions(state)
                 val action = if (random.nextInt(2) == 0) {
                     val places = engine.ways(state, YOU).places

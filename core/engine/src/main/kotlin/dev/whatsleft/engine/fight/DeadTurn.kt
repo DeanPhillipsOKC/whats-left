@@ -210,6 +210,7 @@ internal fun Draft.goDown(who: SurvivorId, content: GameContent) {
     val stand = crowd.people.getValue(who)
     changeCrowd { it.copy(people = if (who == state.you) emptyMap() else it.people - who, fallen = if (who == state.you) it.fallen else it.fallen + (who to Fallen(stand.at, stand.facing, stopped = stand.stopped, found = stand.job.found))) }
     record(FightEvent.PersonFell(who))
+    if (who == state.you) changeRaid { it.copy(fellAt = stand.at) }
     if (who == state.you) end(content)
 }
 

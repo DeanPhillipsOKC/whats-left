@@ -12,6 +12,7 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.Features
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.LeftPack
 import dev.whatsleft.model.Survivor
 
 private val WEARS = mapOf(
@@ -26,8 +27,14 @@ private val TOOLS = mapOf(
 
 /** How somebody looks right now, with what they hold and wear. */
 internal fun Survivor.figure(mood: Mood, content: GameContent) = Figure(
-    features?.takeIf { it.canBeDrawn } ?: Features.of(name, content.rules.run { home.names + meetings.names }.firstOrNull { it.name == name }?.looks), mood = mood, wears = worn.mapNotNull { WEARS[it.value] }.toSet(), holds = inHand?.let { TOOLS[it.value] }, pack = true,
+    looks(name, features, content), mood = mood, wears = worn.mapNotNull { WEARS[it.value] }.toSet(), holds = inHand?.let { TOOLS[it.value] }, pack = true,
 )
+
+private fun looks(name: String, features: Features?, content: GameContent): Features =
+    features?.takeIf { it.canBeDrawn } ?: Features.of(name, content.rules.run { home.names + meetings.names }.firstOrNull { it.name == name }?.looks)
+
+/** Whoever lies there. What they had on is in the pack. */
+internal fun LeftPack.figure(content: GameContent) = Figure(looks(name, features, content), mood = Mood.CALM)
 
 /** The same one looks the same for as long as the raid takes. */
 internal fun GameState.figure(id: EnemyId, kind: EnemyKind) = Figure(Features.of((home.seed * 7919 + home.day) * 7919 + raid.startedAt * 1009L + id.value), kind.shape, id.value)

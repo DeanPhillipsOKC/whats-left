@@ -113,6 +113,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             // The places for these are only good when it can be done there.
             is IndoorAction.PullOver, is IndoorAction.UseFeature -> true
             is IndoorAction.HelpUp -> checkNotNull(state.raid.crowd).let { crowd -> action.whom in crowd.fallen && crowd.bitersOf(action.who, ground).isEmpty() }
+            is IndoorAction.TakePack -> state.raid.packs.getOrNull(action.index)?.pack.orEmpty().any { content.roomFor(person, it.item) > 0 }
             is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> state.raid.team.size < MOST_IN_A_TEAM
             else -> action in rightHere(person, isFight(state, content), state, content, ground)
         }
@@ -127,6 +128,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             add(IndoorAction.BringAlong(who))
             add(IndoorAction.LeaveBehind(who))
         }
+        state.raid.packs.forEachIndexed { index, lost -> if (lost.room == room?.id && lost.pack.isNotEmpty()) add(IndoorAction.TakePack(who, index)) }
         for (whom in state.raid.crowd?.fallen?.keys.orEmpty()) add(IndoorAction.HelpUp(who, whom))
         for (way in state.raid.building.passages) if (room != null && (way.from == room.id || way.to == room.id)) addAll(content.doorDeeds(way, person, checkNotNull(state.raid.crowd), ground))
     }
@@ -172,7 +174,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             is IndoorAction.Wear -> costs.wear
             is IndoorAction.TakeOff -> costs.takeOff
             is IndoorAction.Drop -> ActionCost(turns = 0, noise = 0)
-            is IndoorAction.Hold, is IndoorAction.PickUp, is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> ActionCost(turns = 1, noise = 0)
+            is IndoorAction.Hold, is IndoorAction.PickUp, is IndoorAction.TakePack, is IndoorAction.BringAlong, is IndoorAction.LeaveBehind -> ActionCost(turns = 1, noise = 0)
             is IndoorAction.HelpUp -> ActionCost((content.helpTurns(person) - (state.raid.crowd?.fallen?.get(action.whom)?.helped ?: 0)).coerceAtLeast(1), noise = 0)
             is IndoorAction.PullOver -> ActionCost(turns = 1, content.rules.fight.topple.noise)
             is IndoorAction.AtDoor -> content.doorCost(action, state.raid, person)
@@ -245,6 +247,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             is IndoorAction.AtDoor -> workAtDoor(action, isLast, content)
             is IndoorAction.Hold -> asSomebody(action.who) { hold(action.item) }
             is IndoorAction.PickUp -> inTheirRoom(action.who, content) { take(action.item, content) }
+            is IndoorAction.TakePack -> takePack(action, content)
             is IndoorAction.HelpUp -> helpUp(action.whom, action.who, content)
             is IndoorAction.PullOver -> pullOver(action, content)
             is IndoorAction.BringAlong -> bringAlong()
@@ -265,6 +268,22 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
             prize.holds.forEach { find(it, content, prize.room) }
             fillEmptyHands(content)
         }
+    }
+
+    /** All of it at once, as far as there is room. What was done to a weapon comes with it. */
+    private fun Draft.takePack(action: IndoorAction.TakePack, content: GameContent) {
+        val lost = raid.packs[action.index]
+        val taken = lost.pack.mapNotNull { stack ->
+            val count = content.roomFor(state.people.getValue(action.who), stack.item).coerceAtMost(stack.count)
+            if (count <= 0) return@mapNotNull null
+            stack.copy(count = count).also { part -> changePerson(action.who) { it.copy(pack = it.pack.plusStack(part)) } }
+        }
+        val left = taken.fold(lost.pack) { pack, stack -> pack.minusStack(stack) }
+        val honed = lost.honed.filterKeys { weapon -> taken.any { it.item == weapon } }
+        changePerson(action.who) { person -> person.copy(honed = person.honed + honed.mapValues { (weapon, times) -> maxOf(times, person.honed[weapon] ?: 0) }) }
+        changeRaid { raid -> raid.copy(packs = raid.packs.mapIndexed { index, it -> if (index == action.index) it.copy(pack = left) else it }) }
+        record(IndoorEvent.PackTaken(action.who, lost.name, taken, left))
+        asSomebody(action.who) { fillEmptyHands(content) }
     }
 
     private fun Draft.make(action: IndoorAction.Make, content: GameContent) {

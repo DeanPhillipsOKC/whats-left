@@ -27,8 +27,14 @@ internal fun HomeGame.out(content: GameContent, place: Int = 0): RaidGame {
     }
 }
 
-/** At the next door for whoever got out, and the same game for everybody else. */
-internal fun RaidGame.onward(content: GameContent, place: Int = 0): RaidGame = if (isOut) HomeGame.back(this, content).out(content, place) else this
+/** Out of the building, or down and alive. What comes next is at home. */
+internal val RaidGame.isBetween: Boolean get() = isOut || fall != null
+
+/** Home from the building, or awake the next morning. */
+internal fun RaidGame.goesHome(content: GameContent): HomeGame = if (isOut) HomeGame.back(this, content) else HomeGame.nextMorning(this, checkNotNull(morning), content)
+
+/** At the next door for whoever got out or lives, and the same game for everybody else. */
+internal fun RaidGame.onward(content: GameContent, place: Int = 0): RaidGame = if (isBetween) goesHome(content).out(content, place) else this
 
 /** Everything that a button does now, whatever is chosen. Buttons on two things can do the same. */
 internal fun RaidView.choices(): List<Choice> = deeds().mapNotNull { it.choice }.distinctBy { it.action }

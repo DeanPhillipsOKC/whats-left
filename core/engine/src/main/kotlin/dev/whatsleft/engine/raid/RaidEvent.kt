@@ -110,6 +110,11 @@ sealed interface RaidEvent : GameEvent {
     @SerialName("survivor_died")
     data class SurvivorDied(val survivor: SurvivorId, val room: RoomId) : RaidEvent
 
+    /** Left for dead, and still alive. Whoever was with them and stands brings them home, [by] name. */
+    @Serializable
+    @SerialName("survivor_fell")
+    data class SurvivorFell(val survivor: SurvivorId, val room: RoomId, val by: String?) : RaidEvent
+
     @Serializable
     @SerialName("survivor_left")
     data class SurvivorLeft(val through: PassageId) : RaidEvent

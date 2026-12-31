@@ -40,7 +40,7 @@ class Rerun(private val content: GameContent) {
         val state = moment.state
         val random = when {
             action is TownAction.GoOut -> generator.randomFor(state.home, action.to)
-            state.isAtHome || state.isOver -> RandomStreams.fromSeed(state.home.seed)
+            state.isAtHome || state.isOver || state.hasFallen -> RandomStreams.fromSeed(state.home.seed)
             else -> RandomStreams(moment.random)
         }
         val step = engine.reduce(state, action, random)

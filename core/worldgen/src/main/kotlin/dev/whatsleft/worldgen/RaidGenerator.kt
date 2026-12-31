@@ -17,6 +17,7 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Home
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.LeftPlace
 import dev.whatsleft.model.Meeting
 import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.Plight
@@ -26,6 +27,7 @@ import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.Room
 import dev.whatsleft.model.RoomId
+import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
@@ -36,9 +38,9 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
     private val buildings = BuildingGenerator(content)
 
     /** The first morning of somebody with this [name] and these [features], or of whoever is first in the content. */
-    fun startHome(seed: Long, name: String? = null, features: Features? = null): GameState {
+    fun startHome(seed: Long, name: String? = null, features: Features? = null, falls: Int? = null): GameState {
         val rules = content.rules
-        val home = Home(seed, day = 1, hour = 0, danger = 1, stash = rules.home.stash.map { ItemStack(it.item, it.count) }, searched = emptyMap(), places = emptyList(), garden = rules.home.garden.start, boards = FenceSide.entries.associateWith { rules.home.fence.boards })
+        val home = Home(seed, day = 1, hour = 0, danger = 1, stash = rules.home.stash.map { ItemStack(it.item, it.count) }, searched = emptyMap(), places = emptyList(), garden = rules.home.garden.start, boards = FenceSide.entries.associateWith { rules.home.fence.boards }, falls = falls)
         return atHome(home, survivor().let { it.copy(name = name ?: it.name, features = features) }, turn = 0)
     }
 
@@ -74,18 +76,37 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         val types = content.buildings.keys.toList()
         fun typeOf(place: BuildingId) = types[place.value % types.size]
         fun isRisky(place: BuildingId) = place.value < types.size
-        val free = List(types.size * rules.ofEachType, ::BuildingId).filter { place -> home.searched[place].let { it == null || it == home.day || home.day - it > rules.searchedFor } }
+        val free = List(types.size * rules.ofEachType, ::BuildingId).filter { place -> home.left.none { it.place == place } }.filter { place -> home.searched[place].let { it == null || it == home.day || home.day - it > rules.searchedFor } }
         val (risky, usual) = mix(home.seed, home.day).shuffled(free).partition(::isRisky)
         val first = (usual.distinctBy(::typeOf) + usual).distinct().take(rules.places - 1)
         val last = risky.firstOrNull { place -> first.none { typeOf(it) == typeOf(place) } } ?: risky.firstOrNull()
         // One that was searched today was still there in the morning, and nothing takes its place before tomorrow.
         return (first + listOfNotNull(last)).filter { home.searched[it] != home.day }.map { place ->
-            val seed = mix(mix(home.seed, PLACES + place.value).nextLong(), home.searched[place] ?: 0).nextLong()
-            val raid = raid(place, typeOf(place), home.seed, home.danger, isRisky(place), RandomStreams.fromSeed(seed))
-            val thing = thingFor(home, isRisky(place), mix(seed, THINGS)) ?: return@map raid
-            raid.copy(building = raid.building.let { it.copy(prize = it.prize.copy(holds = listOf(ItemStack(thing, 1)) + it.prize.holds.filter { stack -> ItemTag.FOOD in content.items.getValue(stack.item).tags })) })
-        }
+            place(home, place, home.searched[place] ?: 0)
+        } + home.left.map { asLeft(it, place(home, it.place, it.since)) }
     }
+
+    /** One place around this [home] that was last searched on the day [since]. */
+    private fun place(home: Home, place: BuildingId, since: Int): Raid {
+        val types = content.buildings.keys.toList()
+        val isRisky = place.value < types.size
+        val seed = mix(mix(home.seed, PLACES + place.value).nextLong(), since).nextLong()
+        val raid = raid(place, types[place.value % types.size], home.seed, home.danger, isRisky, RandomStreams.fromSeed(seed)).copy(since = since)
+        val thing = thingFor(home, isRisky, mix(seed, THINGS)) ?: return raid
+        return raid.copy(building = raid.building.let { it.copy(prize = it.prize.copy(holds = listOf(ItemStack(thing, 1)) + it.prize.holds.filter { stack -> ItemTag.FOOD in content.items.getValue(stack.item).tags })) })
+    }
+
+    /** The same building once somebody was in it, with what they lost there. What they searched is searched, and nobody new has come in. */
+    private fun asLeft(left: LeftPlace, raid: Raid) = raid.copy(
+        building = raid.building.let { building ->
+            building.copy(
+                rooms = building.rooms.map { if (it.id in left.searched) it.copy(loot = emptyList(), search = SearchState.SEARCHED_CAREFULLY) else it },
+                prize = if (left.prizeOpened) building.prize.copy(holds = emptyList(), opened = true) else building.prize,
+                feature = building.feature?.let { it.copy(used = it.used || left.featureUsed) },
+            )
+        },
+        enemies = raid.enemies.take(left.dead), meeting = null, packs = left.packs,
+    )
 
     /** What this place has for the home, unless the home has it or something better. */
     private fun thingFor(home: Home, risky: Boolean, random: RandomStream): ItemTypeId? {

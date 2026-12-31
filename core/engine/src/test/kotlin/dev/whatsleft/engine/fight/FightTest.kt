@@ -216,7 +216,7 @@ class FightTest {
     @Test
     fun `when you fall it is over, and when somebody else does you go on`() {
         fun GameState.weak(who: SurvivorId) = copy(people = people.withPerson(people.getValue(who).copy(health = 1)))
-        val over = room(Place(8, 16), dead(1, 12, 16), mara = Place(28, 28)).weak(YOU).does(wait).state
+        val over = room(Place(8, 16), dead(1, 12, 16), mara = Place(28, 28)).weak(YOU).let { it.copy(home = it.home.copy(falls = 0)) }.does(wait).state
         assertTrue(over.isOver)
         assertEquals(RaidStatus.DIED, over.raid.status)
         // She has two on her, and can't be rid of both.
@@ -277,7 +277,7 @@ class FightTest {
             var bites = 0
             var walks = 0
             for (move in 1..40) {
-                if (state.isOver) break
+                if (state.isOver || state.hasFallen) break
                 val action = state.anything(random)
                 val name = "Seed $seed, move $move: $action"
                 val shown = engine.bitesAfter(state, action)
@@ -292,7 +292,7 @@ class FightTest {
                     // Then everything that was shown happens.
                     val expected = moves.values.filterIsInstance<DeadMove.Bite>().sumOf { it.damage }.coerceAtMost(state.survivor.health)
                     assertEquals(expected, step.bites().sumOf { it.damage }, name)
-                    if (!step.state.isOver) for (dead in step.state.crowd().dead) {
+                    if (!step.state.isOver && !step.state.hasFallen) for (dead in step.state.crowd().dead) {
                         val before = state.crowd().dead.firstOrNull { it.id == dead.id } ?: continue
                         assertEquals((moves[dead.id] as? DeadMove.Walk)?.path?.last() ?: before.at, dead.at, name)
                     }
@@ -318,7 +318,7 @@ class FightTest {
             fun play(): GameState {
                 val random = RandomStream(seed)
                 val streams = RandomStreams.fromSeed(seed)
-                return (1..30).fold(fightIn(seed)) { state, _ -> if (state.isOver) state else engine.reduce(state, state.anything(random), streams).state }
+                return (1..30).fold(fightIn(seed)) { state, _ -> if (state.isOver || state.hasFallen) state else engine.reduce(state, state.anything(random), streams).state }
             }
             assertEquals(play(), play())
         }

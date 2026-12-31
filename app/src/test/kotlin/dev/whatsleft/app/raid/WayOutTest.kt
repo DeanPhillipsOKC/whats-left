@@ -166,6 +166,11 @@ class WayOutTest : Drawn() {
         back()
         assertEquals(inside, buttons())
         back()
+        // Somebody who waits in the first room is chosen already, and that closes first.
+        if (buttons().none { it.startsWith("Continue") }) {
+            assertTrue("${buttons()}", buttons() != inside)
+            back()
+        }
         assertTrue("${buttons()}", buttons().first().startsWith("Continue, Day 1, "))
         press("Continue")
         assertEquals(inside, buttons())

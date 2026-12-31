@@ -21,7 +21,7 @@ internal data class Option(val name: String, val odds: Int?) {
 
 internal fun HomeGame.scene(): Scene {
     val moment = Rerun.atHome(state)
-    summary?.let { return Scene(moment, "${state.survivor.name} is dead.", afterDeath(it)) }
+    if (summary != null) return Scene(moment, "${state.survivor.name} is dead.", options(morning))
     fun Offer.options(head: String = this.head) = deeds.mapNotNull { deed -> deed.choice?.let { it.action to Option("$head: ${deed.name}", it.chance) } }
     val options = with(view) {
         pasts.mapNotNull { past -> past.settle.choice?.let { it.action to Option("Was a ${past.past.name.lowercase()}", null) } } + lessons.mapNotNull { lesson -> lesson.learn.choice?.let { it.action to Option("Learn: ${lesson.name}", null) } } +
@@ -47,7 +47,8 @@ private fun RaidGame.name(blow: FightAction): String {
 }
 
 internal fun RaidGame.scene(): Scene {
-    summary?.let { return Scene(snapshot, "${snapshot.state.survivor.name} is dead.", afterDeath(it)) }
+    if (fall != null) return Scene(snapshot, "${snapshot.state.survivor.name} is down, and alive.", options(morning))
+    if (summary != null) return Scene(snapshot, "${snapshot.state.survivor.name} is dead.", options(morning))
     // What only asks for a target is no choice yet.
     fun Offer?.options(name: String) = this?.deeds.orEmpty().filter { it.aims == null }.mapNotNull { deed -> deed.choice?.let { it.action to Option("$name: ${deed.name}", it.chance) } }
     val options = (listOfNotNull(view.end, view.guard) + view.orders.map { it.deed }).mapNotNull { deed -> deed.choice?.let { it.action to Option(deed.name, it.chance) } } +
@@ -64,5 +65,11 @@ internal fun RaidGame.scene(): Scene {
 
 private fun body(health: Meter, energy: Meter) = "Health ${health.value} of ${health.max}, energy ${energy.value} of ${energy.max}"
 
-/** Nobody moves in when there is no home left. */
-private fun afterDeath(summary: RunSummary): Map<GameAction, Option> = if (summary.home != null) emptyMap() else mapOf(HomeAction.MoveIn to Option("Somebody else moves in", null))
+/** There is one way on at most. */
+private fun options(morning: GameAction?): Map<GameAction, Option> = if (morning == null) emptyMap() else mapOf(morning to Option(morning.words, null))
+
+private val GameAction.words: String get() = when (this) {
+    is HomeAction.WakeUp -> "The next morning"
+    is HomeAction.GoOnAs -> "Somebody from home goes on"
+    else -> "Somebody else moves in"
+}

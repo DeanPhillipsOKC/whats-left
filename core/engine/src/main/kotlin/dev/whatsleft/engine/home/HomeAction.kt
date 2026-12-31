@@ -5,6 +5,7 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.JobId
 import dev.whatsleft.model.SkillId
+import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -35,4 +36,19 @@ sealed interface HomeAction : GameAction {
     @Serializable
     @SerialName("learn")
     data class Learn(val skill: SkillId) : HomeAction
+
+    /** The morning after a fall. */
+    @Serializable
+    @SerialName("wake_up")
+    data object WakeUp : HomeAction
+
+    /** After a death, somebody who lives here goes on. */
+    @Serializable
+    @SerialName("go_on_as")
+    data class GoOnAs(val who: SurvivorId) : HomeAction
+
+    /** How many falls in a row anybody gets through from now on. */
+    @Serializable
+    @SerialName("allow_falls")
+    data class AllowFalls(val survives: Int) : HomeAction
 }

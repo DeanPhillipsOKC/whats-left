@@ -35,7 +35,7 @@ class MotionTest {
             var game = RaidGame.start(content, seed).goIn()
             buildList {
                 while (game.summary == null && size < 150) {
-                    if (game.isOut) game = game.onward(content).goIn()
+                    if (game.isBetween) game = game.onward(content).goIn()
                     val action = checkNotNull(game.tap(dice, leaves = seed % 3 == 0L))
                     val next = game.after(action)
                     add(Played(game, action, next))

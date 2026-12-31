@@ -16,7 +16,7 @@ internal object HomePiece : Piece<SavedHome>("home", version = 1, SavedHome.seri
     override fun write(state: GameState) = with(state.home) {
         SavedHome(
             day, hour, stash.counts(), noise, garden, things.map { it.value }, boards.mapKeys { it.key.name },
-            former.map { SavedLife(it.name, it.days) }, loudRaids,
+            former.map { SavedLife(it.name, it.days) }, loudRaids, falls,
         )
     }
 
@@ -29,6 +29,7 @@ internal object HomePiece : Piece<SavedHome>("home", version = 1, SavedHome.seri
                 things = saved.things.map(::ItemTypeId).filter { id -> content.items[id]?.let { ItemTag.HOME in it.tags } == true }.distinct(),
                 boards = FenceSide.entries.associateWith { (saved.boards[it.name] ?: rules.fence.boards).coerceIn(0, rules.fence.most) },
                 former = saved.former.map { Life(it.name, it.days) }, loudRaids = saved.loudRaids,
+                falls = saved.falls?.takeIf { chosen -> content.rules.falls.choices.any { it.survives == chosen } },
             ),
         )
     }
@@ -46,6 +47,7 @@ internal data class SavedHome(
     val boards: Map<String, Int> = emptyMap(),
     val former: List<SavedLife> = emptyList(),
     val loudRaids: Int = 0,
+    val falls: Int? = null,
 )
 
 @Serializable
