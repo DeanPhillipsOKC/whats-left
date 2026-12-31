@@ -6,6 +6,7 @@ import dev.whatsleft.content.loadContent
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.Box
 import dev.whatsleft.model.Furniture
+import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
@@ -58,9 +59,8 @@ class PlanLayoutTest {
         for ((index, game) in games.withIndex()) {
             val plan = game.view.plan
             val layout = layout(plan)
-            val camera = Camera(layout.size, CANVAS)
             val reach = game.near
-            for (zoom in listOf(1f, camera.far)) {
+            for (zoom in listOf(1f, Camera(CANVAS, layout.frame).zoom, Camera(CANVAS, layout.everything).zoom)) {
                 fun tap(place: Place) = layout.tapAt(layout.at(place.squares()), reach, zoom)
                 for (enemy in plan.enemies) {
                     // Somebody in front may cover the feet, but never all of one.
@@ -120,39 +120,24 @@ class PlanLayoutTest {
         assertTrue(bites > 100, "Only $bites")
     }
 
-    /** Whoever comes for somebody is on the map, or there is a sign at its edge. */
+    /** Done when, W-121: all of the room you are in, and of those where somebody who comes for you is. */
     @Test
-    fun `the dead who are after somebody are never out of sight`() {
-        var signs = 0
+    fun `every room that matters is on the screen, all of it`() {
+        var many = 0
         for (plan in plans) {
             val layout = layout(plan)
-            val camera = Camera(layout.size, CANVAS)
-            val corner = camera.corner(layout.middle(CANVAS), 1f)
-            val pointers = camera.pointers(layout, corner, 1f)
-            assertEquals(layout.awake.filterNot { (_, body) -> CANVAS.contains(corner + body.center) }.map { it.first }, pointers.map { it.id })
-            assertTrue(pointers.all { CANVAS.contains(it.at) })
-            for ((index, one) in pointers.withIndex()) assertTrue(pointers.drop(index + 1).none { (it.at - one.at).getDistance() < 2 * layout.letterRadius }, "Two signs in one place: $plan")
-            signs += pointers.size
+            val camera = Camera(CANVAS, layout.frame)
+            fun shown(area: Rect) = Rect(camera.corner + area.topLeft * camera.zoom, area.size * camera.zoom)
+            val rooms = plan.rooms.filter { room -> room.here || plan.enemies.any { it.mood == Mood.HUNTING && room.area.holds(it.at.squares()) } }
+            if (rooms.size > 1) many++
+            for (room in rooms) assertTrue(CANVAS.inflate(0.1f).run { shown(layout.screen(room.area)).let { contains(it.topLeft) && contains(it.bottomRight) } }, "${room.name}: $plan")
+            // Heads and feet too.
+            for (body in listOf(plan.you.at) + plan.enemies.filter { it.mood == Mood.HUNTING }.map { it.at }) shown(layout.around(layout.at(body.squares()))).let { assertTrue(CANVAS.inflate(0.25f * SQUARE).run { contains(it.topLeft) && contains(it.bottomRight) }, "$body: $plan") }
+            assertTrue(camera.zoom <= 1f)
+            val all = Camera(CANVAS, layout.everything)
+            assertTrue(CANVAS.inflate(0.1f).run { contains(all.corner) && contains(all.corner + Offset(layout.size.width, layout.size.height) * all.zoom) })
         }
-        assertTrue(signs > 10, "Only $signs")
-    }
-
-    /** Done when, W-104: the camera follows, and the whole building can be seen. */
-    @Test
-    fun `the camera keeps the survivor in view, and from far away it shows everything`() {
-        for (plan in plans) {
-            val layout = layout(plan)
-            val camera = Camera(layout.size, CANVAS)
-            val you = layout.at(plan.you.at.squares())
-            // Everybody it is around is all on the map, also at the edge of a building.
-            val near = camera.corner(layout.middle(CANVAS), 1f)
-            assertTrue(CANVAS.contains(near + you + Offset(0f, 0.1f * SQUARE)) && CANVAS.contains(near + you - Offset(0f, 0.7f * SQUARE)))
-            assertEquals(CANVAS.center.y, (near + layout.middle(CANVAS)).y, 0.1f)
-            val corner = camera.corner(you, 0f)
-            assertTrue(CANVAS.inflate(0.1f).run { contains(corner) && contains(corner + Offset(layout.size.width, layout.size.height) * camera.far) })
-            // A square is large enough for a finger.
-            assertTrue(layout.square >= 48)
-        }
+        assertTrue(many > 20, "Only $many")
     }
 
     @Test

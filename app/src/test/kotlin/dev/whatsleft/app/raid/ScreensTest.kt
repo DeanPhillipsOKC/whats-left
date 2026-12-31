@@ -14,20 +14,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -45,14 +43,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.whatsleft.app.journal.Told
+import dev.whatsleft.app.journal.scene
 import dev.whatsleft.app.people.Features
 import dev.whatsleft.app.people.Figure
 import dev.whatsleft.app.people.Gallery
@@ -60,8 +58,6 @@ import dev.whatsleft.app.people.Kind
 import dev.whatsleft.app.people.Tool
 import dev.whatsleft.app.people.Wear
 import dev.whatsleft.app.people.person
-import dev.whatsleft.app.journal.Told
-import dev.whatsleft.app.journal.scene
 import dev.whatsleft.app.people.portrait
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
@@ -71,17 +67,18 @@ import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Mood
 import dev.whatsleft.model.Order
+import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.SearchState
 import java.io.File
+import kotlin.math.PI
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
-import kotlin.math.PI
 
 /**
  * Draws fixed moments of the game and compares them with the pictures in docs/screens.
@@ -112,6 +109,32 @@ class ScreensTest : Drawn() {
     @Test
     fun fightFull() = picture("fight-full") { Raid(crowd) }
 
+    /** Done when, W-121: next to each is the same moment of the example, which ends in `-example`. */
+    @Test
+    fun emptyRoom() {
+        val game = firstMoment { it.view.plan.enemies.isEmpty() && it.view.plan.waiting == null && it.view.people.size == 1 && it.view.startPick(null) == Pick.Here && it.view.plan.rooms.size >= 2 && it.view.hour.left > 5 && it.view.plan.rooms.first { room -> room.here }.search == SearchState.UNTOUCHED }
+        picture("empty-room") { Raid(game) }
+    }
+
+    @Test
+    fun crowdOfSix() {
+        val game = firstMoment { it.view.fighting && it.view.plan.enemies.count { dead -> dead.mood == Mood.HUNTING } >= 6 }
+        picture("crowd-of-six") { Raid(game) }
+    }
+
+    @Test
+    fun tactics() {
+        val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.row(it.view.startPick(null))[4].opens.size >= 4 }
+        picture("tactics", before = { press("Tactics") }) { Raid(game) }
+    }
+
+    /** Right after somebody hit all of them at once. */
+    @Test
+    fun crowdDown() {
+        val game = firstMoment { it.view.fighting && it.view.plan.run { val room = rooms.first { room -> room.here }.area; enemies.count { dead -> dead.isDown } >= 3 && enemies.all { dead -> room.holds(dead.at.squares()) } } && it.motion?.action is FightAction.Special }
+        picture("crowd-down") { Raid(game.still()) }
+    }
+
     /** The whole building at once, with the same fight in it. */
     @Test
     fun wholeBuilding() = picture("whole-building", before = { compose.onNodeWithContentDescription("See the whole building").performClick() }) { Raid(crowd) }
@@ -126,7 +149,7 @@ class ScreensTest : Drawn() {
     /** Somebody has come along. */
     @Test
     fun company() {
-        val game = firstMoment { !it.view.fighting && it.view.plan.others.size == 1 && it.view.plan.rooms.size >= 4 && it.view.plan.enemies.isEmpty() && it.view.plan.run { others.single().at.squares() - you.at.squares() }.run { x in 1f..2.5f && y in -1f..1.5f } }
+        val game = firstMoment { !it.view.fighting && it.view.plan.others.size == 1 && it.view.plan.rooms.size >= 4 && it.view.plan.enemies.isEmpty() && it.view.orders.isNotEmpty() && it.view.plan.run { others.single().at.squares() - you.at.squares() }.run { x in 1f..2.5f && y in -1f..1.5f } }
         picture("company") { Raid(game) }
     }
 
@@ -140,7 +163,7 @@ class ScreensTest : Drawn() {
     /** They look through the next room by themselves. */
     @Test
     fun searchingAhead() {
-        val game = firstMoment { game -> !game.view.fighting && game.view.people.any { "Searching" in it.doing } && game.view.plan.run { others.single().at.squares() - you.at.squares() }.getDistance() in 3f..6f }
+        val game = firstMoment { game -> !game.view.fighting && game.view.people.any { "Searching" in it.doing } && game.view.plan.run { others.single().at.squares() - you.at.squares() }.getDistance() in 1.5f..3.4f && game.view.plan.run { rooms.none { room -> room.here && room.area.holds(others.single().at.squares()) } } }
         picture("searching-ahead") { Raid(game) }
     }
 
@@ -246,11 +269,11 @@ class ScreensTest : Drawn() {
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val least = 48 * compose.density.density
         var chosen = crowd.view.startPick(null)
-        for (subject in crowd.view.subjects) {
+        for (subject in crowd.view.subjects.filter { it.pick != Pick.Here }) {
             // A second tap would do it already.
             if (subject.pick != chosen) choose(subject)
             chosen = subject.pick
-            val names = (subject.offer!!.deeds + crowd.view.guard!!).map { it.words }
+            val names = (if (subject.foe != null) crowd.row(subject.pick) else subject.offer!!.deeds).map { it.words }
             for (name in names) button(name).assertIsDisplayed()
             for (target in compose.onAllNodes(hasClickAction() and !isSelectable()).fetchSemanticsNodes()) {
                 assertTrue("${target.config}", target.boundsInRoot.height >= least - 1 && target.boundsInRoot.width >= least)
@@ -272,61 +295,85 @@ class ScreensTest : Drawn() {
         val size = map.fetchSemanticsNode().size
         val dp = compose.density.density
         val layout = PlanLayout(game.view.plan, size.width / Camera.ACROSS, dp)
-        val area = Rect(0f, (STATUS_BAR + 128 + if (game.view.people.isEmpty()) 0 else 60) * dp, size.width.toFloat(), size.height - 60 * dp)
-        val corner = Camera(layout.size, area).corner(layout.middle(area), 1f)
-        val screen = Rect(0f, area.top, size.width.toFloat(), area.bottom)
+        val area = Rect(0f, (STATUS_BAR + 82) * dp, size.width.toFloat(), size.height - 40 * dp)
+        val camera = Camera(area, layout.frame)
+        fun at(place: Place) = camera.corner + layout.at(place.squares()) * camera.zoom
         for (dead in game.view.dead.filter { it.offer!!.left!!.choice != null }) {
-            val at = corner + layout.at(game.view.plan.enemies.first { it.id == dead.foe!!.id }.at.squares())
+            val feet = game.view.plan.enemies.first { it.id == dead.foe!!.id }.at
             // Whoever stands in front of it is tapped instead.
-            if (!screen.contains(at) || game.view.startPick(null) == dead.pick || layout.tapAt(at - corner, emptySet()) != Tap.Choose(dead.pick)) continue
-            map.performTouchInput { click(at) }
+            if (!area.contains(at(feet)) || game.view.startPick(null) == dead.pick || layout.tapAt(layout.at(feet.squares()), emptySet(), camera.zoom) != Tap.Choose(dead.pick)) continue
+            map.performTouchInput { click(at(feet)) }
             button(dead.offer!!.left!!.name).performClick()
             assertEquals((chosen.removeLast() as FightAction.Strike).target, dead.foe!!.id)
         }
         assertEquals(emptyList<GameAction>(), chosen)
         val reach = game.near
-        val floor = reach.first { game.isHarmless(game.walk(it)) && layout.tapAt(layout.at(it.squares()), reach) == Tap.Walk(it) && screen.contains(corner + layout.at(it.squares())) }
-        map.performTouchInput { click(corner + layout.at(floor.squares())) }
+        val floor = reach.first { game.isHarmless(game.walk(it)) && layout.tapAt(layout.at(it.squares()), reach, camera.zoom) == Tap.Walk(it) && area.contains(at(it)) }
+        map.performTouchInput { click(at(floor)) }
         assertEquals(listOf(FightAction.Walk(game.snapshot.state.you, floor)), chosen)
     }
 
     /** Done when, W-104: a quick thumb doesn't choose by accident. */
     @Test
     fun `a tap in the first half second after something stopped you does nothing`() {
-        val (before, after) = (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.isStopped && after.view.fighting }
+        val (before, after) = (1L..5_000L).asSequence().flatMap { play(it).zipWithNext() }.first { (_, after) -> after.isStopped && after.view.fighting && after.view.guard?.choice != null }
         var game by mutableStateOf(before)
         var taps = 0
         show { Raid(game, onChoose = { taps++ }) }
         swap { game = after }
         compose.mainClock.advanceTimeBy(after.motion!!.busy + 400L)
-        button("Wait").performTouchInput { click() }
+        button("Guard").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(50)
         assertEquals(0, taps)
         compose.mainClock.advanceTimeBy(300)
-        button("Wait").performTouchInput { click() }
+        button("Guard").performTouchInput { click() }
         compose.mainClock.advanceTimeBy(50)
         assertEquals(1, taps)
     }
 
+    /** Done when, W-121: five buttons that never change their places, and what they are called doesn't either. */
     @Test
-    fun `the big buttons always have the same place`() {
-        val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 0 } }.filter { it.view.status == RaidStatus.ACTIVE && it.view.orders.isEmpty() }
-        var game by mutableStateOf(moments.first())
-        show { Raid(game) }
-        val places = moments.flatMap {
-            compose.runOnUiThread { game = it.still() }
-            // Two more for the guard and the end of the turn.
-            compose.onAllNodes(hasTestTag("big")).fetchSemanticsNodes().also { assertTrue(it.size <= 8) }.map { node -> node.boundsInRoot }
+    fun `the five buttons always have the same place`() {
+        val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 0 } }.filter { it.view.status == RaidStatus.ACTIVE && it.view.startPick(null).let { pick -> pick == Pick.Here || pick is Pick.Dead } }
+        for ((isFight, some) in moments.groupBy { it.view.fighting }) for ((_, same) in some.groupBy { it.view.orders.isEmpty() }) {
+            var game by mutableStateOf(same.first())
+            show { Raid(game) }
+            val places = same.map {
+                compose.runOnUiThread { game = it.still() }
+                val names = it.row(Pick.Here).map { deed -> deed.name }
+                if (isFight) assertEquals(listOf("Strike", "Shove", "Guard", "Tactics"), names - names[2]) else assertEquals("Lie low" to "Tactics", names[1] to names[3])
+                compose.onAllNodes(hasTestTag("big")).fetchSemanticsNodes().map { node -> node.boundsInRoot }
+            }
+            assertEquals(5, places.first().size)
+            assertEquals(1, places.distinct().size)
         }
-        // Large ones, two rows of small ones, and the end of the turn.
-        assertTrue("${places.distinct()}", places.map { it.top to it.bottom }.distinct().size <= 4)
-        assertTrue("${places.distinct()}", places.map { it.left to it.right }.distinct().size <= 8)
-        // The guard never moves, and neither does the end of the turn next to it.
-        val guards = moments.filter { it.view.fighting }.map {
-            compose.runOnUiThread { game = it.still() }
-            compose.onNode(hasTestTag("big") and (hasContentDescription("Guard", substring = true) or hasContentDescription("Go guarded", substring = true))).fetchSemanticsNode().boundsInRoot
-        }
-        assertEquals(1, guards.distinct().size)
+    }
+
+    /** Done when, W-121: one tap more than a button, and a tap beside it closes it. */
+    @Test
+    fun `tactics open in the place of the five buttons, and a tap beside them closes them`() {
+        val game = firstMoment { it.view.fighting && it.row(it.view.startPick(null))[4].opens.size >= 3 && it.view.risk < it.view.health.value }
+        val tactics = game.row(game.view.startPick(null))[4].opens
+        val chosen = mutableListOf<GameAction>()
+        show { Raid(game, onChoose = { chosen += it.action }) }
+        fun names() = compose.onAllNodes(hasTestTag("big")).fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].single() }
+        press("Tactics")
+        assertEquals(tactics.map { it.words }, names())
+        // Taps are worked out from what was drawn last.
+        compose.onRoot().captureToImage()
+        val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
+        val size = map.fetchSemanticsNode().size
+        val dp = compose.density.density
+        val layout = PlanLayout(game.view.plan, size.width / Camera.ACROSS, dp)
+        val camera = Camera(Rect(0f, (STATUS_BAR + 82) * dp, size.width.toFloat(), size.height - 40 * dp), layout.frame)
+        val place = game.near.first { layout.tapAt(layout.at(it.squares()), game.near, camera.zoom, game.near, fights = true) == Tap.Walk(it) }
+        map.performTouchInput { click(camera.corner + layout.at(place.squares()) * camera.zoom) }
+        compose.waitForIdle()
+        assertTrue("${names()}", "Guard" in names().joinToString())
+        assertEquals(emptyList<GameAction>(), chosen)
+        press("Tactics")
+        press("Wait")
+        assertEquals(listOf<GameAction>(IndoorAction.Wait), chosen)
     }
 
     @Test
@@ -443,7 +490,7 @@ class ScreensTest : Drawn() {
     @Test
     fun build() {
         val game = firstMoment { it.view.plans.any { plan -> plan.missing == null } && it.view.plans.any { plan -> plan.missing != null } }
-        picture("build", before = { compose.onNode(hasText("Build") and isSelectable()).performClick() }) { Raid(game) }
+        picture("build", before = { openPack(); compose.onNode(hasText("Build") and isSelectable()).performClick() }) { Raid(game) }
     }
 
     @Test
@@ -623,29 +670,11 @@ class ScreensTest : Drawn() {
             val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
             // Without the status on top of it and the news.
             val dp = compose.density.density
-            val top = ((STATUS_BAR + 128) * dp).toInt() + 2
+            val top = ((STATUS_BAR + 82) * dp).toInt() + 2
             map.fetchSemanticsNode().boundsInRoot to map.captureToImage().asAndroidBitmap().let { Bitmap.createBitmap(it, 0, top, it.width, it.height - top - (66 * dp).toInt()) }
         }
         assertEquals(maps[0].first, maps[1].first)
         assertNull(differenceBetween(maps[0].second, maps[1].second))
-    }
-
-    /** Done when, W-111: a finger drags the map, and the next choice brings it back. */
-    @Test
-    fun `a finger drags the map, and the next choice brings it back`() {
-        val game = firstMoment { it.view.fighting && it.view.subjects.size >= 3 && it.view.plan.enemies.none { dead -> dead.bites != null } }.still()
-        val other = game.view.subjects.first { it.pick != game.view.startPick(null) && it.pick != Pick.Here }
-        val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
-        fun drawn() = compose.waitForIdle().let { compose.onRoot().captureToImage().asAndroidBitmap() }
-        show { Raid(game) }
-        val first = drawn()
-        map.performTouchInput { swipe(center, center + Offset(300f, 200f), 300) }
-        assertNotNull(differenceBetween(first, drawn()))
-        choose(other)
-        val back = drawn()
-        show { Raid(game.still()) }
-        choose(other)
-        assertNull(differenceBetween(drawn(), back))
     }
 
     @Test
@@ -657,10 +686,15 @@ class ScreensTest : Drawn() {
             show { Raid(game) }
             compose.onNodeWithContentDescription("Floor plan", substring = true).fetchSemanticsNode().boundsInRoot
         }
-        assertEquals(1, places.distinct().size)
-        val map = places.first()
-        assertTrue("${map.height / density} dp", map.height / density > 400)
-        assertTrue(map.width / density > 420)
+        // It only gets shorter for the orders.
+        assertEquals(1, places.drop(1).distinct().size)
+        show { Raid(together) }
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        for (map in places.drop(1) + compose.onNodeWithContentDescription("Floor plan", substring = true).fetchSemanticsNode().boundsInRoot) {
+            val high = (map.height / density - STATUS_BAR - 82) / (screen.height / density)
+            assertTrue("$high of the screen", high >= 0.55f)
+            assertEquals(screen.width, map.width)
+        }
     }
 
     @Test
@@ -669,13 +703,13 @@ class ScreensTest : Drawn() {
         val view = game.view
         show { Raid(game) }
         for (words in listOf(
-            "Health ${view.health.value} of 10", "Energy ${view.energy.value} of 10", "Noise in the building: ${view.noise.value} of 100", view.warning!!,
+            "health ${view.health.value} of 10", "energy ${view.energy.value} of 10", "Noise: ${view.noise.value} of 100", view.warning!!,
             "Turn ${view.turn}", "The hour strikes in ${turns(view.hour.left)} and takes 1 energy",
         )) {
             compose.onNodeWithContentDescription(words, substring = true).assertExists()
         }
         choose(view.subjects.first { it.pick == Pick.Here })
-        val deed = view.offerFor(Pick.Here)!!.deeds.first { it.choice != null }
+        val deed = game.row(Pick.Here).first { it.choice != null }
         button(deed.words).assertExists()
         assertTrue(turns(deed.turns) in deed.words)
     }
@@ -790,15 +824,19 @@ class ScreensTest : Drawn() {
         val still = screen()
         var game by mutableStateOf(before)
         var taps = 0
-        show { RaidScreen(game, onGoIn = {}, onChoose = { taps++ }, onGoHome = {}, onOpenJournal = {}, onOpenMore = { taps++ }) }
+        show { RaidScreen(game, onGoIn = {}, onChoose = { taps++ }, onGoHome = {}, onOpenJournal = {}, onOpenMore = {}) }
         swap { game = after }
         compose.mainClock.advanceTimeBy(100)
-        val more = compose.onNodeWithText("More")
-        more.performTouchInput { click() }
+        // Where there is a button that does something once it has stopped.
+        val row = after.row(after.view.startPick(null))
+        val across = (row.indexOfFirst { it.choice != null && !it.hold && it.aims == null } + 0.5f) / row.size
+        fun tap() = compose.onRoot().performTouchInput { click(Offset(width * across, height - (NAVIGATION_BAR + 10 + if (after.view.orders.isEmpty()) 50 else 100) * compose.density.density)) }
+        tap()
         compose.mainClock.advanceTimeBy(64)
         assertEquals(0, taps)
         assertNull(differenceBetween(still, screen()))
-        more.performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(1_000)
+        tap()
         compose.mainClock.advanceTimeBy(64)
         assertEquals(1, taps)
     }

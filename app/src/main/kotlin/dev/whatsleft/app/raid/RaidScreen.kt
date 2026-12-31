@@ -2,21 +2,24 @@ package dev.whatsleft.app.raid
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,14 +57,11 @@ internal const val LOW = 3
 
 private val BREAK = 10.dp
 
-/** What the status on top of the map takes, without the phone's own bar. */
-private val HUD = 128.dp
+/** Room for the news over the bottom of the map, where no room of the building is. */
+internal val NEWS = 40.dp
 
-/** What the faces take under it, while two are inside. */
-private val FACES = 60.dp
-
-/** Room for the news under the map. */
-private val NEWS = 60.dp
+/** Behind words on the map. */
+private val SHADE = Brush.verticalGradient(0f to Look.night.copy(alpha = 0f), 0.4f to Look.night.copy(alpha = 0.7f), 1f to Look.night.copy(alpha = 0.92f))
 
 /** So many letters of news fit on one line. */
 private const val ONE_LINE = 50
@@ -76,11 +76,14 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
     var pick by mutableStateOf(pick)
     var panel by mutableStateOf(panel)
 
+    /** What else there is lies in the place of the five buttons. */
+    var tactics by mutableStateOf(false)
+
     fun next(game: RaidGame): Seat {
         val view = game.view
         // Sorting out the pack takes several taps, so it stays open for them. When a fight starts, the dead come first.
         val stays = panel == Panel.PACK && acted.sortsPack() && view.status == RaidStatus.ACTIVE && view.fighting == this.game.view.fighting
-        return if (stays) Seat(game, view.thing(pick), panel) else Seat(game, view.startPick(before).takeIf { game.offerFor(it) != null } ?: Pick.Here, null)
+        return if (stays) Seat(game, view.thing(pick), panel) else Seat(game, view.startPick(before, this.game.view).takeIf { game.offerFor(it) != null } ?: Pick.Here, null)
     }
 
     /** The last action. */
@@ -105,11 +108,13 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
     /** To the map, to choose where it goes, or back from there. */
     fun aim(pick: Pick) {
         panel = null
+        tactics = false
         this.pick = if (pick is Pick.Throw) pick else before
     }
 
     fun choose(pick: Pick) {
         this.pick = pick
+        tactics = false
         if (panel == null) before = pick
     }
 }
@@ -153,10 +158,20 @@ fun RaidScreen(
     }
     /** Chooses it, and does the first thing about it when it is chosen already. */
     fun tap(pick: Pick) {
-        val offer = shown.offerFor(pick) ?: return
-        val first = offer.left
-        if (pick != seat.pick || pick == Pick.Here) seat.choose(pick) else if (first?.hold == false) first.choice?.let(::act)
+        val first = (if (pick is Pick.Dead) shown.row(pick).first() else shown.offerFor(pick)?.left)
+        if (pick == Pick.Here || pick != seat.pick || seat.tactics) seat.choose(pick) else if (first?.hold == false) first.choice?.let(::act)
     }
+    fun press(deed: Deed) {
+        val aims = deed.aims
+        when {
+            deed.opens.isNotEmpty() -> seat.tactics = true
+            aims is Pick.Plan -> seat.open(Panel.BUILD, view)
+            aims != null -> seat.aim(aims)
+            else -> deed.choice?.let(::act)
+        }
+    }
+    // The five buttons are about one of the dead or about nothing. Anything else has buttons of its own in the same place.
+    val offer = if (seat.pick == Pick.Here || seat.pick is Pick.Dead) null else shown.offerFor(seat.pick)
     Column(Modifier.fillMaxSize().background(Look.night).flashes(show).tapFinishes(show)) {
         // Loot falls from the map into the pack, in front of the dock.
         Box(Modifier.fillMaxWidth().weight(1f).zIndex(1f)) {
@@ -165,20 +180,26 @@ fun RaidScreen(
                 reach = { if (!playing) emptySet() else if (aiming == null) shown.near else if (shown.draws(aiming.item)) shown.throws(aiming.item) else emptySet() },
                 onPick = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(shown.aim(aiming, it)) else tap(it) },
                 // Only what hurts has to be said first. Then a second tap means it.
-                onWalk = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(aiming.copy(to = it)) else shown.walk(it).let { walk -> if (shown.isHarmless(walk)) act(Choice(walk)) else tap((seat.pick as? Pick.Spot)?.takeIf { spot -> spot.isAt(it) } ?: Pick.Spot(it)) } },
+                onWalk = { if (!playing || !ready) Unit else if (seat.tactics) seat.tactics = false else if (aiming != null) seat.aim(aiming.copy(to = it)) else shown.walk(it).let { walk -> if (shown.isHarmless(walk)) act(Choice(walk)) else tap((seat.pick as? Pick.Spot)?.takeIf { spot -> spot.isAt(it) } ?: Pick.Spot(it)) } },
                 spoken = if (playing) view.subjects.filter { aiming == null || it.foe != null }.map { subject -> (listOfNotNull(subject.title.takeIf { subject.pick != Pick.Here } ?: "This room", subject.label, subject.detail).joinToString()) to subject.pick } else emptyList(),
             )
             FloorPlan(
                 game.view.plan, game.traces, game.motion, show::now, use, Modifier.fillMaxSize().onGloballyPositioned { map = it },
-                top = HUD.grown() + (if (view.people.isEmpty()) 0.dp else FACES) + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown(),
+                top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown(),
                 chosen = seat.pick.takeIf { playing && !show.busy }, fights = playing && !show.busy && (view.fighting || aiming != null), whole = whole,
                 pack = { map?.takeIf { it.isAttached }?.let { from -> pack?.takeIf { it.isAttached }?.let { from.localPositionOf(it, it.size.center.toOffset()) } } },
                 calls = if (playing) game.calls else emptyMap(),
             )
             val covered = panel != null || (!playing && shown.opening == null)
-            if (!covered) Hud(view, show, touched?.noiseAfter, Modifier.statusBarsPadding()) { if (playing) Whole(whole) { whole = !whole } }
-            if (playing && panel == null && view.people.isNotEmpty()) Party(view.people, to, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = HUD.grown(), start = 14.dp)) { to = it }
-            if (!covered) News(if (shown.opening != null) shown.opening else if (!show.busy && playing) (if (view.fighting) game.news.brief() else game.news.joinToString(" ")) else "", view.fighting, Modifier.align(Alignment.BottomCenter))
+            if (!covered) Hud(moving(view, show), touched?.noiseAfter, Modifier.statusBarsPadding()) {
+                if (playing) PackButton(view.packSlots, hungry = view.hasFood && view.energy.value <= TIRED, onPlaced = { pack = it }) { seat.open(Panel.PACK, view) }
+            }
+            if (playing && panel == null) Whole(whole, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown(), end = 6.dp)) { whole = !whole }
+            if (playing && !show.busy && panel == null && offer != null) {
+                Caption(offer, Modifier.align(Alignment.BottomCenter)) { seat.choose(Pick.Here) }
+            } else if (!covered) {
+                News(if (shown.opening != null) shown.opening else if (!show.busy && playing) (if (view.fighting) game.news.brief() else game.news.joinToString(" ")) else "", view.fighting, Modifier.align(Alignment.BottomCenter))
+            }
             when {
                 panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose)
                 panel == Panel.BUILD -> BuildSheet(view.plans, seat.pick, seat::choose) { view.lures.forEach { Words("${it.title}. ${it.detail}.", color = Look.soft) } }
@@ -187,25 +208,25 @@ fun RaidScreen(
             }
         }
         Dock {
-            if (playing) {
-                val offer = shown.offerFor(seat.pick) ?: Offer("The pack is empty", "", null, null)
-                Head(offer.head, offer.line)
-                Spacer(Modifier.height(BREAK))
-                // An empty place on the left keeps the right one where it always is.
-                val deeds = if (offer.more.isEmpty()) listOf(offer.left, offer.right) else offer.deeds
-                Moves(deeds) { deed, place, fit ->
-                    val touch = { down: Boolean -> touched = if (down) deed else null }
-                    val go = { deed.aims?.let(seat::aim) ?: deed.choice?.let(::act) ?: Unit }
-                    if (fit != Fit.LARGE) SmallButton(deed, place, narrow = fit == Fit.THIRD, ready, show, touch, onAct = go) else BigButton(deed, place, ready, show, touch, go)
-                }
-                EndRow(view.end, view.guard, ready, show, { touched = it }) { it.choice?.let(::act) }
+            if (playing && panel == null) {
+                Party(moving(view, show).people, to) { to = it }
+                Spacer(Modifier.height(6.dp))
+                val deeds = if (offer != null) offer.places else shown.row(seat.pick).let { row -> if (seat.tactics) row.first { it.opens.isNotEmpty() }.opens else row }
+                Moves(deeds, ready, show, { touched = it }, ::press)
                 if (view.orders.isNotEmpty()) Orders(view.orders.filter { it.to == to }, ready) { it.choice?.let(::act) }
+                return@Dock
+            }
+            if (playing) {
+                val chosen = offer ?: Offer("The pack is empty", "", null, null)
+                Head(chosen.head, chosen.line)
+                Spacer(Modifier.height(BREAK))
+                Moves(chosen.places, ready, show, { touched = it }, ::press)
             } else {
                 Quiet(shown, ready, onGoIn, onGoHome)
             }
             Bar(
-                panel, "${view.packSlots.value}/${view.packSlots.max}", hungry = playing && view.hasFood && view.energy.value <= TIRED,
-                allowed = { playing || it == Panel.JOURNAL || it == Panel.MORE }, onPackPlaced = { pack = it },
+                panel, if (playing) "${view.packSlots.value}/${view.packSlots.max}" else null, hungry = playing && view.hasFood && view.energy.value <= TIRED,
+                allowed = { playing || it == Panel.JOURNAL || it == Panel.MORE }, onPackPlaced = {},
             ) {
                 when (it) {
                     Panel.PACK, Panel.BUILD -> seat.open(it, view)
@@ -217,18 +238,53 @@ fun RaidScreen(
     }
 }
 
+/** An empty place on the left keeps the right one where it always is. */
+private val Offer.places: List<Deed?> get() = if (more.isEmpty() && right != null) listOf(left, right) else deeds
+
+/** How full the pack is. It opens the pack, and everything else that isn't on this screen. */
+@Composable
+private fun PackButton(slots: Meter, hungry: Boolean, onPlaced: (LayoutCoordinates) -> Unit, onOpen: () -> Unit) = Row(
+    Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(onClick = onOpen, role = Role.Button).clearAndSetSemantics {
+        contentDescription = "Pack ${slots.value}/${slots.max}" + if (hungry) ". Time to eat" else ""
+        role = Role.Button
+        onClick { onOpen(); true }
+    },
+    Arrangement.spacedBy(3.dp), Alignment.CenterVertically,
+) {
+    Box {
+        Painted(R.drawable.icon_pack, Modifier.size(34.dp).onGloballyPositioned(onPlaced))
+        if (hungry) Spacer(Modifier.align(Alignment.TopEnd).size(12.dp).background(Look.danger, CircleShape))
+    }
+    Words("${slots.value}/${slots.max}", size = 15, bold = true, color = Look.paper, lines = 1)
+}
+
+/** What was tapped on the map, over the buttons for it. A tap on it goes back to the five buttons. */
+@Composable
+private fun Caption(offer: Offer, modifier: Modifier, onClose: () -> Unit) = Row(
+    modifier.fillMaxWidth().height(48.dp.grown()).clickable(onClick = onClose, role = Role.Button).clearAndSetSemantics {
+        contentDescription = listOf(offer.head, offer.line, "Close").filter { it.isNotEmpty() }.joinToString(". ")
+        role = Role.Button
+        onClick { onClose(); true }
+    }.background(SHADE).padding(horizontal = 14.dp),
+    Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+) {
+    Words(offer.head, size = 20, bold = true, color = Look.paper, lines = 1)
+    Words(offer.line, Modifier.weight(1f), size = 15, color = Look.paper.copy(alpha = 0.85f), lines = 1, least = 8)
+    Picture(Icons.close, 22.dp, Look.paper)
+}
+
 /** Shows all of the building at once, or goes back to where the survivor is. */
 @Composable
-private fun Whole(on: Boolean, onTurn: () -> Unit) {
+private fun Whole(on: Boolean, modifier: Modifier, onTurn: () -> Unit) {
     Box(
-        Modifier.width(40.dp).requiredSize(48.dp).clickable(onClick = onTurn, role = Role.Switch).clearAndSetSemantics {
+        modifier.size(48.dp).clickable(onClick = onTurn, role = Role.Switch).clearAndSetSemantics {
             contentDescription = if (on) "See the room up close" else "See the whole building"
             role = Role.Switch
             onClick { onTurn(); true }
         },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(36.dp).background(if (on) Look.lamp else Look.paper.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) { Picture(if (on) Icons.near else Icons.far, 24.dp, if (on) Look.ink else Look.paper) }
+        Box(Modifier.size(36.dp).background(if (on) Look.lamp else Look.night.copy(alpha = 0.7f), CircleShape), contentAlignment = Alignment.Center) { Picture(if (on) Icons.near else Icons.far, 24.dp, if (on) Look.ink else Look.paper) }
     }
 }
 
@@ -278,7 +334,7 @@ private fun List<String>.line(): String = drop(1).fold(firstOrNull().orEmpty()) 
 /** Under the map. A long text gets smaller letters, and in a fight there are only one or two lines. */
 @Composable
 private fun News(news: String, isBrief: Boolean, modifier: Modifier) {
-    Box(modifier.fillMaxWidth().height(NEWS.grown()).padding(horizontal = 14.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-        if (news.isNotEmpty()) Words(news, size = 17, color = Look.paper, lines = if (isBrief) 2 else 4, least = 11, align = TextAlign.Center, glow = true)
+    if (news.isNotEmpty()) Box(modifier.fillMaxWidth().height(48.dp.grown()).background(SHADE).padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 3.dp), contentAlignment = Alignment.Center) {
+        Words(news, size = 17, color = Look.paper, lines = if (isBrief) 2 else 4, least = 11, align = TextAlign.Center, glow = true)
     }
 }

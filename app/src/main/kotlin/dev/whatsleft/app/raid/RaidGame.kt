@@ -8,8 +8,8 @@ import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.home.HomeEvent
-import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorEvent
+import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemTypeId
@@ -76,7 +76,16 @@ class RaidGame private constructor(
     /** What every room of this building has to tell. */
     internal val stories: Collection<String> get() = story.rooms.values
 
-    private val offers by lazy { OfferMaker(state, engine, content, engine.legalActions(state).toSet(), view.fighting, engine.deadInView(state)) }
+    private val offers by lazy { OfferMaker(state, engine, content, engine.legalActions(state).toSet(), view.fighting, engine.deadInView(state), view.risks) }
+
+    /** The five buttons that are always there, about the one that is chosen, or in a fight about the nearest. */
+    fun row(pick: Pick): List<Deed> {
+        val chosen = pick as? Pick.Dead ?: if (view.fighting) view.startPick(null) as? Pick.Dead else null
+        val id = chosen?.id?.takeIf { one -> view.subjects.any { it.foe?.id == one } }
+        return rows.getOrPut(id) { if (id == null) offers.calm() else offers.against(id) }
+    }
+
+    private val rows = mutableMapOf<EnemyId?, List<Deed>>()
 
     /** Every place where this can be made to break. */
     fun throws(item: ItemTypeId): Set<Place> = thrown.getOrPut(item) { engine.throwsTo(state, you, item).toSet() }

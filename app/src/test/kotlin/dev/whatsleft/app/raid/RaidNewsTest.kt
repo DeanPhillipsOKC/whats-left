@@ -36,9 +36,8 @@ class RaidNewsTest : RaidRuns() {
         val away = view(raidWith(dead(right = 12))).subjects.first { it.foe != null }.offer!!.left!!
         assertEquals(listOf(strike.name, strike.line, 1), listOf(away.name, away.line, away.turns))
         assertEquals("Too heavy", view(raidWith(dead(EnemyKind.RIOT_DEAD))).subjects.first { it.foe != null }.offer!!.deeds.first { it.name == "Shove" }.line)
-        // What a gun does best depends on who is chosen, and that comes first.
-        assertEquals(listOf("Take aim", "Shove", "Shoot", "Strike"), armed("pistol", "pistol_rounds").map { it.name })
-        assertEquals(listOf("Strike", "Shove", "Take aim", "Shoot"), armed("pistol", "pistol_rounds", enemy = dead(isDown = true)).map { it.name })
+        // The first four never change their order.
+        for (enemy in listOf(dead(), dead(isDown = true))) assertEquals(listOf("Strike", "Shove", "Take aim", "Shoot"), armed("pistol", "pistol_rounds", enemy = enemy).map { it.name })
         assertEquals("Not loaded", armed("pistol").first { it.name == "Shoot" }.line)
         assertEquals("Needs 2 rounds", armed("shotgun", "shotgun_shells").first { it.name == "Both barrels" }.line)
     }
@@ -214,7 +213,7 @@ class RaidNewsTest : RaidRuns() {
             if (now.view.status != RaidStatus.ACTIVE || before == null || action is FightAction.Walk || action is FightAction.ThrowTo) return@play
             val deed = before.view.deeds().firstOrNull { it.choice?.action.let { mine -> mine == action } } ?: error("No button for $action")
             // Others make noise too, and a long action can be broken off.
-            if (deed.turns == 0 || before.view.people.isNotEmpty()) return@play
+            if (deed.turns == 0 || before.view.people.size > 1) return@play
             if ((before.view.plan.enemies + now.view.plan.enemies).any { it.kind == EnemyKind.SCREAMER } || now.view.turn - before.view.turn != deed.turns) return@play
             if (now.motion.beats.any { it.event is IndoorEvent.DeadScreamed || it.event is RaidEvent.AlarmRang || it.event is IndoorEvent.Stopped }) return@play
             // One that didn't know can notice on the way, or get up, and then it isn't as quiet.

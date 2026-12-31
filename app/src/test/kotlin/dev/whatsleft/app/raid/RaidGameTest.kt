@@ -152,7 +152,7 @@ class RaidGameTest : RaidRuns() {
                 if (after.isStopped || after.view.status != RaidStatus.ACTIVE) continue
                 assertEquals(null, after.view.subjects.firstOrNull { it.pick == Pick.Somebody })
                 val along = deed.choice!!.action is IndoorAction.BringAlong
-                assertEquals(if (along) 2 else 0, after.view.people.size)
+                assertEquals(if (along) 2 else 1, after.view.people.size)
                 assertTrue(after.news.any { somebody.title in it }, "${after.news}")
                 answers.merge(if (along) "Take along" else "Leave", 1, Int::plus)
             }
@@ -291,7 +291,7 @@ class RaidGameTest : RaidRuns() {
             if (before == null || before.view.status != RaidStatus.ACTIVE) return@play
             val risk = before.view.risk
             assertEquals(before.view.plan.enemies.any { it.bites == before.view.plan.you.id } && risk > 0, risk > 0)
-            if (action != IndoorAction.Wait || !before.view.fighting || before.view.people.isNotEmpty()) return@play
+            if (action != IndoorAction.Wait || !before.view.fighting || before.view.people.size > 1) return@play
             val taken = now.motion.beats.sumOf { (it.event as? FightEvent.PersonBitten)?.takeIf { bite -> bite.who == before.view.plan.you.id }?.damage ?: 0 }
             assertEquals(risk, taken.coerceAtMost(before.view.health.value))
             assertTrue(before.view.end!!.run {

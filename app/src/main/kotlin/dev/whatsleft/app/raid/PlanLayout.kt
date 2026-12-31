@@ -46,9 +46,6 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
     /** What everybody covers, with the health over their heads. */
     val bodies: List<Rect> = plan.people.map { if (it.isDown) lying(it.at) else standing(it.at) } + listOfNotNull(plan.waiting?.let { standing(it.at) }) + plan.enemies.map { if (it.isDown || it.mood == Mood.ASLEEP) lying(it.at) else standing(it.at) }
 
-    /** Those of the dead who are after somebody. */
-    val awake: List<Pair<EnemyId, Rect>> = plan.enemies.filter { it.mood != Mood.ASLEEP && it.mood != Mood.IDLE }.map { it.id to standing(it.at) }
-
     /** Where the dead are about to walk, with a dot for every step, and the rings around everybody's feet. */
     private val taken: List<Offset> = (plan.enemies.filter { it.walks.isNotEmpty() }.map { enemy -> (listOf(enemy.at) + enemy.walks).map { at(it.squares()) } })
         .flatMap { way -> way.zipWithNext().flatMap { (from, to) -> (0..STEPS).map { between(from, to, it / STEPS.toFloat()) } } } +
@@ -66,19 +63,20 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
     /** They fall to either side. */
     private fun lying(place: Place) = Rect(at(place.squares() + Offset(-0.5f, -0.2f)), at(place.squares() + Offset(0.5f, 0.24f)))
 
-    /**
-     * What the camera is around, close by: the one who is played, and as many of the others as fit in [area] with them, the nearest first.
-     * Those who sleep or haven't noticed anybody can wait.
-     */
-    fun middle(area: Rect): Offset {
-        val you = plan.you.at.squares()
-        val others = plan.others.map { it.at } + plan.enemies.filter { it.mood != Mood.ASLEEP && it.mood != Mood.IDLE }.map { it.at }
-        val room = 0.12f * square
-        return others.sortedBy { (it.squares() - you).getDistance() }.fold(standing(plan.you.at).inflate(room)) { box, other ->
-            val all = standing(other).inflate(room).let { Rect(minOf(box.left, it.left), minOf(box.top, it.top), maxOf(box.right, it.right), maxOf(box.bottom, it.bottom)) }
-            if (all.width <= area.width && all.height <= area.height) all else box
-        }.center
-    }
+    /** All of the building, with its walls. */
+    val everything = Rect(Offset.Zero, size)
+
+    /** Everybody who matters: you, those of the dead who are after somebody, whoever waits here, and whoever is with you if they are near. */
+    private val important: List<Place> = listOf(plan.you.at) + plan.others.map { it.at }.filter { (it.squares() - plan.you.at.squares()).getDistance() < NEAR } +
+        plan.enemies.filter { it.mood == Mood.HUNTING }.map { it.at } + listOfNotNull(plan.waiting?.at)
+
+    /** What the camera shows: the rooms of everybody who matters, all of each. Somebody can also stand where nobody has been, and then it is only them. */
+    val frame: Rect = important.flatMap { place -> plan.rooms.filter { it.area.holds(place.squares()) } }.plus(plan.rooms.first { it.here }).distinct()
+        .map { room -> screen(room.area).let { Rect(it.left - MARGIN * square, it.top - ABOVE * square, it.right + MARGIN * square, it.bottom + MARGIN * square) } }
+        .plus(important.map { around(at(it.squares())) }).reduce(Rect::and)
+
+    /** Where somebody at this point is drawn, with some room around them. */
+    fun around(at: Offset) = Rect(at + Offset(-WIDE, FEET - TALL) * square, at + Offset(WIDE, FEET) * square).inflate(0.2f * square)
 
     /** The arrow for each bite: it starts at the feet of the one who bites and is always nearer to them than to anybody else. */
     val bites: List<Pair<Offset, Offset>> = plan.enemies.mapNotNull { enemy ->
@@ -233,27 +231,30 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
         private const val DOOR = 0.3f
         private const val YOU = 0.24f
 
+        /** Whoever is with you is near for so many squares. */
+        private const val NEAR = 3.5f
+
+        /** Around a room, for its walls and doors, and above it for the heads of those who stand at the back. */
+        private const val MARGIN = 0.35f
+        private const val ABOVE = 0.6f
+
         /** Half of a finger, in dp. */
         private const val FINGER = 24
     }
 }
 
-/**
- * What of the building is on the screen: all of it, or a part from close by. [area] is the part of the screen that nothing covers.
- * What it is around is always in the middle of that, also at the edge of a building.
- */
-internal class Camera(private val building: Size, val area: Rect) {
-    /** How large the whole building is, against how large it is from close by. */
-    val far = minOf(area.width / building.width, area.height / building.height, 1f)
+/** Both, and all between them. */
+internal infix fun Rect.and(other: Rect) = Rect(minOf(left, other.left), minOf(top, other.top), maxOf(right, other.right), maxOf(bottom, other.bottom))
 
-    /** [closeness] goes from 0 for the whole building to 1. */
-    fun zoom(closeness: Float) = far + (1 - far) * closeness
+/** Shows all of this [frame] of the building in the middle of [area], which is the part of the screen that nothing covers. It never goes closer than it is painted. */
+internal class Camera(area: Rect, frame: Rect) {
+    val zoom = minOf(area.width / frame.width, area.height / frame.height, 1f)
 
-    /** Where the corner of the picture goes when it is [around] this point of it. */
-    fun corner(around: Offset, closeness: Float): Offset = area.center - between(Offset(building.width, building.height) / 2f, around, closeness) * zoom(closeness)
+    /** Where the corner of the building goes. */
+    val corner: Offset = area.center - frame.center * zoom
 
     companion object {
-        /** So many squares fit across the screen from close by. */
+        /** So many squares fit across the screen from as close as it gets. */
         const val ACROSS = 4.2f
     }
 }

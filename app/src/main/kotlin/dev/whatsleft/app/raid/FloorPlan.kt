@@ -129,10 +129,6 @@ internal fun FloorPlan(
     val beat = if (plan.enemies.any { it.bites != null }) rememberInfiniteTransition(label = "bite").animateFloat(0f, 1f, infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "bite") else null
     val arts = listOf(rememberGraphicsLayer(), rememberGraphicsLayer()).let { layers -> remember(layers) { layers.map(::Canvas) } }
     val sky = rememberGraphicsLayer().let { layer -> remember(layer) { Canvas(layer) } }
-    // A finger drags the map, and whatever changes next brings it back.
-    val pan = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-    val hand = rememberCoroutineScope()
-    LaunchedEffect(plan, chosen, whole) { pan.animateTo(Offset.Zero, tween(260)) }
     val spilled = rememberGraphicsLayer().let { layer -> remember(layer) { Canvas(layer) } }
     val floor = rememberGraphicsLayer().let { layer -> remember(layer) { Canvas(layer) } }
     val sight = remember { arrayOfNulls<Pair<Any, Shade>>(2) }
@@ -145,11 +141,6 @@ internal fun FloorPlan(
                     null -> {}
                 }
             }
-        }.pointerInput(Unit) {
-            detectDragGestures { change, by ->
-                change.consume()
-                seen[0]?.let { view -> hand.launch { pan.snapTo(view.held(pan.value - by)) } }
-            }
         }.graphicsLayer().semantics {
             contentDescription = when (plan.fate) {
                 Fate.INSIDE -> "Floor plan. You are in the $here." + plan.marks.joinToString("") { " ${it.name}: ${it.where}." }
@@ -158,7 +149,8 @@ internal fun FloorPlan(
             }
             customActions = use.spoken.map { (name, pick) -> CustomAccessibilityAction(name) { used.onPick(pick); true } }
         }.drawWithCache {
-            val area = Rect(0f, top.toPx(), size.width, size.height - bottom.toPx())
+            val map = Rect(0f, top.toPx(), size.width, size.height)
+            val area = Rect(0f, map.top, map.right, map.bottom - bottom.toPx())
             val square = size.width / Camera.ACROSS
             fun Canvas.paint(what: Any, whole: IntSize, grain: Float = 1f, draw: DrawScope.() -> Unit) {
                 if (of == what) return
@@ -201,12 +193,11 @@ internal fun FloorPlan(
             val stage = Stage(old, plan, motion, Scale(layout.corner, square, density))
             val shades = shade(old, stills[0]) to shade(plan, stills[1])
             val lights = (old.people + plan.people).map { it.id }.distinct().associateWith { Light(layout, shades.first, shades.second, motion?.opened, stage) }
-            val camera = Camera(layout.size, area)
-            val middles = layoutBefore.middle(area) to layout.middle(area)
-            val view = View(layout, camera, { middles.second + pan.value }, fights) { closeness }
-            seen[0] = view
+            // What a finger taps and what the news covers at the bottom stay free of the rooms.
+            fun camera(frame: Rect) = Camera(area, between(layout.everything, frame, closeness))
+            seen[0] = View(layout, { camera(layout.frame) }, fights)
             val art = Pictures(before, after, sky.layer, spilled.layer, floor.layer, near.isNotEmpty(), grain)
-            onDrawBehind { Cast(this, text, plan, traces, layoutBefore, layout, stage, lights, inks, album, gallery, ringed, camera, closeness, beat?.value ?: 0f, calls) { now -> stage.focus(now, middles.first, middles.second) + pan.value }.draw(art, motion, now(), pack()) }
+            onDrawBehind { Cast(this, text, plan, traces, layoutBefore, layout, stage, lights, inks, album, gallery, ringed, map, beat?.value ?: 0f, calls) { now -> camera(stage.frame(now, layoutBefore.frame, layout.frame, layout::around)) }.draw(art, motion, now(), pack()) }
         },
     )
 }
@@ -219,44 +210,12 @@ private val EDGE = Color(0xF2FFFFFF)
 private const val MOST_PIXELS = 2_800f
 
 /** The picture as it is on the screen while nothing moves. */
-private class View(private val layout: PlanLayout, private val camera: Camera, private val around: () -> Offset, private val fights: Boolean, private val closeness: () -> Float) {
-    /** As far as the map can be dragged like this. The middle of the screen stays inside the building. */
-    fun held(pan: Offset): Offset = (around() + pan).within(layout.whole) - around()
-
-    fun tapAt(at: Offset, reach: Set<Place>, floor: Set<Place>): Tap? = camera.corner(around(), closeness()).let { corner -> camera.pointers(layout, corner, closeness()) }
-        .minByOrNull { (it.at - at).getDistance() }?.takeIf { (it.at - at).getDistance() < TOUCH * layout.letterRadius }?.let { Tap.Choose(Pick.Dead(it.id)) } ?: tapOn(at, reach, floor)
-
-    private fun tapOn(at: Offset, reach: Set<Place>, floor: Set<Place>): Tap? = camera.zoom(closeness()).let { zoom -> layout.tapAt((at - camera.corner(around(), closeness())) / zoom, reach, zoom, floor.ifEmpty { reach }, fights) }
+private class View(private val layout: PlanLayout, private val camera: () -> Camera, private val fights: Boolean) {
+    fun tapAt(at: Offset, reach: Set<Place>, floor: Set<Place>): Tap? = camera().run { layout.tapAt((at - corner) / zoom, reach, zoom, floor.ifEmpty { reach }, fights) }
 }
 
-/** A sign at the edge of the map for one of the dead who is awake, but farther away than the map shows. */
-internal class Pointer(val id: EnemyId, val at: Offset, val way: Offset)
-
-/** Each as near as possible to where its line leaves the map, but not over another one or over anybody. */
-internal fun Camera.pointers(layout: PlanLayout, corner: Offset, closeness: Float): List<Pointer> {
-    val zoom = zoom(closeness)
-    val edge = area.deflate(1.7f * SIGN * layout.letterRadius)
-    val gap = 2.6f * SIGN * layout.letterRadius
-    val bodies = layout.bodies.map { Rect(corner + it.topLeft * zoom, it.size * zoom).inflate(layout.letterRadius) }
-    return layout.awake.fold(emptyList()) { placed, (id, body) ->
-        val middle = corner + body.center * zoom
-        if (area.contains(middle)) return@fold placed
-        val at = middle.within(edge)
-        val along = if (middle.x in edge.left..edge.right) Offset(gap / 2, 0f) else Offset(0f, gap / 2)
-        val free = (0..SHIFTS).asSequence().flatMap { listOf(at + along * it.toFloat(), at - along * it.toFloat()) }.map { it.within(edge) }
-            .firstOrNull { spot -> placed.none { (it.at - spot).getDistance() < gap * 0.95f } && bodies.none { it.contains(spot) } } ?: at
-        placed + Pointer(id, free, (middle - free).unit())
-    }
-}
-
-/** How large a sign is, in letters. */
-private const val SIGN = 1.4f
-
-/** So many half signs to either side at most. */
-private const val SHIFTS = 12
-
-/** A finger covers so much of a sign, in parts of a letter. */
-private const val TOUCH = 1.8f
+/** On the way from one rectangle to another. */
+private fun between(from: Rect, to: Rect, share: Float) = Rect(between(from.topLeft, to.topLeft, share), between(from.bottomRight, to.bottomRight, share))
 
 private class Pictures(val before: GraphicsLayer, val after: GraphicsLayer, val sky: GraphicsLayer, val dry: GraphicsLayer, val reach: GraphicsLayer, val hasReach: Boolean, val grain: Float)
 
@@ -328,20 +287,20 @@ private class Cast(
     private val album: Album,
     private val gallery: Gallery,
     private val chosen: Pick?,
-    private val camera: Camera,
-    private val closeness: Float,
+    /** The part of the screen that the building may be drawn on. */
+    private val map: Rect,
     /** Goes from 0 to 1 and back. */
     private val beat: Float,
     /** What was called out just now. */
     private val calls: Map<SurvivorId, String>,
-    private val focus: (Int) -> Offset,
+    private val camera: (Int) -> Camera,
 ) {
     private val dp = scope.density
-    private val zoom = camera.zoom(closeness)
+    private var zoom = 1f
+    private var corner = Offset.Zero
 
     /** Letters and badges stay large enough to read from far away. */
-    private val signs = 0.62f + 0.38f * closeness
-    private var corner = Offset.Zero
+    private val signs get() = 0.62f + 0.38f * zoom
 
     /** On the screen, from the picture of the building. */
     private fun Offset.shown() = corner + this * zoom
@@ -353,10 +312,9 @@ private class Cast(
 
     fun draw(art: Pictures, motion: Motion?, now: Int, pack: Offset?) {
         val survivor = stage.survivor(now)
-        corner = camera.corner(focus(now), closeness)
+        camera(now).let { zoom = it.zoom; corner = it.corner }
         // The building goes on past the edge of the map, but nobody is ever under what lies around it. Only loot may leave it.
-        val area = camera.area
-        scope.clipRect(area.left, area.top, area.right, area.bottom) {
+        scope.clipRect(map.left, map.top, map.right, map.bottom) {
             // The dark reaches past the edge, so that shaking never shows what is behind it.
             drawLayer(art.sky)
             val shaken = stage.shake(now)
@@ -402,7 +360,7 @@ private class Cast(
             for ((ripple, at) in stage.ripples(now)) ripple(ripple, at, now)
             if (still && plan.fate == Fate.INSIDE) ring(survivor, Color.White, Stroke(2.5f * dp))
             if (still) for ((enemy, pose) in dead) if (enemy.bites != null) bites(pose)
-            if (still) for ((enemy, pose) in dead) if (chosen == Pick.Dead(enemy.id) || (chosen as? Pick.Throw)?.target == enemy.id) ring(pose, Look.alarm, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
+            if (still) for ((enemy, pose) in dead) if ((chosen as? Pick.Throw)?.target == enemy.id) ring(pose, Look.alarm, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
             // Whoever stands lower on the screen is in front, and whoever lies on the floor is behind everybody.
             val living = people.map { (person, pose) -> person.figure to if (still && person.guards) pose.copy(reach = 1f) else pose } + listOfNotNull(waiting?.let { it.person.figure to it.pose })
             if (still && chosen == Pick.Somebody && waiting != null) ring(waiting.pose, Look.lamp, Stroke(3 * dp, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * dp, 4 * dp))))
@@ -420,9 +378,11 @@ private class Cast(
             stage.flying(now)?.let { flying(it) }
             if (still) (chosen as? Pick.Throw)?.to?.let { landing(it) }
         }
-        if (still && plan.fate == Fate.INSIDE) camera.pointers(layout, corner, closeness).forEach(::pointer)
         if (motion != null && motion.strokes.size > 1 && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
-        for ((enemy, pose) in dead) tag(enemy, pose)
+        for ((enemy, pose) in dead) {
+            tag(enemy, pose)
+            if (still && chosen == Pick.Dead(enemy.id)) arrow(pose)
+        }
         stage.rising(now).forEach(::rise)
         bubbles(people, now)
     }
@@ -430,7 +390,7 @@ private class Cast(
     /** Over the head of whoever says it, or at the edge of the map on that side. Yours comes first, and nothing covers it. */
     private fun bubbles(people: List<PersonPose>, now: Int) = with(scope) {
         val placed = mutableListOf<Rect>()
-        val edge = camera.area.deflate(6 * dp)
+        val edge = map.deflate(6 * dp)
         for ((person, pose) in people.sortedBy { it.person.id != plan.you.id }) {
             val words = calls[person.id] ?: continue
             if (pose.alpha <= 0f) continue
@@ -513,20 +473,16 @@ private class Cast(
         badge(sign, (pose.at + (if (pose.lies > 0.5f) Offset(0.28f * enemy.figure.falls, -0.16f) else Offset(0f, PlanLayout.FEET - PlanLayout.TALL - 0.25f)) * layout.square).shown(), 9.5f * dp * signs, Look.paper, Look.ink, pose.alpha)
     }
 
-    /** Its head, and an arrow to where it is. */
-    private fun pointer(pointer: Pointer) = with(scope) {
-        val radius = layout.letterRadius * SIGN
-        val side = pointer.way.sideways()
-        val back = if (chosen == Pick.Dead(pointer.id)) Look.lamp else Look.alarm
-        shape(listOf(pointer.at + pointer.way * (radius * 1.6f), pointer.at + pointer.way * (radius * 0.8f) + side * (radius * 0.7f), pointer.at + pointer.way * (radius * 0.8f) - side * (radius * 0.7f)), back)
-        drawCircle(back, radius, pointer.at)
-        drawCircle(Look.night, radius * 0.86f, pointer.at)
-        plan.enemies.firstOrNull { it.id == pointer.id }?.let { enemy ->
-            val long = radius * 1.9f
-            clipPath(Path().apply { addOval(Rect(pointer.at, radius * 0.86f)) }) { translate(pointer.at.x - long / 2, pointer.at.y - long / 2) { portrait(enemy.figure, long, dead = true) } }
-        }
+    /** Over the head of the one that is chosen. */
+    private fun arrow(pose: Pose) = with(scope) {
+        val tip = (pose.at + Offset(0f, (if (pose.lies > 0.5f) -0.24f else PlanLayout.FEET - PlanLayout.TALL - 0.16f) * layout.square)).shown() - Offset(0f, 2 * dp)
+        val wide = 11 * dp
+        fun head(more: Float) = Path().apply { moveTo(tip.x, tip.y + more * 1.4f); lineTo(tip.x - wide - more, tip.y - 1.35f * wide - more * 0.7f); lineTo(tip.x + wide + more, tip.y - 1.35f * wide - more * 0.7f); close() }
+        drawPath(head(2.5f * dp), Look.night)
+        drawPath(head(0f), Look.lamp)
     }
 
+    /** It keeps this one from being bitten. */
     private fun DrawScope.guard(pose: Pose) {
         val side = layout.square * 0.3f
         val at = pose.at + Offset(0.2f, -0.18f) * layout.square - Offset(side, side) / 2f
@@ -647,6 +603,8 @@ private class Cast(
         val wide = area.width * zoom - 0.5f * layout.square * zoom
         val (drawn, size) = listOf(room.name, room.name.replaceFirst(' ', '\n')).map { text.measure(it, style) }.map { it to minOf(1f, wide / it.size.width) }.let { (one, two) -> if (two.second > one.second * 1.15f) two else one }
         val at = Offset(area.center.x, area.bottom - 0.16f * layout.square).shown() - Offset(drawn.size.width / 2f, drawn.size.height.toFloat()) * size
+        // The news are there.
+        if (at.y + drawn.size.height * size > map.bottom - NEWS.toPx()) return@with
         withTransform({
             translate(at.x, at.y)
             scale(size, size, Offset.Zero)
@@ -673,7 +631,7 @@ private class Cast(
     private fun edge(dread: Dread, share: Float) = with(scope) {
         if (dread == Dread.CALM || share <= 0f) return@with
         val color = inks.danger
-        val area = camera.area
+        val area = map
         val deep = 64 * dp
         val colors = listOf(color.copy(alpha = 0.2f), color.copy(alpha = 0f))
         drawRect(Brush.verticalGradient(colors, area.top, area.top + deep), area.topLeft, Size(area.width, deep), share)

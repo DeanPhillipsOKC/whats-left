@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -42,7 +43,7 @@ private const val ROUNDING = 3
 
 /** Roughly what the bars take on the phone, in dp. */
 internal const val STATUS_BAR = 48
-private const val NAVIGATION_BAR = 24
+internal const val NAVIGATION_BAR = 24
 
 /** What a test needs to look at a screen of the phone, press its buttons and compare it with its picture in docs/screens. */
 @RunWith(RobolectricTestRunner::class)
@@ -76,7 +77,7 @@ abstract class Drawn {
         compose.waitForIdle()
     }
 
-    protected fun openPack() = tab("Pack ")
+    protected fun openPack() = compose.onNode(hasText("Pack ", substring = true) and isSelectable() or (hasContentDescription("Pack ", substring = true) and hasClickAction() and !isSelectable())).performClick()
 
     protected fun tab(name: String) = compose.onNode(hasText(name, substring = true) and isSelectable()).performClick()
 

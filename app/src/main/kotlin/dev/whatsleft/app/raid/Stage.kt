@@ -1,6 +1,7 @@
 package dev.whatsleft.app.raid
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Toll
 import dev.whatsleft.engine.fight.FightEvent
@@ -73,7 +74,6 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         maxOf(motion.busy, motion.beats.maxOfOrNull { it.at + Ms.FLOAT } ?: 0),
         if (motion.opened == null) 0 else crossing + Ms.SOAK,
         if (prints.isEmpty()) 0 else prints.last().time + Ms.PRINT,
-        motion.busy + LAG,
     )
 
     init {
@@ -102,17 +102,11 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
     /** Everybody who is still to be seen. */
     fun people(now: Int): List<PersonPose> = people.values.map { PersonPose(it.person, it.at(now)) }.filter { it.pose.alpha > 0f }
 
-    /** What the map is around, on its way [from] one middle [to] the next. It goes along with you. */
-    fun focus(now: Int, from: Offset, to: Offset): Offset {
-        if (motion == null || now >= motion.busy + LAG) return to
-        // A little behind, so that it glides along when somebody goes this way and that.
-        return List(TRAIL) { follow((now - LAG * it / (TRAIL - 1)).coerceAtLeast(0), from, to) }.reduce(Offset::plus) / TRAIL.toFloat()
-    }
-
-    private fun follow(now: Int, from: Offset, to: Offset): Offset {
-        if (now >= motion!!.busy) return to
-        val at = survivorTrack.at(now).at
-        return between(at + from - scale.at(before.you.at.squares()), at + to - scale.at(after.you.at.squares()), ease(share(now, 0, motion.busy)))
+    /** What the camera shows, on its way [from] what it showed before [to] what it will show. You are always in it. */
+    fun frame(now: Int, from: Rect, to: Rect, around: (Offset) -> Rect): Rect {
+        if (motion == null || now >= motion.busy) return to
+        val share = ease(share(now, 0, motion.busy))
+        return Rect(mix(from.left, to.left, share), mix(from.top, to.top, share), mix(from.right, to.right, share), mix(from.bottom, to.bottom, share)) and around(survivorTrack.at(now).at)
     }
 
     /** Whoever hasn't been talked to, and how much of them is still there. */
@@ -428,10 +422,6 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
 
     private companion object {
         const val FADE = 160
-
-        /** The camera is so far behind, in so many points that it takes the middle of. */
-        const val LAG = 360
-        const val TRAIL = 7
         const val SHIFT = 200
         const val PRINT_GAP = 11
         const val STEP = 9

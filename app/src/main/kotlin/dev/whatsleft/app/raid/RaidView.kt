@@ -106,16 +106,20 @@ data class RaidView(
     val end: Deed?,
     /** Always there in a fight, whatever is chosen. Null when there is none. */
     val guard: Deed? = null,
-    /** You, and whoever is with you. Empty while there is only you. */
+    /** You, and whoever is with you. Empty once it is over. */
     val people: List<PersonView> = emptyList(),
     /** What you can shout to everybody, and to each one alone when there are more. */
     val orders: List<OrderView> = emptyList(),
+    /** What you are here for, in one line. */
+    val goal: String = "",
+    /** The health that bites take from everybody if nobody does anything. */
+    val risks: Map<SurvivorId, Int> = emptyMap(),
 ) {
     val pack get() = PackView(health, energy, packItems, packSlots, floorItems, "On the floor", stats, learned)
 }
 
 /** Somebody inside. [risk] is the health that bites take from them if nobody does anything. [doing] is their job in a word or two, and empty for you. */
-data class PersonView(val id: SurvivorId, val name: String, val figure: Figure, val health: Meter, val risk: Int, val isYou: Boolean, val doing: String = "")
+data class PersonView(val id: SurvivorId, val name: String, val figure: Figure, val health: Meter, val risk: Int, val isYou: Boolean, val doing: String = "", val energy: Meter? = null)
 
 /** What the pack shows, in a building and at home. */
 data class PackView(
@@ -129,6 +133,13 @@ data class PackView(
     val stats: List<StatView>,
     val learned: String?,
 )
+
+/** The same in fewer words. */
+internal val RoughSpot.brief: String get() = when (row) {
+    0 -> "at the back" + listOf(" left", "", " right")[column]
+    1 -> listOf("on the left", "in the middle", "on the right")[column]
+    else -> "near the front" + listOf(" left", "", " right")[column]
+}
 
 /** The front door is at the bottom of the map. */
 internal val RoughSpot.words: String
@@ -363,7 +374,7 @@ private class RaidViewBuilder(
     private val moves = if (enemies.isEmpty()) emptyMap() else engine.deadMoves(state)
     private val risks: Map<SurvivorId, Int> = enemies.mapNotNull { moves[it.id] as? DeadMove.Bite }.groupBy { it.who }.mapValues { (_, bites) -> bites.sumOf { it.damage } }
     private val risk = risks[state.you] ?: 0
-    private val offers = OfferMaker(state, engine, content, if (isOn) engine.legalActions(state).toSet() else emptySet(), fighting, enemies)
+    private val offers = OfferMaker(state, engine, content, if (isOn) engine.legalActions(state).toSet() else emptySet(), fighting, enemies, risks)
 
     private val feature = engine.feature(state)
     private val featureRoom = raid.building.feature?.room
@@ -420,18 +431,20 @@ private class RaidViewBuilder(
         rule = content.buildings.getValue(raid.building.type).feature.line,
         status = raid.status,
         plans = if (isOn) offers.plans(wayLabels) else emptyList(),
-        end = if (isOn) offers.end(risks) else null,
+        end = if (isOn) offers.end() else null,
         guard = if (isOn) offers.guard() else null,
         people = people(),
         orders = orders(),
+        goal = if (raid.building.prize.opened) "You have it. Get out." else "Find the ${prizeType.name.lowercase()} ${if (raid.building.prize.room in seen) prizeWhere() else engine.roughSpot(raid.building).brief}.",
+        risks = risks,
     )
 
     private fun people(): List<PersonView> {
-        val crowd = raid.crowd?.takeIf { isOn && it.people.size + it.fallen.size > 1 } ?: return emptyList()
+        val crowd = raid.crowd?.takeIf { isOn } ?: return emptyList()
         return (crowd.people.keys + crowd.fallen.keys).map { id ->
             val person = state.people.getValue(id)
-            val most = engine.limits(state.copy(you = id)).health
-            PersonView(id, person.name, figureOf(person), Meter(person.health, most), (risks[id] ?: 0).coerceAtMost(person.health), isYou = id == state.you, doing = if (id == state.you) "" else doing(id))
+            val most = engine.limits(state.copy(you = id))
+            PersonView(id, person.name, figureOf(person), Meter(person.health, most.health), (risks[id] ?: 0).coerceAtMost(person.health), isYou = id == state.you, doing = if (id == state.you) "" else doing(id), energy = if (id == state.you) Meter(person.energy, most.energy) else null)
         }
     }
 
