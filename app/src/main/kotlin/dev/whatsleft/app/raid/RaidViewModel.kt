@@ -54,7 +54,7 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
 
     /** Where it was left, unless it is over or never really began. */
-    val unfinished: Unfinished? = when (val raid = raid) {
+    val unfinished: Unfinished? get() = when (val raid = raid) {
         null -> if (begun && home.summary?.home == null) Unfinished(home.view.day, "at home") else null
         else -> if (raid.summary?.home == null) Unfinished(raid.view.day, raid.view.building) else null
     }
@@ -161,6 +161,7 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun keep(next: HomeGame) {
         home = next
+        begun = true
         homeFile.keep(next.saved())
     }
 

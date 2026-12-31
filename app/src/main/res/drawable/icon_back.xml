@@ -1,0 +1,4 @@
+<!-- An arrow back, for buttons that only close something. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M10 5L4 11l6 6M4.500 11H14a5 5 0 0 1 0 10h-3" android:strokeColor="#2B2620" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

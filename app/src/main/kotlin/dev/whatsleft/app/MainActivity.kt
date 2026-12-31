@@ -41,7 +41,8 @@ class MainActivity : ComponentActivity() {
             var back by rememberSaveable { mutableStateOf("") }
             // These two are paper from top to bottom.
             LaunchedEffect(open) { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = open == "journal" || open == "more" }
-            BackHandler(open == "journal" || open == "more") { open = back }
+            // What a screen has open closes first. After that the title says where the game was left, and only from there it closes.
+            BackHandler(open != "title") { open = if (open == "") "title" else back }
             fun show(page: String) {
                 back = open
                 open = page

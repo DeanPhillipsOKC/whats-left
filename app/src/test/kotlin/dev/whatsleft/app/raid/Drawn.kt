@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -76,6 +77,20 @@ abstract class Drawn {
         compose.runOnUiThread { map.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == words }.action() }
         compose.waitForIdle()
     }
+
+    /** The gesture or the button of the phone. */
+    protected fun back() {
+        compose.waitForIdle()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    /** What the big buttons say, from left to right. */
+    protected fun buttons() = compose.onAllNodes(hasTestTag("big")).fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].single() }
+
+    protected fun isSeen(words: String) = compose.onAllNodes(hasText(words, substring = true) or hasContentDescription(words, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
+    protected fun tap(words: String) = compose.onNode((hasContentDescription(words, substring = true) or hasText(words, substring = true)) and hasClickAction()).performClick()
 
     protected fun openPack() = compose.onNode(hasText("Pack ", substring = true) and isSelectable() or (hasContentDescription("Pack ", substring = true) and hasClickAction() and !isSelectable())).performClick()
 

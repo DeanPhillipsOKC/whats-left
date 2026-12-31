@@ -488,11 +488,13 @@ internal class OfferMaker(
     fun against(id: EnemyId): List<Deed> {
         val enemy = dead.first { it.id == id }
         val blows = blowsAt(enemy)
-        val others = listOfNotNull(blows.shoot, call()?.takeIf { it.choice != null }) + throws(enemy) + listOfNotNull(pull(), shut())
+        // One of each kind comes first. The rest is in the pack.
+        val thrown = throws(enemy)
+        val others = listOfNotNull(blows.shoot) + thrown.take(1) + listOfNotNull(pull(), shut(), call()?.takeIf { it.choice != null }) + thrown.drop(1)
         return listOf(
             blows.strike, blows.shove, blows.technique ?: cannot("Technique", "Needs a weapon", R.drawable.icon_strike),
             guard() ?: cannot("Guard", "Nobody is after you", R.drawable.icon_guard),
-            tactics(others.filter { it.choice != null }.take(MOST - 1) + end()),
+            tactics(others.filter { it.choice != null }.take(MOST - 2) + end()),
         )
     }
 
@@ -503,7 +505,7 @@ internal class OfferMaker(
         val others = searches.drop(1) + listOfNotNull(call()?.takeIf { it.choice != null }, pull(), Deed("Build", "", R.drawable.icon_build, 0, 0, FREE, Choice(IndoorAction.Wait), words = "Build", aims = Pick.Plan(0)))
         return listOf(
             searches.firstOrNull()?.let { it.copy(name = if (it.name == "Slow search") "Search" else "Finish") } ?: cannot("Search", "Nothing more in here", R.drawable.icon_search_slow),
-            lieLow(), patchUp(), tactics(others.take(MOST - 1) + end()), nearestExit(),
+            lieLow(), patchUp(), tactics(others.take(MOST - 2) + end()), nearestExit(),
         )
     }
 

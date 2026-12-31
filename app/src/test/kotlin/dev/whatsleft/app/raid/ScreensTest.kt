@@ -384,33 +384,6 @@ class ScreensTest : Drawn() {
         }
     }
 
-    /** Done when, W-121: one tap more than a button, and a tap beside it closes it. */
-    @Test
-    fun `tactics open in the place of the five buttons, and a tap beside them closes them`() {
-        val game = firstMoment { it.view.fighting && it.row(it.view.startPick(null))[4].opens.size >= 3 && it.view.risk < it.view.health.value }
-        val tactics = game.row(game.view.startPick(null))[4].opens
-        val chosen = mutableListOf<GameAction>()
-        show { Raid(game, onChoose = { chosen += it.action }) }
-        fun names() = compose.onAllNodes(hasTestTag("big")).fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].single() }
-        press("Tactics")
-        assertEquals(tactics.map { it.words }, names())
-        // Taps are worked out from what was drawn last.
-        compose.onRoot().captureToImage()
-        val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
-        val size = map.fetchSemanticsNode().size
-        val dp = compose.density.density
-        val layout = PlanLayout(game.view.plan, size.width / Camera.ACROSS, dp)
-        val camera = Camera(Rect(0f, (STATUS_BAR + 82) * dp, size.width.toFloat(), size.height - 40 * dp), layout.frame)
-        val place = game.near.first { layout.tapAt(layout.at(it.squares()), game.near, camera.zoom, game.near, fights = true) == Tap.Walk(it) }
-        map.performTouchInput { click(camera.corner + layout.at(place.squares()) * camera.zoom) }
-        compose.waitForIdle()
-        assertTrue("${names()}", "Guard" in names().joinToString())
-        assertEquals(emptyList<GameAction>(), chosen)
-        press("Tactics")
-        press("Wait")
-        assertEquals(listOf<GameAction>(IndoorAction.Wait), chosen)
-    }
-
     @Test
     fun `no text is cut off, also in large letters`() {
         val moments = (1L..25L).flatMap { seed -> play(seed).toList().filterIndexed { index, _ -> index % 9 == 4 } }.filter { it.view.status == RaidStatus.ACTIVE }

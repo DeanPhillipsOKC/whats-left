@@ -1,6 +1,8 @@
 package dev.whatsleft.app.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,9 +17,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -100,10 +104,10 @@ import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.atan2
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Room for the day and the meters on top of the picture, and for the news under it. */
 internal val HUD = 120.dp
@@ -143,6 +147,8 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
     // What the last tap was about, until something is done.
     var asked by remember(game) { mutableStateOf<Spot?>(null) }
     var out by remember { mutableStateOf(false) }
+    // On this day something else comes first. A button on the picture brings it back, and so does the next morning.
+    var later by remember { mutableStateOf<Int?>(null) }
     var pack by remember { mutableStateOf(false) }
     var build by remember { mutableStateOf(false) }
     var option by remember { mutableStateOf(0) }
@@ -153,11 +159,20 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
     val scope = rememberCoroutineScope()
     val now by rememberUpdatedState(game)
     // Everything that covers the picture is a screen of its own to a finger.
-    val page = if (view.lessons.isNotEmpty()) 1 else if (out && view.places.isNotEmpty()) 2 else if (pack) 3 else if (build && view.plans.isNotEmpty()) 4 else 0
+    val page = if (view.lessons.isNotEmpty() && later != view.day) 1 else if (out && view.places.isNotEmpty()) 2 else if (pack) 3 else if (build && view.plans.isNotEmpty()) 4 else 0
     LaunchedEffect(page) {
         ready = false
         delay(AFTER_SCREEN / if (page == 0) 3 else 1)
         ready = true
+    }
+
+    BackHandler(page != 0) {
+        when (page) {
+            1 -> later = view.day
+            2 -> out = false
+            3 -> pack = false
+            else -> build = false
+        }
     }
 
     fun choose(next: Spot) {
@@ -186,12 +201,19 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
             when (page) {
                 1 -> Lessons(view.lessons, option) { option = it }
                 2 -> Places(view.places, option) { option = it }
-                3 -> PackSheet(view.pack, thing?.pick ?: Pick.Here, { pick = it }) {
+                3 -> PackSheet(view.pack, thing?.pick ?: Pick.Here, { pick = it }, { pack = false }) {
                     if (view.pack.items.isNotEmpty()) PlainButton("Put everything away", Modifier.fillMaxWidth()) { for (item in view.pack.items) item.offer?.right?.choice?.let { onAct(it.action) } }
                 }
-                4 -> BuildSheet(view.plans, Pick.Plan(option), { option = (it as Pick.Plan).number }) { Words("${view.scrap} scrap, ${hours(view.light.value)} of light", color = Look.soft) }
+                4 -> BuildSheet(view.plans, Pick.Plan(option), { option = (it as Pick.Plan).number }, { build = false }) { Words("${view.scrap} scrap, ${hours(view.light.value)} of light", color = Look.soft) }
                 else -> {
                     DayHud(view, touched?.noiseAfter)
+                    if (view.lessons.isNotEmpty()) Box(
+                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown(), end = 6.dp).size(48.dp).clickable(role = Role.Button) {
+                            option = 0
+                            later = null
+                        }.semantics { contentDescription = "Something to learn" },
+                        contentAlignment = Alignment.Center,
+                    ) { Box(Modifier.size(40.dp).background(Look.lamp, CircleShape), contentAlignment = Alignment.Center) { Picture(Icons.book, 24.dp, Look.ink) } }
                     Box(Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 8.dp).heightIn(max = 78.dp.grown()), contentAlignment = Alignment.BottomCenter) {
                         if (!walker.busy) Words(view.hints[asked] ?: game.news.joinToString(" "), size = 17, color = Look.paper, lines = 4, least = 11, align = TextAlign.Center, glow = true)
                     }
@@ -216,7 +238,11 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
             fun button(deed: Deed?, place: Modifier) = if (deed == null) NoButton(place) else BigButton(deed, place, canAct, null, { touched = deed.takeIf { _ -> it } }) { act(deed) }
             Two(
                 { place ->
-                    if (page == 2) BigButton(plainDeed("Stay home", "", Art.of(HomeAction.Sleep)), place, canAct, null, {}) { out = false } else button(offer.left, place)
+                    when (page) {
+                        1 -> BigButton(plainDeed("Not now", "It can wait", R.drawable.icon_back), place, canAct, null, {}) { later = view.day }
+                        2 -> BigButton(plainDeed("Stay home", "", Art.of(HomeAction.Sleep)), place, canAct, null, {}) { out = false }
+                        else -> button(offer.left, place)
+                    }
                 },
                 { place ->
                     if (page == 0 && spot == Spot.GATE) {

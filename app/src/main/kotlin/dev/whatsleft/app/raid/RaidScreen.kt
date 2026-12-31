@@ -1,7 +1,10 @@
 package dev.whatsleft.app.raid
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +36,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -97,6 +104,7 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
         if (this.panel == panel) return close()
         if (this.panel == null) before = pick
         this.panel = panel
+        tactics = false
         pick = if (panel == Panel.PACK) view.thing(null) else Pick.Plan(view.plans.indexOfFirst { it.missing == null }.coerceAtLeast(0))
     }
 
@@ -165,6 +173,7 @@ fun RaidScreen(
     fun press(deed: Deed) {
         val aims = deed.aims
         when {
+            deed == BACK -> seat.tactics = false
             deed.opens.isNotEmpty() -> seat.tactics = true
             aims is Pick.Plan -> seat.open(Panel.BUILD, view)
             aims != null -> seat.aim(aims)
@@ -173,7 +182,25 @@ fun RaidScreen(
     }
     // The five buttons are about one of the dead or about nothing. Anything else has buttons of its own in the same place.
     val offer = if (seat.pick == Pick.Here || seat.pick is Pick.Dead) null else shown.offerFor(seat.pick)
-    Box(Modifier.fillMaxSize()) {
+    val tactics = seat.tactics && playing && !show.busy && panel == null && offer == null
+    val row = if (offer != null) offer.places else shown.row(seat.pick).let { if (tactics) it.opened() else it }
+    val learned = lesson?.takeIf { playing && !show.busy }
+    // It closes one thing at a time, from the top.
+    BackHandler(learned != null || panel != null || tactics || (playing && !show.busy && seat.pick != Pick.Here && offer != null) || (playing && whole)) {
+        when {
+            learned != null -> if (ready) lesson = null
+            panel != null -> seat.close()
+            tactics -> seat.tactics = false
+            aiming != null -> seat.aim(Pick.Here)
+            offer != null -> seat.choose(Pick.Here)
+            else -> whole = false
+        }
+    }
+    var buttons by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val now by rememberUpdatedState(row)
+    Box(
+        Modifier.fillMaxSize().closes(tactics, { at -> buttons?.takeIf { it.isAttached }?.boundsInRoot()?.let { it.contains(at) && now.getOrNull(((at.x - it.left) / it.width * now.size).toInt()) != null } == true }) { seat.tactics = false },
+    ) {
         Column(Modifier.fillMaxSize().background(Look.night).flashes(show).tapFinishes(show)) {
             // Loot falls from the map into the pack, in front of the dock.
             Box(Modifier.fillMaxWidth().weight(1f).zIndex(1f)) {
@@ -182,7 +209,7 @@ fun RaidScreen(
                     reach = { if (!playing) emptySet() else if (aiming == null) shown.near else if (shown.draws(aiming.item)) shown.throws(aiming.item) else emptySet() },
                     onPick = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(shown.aim(aiming, it)) else tap(it) },
                     // Only what hurts has to be said first. Then a second tap means it.
-                    onWalk = { if (!playing || !ready) Unit else if (seat.tactics) seat.tactics = false else if (aiming != null) seat.aim(aiming.copy(to = it)) else shown.walk(it).let { walk -> if (shown.isHarmless(walk)) act(Choice(walk)) else tap((seat.pick as? Pick.Spot)?.takeIf { spot -> spot.isAt(it) } ?: Pick.Spot(it)) } },
+                    onWalk = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(aiming.copy(to = it)) else shown.walk(it).let { walk -> if (shown.isHarmless(walk)) act(Choice(walk)) else tap((seat.pick as? Pick.Spot)?.takeIf { spot -> spot.isAt(it) } ?: Pick.Spot(it)) } },
                     spoken = if (playing) view.subjects.filter { aiming == null || it.foe != null }.map { subject -> (listOfNotNull(subject.title.takeIf { subject.pick != Pick.Here } ?: "This room", subject.label, subject.detail).joinToString()) to subject.pick } else emptyList(),
                 )
                 FloorPlan(
@@ -203,8 +230,8 @@ fun RaidScreen(
                     News(if (shown.opening != null) shown.opening else if (!show.busy && playing) (if (view.fighting) game.news.brief() else game.news.joinToString(" ")) else "", view.fighting, Modifier.align(Alignment.BottomCenter))
                 }
                 when {
-                    panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose)
-                    panel == Panel.BUILD -> BuildSheet(view.plans, seat.pick, seat::choose) { view.lures.forEach { Words("${it.title}. ${it.detail}.", color = Look.soft) } }
+                    panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose, seat::close)
+                    panel == Panel.BUILD -> BuildSheet(view.plans, seat.pick, seat::choose, seat::close) { view.lures.forEach { Words("${it.title}. ${it.detail}.", color = Look.soft) } }
                     shown.isOut && !show.busy -> GotOut(view, shown.snapshot.state, shown.farewell)
                     shown.summary != null && !show.busy -> RunOver(shown.summary)
                 }
@@ -213,8 +240,7 @@ fun RaidScreen(
                 if (playing && panel == null) {
                     Party(moving(view, show).people, to) { to = it }
                     Spacer(Modifier.height(6.dp))
-                    val deeds = if (offer != null) offer.places else shown.row(seat.pick).let { row -> if (seat.tactics) row.first { it.opens.isNotEmpty() }.opens else row }
-                    Moves(deeds, ready, show, { touched = it }, ::press)
+                    Box(Modifier.onGloballyPositioned { buttons = it }) { Moves(row, ready, show, { touched = it }, ::press) }
                     if (view.orders.isNotEmpty()) Orders(view.orders.filter { it.to == to }, ready) { it.choice?.let(::act) }
                     return@Dock
                 }
@@ -239,7 +265,28 @@ fun RaidScreen(
             }
         }
         // It is about the next fight, so whoever has no more of them hears of it in the journal.
-        lesson?.takeIf { playing && !show.busy }?.let { Learned(it, ready) { lesson = null } }
+        learned?.let { Learned(it, ready) { lesson = null } }
+    }
+}
+
+/** What Tactics opens, with the way back in its own place. A place that stays free is null. */
+private fun List<Deed>.opened(): List<Deed?> {
+    val at = indexOfFirst { it.opens.isNotEmpty() }
+    val open = this[at].opens
+    return List(size) { place -> if (place == at) BACK else open.getOrNull(if (place < at) place else place - 1) }
+}
+
+/** While it is [open], a tap that isn't [inside] only closes it. */
+private fun Modifier.closes(open: Boolean, inside: (Offset) -> Boolean, onClose: () -> Unit) = if (!open) this else pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (inside(down.position)) return@awaitEachGesture
+        down.consume()
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
+        onClose()
     }
 }
 
@@ -317,6 +364,9 @@ internal fun plainDeed(name: String, line: String, picture: Int, warning: Boolea
 
 private val FREE = Price(0, 0)
 private val ANY = Choice(IndoorAction.Wait)
+
+/** Closes Tactics again, and nothing else. */
+private val BACK = plainDeed("Back", "", R.drawable.icon_back)
 
 /** The edge of the screen turns red for a moment when a hit lands. */
 private fun Modifier.flashes(show: Show): Modifier = drawWithContent {

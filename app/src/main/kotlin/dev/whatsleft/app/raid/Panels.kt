@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -43,12 +44,18 @@ import androidx.compose.ui.unit.dp
 
 /** Paper over the map, for as long as one of the bar's lists is open. */
 @Composable
-internal fun Sheet(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().background(Look.paper).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Words(title, size = 26, bold = true)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Words(title, Modifier.weight(1f), size = 26, bold = true)
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).background(Look.chip).clickable(role = Role.Button, onClick = onClose).semantics { contentDescription = "Close" },
+                contentAlignment = Alignment.Center,
+            ) { Picture(Icons.close, 22.dp, Look.ink) }
+        }
         content()
     }
 }
@@ -86,7 +93,7 @@ private fun rows(cells: List<Cell>, slots: Int): List<List<Cell>> {
 
 /** Everything carried, one square for each slot, and what lies within reach. [sorting] stands between the two. */
 @Composable
-internal fun PackSheet(view: PackView, chosen: Pick, onPick: (Pick) -> Unit, sorting: @Composable () -> Unit = {}) = Sheet("Your pack") {
+internal fun PackSheet(view: PackView, chosen: Pick, onPick: (Pick) -> Unit, onClose: () -> Unit, sorting: @Composable () -> Unit = {}) = Sheet("Your pack", onClose) {
     // They are under the paper now, and what to eat depends on them.
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         Health(view.health, Modifier.weight(1f), onPaper = true)
@@ -164,7 +171,7 @@ private fun Square(cell: Cell, chosen: Pick, modifier: Modifier, onPick: (Pick) 
 
 /** What can be built, and what is missing for the rest. */
 @Composable
-internal fun BuildSheet(plans: List<BuildPlan>, chosen: Pick, onPick: (Pick) -> Unit, above: @Composable () -> Unit = {}) = Sheet("Build") {
+internal fun BuildSheet(plans: List<BuildPlan>, chosen: Pick, onPick: (Pick) -> Unit, onClose: () -> Unit, above: @Composable () -> Unit = {}) = Sheet("Build", onClose) {
     above()
     plans.forEachIndexed { index, plan ->
         val pick = Pick.Plan(index)
