@@ -4,7 +4,16 @@
 
 ## Waiting on Dean
 
-Nothing right now.
+- **[W-123](items/W-123.md) Is it fun now?** (5 minutes for the pictures, and then about 30 minutes to play.)
+  1. Give the pictures to Claude in the chat first. They are in `docs/screens`: `empty-room`, `searching-ahead`, `crowd-of-six`, `crowd-down` and `tactics`, each next to a `-example` one, and `learning` and `learned`.
+  2. If it finds something that has to be fixed first, bring that here, and wait with playing.
+  3. Install the newest build over the old app. Do not uninstall first.
+  4. Open it and tap Continue. Your old home should be there.
+  5. Play three raids. If you meet somebody, take them along at least once, and shout something to them.
+  6. Tap the pack at the top, then Journal, then Share, and add the file to the chat with Claude. A video is just as good.
+  7. Answer: is a fight as much fun as in the example, also alone?
+  8. Answer: when did you zone out?
+  9. Answer: what did you do that felt clever?
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -40,7 +49,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 22 | [W-120](items/W-120.md) You shout, they do it | build | Done | 4 | 5 |
 | 23 | [W-121](items/W-121.md) The whole room on the screen | build | Done | 4 | 5 |
 | 24 | [W-122](items/W-122.md) A technique for each weapon, and you learn it | build | Done | 3 | 4 |
-| 25 | [W-123](items/W-123.md) Is it fun now? | playtest | Todo | 1 | 5 |
+| 25 | [W-123](items/W-123.md) Is it fun now? | playtest | Needs Dean | 1 | 5 |
 
 ## Later
 
