@@ -68,7 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/download-artifact@{"message":"GitHub access to this repository is not enabled for this session
+      - uses: actions/download-artifact@v8
         with:
           name: untested
       - run: mv app-debug.apk whats-left.apk
