@@ -87,19 +87,21 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 
 ## P13 Walk and fight
 
-- **Status:** Current
+- **Status:** Done
 - **Goal:** The fight from [the example](../orders/README.md), in every building: one choice a turn, slow and stupid dead in numbers, the whole room on the screen, and somebody who does what you shout. It has to be fun alone, because you start alone.
 - **Exit question:** Is a fight as much fun as in the example, also alone?
 - **Interruptions:** nobody is hurt in a turn that they didn't choose. Decided on 2026-12-29 after Dean's journal, in [W-102](items/W-102.md). In his words: "You should keep what you found so far, and then the option after the fight becomes finish searching, and it'll be the number of turns that you had left."
 - **First answer:** No, 2026-12-30: "feels like a step backwards" (W-109). The moves are right, but he couldn't say what he wants when it is too far away, fights are hard to read, and searching looks dead. W-110 to W-114 repair that, and W-115 asks again. P14 waits for it.
 - **Second answer:** No, 2026-12-30: "It's just not fun" (W-115). Two actions for two people were too much, the map was too close, one or two of the dead were too strong, and noise never ended. A new example followed the same day, and he liked it "a lot more". W-117 to W-122 build it, and W-123 asks a third time.
+- **Third answer:** Yes, 2026-12-31: "It is fun" (W-123). It is also "way too easy", and that waits for P10. The one bug he found is W-124, the first item of P14.
 - **What stays from the first two tries:** walking anywhere, choosing anything at any distance, searching from shelf to shelf, the faces and bodies, bites that are shown before, one noise with a ring, and somebody in the building.
 
 ## P14 A town and somebody to be
 
-- **Status:** Later
+- **Status:** Current
 - **Goal:** You choose who you are, get better at things, and have a reason to go further than the easiest place.
 - **Exit question:** Did you go further than you had to, because there was something you wanted?
+- **How it is built:** in small steps, with Dean playing after each. First somebody to be: W-124, W-88 and W-84, then he plays (W-125). After that the town, from an example that he has tried first.
 
 ## P15 Somebody's out there
 
@@ -132,6 +134,8 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
   - Each of the dead does up to 3 damage, times everybody in the room.
   - "Seems way harder than before and laying low isn't always an option" (Dean, 2026-12-29, W-98). The rules had not changed. Danger only halves after a death, so whoever moves in on day 12 starts with 2 more of the dead in each building than on day 1. Lying low was offered on 6 of his 38 turns.
   - The bat and the fire axe use so much energy that they do worst in long fights (W-106).
+  - **The fight is "way too easy"** (Dean, 2026-12-31, W-123): four buildings, and he was hit once, for 1. More of the dead come first, before any new rule. The notes "For P10" in W-117 to W-122 say where the test players still die: only in the school.
+  - Energy only comes back from food. At 0, Guard and the techniques take health. In the example it came back in quiet turns.
   - Whoever is careful hardly ever dies: half of the careful bot's games reach day 60 (W-108).
   - What bursts and burns costs the careful bots more health than any bite (W-108).
   - "Call them" and "Wait" are almost never worth it for a bot (W-108).

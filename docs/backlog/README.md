@@ -4,56 +4,28 @@
 
 ## Waiting on Dean
 
-- **[W-123](items/W-123.md) Is it fun now?** (5 minutes for the pictures, and then about 30 minutes to play.)
-  1. Give the pictures to Claude in the chat first. They are in `docs/screens`: `empty-room`, `searching-ahead`, `crowd-of-six`, `crowd-down` and `tactics`, each next to a `-example` one, and `learning` and `learned`. The same ones side by side are in `docs/playtests/w-123`.
-  2. If it finds something that has to be fixed first, bring that here, and wait with playing.
-  3. Install the newest build over the old app. Do not uninstall first.
-  4. Open it and tap Continue. Your old home should be there.
-  5. Play three raids. If you meet somebody, take them along at least once, and shout something to them.
-  6. Tap the pack at the top, then Journal, then Share, and add the file to the chat with Claude. A video is just as good.
-  7. Answer: is a fight as much fun as in the example, also alone?
-  8. Answer: when did you zone out?
-  9. Answer: what did you do that felt clever?
+Nothing right now.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
-## Now: P13 Walk and fight
+## Now: P14 A town and somebody to be
 
-**Goal:** The fight from [the example](../orders/README.md), in every building: one choice a turn, slow and stupid dead in numbers, the whole room on the screen, and somebody who does what you shout. It has to be fun alone, because you start alone.
+**Goal:** You choose who you are, get better at things, and have a reason to go further than the easiest place.
 
-**Exit question:** Is a fight as much fun as in the example, also alone?
+**Exit question:** Did you go further than you had to, because there was something you wanted?
 
 | Order | Item | Type | Status | Effort | Value |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [W-99](items/W-99.md) Furniture that is really there | build | Done | 3 | 4 |
-| 2 | [W-100](items/W-100.md) Walking anywhere | build | Done | 4 | 5 |
-| 3 | [W-101](items/W-101.md) Two actions, then the dead | build | Done | 5 | 5 |
-| 4 | [W-102](items/W-102.md) Time in a building, and being interrupted | build | Done | 5 | 5 |
-| 5 | [W-103](items/W-103.md) Everything that was there before | build | Done | 5 | 4 |
-| 6 | [W-104](items/W-104.md) The new fight on the screen | build | Done | 5 | 5 |
-| 7 | [W-105](items/W-105.md) People who look like people | build | Done | 3 | 4 |
-| 8 | [W-106](items/W-106.md) Fun alone | build | Done | 5 | 5 |
-| 9 | [W-107](items/W-107.md) Somebody in the building | build | Done | 4 | 4 |
-| 10 | [W-108](items/W-108.md) Bots that walk and fight | build | Done | 3 | 3 |
-| 11 | [W-109](items/W-109.md) Is it fun, alone? | playtest | Done | 1 | 5 |
-| 12 | [W-110](items/W-110.md) Say what you want, however far it is | build | Done | 5 | 5 |
-| 13 | [W-111](items/W-111.md) A fight that can be read | build | Done | 3 | 5 |
-| 14 | [W-112](items/W-112.md) Searching is something you see | build | Done | 3 | 4 |
-| 15 | [W-113](items/W-113.md) One noise, and you see who made it | build | Done | 2 | 4 |
-| 16 | [W-114](items/W-114.md) Faces that match their names | build | Done | 1 | 4 |
-| 17 | [W-116](items/W-116.md) What the pictures showed | build | Done | 3 | 5 |
-| 18 | [W-115](items/W-115.md) Is it better than before? | playtest | Done | 1 | 5 |
-| 19 | [W-117](items/W-117.md) One choice a turn | build | Done | 5 | 5 |
-| 20 | [W-118](items/W-118.md) Slow, stupid, and many | build | Done | 3 | 5 |
-| 21 | [W-119](items/W-119.md) Noise that ends | build | Done | 2 | 5 |
-| 22 | [W-120](items/W-120.md) You shout, they do it | build | Done | 4 | 5 |
-| 23 | [W-121](items/W-121.md) The whole room on the screen | build | Done | 4 | 5 |
-| 24 | [W-122](items/W-122.md) A technique for each weapon, and you learn it | build | Done | 3 | 4 |
-| 25 | [W-123](items/W-123.md) Is it fun now? | playtest | Needs Dean | 1 | 5 |
+| 1 | [W-88](items/W-88.md) Who you are | build | Todo, waits for W-124 | 3 | 4 |
+| 2 | [W-84](items/W-84.md) Left for dead | build | Todo, waits for W-124 | 4 | 5 |
+| 3 | [W-125](items/W-125.md) Somebody to be | playtest | Todo, waits for W-124, W-88, W-84 | 1 | 5 |
+| 4 | [W-86](items/W-86.md) A town with near and far | build | Todo, waits for W-125 | 5 | 5 |
+| 5 | [W-85](items/W-85.md) Skills that grow | build | Todo, waits for W-125 | 5 | 5 |
+| 6 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85, W-86 | 4 | 4 |
+| 999 | [W-124](items/W-124.md) A way back out of Tactics | build | Todo | 1 | 5 |
 
 ## Later
 
-- **P14 A town and somebody to be:** [W-88](items/W-88.md) Who you are, [W-84](items/W-84.md) Left for dead, [W-86](items/W-86.md) A town with near and far, [W-85](items/W-85.md) Skills that grow, [W-87](items/W-87.md) The bicycle and the rain barrel
 - **P15 Somebody's out there:** nothing planned yet
 - **P16 The first winter:** nothing planned yet
 - **P10 One round of balance:** nothing planned yet
@@ -62,4 +34,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-101 done, 15 dropped.
+102 done, 15 dropped.
