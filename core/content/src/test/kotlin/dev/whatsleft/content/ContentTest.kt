@@ -206,7 +206,7 @@ class ContentTest {
     fun `every weapon needs a move, and a move has to do something`() {
         assertOnly(problemsAfter("items.json", ", \"move\": \"move.throw_knife\"", ""), "items.json", "[12].move", "is missing")
         assertOnly(problemsAfter("items.json", "\"move\": \"move.throw_knife\"", "\"move\": \"move.none\""), "moves.json", "", "no move has the id")
-        assertOnly(problemsAfter("moves.json", "\"hits\": 0, \"energy\": 1, \"trips\": true", "\"hits\": 0, \"energy\": 1"), "moves.json", "[4].hits", "does nothing else")
+        assertOnly(problemsAfter("moves.json", "\"hits\": 2, \"energy\": 1, \"trips\": true", "\"hits\": 0, \"energy\": 1"), "moves.json", "[4].hits", "does nothing else")
         assertOnly(problemsAfter("moves.json", "\"line\": \"Goes through armor.\"", "\"line\": \"\""), "moves.json", "[3].line", "blank")
         assertOnly(problemsAfter("items.json", "\"noise\": 8, \"drawsTurns\": 5", "\"noise\": 8, \"chance\": 5, \"drawsTurns\": 5"), "items.json", "[48].throws.chance", "only for what hits")
     }

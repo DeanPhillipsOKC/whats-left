@@ -1,5 +1,6 @@
 package dev.whatsleft.engine.fight
 
+import dev.whatsleft.engine.Price
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Step
 import dev.whatsleft.engine.indoors.IndoorAction
@@ -23,7 +24,7 @@ class MovesTest : TwoRooms() {
     private fun GameState.holding(weapon: String, vararg more: Pair<String, Int>, energy: Int = 10): GameState {
         val item = ItemTypeId("item.$weapon")
         val pack = listOf(ItemStack(item, 1)) + more.map { (id, count) -> ItemStack(ItemTypeId("item.$id"), count) }
-        return copy(people = people + (YOU to people.getValue(YOU).copy(pack = pack, inHand = item, energy = energy)))
+        return copy(people = people + (YOU to people.getValue(YOU).copy(pack = pack, inHand = item, energy = energy, techniques = content.moves.keys.toList())))
     }
 
     private fun GameState.move(target: Int = 1) = FightAction.Special(YOU, content.items.getValue(survivor.inHand!!).move!!, EnemyId(target))
@@ -59,6 +60,70 @@ class MovesTest : TwoRooms() {
             // Nobody has more than one of them, and nobody can do that of another weapon.
             assertFalse(engine.isLegal(state.holding(if (weapon.id.value == "item.hammer") "machete" else "hammer"), action))
         }
+    }
+
+    private fun GameState.practiced(weapon: String, times: Int) = holding(weapon).let { it.copy(people = it.people + (YOU to it.survivor.copy(techniques = emptyList(), practice = if (times == 0) emptyMap() else mapOf(it.survivor.inHand!! to times)))) }
+
+    /** Done when, W-122. */
+    @Test
+    fun `whoever puts enough of them down with one kind of weapon knows its technique, and the first time is free`() {
+        val needs = content.rules.fight.learnsAfter
+        val move = MoveId("move.home_run")
+        val new = rooms(Place(16, 12), dead(1, 20, 12).copy(down = 1), dead(2, 16, 16)).practiced("baseball_bat", needs - 2)
+        val strike = FightAction.Strike(YOU, EnemyId(1))
+        assertFalse(engine.isLegal(new, new.move(2)))
+        assertEquals(2, engine.technique(new.survivor, new.survivor.inHand!!)!!.second)
+        val once = new.does(strike)
+        assertEquals(needs - 1, once.state.survivor.practice.values.single())
+        assertTrue(once.events.none { it is FightEvent.TechniqueLearned })
+        // What isn't done with the weapon doesn't count.
+        assertEquals(needs - 2, new.does(FightAction.Shove(YOU, EnemyId(2))).state.survivor.practice.values.single())
+
+        val last = rooms(Place(16, 12), dead(1, 20, 12).copy(down = 1), dead(2, 16, 16)).practiced("baseball_bat", needs - 1).does(strike)
+        assertEquals(FightEvent.TechniqueLearned(YOU, move, ItemTypeId("item.baseball_bat")), last.events.single { it is FightEvent.TechniqueLearned })
+        val knows = last.state
+        assertEquals(listOf(move), knows.survivor.techniques)
+        assertEquals(emptyMap(), knows.survivor.practice)
+        assertEquals(0, engine.technique(knows.survivor, knows.survivor.inHand!!)!!.second)
+        val use = knows.move(2)
+        assertTrue(engine.isLegal(knows, use))
+        assertEquals(Price(0, 0), engine.price(knows, use))
+        val used = knows.does(use).state
+        assertEquals(knows.survivor.energy, used.survivor.energy)
+        assertEquals(content.moves.getValue(move).energy, engine.price(used, use).energy)
+        // Another weapon has another one.
+        assertEquals(emptyList(), engine.legalActions(knows.copy(people = knows.people + (YOU to knows.survivor.copy(pack = listOf(ItemStack(ItemTypeId("item.hammer"), 1)), inHand = ItemTypeId("item.hammer"))))).filterIsInstance<FightAction.Special>())
+    }
+
+    @Test
+    fun `a gun teaches by its shots, and not by a blow with it`() {
+        val state = rooms(Place(16, 12), dead(1, 20, 12).copy(down = 1)).holding("pistol", "pistol_rounds" to 3).let { it.copy(people = it.people + (YOU to it.survivor.copy(techniques = emptyList()))) }
+        assertEquals(1, state.does(FightAction.Shoot(YOU, EnemyId(1))).state.survivor.practice.values.single())
+        assertEquals(emptyMap(), state.does(FightAction.Strike(YOU, EnemyId(1))).state.survivor.practice)
+    }
+
+    /** None does the same as another, and each is worth its price against a crowd or against one that is hard. */
+    @Test
+    fun `every technique beats a plain strike against many or against a hard one`() {
+        val done = content.items.values.filter { it.attack != null }.associate { weapon ->
+            val name = weapon.id.value.removePrefix("item.")
+            fun GameState.armed() = holding(name, "pistol_rounds" to 3, "shotgun_shells" to 3)
+            val many = rooms(Place(16, 16), dead(1, 20, 16), dead(2, 20, 20), dead(3, 16, 20), dead(4, 26, 16)).armed()
+            val hard = rooms(Place(16, 16), dead(1, 20, 16, EnemyKind.RIOT_DEAD)).armed()
+            fun GameState.worth() = many(move()).let { blow -> blow.chance * blow.done.sumOf { it.damage + if (it.falls && it.healthLeft > 0) 1 else 0 } }
+            fun GameState.plain() = (engine.blow(this, if (weapon.ammo == null) FightAction.Strike(YOU, EnemyId(1)) else FightAction.Shoot(YOU, EnemyId(1))) as Blow.Hit).let { it.chance * it.damage }
+            assertTrue(many.worth() >= 1.5 * many.plain() || hard.worth() >= 1.2 * hard.plain(), "$name: ${many.worth()} and ${many.plain()}, ${hard.worth()} and ${hard.plain()}")
+            name to content.moves.getValue(weapon.move!!).run { listOf(reach, also, trips, pushes > 0, pierces, flies) }
+        }
+        assertEquals(done.size, done.values.distinct().size)
+    }
+
+    @Test
+    fun `a bullet that was aimed goes on into whoever is behind, and never at one of the living`() {
+        val row = rooms(Place(8, 16), dead(1, 14, 16), dead(2, 20, 17), dead(3, 26, 16), dead(4, 20, 26)).holding("pistol", "pistol_rounds" to 1)
+        assertEquals(setOf(1, 2, 3), row.many(row.move()).done.map { it.target.value }.toSet())
+        val behind = rooms(Place(8, 16), dead(1, 14, 16), mara = Place(24, 16)).holding("pistol", "pistol_rounds" to 1)
+        assertNull(engine.blow(behind, behind.move()).takeIf { engine.placeFor(behind, behind.move()) == Place(8, 16) })
     }
 
     @Test

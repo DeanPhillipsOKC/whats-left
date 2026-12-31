@@ -42,10 +42,21 @@ class RaidNewsTest : RaidRuns() {
         assertEquals("Needs 2 rounds", armed("shotgun", "shotgun_shells").first { it.name == "Both barrels" }.line)
     }
 
+    /** Done when, W-122. */
+    @Test
+    fun `what is not learned yet is dark, and says how many are left`() {
+        val state = raidWith(dead(), pack = listOf("baseball_bat")).let { it.copy(people = it.people.withPerson(it.survivor.copy(inHand = ItemTypeId("item.baseball_bat"), techniques = emptyList(), practice = mapOf(ItemTypeId("item.baseball_bat") to 3)))) }
+        val offer = view(state).subjects.first { it.foe != null }.offer!!.deeds[2]
+        assertEquals(listOf("Home run", "5 more", null), listOf(offer.name, offer.line, offer.choice))
+        assertTrue(view(state).packItems.single().note!!.startsWith("Home run, after 5 more: "))
+        assertTrue(armed("baseball_bat")[2].choice != null)
+        assertEquals(listOf("Learned: Home run."), news(state, FightEvent.TechniqueLearned(state.you, MoveId("move.home_run"), ItemTypeId("item.baseball_bat"))))
+    }
+
     @Test
     fun `the move of a weapon says what comes of it`() {
         fun line(weapon: String, vararg more: String, enemy: Dead = dead()) = armed(weapon, *more, enemy = enemy).let { deeds -> content.moves.getValue(content.items.getValue(ItemTypeId("item.$weapon")).move!!).let { move -> deeds.first { it.name == move.name }.line } }
-        assertEquals("95%. It falls", line("crowbar"))
+        assertEquals("95%. Kills it, falls", line("crowbar"))
         assertEquals("90%. Kills it, falls", line("baseball_bat"))
         assertEquals("75%. Kills it", line("hammer", enemy = dead(EnemyKind.RIOT_DEAD)))
         assertEquals("90%. Health 3 to 1", line("baseball_bat", enemy = dead(EnemyKind.RIOT_DEAD)))

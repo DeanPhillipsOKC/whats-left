@@ -53,7 +53,7 @@ class AloneTest {
             val crowd = Crowd(mapOf(YOU to Stand(you, Facing(0, 1))), dead)
             val met = dead.filter { ground.canSee(it.at, you) }.map { it.id }.toSet()
             return state.copy(
-                people = mapOf(YOU to state.survivor.copy(id = YOU, pack = pack, inHand = weapon.id)),
+                people = mapOf(YOU to state.survivor.copy(id = YOU, pack = pack, inHand = weapon.id, techniques = content.moves.keys.toList())),
                 raid = raid.copy(room = yours.id, enemies = emptyList(), arrivals = emptyList(), nextEnemy = EnemyId(count), crowd = crowd.copy(met = met), team = listOf(YOU), building = raid.building.copy(rooms = raid.building.rooms.map { if (it.id == yours.id || it.id == theirs.id) it.copy(seen = true) else it })),
             )
         }

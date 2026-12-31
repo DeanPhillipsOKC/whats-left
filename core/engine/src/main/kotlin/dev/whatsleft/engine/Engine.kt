@@ -16,7 +16,6 @@ import dev.whatsleft.engine.fight.blow
 import dev.whatsleft.engine.fight.deadMoves
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.moves
-import dev.whatsleft.engine.fight.movesOf
 import dev.whatsleft.engine.fight.others
 import dev.whatsleft.engine.fight.reachOf
 import dev.whatsleft.engine.fight.waysOf
@@ -68,6 +67,7 @@ import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.Stats
+import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
 
 /** What one action led to. [events] are in the order they happened. */
@@ -134,13 +134,15 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     /** What a blow does if it works, to those that somebody sees. Null when it isn't possible. */
     fun blow(state: GameState, action: FightAction): Blow? = blow(action, state, content)?.let { blow ->
-        if (blow !is Blow.Many) return blow
+        if (blow is Blow.Hit) return blow
         val seen = deadInView(state).map { it.id }.toSet()
-        blow.copy(done = blow.done.filter { it.target in seen })
+        if (blow is Blow.Push) blow.copy(falls = blow.falls.filter { it in seen }) else (blow as Blow.Many).copy(done = blow.done.filter { it.target in seen })
     }
 
-    /** What this survivor can do that not everybody can. */
-    fun moves(state: GameState, who: SurvivorId): List<Move> = content.movesOf(state.people.getValue(who))
+    /** The technique of this [weapon], and how many more of the dead have to go down by it before this [person] knows it. Null for what isn't a weapon. */
+    fun technique(person: Survivor, weapon: ItemTypeId): Pair<Move, Int>? = content.items.getValue(weapon).move?.let(content.moves::getValue)?.let { move ->
+        move to if (move.id in person.techniques) 0 else content.rules.fight.learnsAfter - (person.practice[weapon] ?: 0)
+    }
 
     /** Everywhere that [who] can throw this [item] to, when it is something that breaks. One place for each step is close enough. */
     fun throwsTo(state: GameState, who: SurvivorId, item: ItemTypeId): Set<Place> {

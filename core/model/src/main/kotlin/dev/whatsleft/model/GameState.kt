@@ -1,6 +1,8 @@
 package dev.whatsleft.model
 
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /** Everything that is true right now. Only `reduce` in :core:engine changes it. */
@@ -109,6 +111,14 @@ data class Survivor(
     val movedIn: Int = 1,
     /** What they do at home each day, until they get something else to do. You choose for yourself, hour by hour. */
     val task: Task? = null,
+    /** How many of the dead they put down with each weapon whose technique they don't know yet. */
+    val practice: Map<ItemTypeId, Int> = emptyMap(),
+    /** The techniques they know, in the order in which they learned them. It is always written, because without it somebody comes from before there were any. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault
+    val techniques: List<MoveId> = emptyList(),
+    /** Those of them that they never used. The first time costs nothing. */
+    val untried: Set<MoveId> = emptySet(),
 ) {
     init {
         val carried = pack.map { it.item }

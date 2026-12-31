@@ -39,8 +39,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 21 | [W-119](items/W-119.md) Noise that ends | build | Done | 2 | 5 |
 | 22 | [W-120](items/W-120.md) You shout, they do it | build | Done | 4 | 5 |
 | 23 | [W-121](items/W-121.md) The whole room on the screen | build | Done | 4 | 5 |
-| 24 | [W-122](items/W-122.md) A technique for each weapon, and you learn it | build | Todo | 3 | 4 |
-| 25 | [W-123](items/W-123.md) Is it fun now? | playtest | Todo, waits for W-122 | 1 | 5 |
+| 24 | [W-122](items/W-122.md) A technique for each weapon, and you learn it | build | Done | 3 | 4 |
+| 25 | [W-123](items/W-123.md) Is it fun now? | playtest | Todo | 1 | 5 |
 
 ## Later
 
@@ -53,4 +53,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-100 done, 15 dropped.
+101 done, 15 dropped.

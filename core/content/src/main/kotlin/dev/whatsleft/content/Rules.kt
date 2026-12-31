@@ -266,6 +266,8 @@ data class FightRules(
     val strikeUnarmed: AttackRules,
     /** The blows that a door takes when somebody shut it. */
     val shutDoorHolds: Int,
+    /** So many of the dead have to go down by one kind of weapon before somebody knows its technique. */
+    val learnsAfter: Int,
     val topple: ToppleRules,
     val kinds: Map<EnemyKind, DeadRules>,
 )

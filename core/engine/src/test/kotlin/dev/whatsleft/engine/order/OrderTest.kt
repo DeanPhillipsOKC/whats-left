@@ -5,6 +5,7 @@ import dev.whatsleft.engine.Step
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.movesOf
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.indoors.MARA
@@ -131,7 +132,7 @@ class OrderTest : TwoRooms() {
     private fun choices(state: GameState, random: RandomStream): List<GameAction> {
         val who = YOU
         val ground = content.groundOf(state.raid)
-        val dead = state.crowd().inView(ground).flatMap { listOf(FightAction.Strike(who, it.id), FightAction.Shove(who, it.id)) + engine.moves(state, who).map { move -> FightAction.Special(who, move.id, it.id) } }
+        val dead = state.crowd().inView(ground).flatMap { listOf(FightAction.Strike(who, it.id), FightAction.Shove(who, it.id)) + content.movesOf(state.survivor).map { move -> FightAction.Special(who, move.id, it.id) } }
         val doors = state.raid.building.passages.flatMap { listOf(IndoorAction.Force(who, it.id), IndoorAction.Shut(who, it.id), IndoorAction.SmashWindow(who, it.id), IndoorAction.Unlock(who, it.id)) }
         val rooms = state.raid.building.rooms.map { IndoorAction.Search(who, SearchCare.FAST, it.id) }
         val places = engine.ways(state, who).places
@@ -156,7 +157,7 @@ class OrderTest : TwoRooms() {
             Dead(EnemyId(index), kind, at, Facing(random.nextInt(7) - 3, 1), rules.kinds.getValue(kind).health, mood, YOU.takeIf { mood == Mood.HUNTING })
         }
         val stands = team.withIndex().associate { (index, id) -> id to Stand(places[index], Facing(0, 1)) }
-        val people = team.associateWith { state.survivor.copy(id = it) }
+        val people = team.associateWith { state.survivor.copy(id = it, techniques = content.moves.keys.toList()) }
         return state.copy(people = people, raid = state.raid.copy(building = building, enemies = emptyList(), nextEnemy = EnemyId(dead.size), crowd = Crowd(stands, dead), team = team))
     }
 

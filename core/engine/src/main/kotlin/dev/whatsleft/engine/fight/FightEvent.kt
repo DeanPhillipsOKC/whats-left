@@ -3,6 +3,7 @@ package dev.whatsleft.engine.fight
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.ItemTypeId
+import dev.whatsleft.model.MoveId
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.SurvivorId
 import kotlinx.serialization.SerialName
@@ -33,6 +34,11 @@ sealed interface FightEvent : GameEvent {
     @Serializable
     @SerialName("thrown")
     data class Thrown(val who: SurvivorId, val item: ItemTypeId, val to: Place, val target: EnemyId? = null) : FightEvent
+
+    /** They know it from now on. [by] is the weapon that taught them. */
+    @Serializable
+    @SerialName("technique_learned")
+    data class TechniqueLearned(val who: SurvivorId, val move: MoveId, val by: ItemTypeId) : FightEvent
 
     @Serializable
     @SerialName("dead_hurt")

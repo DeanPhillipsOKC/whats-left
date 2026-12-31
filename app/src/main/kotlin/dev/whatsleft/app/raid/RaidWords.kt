@@ -246,6 +246,7 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
                 else -> if (wasShut(event.door)) "Something pounds on the door." else "Something pounds on the boards."
             }
             is RaidEvent.LureWentOff -> "Nails crash down in the ${roomName(event.room)}."
+            is FightEvent.TechniqueLearned -> "Learned: ${content.moves.getValue(event.move).name}."
             is HomeEvent.SkillLearned -> "Learned: ${content.skills.getValue(event.skill).name}."
             // A second scream says nothing new.
             is IndoorEvent.DeadScreamed -> if (event.target in inView && event == step.events.first { it is IndoorEvent.DeadScreamed }) "The ${name(event.target)} screams." else null

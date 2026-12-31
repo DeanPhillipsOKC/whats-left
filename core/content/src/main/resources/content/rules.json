@@ -122,7 +122,7 @@
   "fight": {
     "walk": 12, "held": [8, 6], "hitsOpen": 5, "quietNoise": 1, "shoveChance": 90, "shoves": 5, "downTurns": 2, "guardEnergy": 1, "hearsPoints": 1, "throwSteps": 14, "callNoise": 10,
     "senses": { "sees": 22, "feels": 3, "hidden": 7, "hunts": 32, "forgets": 5, "alerts": 5 },
-    "strikeUnarmed": { "noise": 8, "chance": 65, "hits": 1 }, "shutDoorHolds": 2,
+    "strikeUnarmed": { "noise": 8, "chance": 65, "hits": 1 }, "shutDoorHolds": 2, "learnsAfter": 8,
     "topple": { "damage": 3, "noise": 15, "reach": 8 },
     "kinds": {
       "shambler": { "health": 2, "points": 5, "bite": 1 },

@@ -3,6 +3,7 @@ package dev.whatsleft.engine
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.model.*
+import kotlin.test.*
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -17,7 +18,6 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.modules.EmptySerializersModule
-import kotlin.test.*
 
 @OptIn(ExperimentalSerializationApi::class)
 class SavingTest : RaidTest() {
@@ -29,6 +29,7 @@ class SavingTest : RaidTest() {
             SurvivorId(4), "Lin", health = 3, energy = 5, first.survivor.stats, listOf(ItemStack(bat.single().item, 1), ItemStack(jug, 2)), inHand = bat.single().item, worn = emptySet(),
             skills = listOf(SkillId("skill.tough"), SkillId("skill.tough")), honed = mapOf(bat.single().item to 2), prizes = 3,
             read = mapOf(BookId("book.carpentry") to 1), movedIn = 6, task = Task(JobId("job.cook"), beans),
+            practice = mapOf(ItemTypeId("item.hammer") to 3), techniques = listOf(MoveId("move.home_run"), MoveId("move.wide_cut")), untried = setOf(MoveId("move.wide_cut")),
         )
         val vest = content.items.values.first { it.armor != null }.id
         val other = you.copy(id = SurvivorId(2), name = "Jonas", pack = listOf(ItemStack(vest, 1)), inHand = null, worn = setOf(vest), task = Task(JobId("job.tend")))
@@ -107,6 +108,19 @@ class SavingTest : RaidTest() {
         assertEquals(99, saved.getValue("diary").jsonObject.getValue("turns").jsonPrimitive.int)
         assertEquals(900, openGame(old, beginning, content, PARTS + DiaryPart).turn)
         assertFailsWith<IllegalArgumentException> { saveGame(full, PARTS + DiaryPart + DiaryPart) }
+    }
+
+    /** Done when, W-122. */
+    @Test
+    fun `whoever has a weapon in hand in an old save knows its technique`() {
+        fun old(state: GameState) = saveGame(state).let { saved ->
+            val people = saved.getValue("people").jsonObject
+            JsonObject(saved + ("people" to JsonObject(people + ("everybody" to JsonArray((people.getValue("everybody") as JsonArray).map { JsonObject(it.jsonObject - setOf("practice", "techniques", "untried")) })))))
+        }
+        val opened = openGame(old(full), beginning, content)
+        assertEquals(listOf(MoveId("move.home_run")), opened.people.getValue(SurvivorId(4)).techniques)
+        assertEquals(emptyList(), opened.people.getValue(SurvivorId(2)).techniques)
+        assertEquals(emptySet(), opened.people.values.flatMap { it.untried }.toSet())
     }
 }
 

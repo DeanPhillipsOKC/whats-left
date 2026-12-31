@@ -148,7 +148,8 @@ fun RaidScreen(
     if (view.orders.none { it.to == to }) to = null
     val playing = shown.opening == null && view.status == RaidStatus.ACTIVE
     val panel = seat.panel.takeIf { !show.busy }
-    val ready = settled(show, if (!playing) AFTER_SCREEN else if (shown.isStopped) AFTER_STOP else AFTER_MOTION)
+    val ready = settled(show, if (!playing) AFTER_SCREEN else if (shown.isStopped || shown.lesson != null) AFTER_STOP else AFTER_MOTION)
+    var lesson by remember(shown) { mutableStateOf(shown.lesson) }
 
     val aiming = (seat.pick as? Pick.Throw)?.takeIf { playing && !show.busy && panel == null }
 
@@ -172,69 +173,73 @@ fun RaidScreen(
     }
     // The five buttons are about one of the dead or about nothing. Anything else has buttons of its own in the same place.
     val offer = if (seat.pick == Pick.Here || seat.pick is Pick.Dead) null else shown.offerFor(seat.pick)
-    Column(Modifier.fillMaxSize().background(Look.night).flashes(show).tapFinishes(show)) {
-        // Loot falls from the map into the pack, in front of the dock.
-        Box(Modifier.fillMaxWidth().weight(1f).zIndex(1f)) {
-            val use = MapUse(
-                floor = { if (playing && aiming == null) shown.floor else emptySet() },
-                reach = { if (!playing) emptySet() else if (aiming == null) shown.near else if (shown.draws(aiming.item)) shown.throws(aiming.item) else emptySet() },
-                onPick = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(shown.aim(aiming, it)) else tap(it) },
-                // Only what hurts has to be said first. Then a second tap means it.
-                onWalk = { if (!playing || !ready) Unit else if (seat.tactics) seat.tactics = false else if (aiming != null) seat.aim(aiming.copy(to = it)) else shown.walk(it).let { walk -> if (shown.isHarmless(walk)) act(Choice(walk)) else tap((seat.pick as? Pick.Spot)?.takeIf { spot -> spot.isAt(it) } ?: Pick.Spot(it)) } },
-                spoken = if (playing) view.subjects.filter { aiming == null || it.foe != null }.map { subject -> (listOfNotNull(subject.title.takeIf { subject.pick != Pick.Here } ?: "This room", subject.label, subject.detail).joinToString()) to subject.pick } else emptyList(),
-            )
-            FloorPlan(
-                game.view.plan, game.traces, game.motion, show::now, use, Modifier.fillMaxSize().onGloballyPositioned { map = it },
-                top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown(),
-                chosen = seat.pick.takeIf { playing && !show.busy }, fights = playing && !show.busy && (view.fighting || aiming != null), whole = whole,
-                pack = { map?.takeIf { it.isAttached }?.let { from -> pack?.takeIf { it.isAttached }?.let { from.localPositionOf(it, it.size.center.toOffset()) } } },
-                calls = if (playing) game.calls else emptyMap(),
-            )
-            val covered = panel != null || (!playing && shown.opening == null)
-            if (!covered) Hud(moving(view, show), touched?.noiseAfter, Modifier.statusBarsPadding()) {
-                if (playing) PackButton(view.packSlots, hungry = view.hasFood && view.energy.value <= TIRED, onPlaced = { pack = it }) { seat.open(Panel.PACK, view) }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Look.night).flashes(show).tapFinishes(show)) {
+            // Loot falls from the map into the pack, in front of the dock.
+            Box(Modifier.fillMaxWidth().weight(1f).zIndex(1f)) {
+                val use = MapUse(
+                    floor = { if (playing && aiming == null) shown.floor else emptySet() },
+                    reach = { if (!playing) emptySet() else if (aiming == null) shown.near else if (shown.draws(aiming.item)) shown.throws(aiming.item) else emptySet() },
+                    onPick = { if (!playing || !ready) Unit else if (aiming != null) seat.aim(shown.aim(aiming, it)) else tap(it) },
+                    // Only what hurts has to be said first. Then a second tap means it.
+                    onWalk = { if (!playing || !ready) Unit else if (seat.tactics) seat.tactics = false else if (aiming != null) seat.aim(aiming.copy(to = it)) else shown.walk(it).let { walk -> if (shown.isHarmless(walk)) act(Choice(walk)) else tap((seat.pick as? Pick.Spot)?.takeIf { spot -> spot.isAt(it) } ?: Pick.Spot(it)) } },
+                    spoken = if (playing) view.subjects.filter { aiming == null || it.foe != null }.map { subject -> (listOfNotNull(subject.title.takeIf { subject.pick != Pick.Here } ?: "This room", subject.label, subject.detail).joinToString()) to subject.pick } else emptyList(),
+                )
+                FloorPlan(
+                    game.view.plan, game.traces, game.motion, show::now, use, Modifier.fillMaxSize().onGloballyPositioned { map = it },
+                    top = HUD.grown() + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = NEWS.grown(),
+                    chosen = seat.pick.takeIf { playing && !show.busy }, fights = playing && !show.busy && (view.fighting || aiming != null), whole = whole,
+                    pack = { map?.takeIf { it.isAttached }?.let { from -> pack?.takeIf { it.isAttached }?.let { from.localPositionOf(it, it.size.center.toOffset()) } } },
+                    calls = if (playing) game.calls else emptyMap(),
+                )
+                val covered = panel != null || (!playing && shown.opening == null)
+                if (!covered) Hud(moving(view, show), touched?.noiseAfter, Modifier.statusBarsPadding()) {
+                    if (playing) PackButton(view.packSlots, hungry = view.hasFood && view.energy.value <= TIRED, onPlaced = { pack = it }) { seat.open(Panel.PACK, view) }
+                }
+                if (playing && panel == null) Whole(whole, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown(), end = 6.dp)) { whole = !whole }
+                if (playing && !show.busy && panel == null && offer != null) {
+                    Caption(offer, Modifier.align(Alignment.BottomCenter)) { seat.choose(Pick.Here) }
+                } else if (!covered) {
+                    News(if (shown.opening != null) shown.opening else if (!show.busy && playing) (if (view.fighting) game.news.brief() else game.news.joinToString(" ")) else "", view.fighting, Modifier.align(Alignment.BottomCenter))
+                }
+                when {
+                    panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose)
+                    panel == Panel.BUILD -> BuildSheet(view.plans, seat.pick, seat::choose) { view.lures.forEach { Words("${it.title}. ${it.detail}.", color = Look.soft) } }
+                    shown.isOut && !show.busy -> GotOut(view, shown.snapshot.state, shown.farewell)
+                    shown.summary != null && !show.busy -> RunOver(shown.summary)
+                }
             }
-            if (playing && panel == null) Whole(whole, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = HUD.grown(), end = 6.dp)) { whole = !whole }
-            if (playing && !show.busy && panel == null && offer != null) {
-                Caption(offer, Modifier.align(Alignment.BottomCenter)) { seat.choose(Pick.Here) }
-            } else if (!covered) {
-                News(if (shown.opening != null) shown.opening else if (!show.busy && playing) (if (view.fighting) game.news.brief() else game.news.joinToString(" ")) else "", view.fighting, Modifier.align(Alignment.BottomCenter))
-            }
-            when {
-                panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose)
-                panel == Panel.BUILD -> BuildSheet(view.plans, seat.pick, seat::choose) { view.lures.forEach { Words("${it.title}. ${it.detail}.", color = Look.soft) } }
-                shown.isOut && !show.busy -> GotOut(view, shown.snapshot.state, shown.farewell)
-                shown.summary != null && !show.busy -> RunOver(shown.summary)
-            }
-        }
-        Dock {
-            if (playing && panel == null) {
-                Party(moving(view, show).people, to) { to = it }
-                Spacer(Modifier.height(6.dp))
-                val deeds = if (offer != null) offer.places else shown.row(seat.pick).let { row -> if (seat.tactics) row.first { it.opens.isNotEmpty() }.opens else row }
-                Moves(deeds, ready, show, { touched = it }, ::press)
-                if (view.orders.isNotEmpty()) Orders(view.orders.filter { it.to == to }, ready) { it.choice?.let(::act) }
-                return@Dock
-            }
-            if (playing) {
-                val chosen = offer ?: Offer("The pack is empty", "", null, null)
-                Head(chosen.head, chosen.line)
-                Spacer(Modifier.height(BREAK))
-                Moves(chosen.places, ready, show, { touched = it }, ::press)
-            } else {
-                Quiet(shown, ready, onGoIn, onGoHome)
-            }
-            Bar(
-                panel, if (playing) "${view.packSlots.value}/${view.packSlots.max}" else null, hungry = playing && view.hasFood && view.energy.value <= TIRED,
-                allowed = { playing || it == Panel.JOURNAL || it == Panel.MORE }, onPackPlaced = {},
-            ) {
-                when (it) {
-                    Panel.PACK, Panel.BUILD -> seat.open(it, view)
-                    Panel.JOURNAL -> onOpenJournal()
-                    Panel.MORE -> onOpenMore()
+            Dock {
+                if (playing && panel == null) {
+                    Party(moving(view, show).people, to) { to = it }
+                    Spacer(Modifier.height(6.dp))
+                    val deeds = if (offer != null) offer.places else shown.row(seat.pick).let { row -> if (seat.tactics) row.first { it.opens.isNotEmpty() }.opens else row }
+                    Moves(deeds, ready, show, { touched = it }, ::press)
+                    if (view.orders.isNotEmpty()) Orders(view.orders.filter { it.to == to }, ready) { it.choice?.let(::act) }
+                    return@Dock
+                }
+                if (playing) {
+                    val chosen = offer ?: Offer("The pack is empty", "", null, null)
+                    Head(chosen.head, chosen.line)
+                    Spacer(Modifier.height(BREAK))
+                    Moves(chosen.places, ready, show, { touched = it }, ::press)
+                } else {
+                    Quiet(shown, ready, onGoIn, onGoHome)
+                }
+                Bar(
+                    panel, if (playing) "${view.packSlots.value}/${view.packSlots.max}" else null, hungry = playing && view.hasFood && view.energy.value <= TIRED,
+                    allowed = { playing || it == Panel.JOURNAL || it == Panel.MORE }, onPackPlaced = {},
+                ) {
+                    when (it) {
+                        Panel.PACK, Panel.BUILD -> seat.open(it, view)
+                        Panel.JOURNAL -> onOpenJournal()
+                        Panel.MORE -> onOpenMore()
+                    }
                 }
             }
         }
+        // It is about the next fight, so whoever has no more of them hears of it in the journal.
+        lesson?.takeIf { playing && !show.busy }?.let { Learned(it, ready) { lesson = null } }
     }
 }
 

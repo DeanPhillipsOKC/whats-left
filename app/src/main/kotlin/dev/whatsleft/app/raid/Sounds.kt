@@ -116,7 +116,7 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     is IndoorEvent.PersonLeft -> listOf(Moment.ESCAPE)
     is FightEvent.PersonCalled -> listOf(Moment.SHOVE)
     is RaidEvent.NoiseThresholdCrossed -> listOf(Moment.DANGER)
-    is RaidEvent.ItemFound, is GearEvent.ItemTaken, is SharedEvent.SurvivorRestored, is GearEvent.ItemHeld, is GearEvent.ItemWorn, is GearEvent.ItemTakenOff -> listOf(Moment.FIND)
+    is RaidEvent.ItemFound, is GearEvent.ItemTaken, is SharedEvent.SurvivorRestored, is GearEvent.ItemHeld, is GearEvent.ItemWorn, is GearEvent.ItemTakenOff, is FightEvent.TechniqueLearned -> listOf(Moment.FIND)
     else -> emptyList()
 }
 

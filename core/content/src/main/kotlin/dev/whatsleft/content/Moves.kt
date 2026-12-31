@@ -5,8 +5,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * A blow that not everybody can do. Each weapon has one of its own, and the [line] says what is special about it. It costs [noise] and [energy] whether or not it
- * works, and [chance] is a percentage. Skills can give moves later, which is why they have a file of their own.
+ * A technique: a blow that somebody has to learn. Each weapon has one of its own, and the [line] says what is special about it. It costs [noise] and [energy] whether or not it
+ * works, and [chance] is a percentage. Books and people can teach them later, which is why they have a file of their own.
  */
 @Serializable
 data class Move(
@@ -55,6 +55,9 @@ enum class Also {
 
     /** Everybody close to the one that is hit. */
     @SerialName("around") AROUND,
+
+    /** Everybody in line behind it, as far as anybody can see. */
+    @SerialName("in_line") IN_LINE,
 }
 
 /**

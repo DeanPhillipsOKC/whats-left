@@ -116,6 +116,8 @@ class SavedRunTest {
             assertTrue(state.survivor.pack.size >= pack, "$state")
             val carried = Regex("\"pack\":(\\[[^\\]]*\\])").find(lines.first())!!.groupValues[1]
             assertEquals(carried, GameJson.encodeToString(state.survivor.pack))
+            // Whatever they held, they know its technique (W-122).
+            assertEquals(listOfNotNull(state.survivor.inHand?.let { content.items.getValue(it).move }), state.survivor.techniques)
             // It goes on from there as any other, also after the app was closed again.
             val next = raid.goIn().after(raid.goIn().view.choices().first().action)
             assertSame(next, reopen(listOf(raid.lineAfter(null), next.lineAfter(raid.goIn().view.choices().first().action))))

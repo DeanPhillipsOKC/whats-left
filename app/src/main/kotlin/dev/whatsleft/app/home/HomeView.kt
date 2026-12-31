@@ -282,7 +282,7 @@ private class HomeViewMaker(private val state: GameState, private val engine: En
             tag = if (stashed) null else if (stack.item == survivor.inHand) "In hand" else if (stack.item in survivor.worn) "Worn" else null,
             pick = Pick.Thing(stack.item, onFloor = stashed),
             asked = Later { Offer(head, purpose, use(stack.item, stashed), if (stashed) deed(GearAction.TakeAlong(stack.item), "Take along", "Into your pack", "No room for it") else deed(GearAction.PutAway(stack.item), "Put away", "Stays at home")) },
-            note = content.noteOf(stack.item),
+            note = engine.noteOf(survivor, stack.item, content),
         )
     }
 

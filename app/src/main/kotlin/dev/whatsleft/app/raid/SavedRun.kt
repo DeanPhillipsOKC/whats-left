@@ -6,13 +6,16 @@ import dev.whatsleft.engine.GameJson
 import dev.whatsleft.engine.SaveJson
 import dev.whatsleft.model.Door as BuildingDoor
 import dev.whatsleft.model.GameAction
+import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -45,7 +48,7 @@ internal fun resume(lines: List<String>, content: GameContent): RaidGame? {
     var isOld = false
     val door = unlessChanged {
         // What an older raid says about the dead that is no longer kept is left out.
-        val written = SaveJson.decodeFromJsonElement<Door>(withPeople(GameJson.parseToJsonElement(first).jsonObject)).also { it.requireKnown(content) }
+        val written = SaveJson.decodeFromJsonElement<Door>(withTechniques(withPeople(GameJson.parseToJsonElement(first).jsonObject), content)).also { it.requireKnown(content) }
         isOld = written.snapshot.state.raid.crowd == null
         RaidGame.at(if (isOld) written.withPlaces(content) else written, content)
     } ?: return null
@@ -67,9 +70,22 @@ private fun Door.withPlaces(content: GameContent): Door {
     return copy(snapshot = Snapshot(state, random.positions()))
 }
 
+private fun JsonObject.changing(name: String, change: (JsonObject) -> JsonObject) = JsonObject(this + (name to change(getValue(name).jsonObject)))
+
+/** Before there was anything to learn, everybody knew the technique of what they had in hand. */
+private fun withTechniques(door: JsonObject, content: GameContent): JsonObject = door.changing("snapshot") { snapshot ->
+    snapshot.changing("state") { state ->
+        state.changing("people") { people ->
+            JsonObject(people.mapValues { (_, person) ->
+                val known = person.jsonObject["inHand"]?.jsonPrimitive?.contentOrNull?.let { content.items[ItemTypeId(it)]?.move }
+                if ("techniques" in person.jsonObject) person else JsonObject(person.jsonObject + ("techniques" to JsonArray(listOfNotNull(known?.let { JsonPrimitive(it.value) }))))
+            })
+        }
+    }
+}
+
 /** Before there were people, the state had one survivor, and a home could have a herd. */
 private fun withPeople(door: JsonObject): JsonObject {
-    fun JsonObject.changing(name: String, change: (JsonObject) -> JsonObject) = JsonObject(this + (name to change(getValue(name).jsonObject)))
     return door.changing("snapshot") { snapshot ->
         snapshot.changing("state") { state ->
             val survivor = state["survivor"]?.jsonObject ?: return@changing state

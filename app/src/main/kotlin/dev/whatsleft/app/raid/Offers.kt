@@ -387,7 +387,7 @@ internal class OfferMaker(
     private fun leave(way: Passage): Deed {
         val action = IndoorAction.Leave(you, way.id)
         val left = engine.leftBehind(state, way.id).map { state.people.getValue(it).name }
-        if (left.isEmpty()) return atDoor(action, "Go home", if (other != null) "${other.name} comes too" else if (raid.building.prize.opened) "With the prize" else "Without the prize")
+        if (left.isEmpty()) return atDoor(action, "Go home", if (other != null) "${other.name} comes too" else if (raid.building.prize.opened) "With the prize" else "No prize yet")
         return deed(action, "Hold to leave", "Without ${left.joinToString(" and ")}", blocked = if (can(action)) null else whyNot(action), warning = true, hold = true)
     }
 
@@ -465,7 +465,10 @@ internal class OfferMaker(
         return Blows(
             blow(enemy, FightAction.Strike(you, enemy.id), "Strike", weapon, out),
             blow(enemy, FightAction.Shove(you, enemy.id), "Shove", null, if (rules.fight.kinds.getValue(enemy.kind).isHeavy) "Too heavy" else if (enemy.isDown) "It is down already" else out),
-            engine.moves(state, you).firstOrNull()?.let { move -> blow(enemy, FightAction.Special(you, move.id, enemy.id), move.name, state.survivor.inHand, whyNot(move, out)) },
+            state.survivor.inHand?.let { engine.technique(state.survivor, it) }?.let { (move, left) ->
+                val special = FightAction.Special(you, move.id, enemy.id)
+                if (left == 0) blow(enemy, special, move.name, state.survivor.inHand, whyNot(move, out)) else cannot(move.name, "$left more", Art.of(special, state.survivor.inHand)).copy(words = "${move.name}, $left more to learn it")
+            },
             if (gun == null) null else blow(enemy, FightAction.Shoot(you, enemy.id), "Shoot", gun, if (rounds == 0) "Not loaded" else "Something is in the way"),
         )
     }

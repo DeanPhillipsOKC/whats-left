@@ -423,7 +423,7 @@ private class RaidViewBuilder(
                 tag = if (stack.item == state.survivor.inHand) "In hand" else if (stack.item in state.survivor.worn) "Worn" else null,
                 pick = Pick.Thing(stack.item, onFloor = false),
                 asked = offer,
-                note = content.noteOf(stack.item),
+                note = engine.noteOf(state.survivor, stack.item, content),
             )
         },
         floorItems = if (isOn) floorItems() else emptyList(),
@@ -479,7 +479,7 @@ private class RaidViewBuilder(
             heavy = content.items.getValue(stack.item).heavy, count = stack.count,
             pick = Pick.Thing(stack.item, onFloor = true),
             asked = Later { offer },
-            note = content.noteOf(stack.item),
+            note = engine.noteOf(state.survivor, stack.item, content),
         )
     }
 
@@ -725,9 +725,9 @@ internal fun GameContent.prizeName(building: Building): String = forHome(buildin
 /** What the prize of this [building] has for the home. */
 internal fun GameContent.forHome(building: Building): ItemTypeId? = building.prize.holds.firstOrNull { ItemTag.HOME in items.getValue(it.item).tags }?.item
 
-/** The move that a weapon has of its own, and what comes of throwing something that has another use. */
-internal fun GameContent.noteOf(id: ItemTypeId): String? = items.getValue(id).run {
-    move?.let(moves::getValue)?.let { "${it.name}: ${it.line}" } ?: throws?.takeIf { use != null }?.let { "Thrown, it makes one of them fall." }
+/** The technique of a weapon, and what comes of throwing something that has another use. */
+internal fun Engine.noteOf(person: Survivor, id: ItemTypeId, content: GameContent): String? = content.items.getValue(id).run {
+    technique(person, id)?.let { (move, left) -> "${move.name}${if (left == 0) "" else ", after $left more"}: ${move.line}" } ?: throws?.takeIf { use != null }?.let { "Thrown, it makes one of them fall." }
 }
 
 /** What an item is good for, in a few words. */

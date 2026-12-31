@@ -45,8 +45,8 @@ private data class SavedRecord(
     val met: List<String> = emptyList(),
 )
 
-/** Since 5 there are pieces. */
-private const val VERSION = 5
+/** Since 5 there are pieces, and since 6 there are techniques. */
+private const val VERSION = 6
 
 internal fun HomeGame.saved(): String = SaveJson.encodeToString(SavedGame(seed = state.home.seed, pieces = saveGame(state), record = tally.saved()))
 

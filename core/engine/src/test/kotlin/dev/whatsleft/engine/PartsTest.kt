@@ -189,6 +189,7 @@ class PartsTest : RaidTest() {
         FightEvent.DeadBurst(EnemyId(1)),
         FightEvent.PersonHurt(you, EnemyId(1), 2),
         FightEvent.PersonFell(you),
+        FightEvent.TechniqueLearned(you, MoveId("move.hook_leg"), knife),
         IndoorEvent.Stopped(Interruption.WOKE, EnemyId(1), turnsLeft = 2),
         IndoorEvent.DeadHeard(EnemyId(1)),
         IndoorEvent.SearchedAt(you, listOf(Place(3, 4)), Place(2, 4)),

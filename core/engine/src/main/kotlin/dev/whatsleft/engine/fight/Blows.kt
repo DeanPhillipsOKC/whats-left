@@ -101,8 +101,14 @@ private fun FightRules.goesBack(who: SurvivorId, from: Place, dead: Dead, far: I
 /** Not quite a step, squared, in points. Whoever is so close to one that is sent flying goes down with it. */
 private const val RUNS_INTO = 12
 
-/** The moves of [person] now. What they have learned will come on top of what is in their hand. */
-internal fun GameContent.movesOf(person: Survivor): List<Move> = listOfNotNull(person.inHand?.let { items.getValue(it).move }?.let(moves::getValue))
+/** The technique of the weapon in the hand of [person], whether or not they know it. */
+internal fun GameContent.techniqueOf(person: Survivor): Move? = person.inHand?.let { items.getValue(it).move }?.let(moves::getValue)
+
+/** The moves of [person] now. */
+internal fun GameContent.movesOf(person: Survivor): List<Move> = listOfNotNull(techniqueOf(person)?.takeIf { it.id in person.techniques })
+
+/** The first time costs nothing. */
+internal fun Move.energyFor(person: Survivor): Int = if (id in person.untried) 0 else energy
 
 /** The [move] as it is for this [person], with everything that makes them better. */
 internal fun GameContent.asDoneBy(person: Survivor, move: Move): AttackRules = adjusted(AttackRules(move.noise, move.chance, move.hits, move.energy), person.inHand, person)
@@ -113,13 +119,15 @@ internal fun GameContent.special(move: Move, person: Survivor, from: Place, dead
     val attack = asDoneBy(person, move)
     val rest = crowd.dead.filter { it.id != dead.id && !it.isHidden }
     fun Place.isAround() = squaredTo(dead.at) <= move.around * move.around && ground.canSee(dead.at, this)
-    // Only something that flies apart gets the living too.
-    if (move.also == Also.AROUND && move.reach == Reach.SIGHT && crowd.livingBut(person.id).any { it.isAround() }) return null
+    fun Place.isInLine() = isBehind(dead.at, from) && ground.canSee(from, this)
+    // Only what is shot gets the living too.
+    if (move.reach == Reach.SIGHT && crowd.livingBut(person.id).any { move.also == Also.AROUND && it.isAround() || move.also == Also.IN_LINE && it.isInLine() }) return null
     val others = when (move.also) {
         Also.NOBODY -> emptyList()
         Also.NEXT -> rest.filter { ground.canTouch(from, it.at) }.sortedWith(compareBy({ it.at.squaredTo(dead.at) }, { it.id.value })).take(1)
         Also.IN_REACH -> rest.filter { ground.canTouch(from, it.at) }
         Also.AROUND -> rest.filter { it.at.isAround() }
+        Also.IN_LINE -> rest.filter { it.at.isInLine() }
     }
     val back = if (move.pushes > 0 && !dead.isDown && !fight.of(dead).isHeavy) fight.goesBack(person.id, from, dead, move.pushes, crowd, ground, plows = true) else null
     val inTheWay = back?.second.orEmpty().map { id -> rest.first { it.id == id } } - others.toSet()
@@ -134,6 +142,19 @@ internal fun GameContent.special(move: Move, person: Survivor, from: Place, dead
     if (done.none { it.damage > 0 || it.falls || it.to != null }) return null
     return Blow.Many(if (openingOf(dead) == null) attack.chance else SURE, done)
 }
+
+/** On the line that goes on from [from] through [first], and farther away than that. */
+private fun Place.isBehind(first: Place, from: Place): Boolean {
+    if (below != first.below) return false
+    val (dx, dy) = first.x - from.x to first.y - from.y
+    val (x, y) = this.x - from.x to this.y - from.y
+    val length = dx * dx + dy * dy
+    val beside = (dx * y - dy * x).toLong()
+    return dx * x + dy * y > length && beside * beside <= WIDE.toLong() * WIDE * length
+}
+
+/** Half of how wide somebody is for a bullet, in points. */
+private const val WIDE = 3
 
 /** Something hard, thrown by [person]. */
 internal fun GameContent.thrown(throws: ThrowRules, person: Survivor, dead: Dead): Blow.Many? {

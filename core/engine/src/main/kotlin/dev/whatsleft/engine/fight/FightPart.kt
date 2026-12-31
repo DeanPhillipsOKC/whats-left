@@ -122,7 +122,7 @@ internal object FightPart : Part<FightAction>(FightAction::class) {
     override fun price(action: FightAction, state: GameState, content: GameContent): Price = when (action) {
         is FightAction.Strike -> state.people.getValue(action.who).let { priceOf(content.strikeOf(it).energy, it) }
         is FightAction.Guard -> priceOf(content.rules.fight.guardEnergy, state.people.getValue(action.who))
-        is FightAction.Special -> priceOf(content.moves.getValue(action.move).energy, state.people.getValue(action.who))
+        is FightAction.Special -> state.people.getValue(action.who).let { priceOf(content.moves.getValue(action.move).energyFor(it), it) }
         is FightAction.Walk, is FightAction.Shove, is FightAction.Shoot, is FightAction.ThrowAt, is FightAction.ThrowTo, is FightAction.Call -> Price(energy = 0, health = 0)
     }
 
@@ -174,6 +174,7 @@ private fun Draft.hit(action: FightAction.Blow, content: GameContent, ground: Gr
     val dead = crowd.dead.first { it.id == action.target }
     val price = FightPart.price(action, state, content)
     asSomebody(who) { pay(price, Toll.DEED) }
+    if (move != null) changePerson(who) { it.copy(untried = it.untried - move.id) }
     changeStand(who) { it.copy(facing = it.at.facingTo(dead.at, it.facing)) }
     val fumes = if (rounds > 0) content.gasAround(listOf(from, dead.at), raid, ground) else null
     makeNoise(who, fumes?.noise ?: noise, if (rounds > 0) Sound.SHOT else if (action is FightAction.ThrowAt || move?.flies == true) Sound.THROW else if (action is FightAction.Shove) Sound.SHOVE else Sound.BLOW)
@@ -208,6 +209,19 @@ private fun Draft.hit(action: FightAction.Blow, content: GameContent, ground: Gr
             if (done.damage > 0) wound(crowd.dead.first { it.id == one.id }, done.damage, done.healthLeft, done.bursts, content, ground)
         }
     }
+    val isByWeapon = if (gun == null) action is FightAction.Strike else action is FightAction.Shoot
+    if (who == state.you && isByWeapon && blow is Blow.Hit && blow.healthLeft == 0) practice(content)
+}
+
+/** You learn the technique of a weapon by using it. Whoever knows it already has nothing left to learn. */
+private fun Draft.practice(content: GameContent) {
+    val person = state.survivor
+    val weapon = person.inHand ?: return
+    val technique = content.techniqueOf(person)?.id?.takeIf { it !in person.techniques } ?: return
+    val times = (person.practice[weapon] ?: 0) + 1
+    if (times < content.rules.fight.learnsAfter) return changeSurvivor { it.copy(practice = it.practice + (weapon to times)) }
+    changeSurvivor { it.copy(practice = it.practice - weapon, techniques = it.techniques + technique, untried = it.untried + technique) }
+    record(FightEvent.TechniqueLearned(person.id, technique, weapon))
 }
 
 private fun Draft.wake(dead: Dead, from: Place) =
@@ -301,7 +315,7 @@ internal class Scene(state: GameState, private val content: GameContent, private
             is FightAction.Strike -> if (touches(dead)) content.hit(person, dead).takeIf { it.damage > 0 && canPay(content.strikeOf(person).energy, person) } else null
             is FightAction.Shove -> if (touches(dead)) rules.push(who, stand.at, dead, crowd, ground) else null
             is FightAction.Shoot -> if (content.loadedAmmo(person) != null && canHit(stand.at, dead, who, crowd, ground)) content.shot(person, dead).takeIf { it.damage > 0 } else null
-            is FightAction.Special -> content.movesOf(person).firstOrNull { it.id == action.move && canPay(it.energy, person) }?.takeIf { isInReach(it, dead) }?.let { content.special(it, person, stand.at, dead, crowd, ground) }
+            is FightAction.Special -> content.movesOf(person).firstOrNull { it.id == action.move && canPay(it.energyFor(person), person) }?.takeIf { isInReach(it, dead) }?.let { content.special(it, person, stand.at, dead, crowd, ground) }
             is FightAction.ThrowAt -> content.items.getValue(action.item).throws
                 ?.takeIf { throws -> !throws.draws && person.pack.any { it.item == action.item } && isInThrow(dead.at) && canHit(stand.at, dead, who, crowd, ground) }?.let { content.thrown(it, person, dead) }
         }

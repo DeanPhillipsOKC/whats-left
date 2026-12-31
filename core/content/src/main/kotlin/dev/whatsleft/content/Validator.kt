@@ -657,6 +657,7 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         range("callNoise", fight.callNoise, 0..noiseMax)
         attack("strikeUnarmed", fight.strikeUnarmed)
         range("shutDoorHolds", fight.shutDoorHolds, 1..20)
+        range("learnsAfter", fight.learnsAfter, 1..100)
         at("topple") {
             range("damage", fight.topple.damage, health)
             range("noise", fight.topple.noise, 0..noiseMax)

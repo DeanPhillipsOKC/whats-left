@@ -1,5 +1,6 @@
 package dev.whatsleft.app.raid
 
+import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.SharedEvent
@@ -22,6 +23,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+
+/** The same moment at a door, with somebody else at it. */
+internal fun RaidGame.changing(content: GameContent, change: (Survivor) -> Survivor): RaidGame =
+    checkNotNull(door).run { RaidGame.at(copy(snapshot = snapshot.copy(state = snapshot.state.let { it.copy(people = it.people.withPerson(change(it.survivor))) })), content) }
 
 /** Runs that nobody planned, and fights that were set up. */
 abstract class RaidRuns {
@@ -52,6 +57,8 @@ abstract class RaidRuns {
         for (seed in 1L..runs) {
             val dice = RandomStream(seed)
             var game = RaidGame.start(content, seed)
+            // Every other one of them has nothing left to learn.
+            if (seed % 2 == 0L) game = game.changing(content) { it.copy(techniques = content.moves.keys.toList()) }
             check(null, game)
             while (game.summary == null && game.view.turn < 200) {
                 val action = if (game.isOut) null else checkNotNull(game.tap(dice, leaves = false))
@@ -71,7 +78,7 @@ abstract class RaidRuns {
         val here = bare.rooms.first { it.id == state.raid.room }.area
         val middle = Place(here.x * 8 + 8, (here.y * 8 + here.height * 4).let { it - it % 4 })
         return state.copy(
-            people = state.people.withPerson(state.survivor.copy(pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) }, health = 5, energy = energy)),
+            people = state.people.withPerson(state.survivor.copy(pack = pack.map { ItemStack(ItemTypeId("item.$it"), 1) }, health = 5, energy = energy, techniques = content.moves.keys.toList())),
             raid = state.raid.copy(
                 building = bare,
                 crowd = crowd.copy(

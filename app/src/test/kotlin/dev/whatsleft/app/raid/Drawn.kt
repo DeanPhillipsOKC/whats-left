@@ -55,7 +55,7 @@ abstract class Drawn {
     val compose = createAndroidComposeRule<MainActivity>()
 
     protected val content = loadContent()
-    private val engine = Engine(content, RaidGenerator(content))
+    protected val engine = Engine(content, RaidGenerator(content))
 
     protected fun button(name: String) = compose.onNode(hasContentDescription(name, substring = true) and hasTestTag("big"))
 
@@ -81,10 +81,10 @@ abstract class Drawn {
 
     protected fun tab(name: String) = compose.onNode(hasText(name, substring = true) and isSelectable()).performClick()
 
-    /** Every moment of one run that is played by tapping any button. The same seed always gives the same run, and it can go on [from] a moment. One that is [careful] always opens the prize, and never pays with health if there is anything else to do. */
+    /** Every moment of one run that is played by tapping any button. They know every technique. The same seed always gives the same run, and it can go on [from] a moment. One that is [careful] always opens the prize, and never pays with health if there is anything else to do. */
     protected fun play(seed: Long, drops: Boolean = true, careful: Boolean = false, from: RaidGame? = null): Sequence<RaidGame> {
         val dice = RandomStream(seed)
-        return generateSequence(from ?: RaidGame.start(content, seed).goIn()) { game ->
+        return generateSequence(from ?: RaidGame.start(content, seed).changing(content) { it.copy(techniques = content.moves.keys.toList()) }.goIn()) { game ->
             val view = game.view
             if (game.isOut) return@generateSequence game.onward(content).goIn()
             fun tap() = game.tap(dice)?.takeIf { drops || it !is IndoorAction.Drop }

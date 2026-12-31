@@ -70,7 +70,9 @@ import dev.whatsleft.model.Order
 import dev.whatsleft.model.Place
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.model.SearchState
+import dev.whatsleft.model.withPerson
 import java.io.File
 import kotlin.math.PI
 import org.junit.Assert.assertEquals
@@ -223,6 +225,39 @@ class ScreensTest : Drawn() {
         fun RaidGame.move() = view.dead.firstOrNull()?.offer?.deeds?.firstOrNull { it.choice?.action is FightAction.Special }
         val game = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 2 && it.view.dead.first().foe!!.near && it.move()?.let { deed -> ", " in deed.line } == true && it.view.offerFor(it.view.startPick(null))!!.deeds.size == 3 }
         picture("own-move") { Raid(game) }
+    }
+
+    /** A fight with a bat in hand, by somebody who has put this many of them down with it. */
+    private fun batter(times: Int): RaidGame {
+        val bat = ItemTypeId("item.baseball_bat")
+        val state = firstMoment { it.view.fighting && it.view.plan.enemies.size >= 3 && it.view.health.value > 6 && it.state.survivor.inHand == bat && it.view.dead.any { dead -> dead.foe!!.near } }.state
+        return RaidGame.enter(state.copy(people = state.people.withPerson(state.survivor.copy(techniques = emptyList(), practice = mapOf(bat to times)))), RandomStreams.fromSeed(1), Tally(), content).goIn()
+    }
+
+    /** Done when, W-122: dark, with how many are left. */
+    @Test
+    fun learning() {
+        picture("learning") { Raid(batter(3)) }
+    }
+
+    /** Done when, W-122: everything stops for a card, and then it is there and free. */
+    @Test
+    fun learned() {
+        val before = batter(content.rules.fight.learnsAfter - 1)
+        val strikes = before.view.dead.mapNotNull { before.row(it.pick).first().choice?.action }
+        val game = (1L..50L).asSequence().flatMap { seed -> strikes.asSequence().map { RaidGame.enter(before.state, RandomStreams.fromSeed(seed), Tally(), content).goIn().after(it) } }
+            .first { it.lesson != null && it.view.fighting && it.row(it.view.startPick(null))[2].choice != null }
+        var chosen: GameAction? = null
+        picture("learned") { Raid(game, onChoose = { chosen = it.action }) }
+        val card = compose.onNodeWithContentDescription("Learned: Home run", substring = true)
+        card.assertExists()
+        card.performClick()
+        compose.waitForIdle()
+        card.assertDoesNotExist()
+        val technique = game.row(game.view.startPick(null))[2]
+        assertEquals(0, engine.price(game.state, technique.choice!!.action).energy)
+        press("Home run")
+        assertEquals(technique.choice?.action, chosen)
     }
 
     /** From the pack to the map: tap one of them, and throw. */

@@ -23,6 +23,7 @@ import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.SkillId
 import dev.whatsleft.model.SurvivorId
+import dev.whatsleft.model.MoveId
 import dev.whatsleft.model.Task
 import dev.whatsleft.model.withPerson
 import dev.whatsleft.worldgen.RaidGenerator
@@ -162,9 +163,12 @@ class HomeGameTest {
         val text = File("src/test/resources/homes/version-5.json").readText()
         val home = assertNotNull(openHome(text, content))
         assertEquals(listOf("Mara" to null, "Lin" to Task(JobId("job.tend"))), home.state.people.values.map { it.name to it.task })
-        // When this fails, the format has changed: add a file for the new version, and leave this one as it is.
-        assertEquals(text.trim(), home.saved())
-        assertNull(openHome(text.replaceFirst("\"version\":5", "\"version\":6"), content))
+        // It is from before there were techniques, so whatever is in hand is known.
+        assertEquals(listOf(listOf(MoveId("move.throw_knife")), listOf(MoveId("move.hook_leg"))), home.state.people.values.map { it.techniques })
+        // When this fails, the format has changed: add a file for the new one, and leave this one as it is.
+        val newest = File("src/test/resources/homes/version-6.json").readText()
+        assertEquals(newest.trim(), assertNotNull(openHome(newest, content)).saved())
+        assertNull(openHome(newest.replaceFirst("\"version\":6", "\"version\":7"), content))
     }
 
     private fun herdNight(name: String) = assertNotNull(openHome(File("src/test/resources/herd-nights/$name.json").readText(), content))

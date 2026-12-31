@@ -7,6 +7,7 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.JobId
+import dev.whatsleft.model.MoveId
 import dev.whatsleft.model.SkillId
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
@@ -102,21 +103,29 @@ private data class SavedPerson(
     val read: Map<String, Int> = emptyMap(),
     val movedIn: Int = 1,
     val task: SavedTask? = null,
+    val practice: Map<String, Int> = emptyMap(),
+    /** Before there was anything to learn, everybody knew the technique of what they had in hand. */
+    val techniques: List<String>? = null,
+    val untried: List<String> = emptyList(),
 ) {
     constructor(person: Survivor) : this(
         person.id.value, person.name, person.health, person.energy, person.pack.counts(), person.inHand?.value, person.worn.map { it.value },
         person.skills.map { it.value }, person.honed.mapKeys { it.key.value }, person.prizes, person.read.mapKeys { it.key.value }, person.movedIn,
-        person.task?.let { SavedTask(it.job.value, it.on?.value) },
+        person.task?.let { SavedTask(it.job.value, it.on?.value) }, person.practice.mapKeys { it.key.value }, person.techniques.map { it.value }, person.untried.map { it.value },
     )
 
     fun open(content: GameContent): Survivor {
         fun has(item: String?, what: (ItemType) -> Boolean) = item?.let { content.items[ItemTypeId(it)] }?.takeIf { it.id.value in pack && what(it) }?.id
+        val known = (techniques ?: listOfNotNull(inHand?.let { content.items[ItemTypeId(it)]?.move?.value })).map(::MoveId).filter { it in content.moves }.distinct()
         val person = Survivor(
             SurvivorId(id), name ?: content.rules.home.names.first().name, health = 0, energy = 0, content.rules.survivor.stats, content.known(pack), has(inHand) { it.attack != null },
             worn.mapNotNull { item -> has(item) { it.wear != null || it.armor != null } }.toSet(),
             skills.map(::SkillId).filter { it in content.skills }, honed.mapKeys { ItemTypeId(it.key) }.filter { (item, times) -> item in content.items && times > 0 }, prizes,
             read.mapKeys { BookId(it.key) }.filterKeys { id -> content.rules.home.books.any { it.id == id } }, movedIn,
             task?.let { Task(JobId(it.job), it.on?.let(::ItemTypeId)) }?.takeIf { it.job in content.jobs && (it.on == null || it.on in content.items) },
+            // Somebody may need fewer than they already have, since the content changed.
+            practice.mapKeys { ItemTypeId(it.key) }.filter { (item, times) -> times > 0 && content.items[item]?.move?.let { it !in known } == true }.mapValues { minOf(it.value, content.rules.fight.learnsAfter - 1) }.filterValues { it > 0 },
+            known, untried.map(::MoveId).filter { it in known }.toSet(),
         )
         // The most that anybody can have depends on what they have learned.
         val most = content.limitsOf(person)
