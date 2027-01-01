@@ -1,5 +1,7 @@
 package dev.whatsleft.app.raid
 
+import dev.whatsleft.app.people.Figure
+import dev.whatsleft.app.people.Mood
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Step
@@ -105,7 +107,9 @@ data class HomeEnd(val days: Int, val longest: Int, val name: String)
 /** Down, and still alive. */
 data class Fall(
     val title: String,
-    val building: BuildingTypeId,
+    val you: Figure,
+    /** Whoever carries them home. */
+    val helper: Figure?,
     /** How they get home. */
     val home: String,
     val wounded: String,
@@ -114,12 +118,13 @@ data class Fall(
 )
 
 /** What a fall costs. So many more are [left] before the next one is the end. */
-internal fun fallOf(state: GameState, content: GameContent, left: Int): Fall {
+internal fun fallOf(state: GameState, content: GameContent, left: Int, helper: Figure?): Fall {
     val raid = state.raid
     val by = raid.broughtBy
     val nights = content.rules.falls.nights
     return Fall(
-        "You went down in the ${roomOf(state, content)}.", raid.building.type,
+        "You went down in the ${roomOf(state, content)}.",
+        state.survivor.figure(Mood.OUT, content), helper,
         if (by != null) "$by carries you home." else if (state.survivor.pack.isEmpty()) "You crawl home." else "Your pack stays there.",
         "Wounded for $nights nights." + if (left <= 1) " Another fall kills." else "",
         if (by != null) emptyList() else state.survivor.pack.map { Carried(it.item, content.nameOf(it), it.count) },

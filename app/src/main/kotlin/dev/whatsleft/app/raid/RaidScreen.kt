@@ -347,7 +347,7 @@ private fun ColumnScope.Quiet(game: RaidGame, ready: Boolean, onGoIn: () -> Unit
     val view = game.view
     if (game.summary != null) return AfterLife(game.summary, ready, onGoHome)
     val (name, line) = when {
-        game.fall != null -> "Left for dead" to ""
+        game.fall != null -> (if (game.fall.helper == null) "Left for dead" else "Carried home") to ""
         game.isOut -> "On the road" to ""
         else -> view.building to (view.prize?.let { "${it.title}: ${it.detail}" } ?: "")
     }

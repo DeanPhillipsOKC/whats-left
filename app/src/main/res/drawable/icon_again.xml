@@ -1,0 +1,4 @@
+<!-- An arrow in a circle, for the same thing once more with another result. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M19.500 12a7.500 7.500 0 1 1-2.300-5.400M17.600 2.600v4.400h-4.400" android:strokeColor="#2B2620" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

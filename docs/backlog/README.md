@@ -21,8 +21,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 3 | [W-84](items/W-84.md) Left for dead | build | Done | 4 | 5 |
 | 4 | [W-125](items/W-125.md) Somebody to be | playtest | Done | 1 | 5 |
 | 5 | [W-128](items/W-128.md) A build that doesn't take the day | build | Done | 2 | 5 |
-| 6 | [W-126](items/W-126.md) Your own person when you fall | build | Todo | 1 | 3 |
-| 7 | [W-127](items/W-127.md) Grime | build | Todo, waits for W-126 | 2 | 4 |
+| 6 | [W-126](items/W-126.md) Your own person when you fall | build | Done | 1 | 3 |
+| 7 | [W-127](items/W-127.md) Grime | build | Todo | 2 | 4 |
 | 8 | [W-86](items/W-86.md) A town with near and far | build | Todo | 5 | 5 |
 | 9 | [W-129](items/W-129.md) Loot that you find, not loot that you are told | build | Todo, waits for W-86 | 4 | 5 |
 | 10 | [W-85](items/W-85.md) Skills that grow | build | Todo | 5 | 5 |
@@ -38,4 +38,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-107 done, 15 dropped.
+108 done, 15 dropped.

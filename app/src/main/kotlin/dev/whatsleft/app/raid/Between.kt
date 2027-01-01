@@ -95,7 +95,7 @@ internal fun LeftForDead(fall: Fall) = Night {
         Picture(Icons.heart, 30.dp, Look.alarm)
         Words(fall.wounded, size = 19, color = Look.paper)
     }
-    FrontOf(fall.building, 5, Modifier.fillMaxWidth().weight(1f).clip(LARGE))
+    FallenPicture(fall, Modifier.fillMaxWidth().weight(1f).clip(LARGE))
     Carrying(fall.lost)
 }
 

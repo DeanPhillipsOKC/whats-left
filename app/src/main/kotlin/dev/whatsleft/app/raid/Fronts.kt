@@ -68,7 +68,7 @@ private val GLASS = rgb(0x1D212A)
 private val LIT = rgb(0xF0B451)
 private val SHADE = rgb(0x0F1118)
 
-private fun DrawScope.sky(hand: Hand, moon: Float, height: Float = 0.2f) {
+internal fun DrawScope.sky(hand: Hand, moon: Float, height: Float = 0.2f) {
     val (wide, high) = size
     val base = high * 0.8f
     drawRect(Brush.verticalGradient(0f to rgb(0x2A3448), 0.72f to rgb(0x6E5450), 1f to rgb(0x1C1E25), startY = 0f, endY = high))
@@ -92,7 +92,7 @@ private fun DrawScope.crowd(dead: Int, hand: Hand, base: Float, u: Float) {
 }
 
 /** One of the dead, all in shadow, with its arms out. */
-private fun DrawScope.walker(x: Float, y: Float, z: Float) {
+internal fun DrawScope.walker(x: Float, y: Float, z: Float) {
     drawCircle(SHADE, 2.7f * z, Offset(x + 1.5f * z, y - 20 * z))
     val body = listOf(-3.5f to 16f, 4f to 17f, 9f to 12f, 8.5f to 10.5f, 3.5f to 13f, 4.5f to 0f, 1.8f to 0f, 0.5f to 7f, -2f to 0f, -5f to 0f, -3f to 8f)
     drawPath(Path().apply { body.forEachIndexed { index, (right, up) -> if (index == 0) moveTo(x + right * z, y - up * z) else lineTo(x + right * z, y - up * z) }; close() }, SHADE)

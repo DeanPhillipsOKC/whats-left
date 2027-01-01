@@ -590,7 +590,10 @@ class ScreensTest : Drawn() {
 
     /** Done when, W-84. */
     @Test
-    fun fall() = picture("fall") { Raid(fallen.still()) }
+    fun fall() {
+        picture("fall") { Raid(fallen.still()) }
+        compose.onNodeWithContentDescription("You, on the floor").assertExists()
+    }
 
     private val fallen by lazy { firstMoment("fallen") { it.fall?.lost.orEmpty().size >= 4 } }
 
@@ -600,6 +603,7 @@ class ScreensTest : Drawn() {
         val game = firstMoment("carriedHome") { it.fall != null && it.state.raid.broughtBy != null }
         picture("carried-home") { Raid(game.still()) }
         assertEquals(emptyList<Carried>(), game.fall!!.lost)
+        compose.onNodeWithContentDescription("You, carried home").assertExists()
     }
 
     /** The next fall is the end, and it says so beside the health. */

@@ -1,6 +1,8 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.app.home.morning
+import dev.whatsleft.app.people.Figure
+import dev.whatsleft.app.people.Mood
 import dev.whatsleft.content.DOOR_SLOT
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.director.BuildingStory
@@ -58,6 +60,8 @@ class RaidGame private constructor(
     val calls: Map<SurvivorId, String> = emptyMap(),
     /** What was learned just now. */
     val lesson: Lesson? = null,
+    /** Who carries them home after a fall. By then they have gone their own way. */
+    private val helper: Figure? = null,
 ) {
     internal val state: GameState = snapshot.state
     private val you: SurvivorId = state.you
@@ -66,7 +70,7 @@ class RaidGame private constructor(
     val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, content, engine.isLost(snapshot.state)) else null
 
     /** They went down and live, or null. */
-    val fall: Fall? = if (snapshot.state.hasFallen) fallOf(snapshot.state, content, engine.fallsLeft(snapshot.state)) else null
+    val fall: Fall? = if (snapshot.state.hasFallen) fallOf(snapshot.state, content, engine.fallsLeft(snapshot.state), helper) else null
 
     /** Every other place that they get to in this turn. */
     val near: Set<Place> by lazy {
@@ -147,7 +151,7 @@ class RaidGame private constructor(
     internal fun saying(line: String) = RaidGame(content, engine, view, snapshot, story, opening, listOf(line) + news, tally, traces, motion = null, door)
 
     private fun changed(opening: String? = this.opening) =
-        RaidGame(content, engine, view, snapshot, story, opening, news, tally, traces, motion = null, farewell = farewell, calls = calls, lesson = lesson)
+        RaidGame(content, engine, view, snapshot, story, opening, news, tally, traces, motion = null, farewell = farewell, calls = calls, lesson = lesson, helper = helper)
 
     /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
     fun after(action: GameAction): RaidGame {
@@ -178,6 +182,7 @@ class RaidGame private constructor(
             motionOf(state, view.plan, next.plan, traces, action, engine.cost(state, action).noise, shoots = { who -> state.people[who]?.inHand?.let { content.items.getValue(it).ammo } != null }, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
             brought = step.events.filterIsInstance<HomeEvent.ThingAdded>().map { it.item }, notes = notes(step), isStopped = step.events.any { it is IndoorEvent.Stopped },
             farewell = farewell(state, step, content), calls = calls(state, step),
+            helper = raid.broughtBy?.let { by -> state.people.values.firstOrNull { it.name == by && it.id != you }?.figure(Mood.WARY, content) },
             lesson = step.events.filterIsInstance<FightEvent.TechniqueLearned>().firstOrNull()?.let { learned -> content.moves.getValue(learned.move).let { Lesson(it.name, it.line, Art.of(FightAction.Special(you, it.id, EnemyId(0)), learned.by)) } },
         )
     }

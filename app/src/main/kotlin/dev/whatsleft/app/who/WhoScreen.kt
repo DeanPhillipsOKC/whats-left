@@ -118,9 +118,9 @@ internal fun WhoScreen(content: GameContent, dice: () -> Long, onBack: () -> Uni
             if (chosen == null) Head(name.trim().ifEmpty { "Nobody yet" }, if (features.woman) "Woman" else "Man") else Head("$name, ${pasts[chosen].name.lowercase()}", "")
             Spacer(Modifier.size(10.dp))
             Two(
-                { BigButton(if (chosen == null) plainDeed("Another face", "All of it", R.drawable.icon_search_fast) else plainDeed("Back", "To the face", R.drawable.icon_back), it, true, null, {}) { if (chosen == null) become(Features.of(dice(), features.looks)) else back() } },
+                { BigButton(if (chosen == null) plainDeed("Another face", "All of it", R.drawable.icon_again) else plainDeed("Back", "To the face", R.drawable.icon_back), it, true, null, {}) { if (chosen == null) become(Features.of(dice(), features.looks)) else back() } },
                 {
-                    val next = if (chosen == null) plainDeed("That’s me", "And before all this?", R.drawable.icon_walk) else plainDeed("Begin", "Day 1", R.drawable.icon_walk)
+                    val next = if (chosen == null) plainDeed("That’s me", "And before all this?", R.drawable.icon_yes) else plainDeed("Begin", "Day 1", R.drawable.icon_walk)
                     BigButton(if (name.isBlank()) next.copy(choice = null, line = "Needs a name") else next, it, true, null, {}) { if (chosen == null) past = 0 else onBegin(Newcomer(name.trim(), features, pasts[chosen].id)) }
                 },
             )

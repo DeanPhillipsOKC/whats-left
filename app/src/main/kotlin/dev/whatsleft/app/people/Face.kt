@@ -14,7 +14,12 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** How somebody feels. It moves the brows and the mouth, and opens the eyes. */
-enum class Mood(val brow: Float, val inner: Float, val open: Float, val mouth: Float) { CALM(0f, -1f, 1f, 9f), WARY(3f, 5f, 0.88f, -2f), AFRAID(-4f, -8f, 1.18f, -5f) }
+enum class Mood(val brow: Float, val inner: Float, val open: Float, val mouth: Float) {
+    CALM(0f, -1f, 1f, 9f), WARY(3f, 5f, 0.88f, -2f), AFRAID(-4f, -8f, 1.18f, -5f),
+
+    /** Not awake, with the eyes shut. */
+    OUT(0f, -3f, 0f, -3f),
+}
 
 /** Which way somebody looks. Left is the mirror image of right. [turn] counts from 0, straight at you or away, to 2 for the side. */
 internal enum class Facing(val turn: Int, val away: Boolean) { TOWARD(0, false), HALF_TOWARD(1, false), SIDE(2, false), HALF_AWAY(1, true), AWAY(0, true) }
@@ -209,6 +214,11 @@ internal class Face(private val pen: Pen, features: Features, private val facing
         val tilt = -eyes.tilt * side
         val inner = x - side * eyes.wide
         val outer = x + side * eyes.wide
+        if (mood == Mood.OUT) {
+            line("M$inner ${y - 1}Q$x ${y + 9} $outer ${y + tilt - 1}", INK, 3.5f)
+            if (woman) for (share in listOf(0.35f, 0.75f)) line("M${x + side * eyes.wide * share} ${y + 4 - share * 3}l${side * 3} 5", INK, 2f)
+            return
+        }
         val look = if (mood == Mood.WARY) 3 else 0
         tint("M$inner ${y + 1}Q$x ${y - open * 1.5f} $outer ${y + tilt}Q$x ${y + open} $inner ${y + 1}Z", rgb(0xEFE4D2), 1f)
         oval(x + look, y - 1.5f, 6.5f, 6.5f, EYE_COLORS[p.eyeColor], line = 1.5f)
