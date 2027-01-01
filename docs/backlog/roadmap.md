@@ -106,7 +106,7 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 ## P15 Somebody's out there
 
 - **Status:** Later
-- **Goal:** Three of the six people. You meet them by chance at home, on the way or in a building, and they become part of your days. The examples are [a talk](../talk/README.md) and [a day with your people](../people/README.md).
+- **Goal:** Three of the six people. You meet them by chance at home, on the way or in a building, and they become part of your days. What happens on the road is a picture and a choice for now. It is saved with its place, its people and its dead, so that a scene to play can take its place later (W-19). The examples are [a talk](../talk/README.md) and [a day with your people](../people/README.md).
 - **Exit question:** Did you do something for one of them that made no sense by the numbers?
 
 ## P16 The first winter
@@ -151,5 +151,5 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 ## P5 Outside
 
 - **Status:** Later
-- **Goal:** After version 1. Two ways to every place and fights in the street, on the map that P14 builds. The sketch is "Step 4" in `docs/survival/PLAN.md`.
+- **Goal:** After version 1. Short scenes on the road that you play (W-19), two ways to every place and fights in the street, on the map that P14 builds. The sketch is "Step 4" in `docs/survival/PLAN.md`.
 - **Exit question:** Did you choose a way, and not only a place?

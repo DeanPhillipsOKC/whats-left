@@ -23,12 +23,13 @@ Size is a rough guess: 1 is small, 3 is big. It is not a number of days.
 | Getting sick and hurt | 1 | P16 | |
 | Falling in love with one of them | 1 | P16 | |
 | The journal for support | 1 | P12 | [fight-places](fight-places/README.md#the-journal-for-support) |
+| Grime on everything and everybody | 1 | P14 | [grime](grime/README.md) |
 
-19 in all, and there is room for 20. What is built stays: raids, eight kinds of buildings, the stash, the bench, the garden, the stove and the fence. The herd goes.
+20 in all, and there is room for 20. **It is full:** whatever comes in now takes the place of something. What is built stays: raids, eight kinds of buildings, the stash, the bench, the garden, the stove and the fence. The herd goes.
 
 ## Later, one update at a time
 
-Children (2), the truck and a second town (3), the radio and its mystery (2), a dog (1), bandits at the fence (2), hard choices about theft and punishment (1), the book of the town (1), new buildings at home (2), more people, up to 24 (3), a much bigger skill tree (2).
+Scenes on the road that you play (2), tall buildings with more than one floor (2), a night away and people who worry (2), vehicles and a second town (3), children (2), the radio and its mystery (2), a dog (1), bandits at the fence (2), hard choices about theft and punishment (1), the book of the town (1), new buildings at home (2), more people, up to 24 (3), a much bigger skill tree (2).
 
 ## Not this game
 
