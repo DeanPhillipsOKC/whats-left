@@ -62,6 +62,8 @@ data class FurnitureType(
     val blocks: Blocks,
     /** Stands in the middle of a big room, and not at a wall. */
     val center: Boolean = false,
+    /** So many of them stand there in rows, as far as the room has space for them. */
+    val rows: Rows? = null,
     /** Tall enough to be pulled over, onto whoever is in front of it. */
     val topples: Boolean = false,
     /** Whoever searches the room looks in here. */
@@ -69,6 +71,10 @@ data class FurnitureType(
     /** What nobody can walk through, seen with the wall at the top. Without it, that is everything that it covers. */
     val solid: List<Box> = emptyList(),
 )
+
+/** At most [count] behind each other and [columns] side by side, with a [gap] around each, in points. */
+@Serializable
+data class Rows(val count: Int, val columns: Int, val gap: Int)
 
 @Serializable
 enum class Blocks {

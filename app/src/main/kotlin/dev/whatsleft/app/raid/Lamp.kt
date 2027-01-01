@@ -10,7 +10,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** A straight piece of wall between two openings, in squares. */
-internal data class Wall(val from: Offset, val to: Offset) {
+internal data class Wall(val from: Offset, val to: Offset, val isGlass: Boolean = false) {
     val level get() = from.y == to.y
 }
 
@@ -28,11 +28,18 @@ internal fun walls(plan: PlanView): List<Wall> {
     val gaps = plan.ways.filterNot { it.hatch }.map { it.spot.edge() }.toSet()
     return buildList {
         for ((line, squares) in edges) {
+            var isGlass = false
             fun add(from: Float, to: Float) {
-                if (from < to) add(if (line.first) Wall(Offset(from, line.second.toFloat()), Offset(to, line.second.toFloat())) else Wall(Offset(line.second.toFloat(), from), Offset(line.second.toFloat(), to)))
+                if (from < to) add(if (line.first) Wall(Offset(from, line.second.toFloat()), Offset(to, line.second.toFloat()), isGlass) else Wall(Offset(line.second.toFloat(), from), Offset(line.second.toFloat(), to), isGlass))
             }
             var from: Float? = null
             for (square in squares) {
+                val glass = plan.isGlass(line.first, line.second, square)
+                if (glass != isGlass) {
+                    from?.let { add(it, square.toFloat()) }
+                    from = null
+                    isGlass = glass
+                }
                 val start = from ?: square.toFloat()
                 from = start
                 if (line to square in gaps) {
@@ -46,6 +53,12 @@ internal fun walls(plan: PlanView): List<Wall> {
             }
         }
     }
+}
+
+/** Rooms of glass are on both sides of this square of the wall. */
+private fun PlanView.isGlass(level: Boolean, line: Int, square: Int): Boolean = glass.isNotEmpty() && listOf(line - 1, line).all { side ->
+    val (x, y) = if (level) square to side else side to square
+    rooms.any { it.type in glass && it.area.run { x in this.x..<this.x + width && y in this.y..<this.y + height } }
 }
 
 private fun WallSpot.edge(): Pair<Pair<Boolean, Int>, Int> = when (side) {
@@ -79,7 +92,7 @@ internal class Shade private constructor(
             fun inside(at: Offset) = at.x > 0 && at.y > 0 && at.x < plan.width && at.y < plan.height
             val curtains = open.filter { way -> way.sides().let { it.all(::inside) && !it.all(::seen) } }.map { it.spot.opening() }
             // No light leaves the building, so that nobody outside sees it.
-            val solid = walls(plan) + ways.filter { way -> way !in open || !way.sides().all(::inside) }.map { it.spot.opening() }
+            val solid = walls(plan).filterNot { it.isGlass } + ways.filter { way -> way !in open || !way.sides().all(::inside) }.map { it.spot.opening() }
             return Shade(curtains, solid)
         }
     }

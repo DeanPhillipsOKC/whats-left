@@ -51,8 +51,8 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
             }
             inside(area) { overhead(room, area) }
         }
-        for (wall in walls(plan)) wall(wall)
-        for (way in plan.ways) if (way.hatch) hatch(way) else way(way)
+        for (wall in walls(plan)) if (wall.isGlass) pane(wall) else wall(wall)
+        for (way in plan.ways) if (way.hatch) hatch(way, plan.hasLoft) else way(way)
     }
 
     private fun Offset.place() = layout.corner + this * square
@@ -301,6 +301,23 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
         }
     }
 
+    /** A wall of glass in a thin frame, with a post at every square. */
+    private fun pane(wall: Wall) = with(scope) {
+        val (from, to) = wall.from.place() to wall.to.place()
+        val half = (if (wall.level) Offset(0f, 0.055f) else Offset(0.055f, 0f)) * square
+        val area = Rect(from - half, to + half)
+        drawRect(Color.Black, area.topLeft + Offset(2 * dp, 3 * dp), area.size, 0.25f)
+        drawRect(PANE, area.topLeft, area.size, 0.85f)
+        drawRect(OUTLINE, area.topLeft, area.size, style = Stroke(1.2f * dp))
+        drawLine(Color.White, from, to, 1.4f * dp, alpha = 0.75f)
+        val long = (wall.to - wall.from).getDistance()
+        for (post in 0..long.toInt()) {
+            val at = between(from, to, (post / long).coerceAtMost(1f))
+            drawRect(OUTLINE, at - Offset(0.07f, 0.07f) * square, Size(0.14f, 0.14f) * square)
+        }
+        dirt(area, MUD, 0.45f, square)
+    }
+
     private fun end(at: Float) = if (at == at.toInt().toFloat()) THICK * square else 0f
 
     private fun way(way: PlanWay) {
@@ -380,8 +397,9 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
         }
     }
 
-    /** Planks with a dark gap around them, and a ring to lift them by. */
-    private fun hatch(way: PlanWay) = with(scope) {
+    /** Planks with a dark gap around them, and a ring to lift them by. Where it leads [up], a ladder stands there instead. */
+    private fun hatch(way: PlanWay, up: Boolean) = with(scope) {
+        if (up) return ladder(way)
         val middle = Offset(way.spot.x + 0.5f, way.spot.y + 0.5f) + way.spot.inward() * 0.05f
         val half = Offset(0.36f, 0.36f)
         val area = Rect((middle - half).place(), (middle + half).place())
@@ -396,6 +414,19 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
                 drawLine(OUTLINE, one, other, 0.14f * square + 2.4f * dp)
                 drawLine(PLANK, one, other, 0.14f * square)
             }
+        }
+    }
+
+    private fun ladder(way: PlanWay) = with(scope) {
+        val middle = Offset(way.spot.x + 0.5f, way.spot.y + 0.5f) + way.spot.inward() * 0.05f
+        val (left, right) = middle.x - 0.24f to middle.x + 0.24f
+        val (top, bottom) = middle.y - 0.4f to middle.y + 0.4f
+        pool(middle.place(), 0.5f * square, Color.Black, 0.4f)
+        for (x in listOf(left, right)) for ((color, wide) in listOf(OUTLINE to 0.13f, FRAME to 0.08f)) drawLine(color, Offset(x, top).place(), Offset(x, bottom).place(), wide * square)
+        for (step in 0..4) for ((color, wide) in listOf(OUTLINE to 0.11f, PLANK to 0.06f)) (top + 0.08f + step * 0.16f).let { y -> drawLine(color, Offset(left, y).place(), Offset(right, y).place(), wide * square) }
+        if (way.look == WayLook.BOARDED_DOOR) for ((one, other) in listOf(Offset(left, top) to Offset(right, bottom), Offset(left, bottom) to Offset(right, top))) {
+            drawLine(OUTLINE, one.place(), other.place(), 0.14f * square + 2.4f * dp)
+            drawLine(PLANK, one.place(), other.place(), 0.14f * square)
         }
     }
 
@@ -422,6 +453,7 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
         private val DOOR = rgb(0x7A5636)
         private val PLANK = rgb(0xB99A6B)
         private val GLASS = rgb(0x9FB4BC)
+        private val PANE = rgb(0xA9C8D2)
         private const val SHADOW = 0x8C0F0C0A.toInt()
         private val SHEEN = listOf(Color(0x38FFFAEB), Color(0x33140E0A))
 
@@ -458,9 +490,26 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
             "room.cells" to CONCRETE,
             "room.evidence_room" to Floor(Kind.CONCRETE, 0x8D9090, 0x6F7474),
             "room.nave" to Floor(Kind.TILE, 0xB9AD98, 0xA3967F, 0.7f),
+            "room.lobby" to Floor(Kind.TILE, 0xC8BCA6, 0x8E7F6C, 0.7f),
+            "room.open_office" to Floor(Kind.CARPET, 0x7A8288, 0x666E75),
+            "room.meeting_room" to Floor(Kind.CARPET, 0x6C7A74, 0x5A6862),
+            "room.banking_hall" to Floor(Kind.TILE, 0xD6CFC0, 0x9AA39C, 0.8f),
+            "room.vault" to Floor(Kind.CONCRETE, 0x83888B, 0x666C70),
+            "room.guard_room" to Floor(Kind.TILE, 0xB4B7B4, 0x9A9E9C),
+            "room.corridor" to Floor(Kind.CARPET, 0x7C4038, 0xA8875A),
+            "room.guest_room" to Floor(Kind.CARPET, 0x8A7A66, 0x766753),
+            "room.linen_room" to WHITE_TILE,
+            "room.sales_floor" to Floor(Kind.TILE, 0xDDD3C4, 0xCBBFAE, 0.8f),
+            "room.fitting_rooms" to Floor(Kind.CARPET, 0x8C7486, 0x786173),
+            "room.loading_bay" to Floor(Kind.CONCRETE, 0x8E8A80, 0x6C685F),
+            "room.freight_floor" to Floor(Kind.CONCRETE, 0x858178, 0x605C54),
+            "room.barn_floor" to Floor(Kind.BOARDS, 0x9A7748, 0, 0.4f),
+            "room.stalls" to Floor(Kind.CONCRETE, 0x9C8452, 0x7E683C),
+            "room.tack_room" to WOODEN,
+            "room.hayloft" to Floor(Kind.BOARDS, 0xB8954E, 0, 0.35f),
         )
         private val rugs = mapOf(
-            "room.living_room" to rgb(0x7D6A56), "room.bedroom" to rgb(0x6A7A70), "room.office" to rgb(0x5F6E7C), "room.nave" to rgb(0x5E4A66), "room.vestry" to rgb(0x5E4A66),
+            "room.living_room" to rgb(0x7D6A56), "room.bedroom" to rgb(0x6A7A70), "room.office" to rgb(0x5F6E7C), "room.nave" to rgb(0x5E4A66), "room.vestry" to rgb(0x5E4A66), "room.guest_room" to rgb(0x5E4A4A), "room.lobby" to rgb(0x7C4038),
         )
     }
 }

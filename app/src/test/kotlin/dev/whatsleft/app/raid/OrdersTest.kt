@@ -75,7 +75,7 @@ class OrdersTest : RaidRuns() {
     @Test
     fun `leaving without them asks once`() {
         val runs = mutableListOf<Deed>()
-        play(60) { _, now ->
+        play(200) { _, now ->
             val state = now.snapshot.state
             if (now.view.status != RaidStatus.ACTIVE) return@play
             for (deed in now.view.deeds()) {

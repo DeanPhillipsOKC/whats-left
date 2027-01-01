@@ -3,9 +3,9 @@ package dev.whatsleft.engine.indoors
 import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
-import dev.whatsleft.content.Cellar
 import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.Gas
+import dev.whatsleft.content.Ladder
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.engine.Engine
@@ -286,7 +286,7 @@ class OldRulesTest : TwoRooms() {
             val start = built.copy(raid = place.copy(team = listOf(YOU)))
             val state = content.withPlaces(start, RandomStream(seed))
             val ground = content.groundOf(state.raid)
-            assertEquals(start.raid.enemies.map { Triple(it.id, it.kind, it.room) }, state.crowd().dead.map { Triple(it.id, it.kind, ground.roomAt(it.at)?.id) })
+            assertEquals(start.raid.enemies.map { Triple(it.id, it.kind, it.room) }, state.crowd().dead.map { Triple(it.id, it.kind, ground.roomAt(it.at)?.id) }, "${type.name}, seed $seed")
             val all = state.crowd().dead.map { it.at } + state.crowd().people.values.map { it.at }
             assertTrue(all.all(ground::fits))
             for ((index, one) in all.withIndex()) assertTrue(all.drop(index + 1).none { it.below == one.below && (it.x - one.x) * (it.x - one.x) + (it.y - one.y) * (it.y - one.y) < 9 })
@@ -295,7 +295,7 @@ class OldRulesTest : TwoRooms() {
             rules += feature::class.simpleName!!
             when (feature) {
                 is SleepingWard -> assertTrue(state.crowd().dead.count { it.mood == Mood.ASLEEP && ground.roomAt(it.at)?.type == feature.room } >= feature.sleepers)
-                is Cellar -> {
+                is Ladder -> {
                     val cellar = state.raid.building.rooms.first { it.under != null }
                     val open = content.groundOf(state.raid) { true }
                     val place = open.waysFrom(state.crowd().people.getValue(YOU).at).nearest { it.below }!!
@@ -307,7 +307,7 @@ class OldRulesTest : TwoRooms() {
             }
         }
         assertEquals(EnemyKind.entries.toSet(), met)
-        assertEquals(7, rules.size)
+        assertEquals(13, rules.size)
     }
 
     // Guns

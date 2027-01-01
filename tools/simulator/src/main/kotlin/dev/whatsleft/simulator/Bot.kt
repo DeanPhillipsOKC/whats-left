@@ -4,9 +4,11 @@ import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Crane
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Lever
+import dev.whatsleft.content.Loft
 import dev.whatsleft.content.NoiseRules
 import dev.whatsleft.content.Outcome
 import dev.whatsleft.content.Product
@@ -330,6 +332,10 @@ class Bot(private val style: Style, private val content: GameContent, private va
                 if (view.deadSeen.count { view.ground.roomAt(it.at)?.id == view.featureRoom } < 2) return null
                 use ?: view.legal.firstOrNull { hold -> hold.held()?.let { content.items.getValue(it).ammo }.let { ammo -> ammo != null && view.has(ammo, 1) } }
             }
+            // Whoever is out there gets it, and the crash draws the others away.
+            is Crane -> use?.takeIf { view.deadSeen.count { dead -> view.ground.roomAt(dead.at)?.type == feature.over } >= 1 && quietEnough(feature.crash) }
+            // With the prize in the pack, and the way down is not free.
+            is Loft -> use?.takeIf { view.hasPrize && view.survivor.health > feature.hurts && view.deadSeen.any { dead -> dead.mood == Mood.HUNTING } }
             else -> null
         }
     }

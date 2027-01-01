@@ -166,6 +166,14 @@ internal class Ruin(
             "diner" to Ruin(rgb(0x46331A), 0.6f, rgb(0x33220F), spilled = 0.32f, papers = 0.03f, grit = 0.35f, gritColors = listOf(rgb(0xBDB8A8), rgb(0x8B8778)), broken = 0.12f),
             "church" to Ruin(rgb(0x3F4029), 0.5f, rgb(0x33321F), spilled = 0.05f, leaves = 0.3f, broken = 0.14f, green = 1f, webs = true),
             "police_station" to Ruin(rgb(0x2E2C2A), 0.55f, rgb(0x1E1C1B), spilled = 0.1f, papers = 0.12f, grit = 0.3f, gritColors = listOf(rgb(0x8F7434), rgb(0x55524C)), broken = 0.12f, burned = true),
+            // Plaster came down between the desks, with all that paper.
+            "offices" to Ruin(rgb(0x3E4140), 0.45f, rgb(0x2E2F2C), spilled = 0.06f, papers = 0.4f, grit = 0.3f, gritColors = listOf(rgb(0xB9B5A6), rgb(0x9FB4BC)), broken = 0.2f),
+            // Money that nobody wanted.
+            "bank" to Ruin(rgb(0x3B3A30), 0.4f, rgb(0x2D2A20), spilled = 0.04f, papers = 0.2f, grit = 0.5f, gritColors = listOf(rgb(0x8C9A6E), rgb(0xB8893A)), broken = 0.08f),
+            "hotel" to Ruin(rgb(0x4A3430), 0.5f, rgb(0x3A201A), spilled = 0.16f, papers = 0.08f, broken = 0.1f, webs = true),
+            "department_store" to Ruin(rgb(0x403A44), 0.45f, rgb(0x2C2630), spilled = 0.05f, papers = 0.1f, grit = 0.7f, gritColors = listOf(rgb(0xB0563E), rgb(0x6F93A8), rgb(0xC9B38A)), broken = 0.18f),
+            "freight_hall" to Ruin(rgb(0x33302A), 0.65f, rgb(0x14120E), spilled = 0.3f, grit = 0.5f, gritColors = listOf(rgb(0x7B3F1F), rgb(0x6E5433)), broken = 0.08f),
+            "barn" to Ruin(rgb(0x4A3A1C), 0.5f, rgb(0x33260F), spilled = 0.05f, leaves = 0.1f, grit = 1f, gritColors = listOf(rgb(0xC9A94E), rgb(0xA88736), rgb(0xE0C878)), webs = true),
         )
 
         fun of(building: String) = all[building.removePrefix("building.")] ?: house

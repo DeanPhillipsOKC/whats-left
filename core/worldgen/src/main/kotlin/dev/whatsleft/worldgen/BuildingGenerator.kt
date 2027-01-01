@@ -4,12 +4,18 @@ import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.BuildingType
-import dev.whatsleft.content.Cellar
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Outcome
+import dev.whatsleft.content.Ladder
 import dev.whatsleft.content.Lever
+import dev.whatsleft.content.Loft
+import dev.whatsleft.content.Crane
+import dev.whatsleft.content.Dominoes
+import dev.whatsleft.content.Glass
+import dev.whatsleft.content.ThickWalls
+import dev.whatsleft.content.Vault
 import dev.whatsleft.content.RoomType
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.model.Area
@@ -56,7 +62,7 @@ class BuildingGenerator(private val content: GameContent) {
         val doors = lock(insideDoors(areas, types, building, city), types, building, city)
         val exits = exits(areas, types, outside, building, city)
         val upstairs = (exits + doors).mapIndexed { index, make -> make(PassageId(index)) }
-        val cellar = (building.feature as? Cellar)?.let { cellar -> content.rooms.getValue(cellar.room) to types.indexOfFirst { it.id == cellar.under } }
+        val cellar = (building.feature as? Ladder)?.let { cellar -> content.rooms.getValue(cellar.room) to types.indexOfFirst { it.id == cellar.under } }
         // Nothing that is needed upstairs is ever put down there.
         val hatch = cellar?.let { (_, above) -> Door(PassageId(upstairs.size), RoomId(above), RoomId(types.size), DoorState.UNLOCKED, key = null, freeSpot(areas[above], upstairs, city)) }
         val passages = upstairs + listOfNotNull(hatch)
@@ -74,7 +80,7 @@ class BuildingGenerator(private val content: GameContent) {
         val below = cellar?.let { (type, above) ->
             Room(RoomId(types.size), type.id, seen = false, SearchState.UNTOUCHED, stacksOf(findsIn(type, moreFinds, random.loot) + scrapIn(types.size)), floor = emptyList(), areas[above], under = RoomId(above))
         }
-        val prizeRoom = farthest(types.indices.filter { types[it].id in building.prize.rooms && it != ENTRY }, passages, random.loot)
+        val prizeRoom = if (building.feature is Loft) RoomId(types.size) else farthest(types.indices.filter { types[it].id in building.prize.rooms && it != ENTRY }, passages, random.loot)
 
         // A door in the floor belongs to one room on each side, and so does any other. A window or a way out has only one.
         fun Room.furnished() = copy(furniture = placer.furnish(this.type, area, passages.filter { it.from == this.id || it.to == this.id }.map { it.spot }, things))
@@ -99,8 +105,11 @@ class BuildingGenerator(private val content: GameContent) {
                     is Bench -> types.roomOf(feature.room)
                     is Gas -> types.roomOf(feature.room)
                     is SleepingWard -> types.roomOf(feature.room)
-                    is Alarm -> prizeRoom
-                    is Cellar -> RoomId(types.size)
+                    is Alarm, is Vault -> prizeRoom
+                    is Ladder -> RoomId(types.size)
+                    is Dominoes -> types.roomOf(feature.room)
+                    is Crane -> types.roomOf(feature.room)
+                    is Glass, is ThickWalls -> RoomId(ENTRY)
                 },
             ),
         )

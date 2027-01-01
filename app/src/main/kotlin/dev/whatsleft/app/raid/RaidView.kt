@@ -8,6 +8,12 @@ import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.Cellar
+import dev.whatsleft.content.Crane
+import dev.whatsleft.content.Dominoes
+import dev.whatsleft.content.Glass
+import dev.whatsleft.content.Loft
+import dev.whatsleft.content.ThickWalls
+import dev.whatsleft.content.Vault
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemHelp
@@ -207,6 +213,10 @@ data class PlanView(
     val bodies: List<Pair<Figure, Place>> = emptyList(),
     /** What kind of building it is, which says how it went to ruin. */
     val building: String = "",
+    /** Between two of these the wall is glass. */
+    val glass: Set<RoomTypeId> = emptySet(),
+    /** The one way through the floor is a ladder up. */
+    val hasLoft: Boolean = false,
 ) {
     /** You come first. */
     val people get() = listOf(you) + others
@@ -441,7 +451,7 @@ private class RaidViewBuilder(
         guard = if (isOn) offers.guard() else null,
         people = people(),
         orders = orders(),
-        goal = raid.packs.firstOrNull { it.pack.isNotEmpty() }?.let { "${it.title(state.survivor)} is in the ${nameOf(it.room).lowercase()}." } ?: if (raid.building.prize.opened) "You have it. Get out." else "Find the ${prizeType.name.lowercase()} ${if (raid.building.prize.room in seen) prizeWhere() else engine.roughSpot(raid.building).brief}.",
+        goal = raid.packs.firstOrNull { it.pack.isNotEmpty() }?.let { "${it.title(state.survivor)} is in the ${nameOf(it.room).lowercase()}." } ?: if (raid.building.prize.opened) "You have it. Get out." else "Find the ${prizeType.name.lowercase()} ${if (raid.building.prize.room in seen || feature is Loft) prizeWhere() else engine.roughSpot(raid.building).brief}.",
         risks = risks,
     )
 
@@ -566,6 +576,8 @@ private class RaidViewBuilder(
             dusk = 1 - engine.lightLeft(state) / rules.day.light.toFloat(),
             below = below,
             building = raid.building.type.value,
+            glass = (feature as? Glass)?.rooms.orEmpty().toSet(),
+            hasLoft = feature is Loft,
             dread = if (coming.isNotEmpty() || raid.noise >= rules.noise.draws.at * CLOSE_TO_LOUD / 100) Dread.GROUP else Dread.CALM,
         )
     }
@@ -669,11 +681,12 @@ private class RaidViewBuilder(
         val type = feature ?: return null
         val here = featureRoom == raid.room
         val offer = when (type) {
-            is Bell, is Lever, is Bench -> here
+            is Bell, is Lever, is Bench, is Loft -> here
+            is Crane -> here && raid.building.feature?.used == false
             is Alarm -> raid.building.prize.opened && here
             // It can be tapped on the map from anywhere, and says what it takes.
             is Gas -> featureRoom in inSight && !here
-            is SleepingWard, is Cellar -> false
+            is SleepingWard, is Cellar, is Glass, is Vault, is ThickWalls, is Dominoes -> false
         }
         if (!offer) return null
         return Subject(null, type.name, if (here) "in here" else "in the ${nameOf(checkNotNull(featureRoom)).lowercase()}", pick = Pick.Feature, asked = Later { offers.feature(type) })
@@ -693,7 +706,7 @@ private class RaidViewBuilder(
 
     private fun prizeWhere(): String {
         val room = raid.building.prize.room
-        return if (room in seen) "in the ${nameOf(room).lowercase()}" else engine.roughSpot(raid.building).words
+        return if (room in seen || feature is Loft) "in the ${nameOf(room).lowercase()}" else engine.roughSpot(raid.building).words
     }
 
     private fun marks(width: Int, height: Int): List<PlanMark> {
@@ -714,6 +727,8 @@ private class RaidViewBuilder(
         return PlanMark(null, name, Art.of(meal.item) ?: R.drawable.icon_loot, room.area.takeIf { room.id in inSight }, room.area.run { Offset(x + width / 2f, y + height / 2f) }, "in the ${nameOf(room.id).lowercase()}")
     }
 
+    private val ladder = if (feature is Loft) "Ladder" else "Hatch"
+
     private fun Passage.isHatch() = cellar != null && to == cellar.id
 
     private fun wayOut(way: Passage): Subject {
@@ -724,7 +739,7 @@ private class RaidViewBuilder(
             in seen -> nameOf(beyond)
             else -> UNSEEN
         }
-        val kind = if (way.id == raid.building.frontDoor) "Front door" else if (way.isHatch()) "Hatch" else way.look().title
+        val kind = if (way.id == raid.building.frontDoor) "Front door" else if (way.isHatch()) ladder else way.look().title
         return Subject(wayLabels.getValue(way.id), to, kind, pick = Pick.Way(way.id), asked = Later { offers.way(way, "$kind ${wayLabels.getValue(way.id)}", to) })
     }
 

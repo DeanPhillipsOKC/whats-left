@@ -1,6 +1,7 @@
 package dev.whatsleft.worldgen
 
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Glass
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.content.TownPlace
@@ -123,9 +124,11 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         val entry = building.passages.first { it.id == building.frontDoor }.from
         // Whoever is in here hides where none of the dead are.
         val meeting = if (chance.nextInt(100) < content.rules.meetings.percent) meeting(building, entry, chance) else null
+        // Through glass all of it can be seen from the door. Whoever waits in there is only met up close.
+        val glass = (content.buildings.getValue(type).feature as? Glass)?.rooms.orEmpty()
         val enemies = placeEnemies(building, entry, meeting?.room, level.deadPercent, rules.moreDead(day), List(rules.strangers.count(day)) { stranger(seed, day) }, random.combat)
         return Raid(
-            building = building.copy(rooms = building.rooms.map { if (it.id == entry) it.copy(seen = true) else it }),
+            building = building.copy(rooms = building.rooms.map { if (it.id == entry || it.type in glass && it.id != meeting?.room) it.copy(seen = true) else it }),
             danger = danger,
             room = entry,
             noise = 0,
@@ -173,7 +176,9 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         if (random.nextInt(100) < groups.firstPercent) put(entry, 1 + random.nextInt(groups.mostInFirst))
         for (room in random.shuffled(rooms.filter(isGood)).sortedBy { it.id != building.prize.room }) if (random.nextInt(100) < groups.percent) put(room.id, random.pick(groups.size))
         // Whoever is left stands anywhere, in ones and twos.
-        while (left > 0) put(random.pickWeighted(rooms) { room -> content.rooms.getValue(room.type).threatWeights.run { shambler + sleeper } }.id, 1 + random.nextInt(2))
+        // A small room is full some time.
+        fun hasSpace(room: Room) = places.count { it == room.id } < room.area.width * room.area.height + MORE_THAN_SQUARES
+        while (left > 0) put(random.pickWeighted(rooms.filter(::hasSpace).ifEmpty { rooms }) { room -> content.rooms.getValue(room.type).threatWeights.run { shambler + sleeper } }.id, 1 + random.nextInt(2))
         val usual = places.mapIndexed { index, room ->
             strangers.getOrNull(index)?.let { return@mapIndexed Enemy(EnemyId(index), it, room, awake = it != EnemyKind.CRAWLER) }
             val weights = content.rooms.getValue(building.rooms.first { it.id == room }.type).threatWeights
@@ -198,3 +203,6 @@ private const val FINDS = 4_000_000
 
 /** With this one a building has as many of the dead as its kind says. */
 private const val USUAL_DANGER = 2
+
+/** One for each square of a room, and so many more. */
+private const val MORE_THAN_SQUARES = 2

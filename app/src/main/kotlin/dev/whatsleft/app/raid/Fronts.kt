@@ -268,6 +268,12 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
             "pharmacy" -> Triple(-52f, 52f, 62f)
             "hardware_store" -> Triple(-60f, 60f, 36f)
             "diner" -> Triple(-66f, 46f, 29f)
+            "offices" -> Triple(-44f, 44f, 88f)
+            "bank" -> Triple(-56f, 56f, 44f)
+            "hotel" -> Triple(-52f, 52f, 78f)
+            "department_store" -> Triple(-72f, 72f, 56f)
+            "freight_hall" -> Triple(-72f, 72f, 38f)
+            "barn" -> Triple(-40f, 40f, 34f)
             else -> Triple(-56f, 56f, 54f)
         }
         val wall = Rect(at(left, top), at(right, 0f))
@@ -282,7 +288,7 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
         for ((x, y, wide) in sills) repeat(5) { streak(x + years.share() * wide, y - 0.6f, 3 + years.share() * 7, 0.5f + years.share() * 0.9f, MUD, 0.75f) }
         repeat(((right - left) / 13).toInt()) { streak(left + years.share() * (right - left), top, 8 + years.share() * top * 0.6f, 0.9f + years.share() * 2f, if (kind == "church" || kind == "house") MUD else RUST, 0.62f) }
         // Plaster came off, and the bricks show.
-        if (kind != "hardware_store" && kind != "diner" && kind != "house") repeat(9) {
+        if (kind != "hardware_store" && kind != "diner" && kind != "house" && kind !in listOf("offices", "freight_hall", "barn")) repeat(9) {
             val (x, y) = left + 4 + years.share() * (right - left - 16) to 3 + years.share() * (top - 14)
             val edge = listOf(0f to 2f, 3f to 7f, 8f to 7.5f, 11f to 4f, 9f to 0f, 4f to 0.5f).map { (dx, dy) -> at(x + dx + years.off(1f), y + dy + years.off(0.8f)) }
             val path = Path().apply { edge.forEachIndexed { index, to -> if (index == 0) moveTo(to.x, to.y) else lineTo(to.x, to.y) }; close() }
@@ -304,6 +310,8 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
             "pharmacy" -> repeat(5) { streak(left + years.share() * (right - left), 62f, 40f, 3f, rgb(0x33462F), 0.6f) }
             "school" -> painted("NO ONE LEFT", -44f, 22.5f, 7.5f, -2f)
             "clinic" -> painted("FULL", 38f, 25.5f, 10f, -5f)
+            "bank" -> painted("TAKE IT", 0f, 31f, 7f, 3f)
+            "department_store" -> painted("STAY OUT", 36f, 26f, 8f, -4f)
             else -> {}
         }
         // Darker where the rain splashes up.
@@ -329,6 +337,12 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
         "pharmacy" -> pharmacy()
         "hardware_store" -> hardware()
         "diner" -> diner()
+        "offices" -> offices()
+        "bank" -> bank()
+        "hotel" -> hotel()
+        "department_store" -> departmentStore()
+        "freight_hall" -> freightHall()
+        "barn" -> barn()
         else -> clinic()
     }
 
@@ -494,5 +508,134 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
         box(54f, 9f, 27f, 2.4f, rgb(0xB4311F), edge = false)
         cross(63f, 16f, 3f, 2f, rgb(0xB4311F))
         for (x in listOf(61f, 84f)) round(x, 2f, 3.6f, rgb(0x0E0F13))
+    }
+
+    /** Glass from the street up to the roof, and much of it is gone. */
+    private fun offices() {
+        box(-44f, 0f, 88f, 90f, rgb(0x4E565E))
+        for (row in 0..5) for (column in 0..6) {
+            val (x, y) = -41f + column * 12 to 19f + row * 11.5f
+            val dark = hand.share()
+            if (row == 4 && column == 5) glow(x + 5, y + 4, 16f)
+            box(x, y, 10.5f, 9.5f, if (row == 4 && column == 5) LIT else if (dark < 0.3f) rgb(0x07080A) else if (dark < 0.65f) rgb(0x2B3A44) else rgb(0x3C4F5A))
+            if (dark >= 0.65f) bar(x + 1.5f, y + 2f, x + 6f, y + 8.5f, 0.8f, Color(0x40C4D6DC))
+        }
+        box(-44f, 0f, 88f, 16f, rgb(0x31363C))
+        box(-16f, 0f, 32f, 14f, rgb(0x1D2A30))
+        for (x in listOf(-8f, 0f, 8f)) bar(x, 0f, x, 14f, 0.8f, LINE)
+        sign("OFFICES", 0f, 14.5f, 34f, 6f, rgb(0x23262E))
+        box(-30f, 90f, 18f, 4f, rgb(0x3A4046))
+        bar(24f, 90f, 24f, 99f, 0.9f, LINE)
+    }
+
+    private fun bank() {
+        box(-56f, 0f, 112f, 44f, rgb(0x918A7C))
+        box(-60f, 0f, 120f, 5f, rgb(0x6E685E))
+        box(-36f, 5f, 72f, 32f, rgb(0x4A463F))
+        box(-10f, 5f, 20f, 25f, rgb(0x3E4A44))
+        bar(0f, 5f, 0f, 30f, 0.9f, LINE)
+        round(-3.5f, 17f, 1.2f, rgb(0xB8893A))
+        for (x in listOf(-34f, -20f, 13f, 27f)) {
+            box(x, 7f, 7f, 29f, rgb(0xB5AD9C))
+            for (groove in 1..2) bar(x + groove * 2.3f, 8f, x + groove * 2.3f, 35f, 0.5f, Color(0x50140F0F))
+            box(x - 1.5f, 5f, 10f, 2.5f, rgb(0xA39B8A))
+            box(x - 1.5f, 35f, 10f, 2.5f, rgb(0xA39B8A))
+        }
+        box(-42f, 37f, 84f, 9f, rgb(0xA39B8A))
+        sign("FIRST BANK", 0f, 38f, 56f, 7f, rgb(0xA39B8A), rgb(0x2A2622))
+        shape(rgb(0x989080), -45f to 46f, 0f to 63f, 45f to 46f)
+        round(0f, 52f, 4.5f, rgb(0xB8893A))
+        // No windows that anybody could climb through.
+        for (x in listOf(-51f, 42f)) for (slit in 0..1) box(x + slit * 5f, 18f, 2.4f, 13f, GLASS)
+    }
+
+    private fun hotel() {
+        box(-52f, 0f, 104f, 80f, rgb(0x74453A))
+        bricks(-52f, 20f, 104f, 60f)
+        box(-56f, 78f, 112f, 5f, rgb(0xA79E8C))
+        for (row in 0..3) for (column in 0..5) {
+            val x = -47f + column * 16.5f + if (column > 2) 3f else 0f
+            window(x, 25f + row * 13.5f, 9f, 9f, lit = row == 2 && column == 1)
+            box(x - 1, 23.6f + row * 13.5f, 11f, 1.4f, rgb(0xA79E8C), edge = false)
+        }
+        box(-52f, 0f, 104f, 20f, rgb(0x8C8272))
+        for (x in listOf(-45f, 26f)) window(x, 4f, 19f, 12f, panes = 3)
+        arch(-9f, 0f, 18f, 10f, rgb(0x3A2420))
+        shape(rgb(0x7C2F2A), -18f to 21f, -23f to 15f, 23f to 15f, 18f to 21f)
+        // The letters hang down the corner, and one of them has gone out.
+        glow(61f, 52f, 26f, rgb(0xFF7A5C))
+        box(55f, 27f, 12f, 52f, rgb(0x2A1A1E))
+        "HOTEL".forEachIndexed { index, letter -> sign(letter.toString(), 61f, 68.5f - index * 10f, 10f, 9f, rgb(0x2A1A1E), if (index == 3) rgb(0x5A3A36) else rgb(0xFFB59C)) }
+    }
+
+    private fun departmentStore() {
+        box(-72f, 0f, 144f, 58f, rgb(0x8A7E70))
+        for (x in listOf(-72f, -38f, 31f, 65f)) box(x, 0f, 7f, 62f, rgb(0x9C9080))
+        for (row in 0..1) for (x in listOf(-62f, -50f, 41f, 53f)) window(x, 29f + row * 14, 9f, 10f, lit = row == 1 && x == 41f)
+        box(-31f, 27f, 62f, 31f, rgb(0x746A5E))
+        sign("HALE’S", 0f, 35f, 52f, 17f, rgb(0x3A2F38), rgb(0xE9C27A))
+        shape(rgb(0x9C9080), -34f to 58f, 0f to 70f, 34f to 58f)
+        // Whoever stands in the windows has stood there all along.
+        for ((x, wide) in listOf(-63f to 48f, 15f to 48f)) {
+            box(x, 3f, wide, 20f, rgb(0x202A30))
+            for (index in 0..3) {
+                val at = x + 7 + index * 11.5f
+                round(at, 17.5f, 1.7f, rgb(0xB8AC98))
+                shape(listOf(rgb(0x7C4038), rgb(0x3E5C76), rgb(0x8A7A4A), rgb(0x5E4A66))[index], at - 3f to 4f, at - 2.4f to 15f, at + 2.4f to 15f, at + 3f to 4f)
+            }
+            shape(rgb(0x7C2F2A), x - 2 to 23f, x + 1 to 27f, x + wide - 1 to 27f, x + wide + 2 to 23f)
+        }
+        box(-12f, 0f, 24f, 22f, rgb(0x2A2420))
+        for (x in listOf(-6f, 0f, 6f)) bar(x, 0f, x, 22f, 0.8f, LINE)
+    }
+
+    private fun freightHall() {
+        box(-72f, 0f, 144f, 38f, rgb(0x6B5A4A))
+        for (x in -70..70 step 4) bar(x.toFloat(), 6f, x.toFloat(), 38f, 0.5f, Color(0x44140F0F))
+        for (index in 0..3) shape(rgb(0x45403A), -74f + index * 37 to 38f, -74f + index * 37 to 55f, -37f + index * 37 to 38f)
+        for (index in 0..3) shape(GLASS, -72.6f + index * 37 to 41f, -72.6f + index * 37 to 52f, -71f + index * 37 to 51f, -71f + index * 37 to 41f)
+        box(-76f, 0f, 152f, 6f, rgb(0x55524C))
+        for ((x, open) in listOf(-64f to 0f, -20f to 9f, 24f to 0f)) {
+            box(x, 6f, 38f, 25f, rgb(0x0C0D10))
+            if (open == 0f) {
+                box(x, 6f, 38f, 25f, rgb(0x6A6D70))
+                boards(x, 6f, 38f, 25f, 3f)
+            } else {
+                box(x, 6f + open, 38f, 25f - open, rgb(0x6A6D70))
+                boards(x, 6f + open, 38f, 25f - open, 3f)
+            }
+        }
+        sign("FREIGHT", 0f, 31.5f, 46f, 7f, rgb(0x33302B), rgb(0xE9C27A))
+        // The arm of the crane looks out over the roof.
+        bar(38f, 44f, 88f, 84f, 2f, rgb(0xB8893A))
+        bar(44f, 42f, 90f, 80f, 1f, rgb(0x8A6A2A))
+        bar(87f, 83f, 87f, 52f, 0.7f, LINE)
+        box(80f, 42f, 14f, 10f, rgb(0x8C4A32))
+        // A rail and the last car on it.
+        bar(-100f, 1f, 100f, 1f, 1f, rgb(0x8A8780))
+    }
+
+    private fun barn() {
+        val red = rgb(0x7A2F26)
+        shape(red, -40f to 0f, -40f to 34f, -28f to 54f, 0f to 66f, 28f to 54f, 40f to 34f, 40f to 0f)
+        for (x in -36..36 step 4) bar(x.toFloat(), 0f, x.toFloat(), 34f, 0.5f, Color(0x50140F0F))
+        for ((from, to) in listOf((-44f to 32f) to (-29f to 56f), (-29f to 56f) to (0f to 69f), (0f to 69f) to (29f to 56f), (29f to 56f) to (44f to 32f))) bar(from.first, from.second, to.first, to.second, 3f, rgb(0x39353A))
+        val white = rgb(0xC9C2AE)
+        for (x in listOf(-19f, 0f)) {
+            box(x, 0f, 19f, 28f, rgb(0x66261F))
+            for ((one, other) in listOf((x to 0f) to (x + 19 to 28f), (x to 28f) to (x + 19 to 0f), (x to 28f) to (x + 19 to 28f), (x to 0f) to (x to 28f), (x + 19 to 0f) to (x + 19 to 28f))) bar(one.first, one.second, other.first, other.second, 1.3f, white)
+        }
+        // The way out for whoever is brave enough.
+        glow(0f, 46f, 20f)
+        box(-7f, 39f, 14f, 14f, rgb(0x120E0A))
+        box(-6f, 39f, 12f, 5f, rgb(0xC9A94E))
+        bar(0f, 60f, 0f, 53f, 0.8f, LINE)
+        for ((x, wide) in listOf(-7f to 14f)) box(x - 1, 53f, wide + 2, 1.6f, white, edge = false)
+        // A silo, and a fence that holds nothing in.
+        box(50f, 0f, 20f, 56f, rgb(0x8A8780))
+        boards(50f, 0f, 20f, 56f, 6f)
+        arch(50f, 50f, 20f, 6f, rgb(0x6A6D70))
+        for (x in -90..-46 step 11) bar(x.toFloat(), -2f, x + hand.off(1.5f), 11f, 1.6f, rgb(0x8A7A5E))
+        for (y in listOf(4f, 8.5f)) bar(-92f, y, -44f, y + hand.off(1f), 1.2f, rgb(0x8A7A5E))
     }
 }

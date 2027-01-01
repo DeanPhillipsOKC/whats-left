@@ -3,6 +3,7 @@ package dev.whatsleft.worldgen
 import dev.whatsleft.content.Blocks
 import dev.whatsleft.content.FurnitureType
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Rows
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.BODY
 import dev.whatsleft.model.Box
@@ -37,19 +38,20 @@ class FurniturePlacer(private val content: GameContent) {
         val things = mutableListOf<Furniture>()
         for (choice in content.rooms.getValue(type).furniture) {
             val thing = choice.map(content.furniture::getValue).filter { it.width * it.depth <= space }.firstNotNullOfOrNull { piece ->
-                places(piece, room, random).firstOrNull { place -> place.box.grown(GAP).let { taken.none(it::overlaps) } && canWalk(room, things + place, doors) }
+                places(piece, room, random).firstOrNull { group -> group.sumOf { it.box.width * it.box.height } <= space && group.all { place -> place.box.grown(GAP).let { taken.none(it::overlaps) } } && canWalk(room, things + group, doors) }
             } ?: continue
             things += thing
-            taken += thing.box
-            space -= thing.box.width * thing.box.height
+            taken += thing.map { it.box }
+            space -= thing.sumOf { it.box.width * it.box.height }
         }
         return things
     }
 
-    private fun places(piece: FurnitureType, room: Box, random: RandomStream): List<Furniture> {
+    private fun places(piece: FurnitureType, room: Box, random: RandomStream): List<List<Furniture>> {
+        piece.rows?.let { return inRows(piece, it, room) }
         if (piece.center) {
             if (minOf(room.width, room.height) < SMALLEST_WITH_MIDDLE) return emptyList()
-            return listOf(piece.at(room.x + (room.width - piece.width) / 2, room.y + (room.height - piece.depth) / 2, Side.TOP))
+            return listOf(listOf(piece.at(room.x + (room.width - piece.width) / 2, room.y + (room.height - piece.depth) / 2, Side.TOP)))
         }
         return random.shuffled(Side.entries).flatMap { wall ->
             val across = wall == Side.LEFT || wall == Side.RIGHT
@@ -64,10 +66,19 @@ class FurniturePlacer(private val content: GameContent) {
                     Side.BOTTOM -> piece.at(room.x + along, room.bottom - WALL - piece.depth, wall)
                     Side.LEFT -> piece.at(room.x + WALL, room.y + along, wall)
                     Side.RIGHT -> piece.at(room.right - WALL - piece.depth, room.y + along, wall)
-                }
+                }.let(::listOf)
             }
         }
     }
+
+    /** As many as there is space for, the most first. They are all the same way around, so that a whole row can fall. */
+    private fun inRows(piece: FurnitureType, rows: Rows, room: Box): List<List<Furniture>> =
+        (rows.count downTo 1).flatMap { count -> (rows.columns downTo 1).map { columns -> count to columns } }.filter { (count, columns) -> count * columns > 1 }.sortedByDescending { (count, columns) -> count * columns }.mapNotNull { (count, columns) ->
+            val (width, height) = columns * piece.width + (columns - 1) * rows.gap to count * piece.depth + (count - 1) * rows.gap
+            if (width + 2 * AISLE > room.width || height + 2 * AISLE > room.height) return@mapNotNull null
+            val (left, top) = room.x + (room.width - width) / 2 to room.y + (room.height - height) / 2
+            List(count * columns) { index -> piece.at(left + index % columns * (piece.width + rows.gap), top + index / columns * (piece.depth + rows.gap), Side.TOP) }
+        }
 
     /** With its upper left corner at [x], [y] once it is turned. */
     private fun FurnitureType.at(x: Int, y: Int, back: Side): Furniture {
@@ -121,6 +132,9 @@ class FurniturePlacer(private val content: GameContent) {
 
         /** Between two pieces, and between a piece and the way through a door. */
         const val GAP = 1
+
+        /** What stays free around rows of something. */
+        const val AISLE = WALL + 3
 
         /** Three squares. */
         const val SMALLEST_WITH_MIDDLE = 3 * POINTS_PER_SQUARE

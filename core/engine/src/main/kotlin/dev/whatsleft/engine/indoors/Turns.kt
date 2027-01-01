@@ -2,6 +2,7 @@ package dev.whatsleft.engine.indoors
 
 import dev.whatsleft.content.Draws
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.ThickWalls
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.Toll
 import dev.whatsleft.engine.TurnEnds
@@ -42,6 +43,7 @@ import dev.whatsleft.model.Noise
 import dev.whatsleft.model.POINTS_PER_STEP
 import dev.whatsleft.model.Passage
 import dev.whatsleft.model.Place
+import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Sound
@@ -154,7 +156,7 @@ private fun Draft.changeNoise(level: Int, by: Noise?, where: Place?, content: Ga
     if (crossed(rules.wakeSleepers.at)) {
         val ground = content.groundOf(raid)
         val distances = distancesFrom(raid.room, raid.building) { true }
-        hear(content, where) { dead -> dead.mood == Mood.ASLEEP && dead.kind == EnemyKind.SLEEPER && ground.roomAt(dead.at)?.let { distances[it.id] }.let { it != null && it <= rules.wakeSleepers.withinRooms } }
+        hear(content, where) { dead -> dead.mood == Mood.ASLEEP && dead.kind == EnemyKind.SLEEPER && ground.roomAt(dead.at)?.let { distances[it.id] }.let { it != null && it <= if (content.hasThickWalls(raid)) 0 else rules.wakeSleepers.withinRooms } }
     }
     if (crossed(rules.draws.at)) {
         exitFor(where, rules.draws)?.let { expect(Arrival(it.id, state.turn + rules.draws.arrivesInTurns, where)) }
@@ -181,9 +183,12 @@ private fun Draft.listen(heard: List<Pair<Place, Int>>, content: GameContent) {
     for ((at, noise) in heard.sortedBy { it.second }) {
         val length = stepsOf(noise * content.rules.fight.hearsPoints)
         val ways = open.waysFrom(at, atMost = 2 * length)
-        hear(content, at) { dead -> dead.mood == Mood.IDLE && dead.drawn == 0 && ways.lengthTo(dead.at).let { it != null && (it <= length || ground.canSee(dead.at, at)) } }
+        val room = if (content.hasThickWalls(raid)) ground.roomAt(at)?.id else null
+        hear(content, at) { dead -> dead.mood == Mood.IDLE && dead.drawn == 0 && (room == null || ground.roomAt(dead.at)?.id == room || ground.canSee(dead.at, at)) && ways.lengthTo(dead.at).let { it != null && (it <= length || ground.canSee(dead.at, at)) } }
     }
 }
+
+private fun GameContent.hasThickWalls(raid: Raid) = buildings.getValue(raid.building.type).feature is ThickWalls
 
 /** Everyone [who] is so goes to look [there], or to the nearest person. Whoever slept is awake. */
 internal fun Draft.hear(content: GameContent, there: Place? = null, who: (Dead) -> Boolean) {

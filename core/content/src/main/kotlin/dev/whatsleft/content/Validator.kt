@@ -247,6 +247,14 @@ internal fun validateFurniture(furniture: List<FurnitureType>, rooms: List<RoomT
             name(type.name)
             range("width", type.width, 2..40)
             range("depth", type.depth, 2..40)
+            type.rows?.let { rows ->
+                at("rows") {
+                    range("count", rows.count, 2..10)
+                    range("columns", rows.columns, 1..10)
+                    range("gap", rows.gap, 3..20)
+                }
+                if (!type.center) problem("rows", "only stand in the middle of a room")
+            }
             if (rooms.isNotEmpty() && type.id !in used) problem("id", "stands in no room")
             at("solid") {
                 each(type.solid) { box ->
@@ -489,7 +497,9 @@ internal fun validateBuildings(
                 val prize = building.prize
                 name(prize.name)
                 prize.rooms.forEachIndexed { index, id -> room("rooms[$index]", id) }
-                if (prize.rooms.none { it in building.always } || building.entry in prize.rooms) problem("rooms", "needs one that every ${building.name} has, and never the entry")
+                val loft = (building.feature as? Loft)?.room
+                if (loft != null && prize.rooms != listOf(loft)) problem("rooms", "has to be the loft, or nobody climbs up there")
+                if (loft == null && prize.rooms.none { it in building.always } || building.entry in prize.rooms) problem("rooms", "needs one that every ${building.name} has, and never the entry")
                 if (prize.holds.isEmpty()) problem("holds", "is empty")
                 at("holds") {
                     each(prize.holds) { part ->
@@ -570,9 +580,26 @@ private fun Checker.feature(building: BuildingType, roomIds: Set<RoomTypeId>) {
             if (feature.room == building.entry) problem("room", "is the entry, which is always clear")
             range("sleepers", feature.sleepers, 0..10)
         }
-        is Cellar -> {
+        is Ladder -> {
             if (feature.room !in roomIds) problem("room", "no room has the id \"${feature.room.value}\"")
             always("under", feature.under)
+            if (feature is Loft) {
+                range("hurts", feature.hurts, 0..100)
+                cost("use", feature.use)
+            }
+        }
+        is Glass -> feature.rooms.forEachIndexed { index, id -> if (id !in roomIds) problem("rooms[$index]", "no room has the id \"${id.value}\"") }
+        is Vault -> cost("forced", feature.forced)
+        is ThickWalls -> Unit
+        is Dominoes -> always("room", feature.room)
+        is Crane -> {
+            always("room", feature.room)
+            always("over", feature.over)
+            if (feature.room == feature.over) problem("over", "is where whoever lets go stands")
+            range("reach", feature.reach, 1..80)
+            range("damage", feature.damage, 1..100)
+            range("crash", feature.crash, 0..100)
+            cost("use", feature.use)
         }
     }
 }
@@ -668,7 +695,7 @@ internal fun validateStories(
                 problem("building", "no building has the id \"${story.building.value}\"")
                 return@each
             }
-            val certain = building.always + building.entry
+            val certain = building.always + building.entry + listOfNotNull((building.feature as? Loft)?.room)
             val possible = certain + building.sometimes.map { it.room }
             text("opening", story.opening, LONGEST_OPENING, itemWords + stories.neverSay + roomsExcept(certain))
             if (story.rooms.isEmpty()) problem("rooms", "is empty")

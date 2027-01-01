@@ -485,7 +485,7 @@ class RaidNewsTest : RaidRuns() {
                 clues++
                 assertEquals(1, now.view.plan.ways.count { it.label == letter })
                 // A fight hides the ways that are shut.
-                now.view.subjects.firstOrNull { it.pick is Pick.Way && it.label == letter }?.let { assertTrue(it.title in listOf("Unseen room", "Cellar"), it.title) }
+                now.view.subjects.firstOrNull { it.pick is Pick.Way && it.label == letter }?.let { assertTrue(it.title in listOf("Unseen room", "Cellar", "Hayloft"), it.title) }
             }
         }
         assertTrue(clues > many(deep = 200, everyday = 30), "Only $clues clues")

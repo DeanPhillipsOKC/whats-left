@@ -391,6 +391,151 @@ private val chest = Piece(0.8f, 0.5f) {
 }
 private val books = shelves(1.3f, BOOKS)
 
+/** Two desks back to back, with a low screen between them. */
+private fun cubicles(width: Float) = Piece(width, 1f) {
+    box(0f, 0.26f, width, 0.48f, 0x8D8674)
+    line(0f, 0.5f, width, 0.5f, 0x4E5C6D, 4f)
+    val seats = (width / 0.9f).toInt().coerceAtLeast(1)
+    for (index in 0 until seats) {
+        val x = (index + 0.5f) * width / seats
+        screen(x - 0.23f, 0.56f)
+        disc(x, 0.87f, 0.13f, 0x3B4654)
+        disc(x + 0.06f, 0.13f, 0.13f, 0x3B4654)
+        if (hand.nextBoolean()) papers(x - 0.35f, 0.29f) else dot(x - 0.2f, 0.36f, 0.05f, PAPER)
+    }
+}
+
+private val longTable = Piece(2.5f, 1.1f) {
+    for (index in 0..3) for (y in listOf(0.14f, 0.96f)) disc(0.45f + index * 0.54f, y, 0.14f, 0x3B4654)
+    box(0.1f, 0.24f, 2.3f, 0.62f, DARK_WOOD, 0.28f)
+    line(0.4f, 0.55f, 2.1f, 0.55f, 0x8A6238)
+    papers(0.55f, 0.36f)
+    papers(1.5f, 0.4f)
+    dot(1.25f, 0.5f, 0.09f, 0x5A6068)
+}
+private val tellers = Piece(3.75f, 0.62f) {
+    box(0f, 0f, 3.75f, 0.62f, 0x6A4A32)
+    flat(0.05f, 0.05f, 3.65f, 0.22f, 0x8A6238)
+    line(0f, 0.34f, 3.75f, 0.34f, 0x9FB4BC, 4f)
+    for (index in 0..4) {
+        line(index * 0.935f, 0.1f, index * 0.935f, 0.6f, 0xB8893A, 3f)
+        if (index < 4) flat(index * 0.935f + 0.32f, 0.38f, 0.3f, 0.16f, 0xD9C7A3)
+    }
+}
+private val ropePosts = Piece(1.75f, 0.25f) {
+    line(0.12f, 0.13f, 1.63f, 0.13f, 0x8C2F2A, 5f)
+    for (x in listOf(0.12f, 0.87f, 1.63f)) disc(x, 0.13f, 0.1f, 0xB8893A)
+}
+
+/** Little doors, and some of them hang open. */
+private fun depositBoxes(width: Float) = Piece(width, 0.5f) {
+    box(0f, 0f, width, 0.5f, 0x7F898D)
+    for (index in 0 until (width / 0.2f).toInt()) {
+        flat(index * 0.2f + 0.03f, 0.26f, 0.14f, 0.18f, if (hand.nextFloat() < 0.25f) LINE else 0xB8B089)
+        dot(index * 0.2f + 0.1f, 0.37f, 0.02f, LINE)
+    }
+}
+
+private val moneyCart = Piece(0.85f, 0.5f) {
+    box(0f, 0f, 0.85f, 0.5f, STEEL)
+    for (index in 0..2) for (y in listOf(0.07f, 0.27f)) if (hand.nextFloat() > 0.25f) flat(0.08f + index * 0.25f, y, 0.19f, 0.15f, 0x7F9468)
+}
+private val suitcases = Piece(0.75f, 0.5f) {
+    box(0f, 0.04f, 0.46f, 0.4f, 0x8A4A32)
+    line(0.1f, 0.04f, 0.1f, 0.44f, 0x4A2A1A, 2f)
+    line(0.36f, 0.04f, 0.36f, 0.44f, 0x4A2A1A, 2f)
+    box(0.5f, 0f, 0.24f, 0.36f, 0x3E5C76)
+    line(0.56f, 0.18f, 0.68f, 0.18f)
+}
+private val laundryCart = Piece(0.85f, 0.6f) {
+    box(0f, 0f, 0.85f, 0.6f, 0x8D8674, 0.1f)
+    for ((x, y) in listOf(0.22f to 0.2f, 0.5f to 0.3f, 0.66f to 0.18f, 0.3f to 0.42f)) dot(x, y, 0.15f, if (hand.nextBoolean()) PAPER else WHITE)
+}
+private val CLOTHES = intArrayOf(0x7C4038, 0x3E5C76, 0xC9B38A, 0x4F6B5A, 0x5E4A66, 0xB0813A, 0x30343B)
+
+private val clothesRack = Piece(3f, 0.5f) {
+    val width = 3f
+    box(0f, 0.19f, width, 0.12f, 0x5D676C)
+    for (index in 0 until (width / 0.13f).toInt()) if (hand.nextFloat() > 0.15f) flat(0.04f + index * 0.13f, hand.nextFloat() * 0.06f, 0.1f, 0.42f, CLOTHES[hand.nextInt(CLOTHES.size)], 0.04f)
+    line(0f, 0.25f, width, 0.25f, STEEL, 2f)
+}
+
+private val mannequin = Piece(0.38f, 0.38f) {
+    disc(0.19f, 0.19f, 0.18f, CLOTHES[hand.nextInt(CLOTHES.size)])
+    dot(0.19f, 0.17f, 0.09f, 0xE2D2BC)
+}
+
+private fun fittingBooths(count: Int) = Piece(count * 1.06f, 0.75f) {
+    for (index in 0 until count) {
+        val x = index * 1.06f
+        box(x, 0f, 1f, 0.66f, 0x6B5140)
+        flat(x + 0.07f, 0.07f, 0.86f, 0.56f, 0xA08A76)
+        val drawn = if (hand.nextBoolean()) 0.86f else 0.3f
+        flat(x + 0.07f, 0.6f, drawn, 0.11f, 0x7C4038)
+        for (fold in 1 until (drawn / 0.12f).toInt()) line(x + 0.07f + fold * 0.12f, 0.6f, x + 0.07f + fold * 0.12f, 0.71f, 0x4E2520)
+    }
+}
+
+private val mirror = Piece(0.85f, 0.2f) {
+    box(0f, 0f, 0.85f, 0.18f, 0xB8893A)
+    flat(0.05f, 0.05f, 0.75f, 0.09f, 0xC4D6DC)
+    line(0.3f, 0.05f, 0.42f, 0.14f, WHITE, 2f)
+}
+private val craneDesk = Piece(1.1f, 0.6f) {
+    box(0f, 0f, 1.1f, 0.6f, 0xC99A2E)
+    for (index in 0..4) line(index * 0.24f, 0.6f, index * 0.24f + 0.12f, 0.48f, LINE, 4f)
+    flat(0.12f, 0.08f, 0.5f, 0.3f, DARK)
+    dot(0.25f, 0.23f, 0.07f, 0xB4311F)
+    dot(0.48f, 0.23f, 0.07f, 0x6F8060)
+    line(0.85f, 0.34f, 0.85f, 0.1f, STEEL, 5f)
+    dot(0.85f, 0.1f, 0.08f, 0xB4311F)
+}
+
+private fun container(width: Float, depth: Float) = Piece(width, depth) {
+    val (color, rib) = listOf(0x8C4A32 to 0x5E2F1F, 0x3E5C76 to 0x263C50, 0x5D6F5C to 0x3C4A3B)[hand.nextInt(3)]
+    box(0f, 0f, width, depth, color, 0.02f)
+    for (index in 1 until (width / 0.14f).toInt()) line(index * 0.14f, 0.05f, index * 0.14f, depth - 0.05f, rib, 1.6f)
+    line(0f, 0.04f, width, 0.04f, rib, 3f)
+    line(0f, depth - 0.04f, width, depth - 0.04f, rib, 3f)
+}
+
+private val tractor = Piece(1.38f, 2f) {
+    for (x in listOf(0f, 1.08f)) box(x, 0.06f, 0.3f, 0.8f, DARK, 0.1f)
+    for (x in listOf(0.14f, 1.02f)) box(x, 1.44f, 0.22f, 0.46f, DARK, 0.08f)
+    box(0.32f, 0.2f, 0.74f, 0.66f, 0x9A3A2A)
+    box(0.4f, 0.86f, 0.58f, 1.08f, 0xB0483A)
+    line(0.69f, 0.95f, 0.69f, 1.85f, 0x6E261C, 2f)
+    dot(0.69f, 0.42f, 0.16f, LINE)
+    dot(0.69f, 0.74f, 0.1f, 0x6D767A)
+    dot(0.82f, 1.2f, 0.05f, LINE)
+}
+private val hayBales = Piece(1.38f, 0.75f) {
+    for ((x, y, wide) in listOf(Triple(0f, 0f, 0.67f), Triple(0.7f, 0.04f, 0.67f), Triple(0.3f, 0.36f, 0.72f))) {
+        box(x, y, wide, 0.37f, 0xC9A94E)
+        repeat(7) { val at = x + 0.05f + hand.nextFloat() * (wide - 0.2f); val down = y + 0.05f + hand.nextFloat() * 0.27f; line(at, down, at + 0.12f, down + 0.02f, if (it % 2 == 0) 0xE0C878 else 0x9A7C30, 1f) }
+        for (string in listOf(0.25f, 0.72f)) line(x + wide * string, y, x + wide * string, y + 0.37f, 0x7A5B3E, 1.4f)
+    }
+}
+private val stall = Piece(1.75f, 1.25f) {
+    flat(0.06f, 0.06f, 1.63f, 1.1f, 0xB8984C)
+    repeat(16) { val (x, y) = 0.12f + hand.nextFloat() * 1.4f to 0.12f + hand.nextFloat() * 0.95f; line(x, y, x + 0.12f, y + hand.nextFloat() * 0.06f, 0xE0C878, 1f) }
+    for (x in listOf(0f, 1.66f)) box(x, 0f, 0.09f, 1.25f, WOOD, 0.02f)
+    box(0f, 1.14f, 0.9f, 0.09f, WOOD, 0.02f)
+}
+private val trough = Piece(1.5f, 0.38f) {
+    box(0f, 0f, 1.5f, 0.38f, WOOD)
+    flat(0.07f, 0.07f, 1.36f, 0.24f, 0x4E6468)
+    line(0.3f, 0.16f, 0.7f, 0.16f, 0x8FA6A0)
+}
+private val saddles = Piece(1.5f, 0.5f) {
+    box(0f, 0.18f, 1.5f, 0.1f, WOOD)
+    for (x in listOf(0.27f, 0.75f, 1.23f)) {
+        disc(x, 0.23f, 0.2f, 0x6E3F22)
+        dot(x, 0.25f, 0.11f, 0x4A2A16)
+        dot(x, 0.06f, 0.05f, 0xB8893A)
+    }
+}
+
 /** How each thing in the content is drawn. */
 private val drawings: Map<String, Piece> = mapOf(
     "furniture.shelves_huge" to shelves(2.2f),
@@ -453,6 +598,29 @@ private val drawings: Map<String, Piece> = mapOf(
     "furniture.altar" to altar,
     "furniture.candles" to candles,
     "furniture.chest" to chest,
+    "furniture.cubicles" to cubicles(1.9f),
+    "furniture.cubicles_few" to cubicles(1.5f),
+    "furniture.long_table" to longTable,
+    "furniture.tellers" to tellers,
+    "furniture.rope_posts" to ropePosts,
+    "furniture.deposit_boxes" to depositBoxes(2f),
+    "furniture.deposit_boxes_few" to depositBoxes(1.12f),
+    "furniture.money_cart" to moneyCart,
+    "furniture.suitcases" to suitcases,
+    "furniture.laundry_cart" to laundryCart,
+    "furniture.clothes_racks" to clothesRack,
+    "furniture.mannequin" to mannequin,
+    "furniture.booths" to fittingBooths(2),
+    "furniture.booths_few" to fittingBooths(1),
+    "furniture.mirror" to mirror,
+    "furniture.crane_desk" to craneDesk,
+    "furniture.containers" to container(2f, 1.12f),
+    "furniture.containers_few" to container(1.5f, 1f),
+    "furniture.tractor" to tractor,
+    "furniture.hay_bales" to hayBales,
+    "furniture.stall" to stall,
+    "furniture.trough" to trough,
+    "furniture.saddles" to saddles,
 )
 
 /** The furniture of this [room]. Measured in squares of the whole plan. */

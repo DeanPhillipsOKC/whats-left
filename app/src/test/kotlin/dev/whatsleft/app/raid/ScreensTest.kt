@@ -63,6 +63,7 @@ import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.town.TownAction
+import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.EnemyKind
 import dev.whatsleft.model.Features
 import dev.whatsleft.model.GameAction
@@ -569,6 +570,21 @@ class ScreensTest : Drawn() {
         }
     }
 
+    /** What only two of the new kinds have to use, W-130. */
+    @Test
+    fun downtown() {
+        for ((building, name) in listOf("freight_hall" to "crane", "barn" to "hayloft")) {
+            val game = momentIn(BuildingTypeId("building.$building"), "downtown-$name") { game ->
+                !game.view.fighting && game.view.plan.waiting == null && game.view.plan.rooms.size >= (if (name == "crane") 2 else 1) && game.view.subjects.any { it.pick == Pick.Feature && it.offer!!.left!!.choice != null }
+            }
+            val feature = game.view.subjects.first { it.pick == Pick.Feature }
+            picture(name, before = { choose(feature) }) { Raid(game) }
+        }
+        val below = momentIn(BuildingTypeId("building.barn"), "downtown-ladder") { game -> !game.view.fighting && !game.view.plan.below && game.view.plan.rooms.first { it.here }.type.value == "room.stalls" }
+        assertTrue(below.view.subjects.any { it.title == "Hayloft" && it.detail == "Ladder" })
+        picture("ladder") { Raid(below) }
+    }
+
     @Test
     fun cellar() {
         val down = firstMoment("cellar") { game -> game.view.plan.below && !game.view.fighting && game.view.plan.enemies.isEmpty() }
@@ -684,18 +700,20 @@ class ScreensTest : Drawn() {
     fun insides() {
         for (type in content.buildings.keys) {
             val name = type.value.removePrefix("building.").replace('_', '-')
-            val game = firstMoment("insides-$name") { it.view.status == RaidStatus.ACTIVE && it.state.raid.building.type == type && !it.view.fighting && it.view.plan.enemies.isEmpty() && it.view.plan.rooms.size >= 4 && it.view.plan.rooms.first { room -> room.here }.run { area.width * area.height >= 12 && furniture.size >= 2 } }
+            // The room that says at a glance where you are.
+            val own = mapOf("offices" to "open_office", "bank" to "vault", "hotel" to "corridor", "department-store" to "sales_floor", "freight-hall" to "freight_floor", "barn" to "barn_floor")[name]
+            val game = momentIn(type, "insides-$name") { it.view.status == RaidStatus.ACTIVE && !it.view.fighting && it.view.plan.enemies.isEmpty() && it.view.plan.waiting == null && it.view.plan.rooms.size >= 4 && it.view.plan.rooms.first { room -> room.here }.run { if (own == null) area.width * area.height >= 12 && furniture.size >= 2 else this.type.value == "room.$own" && area.width * area.height >= 9 } }
             picture("inside-$name") { Raid(game.still()) }
             assertEquals(type.value, game.view.plan.building)
         }
         assertEquals(content.buildings.size, content.buildings.keys.map { Ruin.of(it.value) }.distinct().size)
     }
 
-    /** All eight, as large as in the choice of the next one. */
+    /** All of them. */
     @Test
     fun fronts() = picture("fronts") {
-        FlowRow(Modifier.fillMaxSize().background(Look.night), maxItemsInEachRow = 2) {
-            content.buildings.values.forEach { FrontOf(it.id, it.threats.max, Modifier.weight(1f).height(230.dp).padding(3.dp)) }
+        FlowRow(Modifier.fillMaxSize().background(Look.night), maxItemsInEachRow = 3) {
+            content.buildings.values.forEach { FrontOf(it.id, it.threats.max, Modifier.weight(1f).height(165.dp).padding(3.dp)) }
         }
     }
 

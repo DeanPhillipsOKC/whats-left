@@ -29,7 +29,9 @@ import dev.whatsleft.app.town.TownArt
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.model.BuildingTypeId
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.worldgen.RaidGenerator
 import java.io.File
 import kotlin.math.abs
@@ -125,6 +127,12 @@ abstract class Drawn {
      */
     protected fun firstMoment(name: String, drops: Boolean = true, careful: Boolean = false, from: RaidGame? = null, wanted: (RaidGame) -> Boolean): RaidGame =
         found(name, { play(it, drops, careful, from) }, wanted)
+
+    /** The same in a building of this [type], which random runs seldom come to. */
+    protected fun momentIn(type: BuildingTypeId, name: String, wanted: (RaidGame) -> Boolean): RaidGame = found(name, { seed ->
+        val random = RandomStreams.fromSeed(seed)
+        play(seed, from = RaidGame.enter(engine.withPlaces(RaidGenerator(content).start(seed, type).state, random), random, Tally(), content).goIn()).take(150).takeWhile { !it.isBetween }
+    }, wanted)
 
     /** The same for what comes right after each other. */
     protected fun firstStep(name: String, wanted: (before: RaidGame, after: RaidGame) -> Boolean): Pair<RaidGame, RaidGame> =

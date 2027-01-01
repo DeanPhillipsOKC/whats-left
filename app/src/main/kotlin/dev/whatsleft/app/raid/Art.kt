@@ -13,6 +13,12 @@ import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.Cellar
+import dev.whatsleft.content.Crane
+import dev.whatsleft.content.Dominoes
+import dev.whatsleft.content.Glass
+import dev.whatsleft.content.Loft
+import dev.whatsleft.content.ThickWalls
+import dev.whatsleft.content.Vault
 import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Lever
@@ -189,7 +195,9 @@ internal object Art {
         is Alarm -> R.drawable.icon_alarm
         is Bench -> R.drawable.icon_bench
         is Gas -> R.drawable.icon_gas
-        is SleepingWard, is Cellar -> null
+        is Crane -> R.drawable.icon_lever
+        is Loft -> R.drawable.icon_sprint
+        is SleepingWard, is Cellar, is Glass, is Vault, is ThickWalls, is Dominoes -> null
     }
 
     private val skills = mapOf(

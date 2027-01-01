@@ -4,6 +4,7 @@ import dev.whatsleft.content.ActionCost
 import dev.whatsleft.content.Blocks
 import dev.whatsleft.content.FightRules
 import dev.whatsleft.content.GameContent
+import dev.whatsleft.content.Glass
 import dev.whatsleft.content.Move
 import dev.whatsleft.content.Reach
 import dev.whatsleft.engine.Draft
@@ -283,7 +284,11 @@ internal fun blow(action: FightAction, state: GameState, content: GameContent): 
 /** The building as it is now, for everybody who walks and looks. */
 internal fun GameContent.groundOf(raid: Raid): Ground = Ground.of(raid.building) { groundOf(raid) { it.isOpen() } }
 
-internal fun GameContent.groundOf(raid: Raid, open: (Passage) -> Boolean) = Ground(raid.building, { furniture.getValue(it).blocks == Blocks.VIEW }, open)
+internal fun GameContent.groundOf(raid: Raid, open: (Passage) -> Boolean): Ground {
+    val glass = (buildings.getValue(raid.building.type).feature as? Glass)?.rooms.orEmpty()
+    // Where somebody waits the blinds are down until you are in there.
+    return Ground(raid.building, { furniture.getValue(it).blocks == Blocks.VIEW }, { it.type in glass && it.seen }, open)
+}
 
 /** Not farther than anybody can throw. */
 internal fun FightRules.isInThrow(from: Place, to: Place): Boolean = from.squaredTo(to) <= (throwSteps * POINTS_PER_STEP).let { it * it }

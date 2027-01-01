@@ -185,6 +185,8 @@ class ShoutTest : TwoRooms() {
             assertEquals(lost, step.events.any { it is IndoorEvent.PersonLost })
             assertEquals(RaidStatus.LEFT, step.state.raid.status)
         }
+        val over = near.with { it.copy(people = it.people - MARA, fallen = mapOf(MARA to Fallen(Place(8, 4), Facing(1, 0)))) }.let { it.copy(people = it.people - MARA, raid = it.raid.copy(status = RaidStatus.FELL, team = listOf(YOU))) }
+        assertEquals(emptyList(), engine.leftBehind(over, front.id), "Both are down, and it is over")
         val down = near.with { it.copy(people = it.people - MARA, fallen = mapOf(MARA to Fallen(Place(8, 4), Facing(1, 0)))) }
         assertEquals(listOf(true), down.does(leave).events.filterIsInstance<IndoorEvent.PersonLost>().map { it.wasDown })
     }

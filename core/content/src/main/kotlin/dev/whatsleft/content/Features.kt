@@ -41,7 +41,42 @@ data class Gas(override val name: String, override val line: String, val room: R
 @SerialName("ward")
 data class SleepingWard(override val name: String, override val line: String, val room: RoomTypeId, val sleepers: Int) : FeatureType
 
-/** One more room, of the type [room], right under another one. */
+/** One more room, of the type [room], that lies right under or over the room [under]. One ladder leads there. */
+sealed interface Ladder : FeatureType {
+    val room: RoomTypeId
+    val under: RoomTypeId
+}
+
 @Serializable
 @SerialName("cellar")
-data class Cellar(override val name: String, override val line: String, val room: RoomTypeId, val under: RoomTypeId) : FeatureType
+data class Cellar(override val name: String, override val line: String, override val room: RoomTypeId, override val under: RoomTypeId) : Ladder
+
+/** Up there is the prize. Whoever jumps down to the street is out, and it costs them [hurts] health, but never the last of it. */
+@Serializable
+@SerialName("loft")
+data class Loft(override val name: String, override val line: String, override val room: RoomTypeId, override val under: RoomTypeId, val hurts: Int, val use: ActionCost) : Ladder
+
+/** The walls between these [rooms] are glass. Everybody sees through them, also the dead. */
+@Serializable
+@SerialName("glass")
+data class Glass(override val name: String, override val line: String, val rooms: List<RoomTypeId>) : FeatureType
+
+/** The prize takes [forced] to open, and there is no other way. */
+@Serializable
+@SerialName("vault")
+data class Vault(override val name: String, override val line: String, val forced: ActionCost) : FeatureType
+
+/** Nobody hears what is done in another room, unless they see it. Only what is heard out in the street is as loud as anywhere. */
+@Serializable
+@SerialName("thick_walls")
+data class ThickWalls(override val name: String, override val line: String) : FeatureType
+
+/** The racks in [room] stand so close that each one that falls takes the next one with it. */
+@Serializable
+@SerialName("dominoes")
+data class Dominoes(override val name: String, override val line: String, val room: RoomTypeId) : FeatureType
+
+/** Let go in [room], its load comes down in the middle of the room [over]. It does [damage] to all of the dead within [reach] points, and the [crash] draws the others there. */
+@Serializable
+@SerialName("crane")
+data class Crane(override val name: String, override val line: String, val room: RoomTypeId, val over: RoomTypeId, val reach: Int, val damage: Int, val crash: Int, val use: ActionCost) : FeatureType

@@ -6,6 +6,7 @@ import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Lever
 import dev.whatsleft.content.SearchCost
+import dev.whatsleft.content.Vault
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.gear.roomFor
 import dev.whatsleft.engine.plusStack
@@ -15,7 +16,7 @@ import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.SearchCare
 
-/** In the cellar, the room above it is out of sight. Anywhere else, the cellar is. */
+/** In the cellar or the loft, the room above it is out of sight. Anywhere else, the other one is. */
 fun Raid.outOfSight(): RoomId? = building.rooms.firstOrNull { it.under != null }?.let { if (it.id == room) it.under else it.id }
 
 /** The rooms that can be seen now, which are all those that have been seen, but for one. */
@@ -45,6 +46,10 @@ internal fun ActionRules.of(care: SearchCare): SearchCost = when (care) {
 internal fun GameContent.featureOf(raid: Raid): FeatureType? = raid.building.feature?.takeIf { !it.used }?.let { buildings.getValue(raid.building.type).feature }
 
 /** What the prize takes to open while it is still locked, or null when it is not. */
-internal fun GameContent.forcedPrize(raid: Raid): ActionCost? = (featureOf(raid) as? Lever)?.forced
+internal fun GameContent.forcedPrize(raid: Raid): ActionCost? = when (val feature = featureOf(raid)) {
+    is Lever -> feature.forced
+    is Vault -> feature.forced
+    else -> null
+}
 
 internal fun Raid.roomOf(type: RoomTypeId) = building.rooms.first { it.type == type }.id

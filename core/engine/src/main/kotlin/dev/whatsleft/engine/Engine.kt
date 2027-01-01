@@ -36,6 +36,7 @@ import dev.whatsleft.engine.home.useUp
 import dev.whatsleft.engine.home.visitors
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.NoiseAhead
+import dev.whatsleft.engine.indoors.crashOf
 import dev.whatsleft.engine.indoors.inView
 import dev.whatsleft.engine.indoors.isFight
 import dev.whatsleft.engine.indoors.mannerOf
@@ -111,8 +112,8 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** The building as it is now, for everything about walking and looking. */
     fun ground(state: GameState): Ground = content.groundOf(state.raid)
 
-    /** Whoever is with you and would not get out when you leave through this [door] now. */
-    fun leftBehind(state: GameState, door: PassageId): List<SurvivorId> = checkNotNull(state.raid.crowd).let { crowd -> (crowd.people.keys - state.you).filter { content.staysBehind(it, state.you, door, state.raid) } + crowd.fallen.keys }
+    /** Whoever is with you and would not get out when you leave through this [door] now. When you are both down it is over, and nobody is with you any more. */
+    fun leftBehind(state: GameState, door: PassageId): List<SurvivorId> = checkNotNull(state.raid.crowd).let { crowd -> (crowd.people.keys - state.you).filter { content.staysBehind(it, state.you, door, state.raid) } + crowd.fallen.keys.filter { it in state.people } }
 
     /** How somebody of this [name] is, while they are with you. */
     fun mannerOf(name: String): Manner = content.mannerOf(name)
@@ -238,7 +239,7 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** The turns a legal [action] takes and the noise it makes, whether or not it works. At home there are [hours] in place of turns. */
     fun cost(state: GameState, action: GameAction): ActionCost = partOf(action).let {
         if (!state.isInside) ActionCost(turns = 0, noise = it.effort(action, state, content).noise) else it.cost(action, state, content)
-    }
+    }.let { if (action is IndoorAction.UseFeature) it.copy(noise = it.noise + content.crashOf(state.raid)) else it }
 
     /** What [action] in a building does to the noise, which also falls while the turns pass. */
     fun noiseAhead(state: GameState, action: GameAction): NoiseAhead = content.noiseAhead(

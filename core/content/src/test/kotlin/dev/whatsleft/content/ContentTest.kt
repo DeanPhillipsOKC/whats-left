@@ -53,10 +53,10 @@ class ContentTest {
     @Test
     fun `the shipped content loads`() {
         val content = loadContent()
-        assertEquals(27, content.rooms.size)
+        assertEquals(44, content.rooms.size)
         assertEquals(49, content.items.size)
         assertEquals(8, content.moves.size)
-        assertEquals(8, content.buildings.size)
+        assertEquals(14, content.buildings.size)
         assertEquals(3, content.recipes.size)
     }
 
@@ -358,7 +358,8 @@ class ContentTest {
             "buildings.json", "[0].layout[0].opensOff", "must be empty for the entry")
         val noBackDoors = files.getValue("buildings.json").replace(", \"backDoor\": true", "")
         assertEquals(
-            List(8) { "[$it].chances.backDoorPercent" },
+            // The bank and the barn have one way in.
+            (0..<14).filter { it != 9 && it != 13 }.map { "[$it].chances.backDoorPercent" },
             problemsIn(mapOf("buildings.json" to noBackDoors)).map { it.field },
         )
     }
@@ -367,7 +368,7 @@ class ContentTest {
     fun `the dead need a room to start in`() {
         val noThreats = files.getValue("rooms.json").replace(Regex(""""threatWeights": \{[^}]*}"""), NO_THREATS)
         val problems = problemsIn(mapOf("rooms.json" to noThreats))
-        assertEquals(List(8) { "buildings.json" to "[$it].threats.max" }, problems.map { it.file to it.field })
+        assertEquals(List(14) { "buildings.json" to "[$it].threats.max" }, problems.map { it.file to it.field })
 
         // An empty building needs nowhere for them.
         val empty = files.getValue("buildings.json").replace(Regex(""""threats": \{[^}]*}"""), """"threats": { "min": 0, "max": 0 }""")

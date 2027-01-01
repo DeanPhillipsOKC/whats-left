@@ -25,7 +25,7 @@ private val simulator = Simulator(content)
 /** More than 1,000 games in the deep check, played once for all tests. They are outside the class because each test gets its own copy of that. */
 private val runs: Map<Style, List<RunResult>> by lazy { Style.entries.associateWith { simulator.play(it, 1L..EACH, days = 15) } }
 
-private val EACH = many(deep = 170, everyday = 4)
+private val EACH = many(deep = 170, everyday = 10)
 
 /** In turns. */
 private const val CLOSE = 20
@@ -42,7 +42,8 @@ class SimulatorTest {
         for ((style, results) in runs) {
             assertEquals(EACH.toInt(), results.size)
             assertEquals(emptyList(), results.filter { it.isBroken }, style.name)
-            assertEquals(content.buildings.keys, results.flatMap { it.raids }.map { it.building }.toSet())
+            // In a few games they don't get everywhere, and KindsTest goes to every kind.
+            if (isDeep) assertEquals(content.buildings.keys, results.flatMap { it.raids }.map { it.building }.toSet())
         }
     }
 

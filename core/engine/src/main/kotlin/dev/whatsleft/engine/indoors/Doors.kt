@@ -118,7 +118,7 @@ private fun Draft.boardHalf(who: SurvivorId, id: PassageId, content: GameContent
 }
 
 /** Whoever is with you and close enough comes along. */
-private fun Draft.goOut(who: SurvivorId, through: PassageId, content: GameContent) {
+internal fun Draft.goOut(who: SurvivorId, through: PassageId, content: GameContent) {
     // What they did in this turn was heard all the same.
     val noise = raid.noise + crowd.people.getValue(who).noise
     changeRaid { it.copy(noise = noise, loudest = maxOf(it.loudest, noise)) }

@@ -19,7 +19,7 @@ private val content = loadContent()
 
 private fun isHigh(type: FurnitureId) = content.furniture.getValue(type).blocks == Blocks.VIEW
 
-private fun ground(building: Building, open: (Passage) -> Boolean = { true }) = Ground(building, ::isHigh, open)
+private fun ground(building: Building, open: (Passage) -> Boolean = { true }) = Ground(building, ::isHigh, open = open)
 
 private val buildings = content.buildings.keys.flatMap { type -> (1L..50L).map { BuildingGenerator(content).generate(BuildingId(1), type, RandomStreams.fromSeed(it)) } }
 

@@ -3,7 +3,12 @@ package dev.whatsleft.worldgen
 import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
-import dev.whatsleft.content.Cellar
+import dev.whatsleft.content.Crane
+import dev.whatsleft.content.Dominoes
+import dev.whatsleft.content.Glass
+import dev.whatsleft.content.Ladder
+import dev.whatsleft.content.ThickWalls
+import dev.whatsleft.content.Vault
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.Lever
@@ -103,13 +108,21 @@ class BuildingGeneratorTest {
             is Lever -> assertTrue(at.type == rule.room && building.rooms.count { it.type == rule.frees } == 1, name)
             is Bench -> assertEquals(rule.room, at.type, name)
             is Gas -> assertTrue(at.type == rule.room && at.id != building.entry(), name)
-            is Alarm -> assertEquals(building.prize.room, at.id, name)
+            is Alarm, is Vault -> assertEquals(building.prize.room, at.id, name)
             is SleepingWard -> {
                 assertEquals(rule.room, at.type, name)
                 val past = distancesFrom(building.entry(), building) { it.from != at.id && it.to != at.id }
                 assertTrue(building.prize.room !in past && past.size > 2, name)
             }
-            is Cellar -> {
+            is Glass -> assertTrue(rule.rooms.containsAll(building.rooms.filter { it.id == building.entry() || building.typeOf(it.id) == "open_office" }.map { it.type }), name)
+            is ThickWalls -> Unit
+            is Dominoes -> {
+                // At least two racks, one behind the other, with a way between them.
+                val racks = at.furniture.filter { content.furniture.getValue(it.type).topples }
+                assertTrue(at.type == rule.room && racks.map { it.box.y }.distinct().size >= 3, name)
+            }
+            is Crane -> assertTrue(at.type == rule.room && building.rooms.count { it.type == rule.over } == 1, name)
+            is Ladder -> {
                 val hatch = checkNotNull(building.hatch())
                 val above = building.rooms.first { it.id == at.under }
                 assertEquals(rule.room to rule.under, at.type to above.type, name)
@@ -120,7 +133,7 @@ class BuildingGeneratorTest {
                 assertTrue(hatch.spot.x to hatch.spot.y !in others || others.containsAll(above.area.squares()), name)
             }
         }
-        assertEquals(if (rule is Cellar) 1 else 0, building.rooms.count { it.under != null }, name)
+        assertEquals(if (rule is Ladder) 1 else 0, building.rooms.count { it.under != null }, name)
     }
 
     private fun isKey(item: ItemTypeId) = ItemTag.KEY in content.items.getValue(item).tags
@@ -380,6 +393,25 @@ class BuildingGeneratorTest {
                 val nave = building.rooms.first { it.id == building.entry() }.area
                 assertTrue(building.rooms.all { it.area.width * it.area.height <= nave.width * nave.height }, name)
             }
+            "building.offices" -> {
+                assertTrue(fillsFront && "open_office" in nextToEntry, name)
+                assertTrue("office" !in nextToEntry, name)
+            }
+            "building.bank" -> {
+                assertTrue(fillsFront && "guard_room" in nextToEntry, name)
+                // One way in, and the vault is behind the guards.
+                assertTrue(depth.getValue(building.prize.room) == 2 && building.passages.count { it.to == null } == 1, name)
+            }
+            "building.hotel" -> {
+                assertTrue("corridor" in nextToEntry && "guest_room" !in nextToEntry, name)
+                assertTrue(building.rooms.count { building.typeOf(it.id) == "guest_room" } >= 3, name)
+            }
+            "building.department_store", "building.freight_hall" -> {
+                assertTrue(fillsFront, name)
+                // One room is huge.
+                assertTrue(building.rooms.first { building.typeOf(it.id) in setOf("freight_floor", "sales_floor") }.area.run { width * height } >= 25, name)
+            }
+            "building.barn" -> assertTrue(fillsFront && building.passages.count { it.to == null } == 1, name)
             else -> error("Say here what makes sense in ${building.type.value}")
         }
     }
@@ -411,8 +443,9 @@ class BuildingGeneratorTest {
                 setOf(DoorState.UNLOCKED, DoorState.LOCKED, DoorState.BRACED),
                 passages.filterIsInstance<Door>().map { it.state }.toSet(),
             )
-            assertTrue(passages.any { it is Window })
-            assertTrue(passages.any { it is Door && it.to == null && it.id != PassageId(0) })
+            val chances = content.buildings.getValue(type).chances
+            assertEquals(chances.windowPercent > 0, passages.any { it is Window })
+            assertEquals(chances.backDoorPercent > 0, passages.any { it is Door && it.to == null && it.id != PassageId(0) })
         }
     }
 

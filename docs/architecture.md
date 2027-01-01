@@ -133,6 +133,12 @@ There is one home, in Harrow Falls ([ADR 0051](adr/0051-a-home-and-days.md), [AD
 | School | A fire bell sends all of the dead to the gym for 8 turns (25 noise) |
 | Police station | A lever unlocks the prize and opens 3 cells with a sleeper in each. Without it, the prize takes 3 turns and 20 noise |
 | Church | A bell sends all of the dead to the nave for 8 turns (40 noise) |
+| Offices | The inner walls are glass. Everybody sees through them, also the dead, and the rooms behind them are seen from the door |
+| Bank | One way in and no windows. The safe in the vault takes 5 turns and 60 noise, and nothing else opens it |
+| Hotel | One long hall with many small rooms. What is done in one room is not heard in the next, and nobody there wakes from the noise. Only the noise that the street hears counts as always |
+| Department store | Rows of clothes racks on one huge floor. A rack that is pulled over takes every one it reaches down with it |
+| Freight hall | Containers block the view. A crane drops its load on the middle of the freight floor, once, and only after you have seen that room (4 damage, and a crash of 45 noise over there) |
+| Barn | One big door. The prize is in the hayloft, up a ladder, and whoever jumps down from there is out for 2 health, but never for the last of it |
 
 ### The survivor
 

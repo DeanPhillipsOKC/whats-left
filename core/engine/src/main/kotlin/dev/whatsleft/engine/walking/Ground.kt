@@ -45,6 +45,10 @@ internal class PointMap(plan: Plan) {
     private val parts by lazy(LazyThreadSafetyMode.NONE) { findParts() }
 
     init {
+        for (room in plan.rooms) if (room.isGlass) fill(airy, room.area.box(), room.isBelow, true)
+        for (room in plan.rooms) if (!room.isGlass) room.area.box().run {
+            for (edge in listOf(Box(x, y, width, 0), Box(x, bottom, width, 0), Box(x, y, 0, height), Box(right, y, 0, height))) fill(airy, edge, room.isBelow, false)
+        }
         for (room in plan.rooms) {
             val (floor, below) = room.area.box() to room.isBelow
             fill(fits, floor.grown(-WALL - BODY), below, true)
@@ -124,8 +128,8 @@ internal class PointMap(plan: Plan) {
 /** What a [PointMap] is made of, and nothing else. */
 internal data class Plan(val rooms: List<PlanRoom>, val openings: List<Pair<WallSpot, Boolean>>)
 
-/** Each of the [things] covers some boxes and may be too high to look over. */
-internal data class PlanRoom(val area: Area, val isBelow: Boolean, val things: List<Pair<List<Box>, Boolean>>)
+/** Each of the [things] covers some boxes and may be too high to look over. The walls between two that are glass hide nothing. */
+internal data class PlanRoom(val area: Area, val isBelow: Boolean, val things: List<Pair<List<Box>, Boolean>>, val isGlass: Boolean = false)
 
 /** From one place around [others], no longer than [atMost], and only until [goal] is in reach when there is one. */
 internal data class Walk(val from: Place, val others: Set<Place>, val atMost: Int, val goal: Place? = null, val past: Set<Place> = emptySet())
@@ -143,10 +147,10 @@ private class Recent<K, V>(private val most: Int) {
  * Where a body fits in a [building], and what a hand or a look goes through. It knows nothing about who is there.
  * Only [open] passages let anybody or anything through, and only furniture that is [high] hides what is behind it.
  */
-class Ground(private val building: Building, high: (FurnitureId) -> Boolean, open: (Passage) -> Boolean) {
+class Ground(private val building: Building, high: (FurnitureId) -> Boolean, isGlass: (Room) -> Boolean = { false }, open: (Passage) -> Boolean) {
     internal val map = PointMap.mapOf(
         Plan(
-            building.rooms.map { room -> PlanRoom(room.area, room.under != null, room.furniture.map { it.solid to high(it.type) }) },
+            building.rooms.map { room -> PlanRoom(room.area, room.under != null, room.furniture.map { it.solid to high(it.type) }, isGlass(room)) },
             building.passages.filter(open).map { it.spot to building.isHatch(it) },
         ),
     )

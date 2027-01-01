@@ -4,6 +4,12 @@ import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.Cellar
+import dev.whatsleft.content.Crane
+import dev.whatsleft.content.Dominoes
+import dev.whatsleft.content.Glass
+import dev.whatsleft.content.Loft
+import dev.whatsleft.content.ThickWalls
+import dev.whatsleft.content.Vault
 import dev.whatsleft.content.FightRules
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
@@ -257,7 +263,9 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
                 is Lever -> "Somewhere a lock clicks. ${feature.cells} cells slide open."
                 is Alarm -> "The alarm dies."
                 is Bench -> "The ${content.items.getValue(checkNotNull(step.state.people.getValue(before.you).inHand)).name.lowercase()} hits harder now."
-                is Gas, is SleepingWard, is Cellar -> null
+                is Crane -> "The load comes down in the ${content.rooms.getValue(feature.over).name.lowercase()}."
+                is Loft -> "You jump, and the ground is hard."
+                is Gas, is SleepingWard, is Cellar, is Glass, is Vault, is ThickWalls, is Dominoes -> null
             }
             is RaidEvent.RoomBurned -> "The ${roomName(event.room)} goes up in flames." + if (event.room in seen) hurt.count { it.dies }.let { if (it == 0) "" else " It takes $it of the dead with it." } else ""
             // A second time says nothing new.

@@ -5,6 +5,12 @@ import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.Cellar
+import dev.whatsleft.content.Crane
+import dev.whatsleft.content.Dominoes
+import dev.whatsleft.content.Glass
+import dev.whatsleft.content.Loft
+import dev.whatsleft.content.ThickWalls
+import dev.whatsleft.content.Vault
 import dev.whatsleft.content.FeatureType
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
@@ -313,6 +319,8 @@ internal class OfferMaker(
         )
     }
 
+    private val featureIsHere = raid.building.feature?.room == raid.room
+
     val canUseFeature = IndoorAction.UseFeature(you) in legal
 
     fun feature(type: FeatureType): Offer {
@@ -337,7 +345,9 @@ internal class OfferMaker(
                 ),
             )
             is Gas -> offer(type.name, "Fills the ${roomName(type.room)}", use("Shoot in", "Burns all in there", if (held?.ammo == null || state.survivor.pack.none { it.item == held.ammo }) "Needs a loaded gun" else busy, weapon = held?.id?.takeIf { held.ammo != null }))
-            is SleepingWard, is Cellar -> error("There is nothing to use")
+            is Crane -> offer(type.name, "Drops its load on the ${roomName(type.over)}", use("Let go", "Hits all in the middle", if (canUseFeature) null else if (raid.building.rooms.none { it.type == type.over && it.seen }) "Look in there first" else if (featureIsHere) "A friend is under it" else busy))
+            is Loft -> offer(type.name, "A way out, and it hurts", use("Jump out", "−${type.hurts} health, and you are out", busy))
+            is SleepingWard, is Cellar, is Glass, is Vault, is ThickWalls, is Dominoes -> error("There is nothing to use")
         }
     }
 
@@ -425,7 +435,7 @@ internal class OfferMaker(
         }
         is Pick.Lost -> raid.packs.getOrNull(pick.index)?.takeIf { isSeen(it.room) && it.pack.isNotEmpty() }?.let { lost(pick.index) }
         is Pick.Prize -> prize(prizeName, "In the ${content.rooms.getValue(rooms.getValue(raid.building.prize.room).type).name.lowercase()}").takeIf { isSeen(raid.building.prize.room) && !raid.building.prize.opened }
-        is Pick.Feature -> engine.feature(state)?.takeIf { it !is SleepingWard && it !is Cellar && raid.building.feature?.room?.let(::isSeen) == true && (it !is Alarm || raid.building.prize.opened) }?.let(::feature)
+        is Pick.Feature -> engine.feature(state)?.takeIf { Art.of(it) != null && raid.building.feature?.room?.let(::isSeen) == true && (it !is Alarm || raid.building.prize.opened) }?.let(::feature)
         else -> null
     }
 

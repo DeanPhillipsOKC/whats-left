@@ -1,6 +1,7 @@
 package dev.whatsleft.worldgen
 
-import dev.whatsleft.content.Cellar
+import dev.whatsleft.content.Glass
+import dev.whatsleft.content.Ladder
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.content.Span
@@ -39,6 +40,12 @@ class RaidGeneratorTest {
 
     private fun Raid.entry() = building.passages.first { it.id == building.frontDoor }.from
 
+    /** The first room, and what is behind glass, but for whoever waits there. */
+    private fun Raid.seenFromTheDoor(): List<RoomId> {
+        val glass = (content.buildings.getValue(building.type).feature as? Glass)?.rooms.orEmpty()
+        return building.rooms.filter { it.id == room || it.type in glass && it.id != meeting?.room }.map { it.id }
+    }
+
     @Test
     fun `every raid starts with a legal action`() = forEveryRaid { state, name ->
         val actions = engine.legalActions(engine.withPlaces(state, RandomStreams.fromSeed(1)))
@@ -51,7 +58,7 @@ class RaidGeneratorTest {
     fun `the survivor starts fresh behind the front door`() = forEveryRaid { state, name ->
         val raid = state.raid
         assertEquals(raid.entry(), raid.room, name)
-        assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id }, name)
+        assertEquals(raid.seenFromTheDoor(), raid.building.rooms.filter { it.seen }.map { it.id }, name)
         val rules = content.rules.survivor
         assertEquals(listOf(rules.health, rules.energy), listOf(state.survivor.health, state.survivor.energy), name)
         assertEquals(listOf(0, 0), listOf(state.turn, raid.noise), name)
@@ -105,7 +112,7 @@ class RaidGeneratorTest {
             val starts = raids.flatMap { raid ->
                 raid.enemies.filter { it.kind != EnemyKind.RUNNER }.map { enemy -> raid.building.rooms.first { it.id == enemy.room }.type to enemy.kind }
             }
-            val rooms = (raids.map { raid -> raid.building.rooms.first { it.id == raid.entry() }.type } + type.always + type.sometimes.map { it.room } + listOfNotNull((type.feature as? Cellar)?.room)).toSet()
+            val rooms = (raids.map { raid -> raid.building.rooms.first { it.id == raid.entry() }.type } + type.always + type.sometimes.map { it.room } + listOfNotNull((type.feature as? Ladder)?.room)).toSet()
             val expected = rooms.flatMap { room ->
                 val weights = content.rooms.getValue(room).threatWeights
                 listOf(EnemyKind.SHAMBLER to weights.shambler, EnemyKind.SLEEPER to weights.sleeper)
@@ -178,14 +185,14 @@ class RaidGeneratorTest {
     @Test
     fun `danger decides how many of the dead are in a place, and downtown has the most`() {
         val rules = content.rules.danger
-        assertEquals(listOf(60, 100, 150), content.town.danger.map { it.deadPercent })
+        assertEquals(listOf(60, 100, 175), content.town.danger.map { it.deadPercent })
         for (seed in 1L..many(deep = 100, everyday = 20)) for (day in listOf(1, 9)) {
             val home = generator.startHome(seed).home.copy(day = day, danger = day)
             for (place in places) {
                 val raid = generator.open(home, place.number)
                 assertEquals(place.building to content.town.dangerOf(place), raid.building.type to raid.danger)
                 assertEquals(raid.entry(), raid.room)
-                assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id })
+                assertEquals(raid.seenFromTheDoor(), raid.building.rooms.filter { it.seen }.map { it.id })
                 assertEquals(0 to RaidStatus.ACTIVE, raid.noise to raid.status)
                 assertTrue(raid.enemies.count { it.room == raid.room } <= rules.groups.mostInFirst)
                 val type = content.buildings.getValue(raid.building.type)

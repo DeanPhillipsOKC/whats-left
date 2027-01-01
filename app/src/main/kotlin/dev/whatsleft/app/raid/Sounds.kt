@@ -1,6 +1,7 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.Alarm
+import dev.whatsleft.content.Crane
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.Lever
@@ -99,6 +100,7 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
         is Bell -> listOf(Moment.BELL)
         is Lever -> listOf(Moment.LEVER)
         is Alarm -> listOf(Moment.BREAK)
+        is Crane -> listOf(Moment.LEVER, Moment.BREAK)
         else -> emptyList()
     }
     is RaidEvent.AlarmRang -> listOf(Moment.ALARM)

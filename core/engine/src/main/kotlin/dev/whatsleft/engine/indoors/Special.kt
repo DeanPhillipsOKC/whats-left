@@ -5,6 +5,12 @@ import dev.whatsleft.content.Alarm
 import dev.whatsleft.content.Bell
 import dev.whatsleft.content.Bench
 import dev.whatsleft.content.Cellar
+import dev.whatsleft.content.Crane
+import dev.whatsleft.content.Dominoes
+import dev.whatsleft.content.Glass
+import dev.whatsleft.content.Loft
+import dev.whatsleft.content.ThickWalls
+import dev.whatsleft.content.Vault
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Gas
 import dev.whatsleft.content.Lever
@@ -28,6 +34,7 @@ import dev.whatsleft.engine.raid.roomOf
 import dev.whatsleft.engine.room
 import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.engine.walking.isFree
+import dev.whatsleft.engine.walking.squaredTo
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
@@ -50,14 +57,20 @@ internal fun GameContent.canUseFeature(state: GameState, who: SurvivorId, ground
     val room = raid.building.feature?.room
     val here = ground.roomAt(at)?.id == room
     val person = state.people.getValue(who)
-    return when (featureOf(raid)) {
+    return when (val feature = featureOf(raid)) {
         is Bell, is Lever -> here
         is Alarm -> here && raid.building.prize.opened
         is Bench -> here && person.inHand.let { it != null && canImprove(person, it) }
         // They have to know the room, and see into it from outside.
         is Gas -> !here && loadedAmmo(person) != null && raid.room(checkNotNull(room)).seen &&
             raid.building.passages.any { way -> (way.from == room || way.to == room) && ground.doorsteps(way).any { ground.roomAt(it)?.id == room && ground.canSee(at, it) } }
-        is SleepingWard, is Cellar, null -> false
+        // They have to have seen where it hangs, and nobody lets go of it over a friend.
+        is Crane -> here && raid.building.rooms.any { it.type == feature.over && it.seen } && checkNotNull(raid.crowd).let { crowd ->
+            val under = underTheCrane(feature, raid, ground)
+            (crowd.people.values.map { it.at } + crowd.fallen.values.map { it.at }).none { it.squaredTo(under) <= feature.reach * feature.reach }
+        }
+        is Loft -> here
+        is SleepingWard, is Cellar, is Glass, is Vault, is ThickWalls, is Dominoes, null -> false
     }
 }
 
@@ -68,8 +81,13 @@ internal fun GameContent.featureCost(raid: Raid): ActionCost = when (val feature
     is Alarm -> feature.use
     is Bench -> feature.use.less(checkNotNull(raid.building.feature).worked)
     is Gas -> ActionCost(turns = 1, feature.noise)
-    is SleepingWard, is Cellar -> error("There is nothing to use")
+    is Crane -> feature.use
+    is Loft -> feature.use
+    is SleepingWard, is Cellar, is Glass, is Vault, is ThickWalls, is Dominoes -> error("There is nothing to use")
 }
+
+/** What is heard in another room when it is used, in the same turn. */
+internal fun GameContent.crashOf(raid: Raid): Int = (featureOf(raid) as? Crane)?.crash ?: 0
 
 /** What is left of it when so many of its turns are over. */
 internal fun ActionCost.less(done: Int) = ActionCost(turns - done, noise - noise * done / turns)
@@ -100,9 +118,23 @@ internal fun Draft.useFeature(who: SurvivorId, content: GameContent, random: Ran
             record(IndoorEvent.DeadFreed(free.id, free.kind, free.at))
         }
         is Bench -> asSomebody(who) { improve(checkNotNull(state.survivor.inHand)) }
-        is Alarm, is Gas, is SleepingWard, is Cellar, null -> Unit
+        is Crane -> {
+            val ground = content.groundOf(raid)
+            val at = underTheCrane(feature, raid, ground)
+            val reach = feature.reach * feature.reach
+            changeRaid { it.copy(lures = it.lures + Lure(it.roomOf(feature.over), feature.crash, state.turn + 1, state.turn + 2, at)) }
+            for (dead in crowd.dead.filter { !it.isHidden && it.at.squaredTo(at) <= reach && ground.roomAt(it.at)?.id == raid.roomOf(feature.over) }) crush(dead, feature.damage, content)
+        }
+        is Loft -> {
+            changePerson(who) { it.copy(health = (it.health - feature.hurts).coerceAtLeast(1)) }
+            goOut(who, raid.building.frontDoor, content)
+        }
+        is Alarm, is Gas, is SleepingWard, is Cellar, is Glass, is Vault, is ThickWalls, is Dominoes, null -> Unit
     }
 }
+
+/** Right under its hook. */
+private fun underTheCrane(crane: Crane, raid: Raid, ground: Ground): Place = ground.middleOf(raid.room(raid.roomOf(crane.over)))
 
 /** The gas, when one of these [places] is in the middle of it. */
 internal fun GameContent.gasAround(places: List<Place>, raid: Raid, ground: Ground): Gas? =
