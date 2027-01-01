@@ -20,7 +20,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 2 | [W-88](items/W-88.md) Who you are | build | Done | 3 | 4 |
 | 3 | [W-84](items/W-84.md) Left for dead | build | Done | 4 | 5 |
 | 4 | [W-125](items/W-125.md) Somebody to be | playtest | Done | 1 | 5 |
-| 5 | [W-128](items/W-128.md) A build that doesn't take the day | build | Todo | 2 | 5 |
+| 5 | [W-128](items/W-128.md) A build that doesn't take the day | build | Done | 2 | 5 |
 | 6 | [W-126](items/W-126.md) Your own person when you fall | build | Todo | 1 | 3 |
 | 7 | [W-127](items/W-127.md) Grime | build | Todo, waits for W-126 | 2 | 4 |
 | 8 | [W-86](items/W-86.md) A town with near and far | build | Todo | 5 | 5 |
@@ -38,4 +38,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-106 done, 15 dropped.
+107 done, 15 dropped.

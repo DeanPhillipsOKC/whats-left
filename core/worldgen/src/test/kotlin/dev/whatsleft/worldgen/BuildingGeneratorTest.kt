@@ -12,6 +12,7 @@ import dev.whatsleft.content.SleepingWard
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.many
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -25,9 +26,9 @@ private val generator = BuildingGenerator(content)
 private fun build(type: BuildingTypeId, seed: Long, random: RandomStreams = RandomStreams.fromSeed(seed)) =
     generator.generate(BuildingId(1), type, random)
 
-/** Every type of building for each of 10,000 seeds. Built once for all tests, because that takes longer than checking. */
+/** Every type of building for each of 10,000 seeds in the deep check. Built once for all tests, because that takes longer than checking. */
 private val buildings: List<Pair<Building, String>> by lazy {
-    content.buildings.keys.flatMap { type -> (1L..10_000L).map { type to it } }.parallelStream()
+    content.buildings.keys.flatMap { type -> (1L..many(deep = 10_000, everyday = 1_000)).map { type to it } }.parallelStream()
         .map { (type, seed) -> build(type, seed) to "${type.value} from seed $seed" }.toList()
 }
 
@@ -248,7 +249,8 @@ class BuildingGeneratorTest {
     fun `each recipe has all it needs together in at least one building of five`() {
         for (recipe in content.recipes.values) {
             val with = buildings.count { (building, _) -> building.rooms.any { recipe.isIn(it) } }
-            assertTrue(with > buildings.size / 5, "${recipe.id}: $with of ${buildings.size}")
+            // A little less when there are fewer of them, because then luck counts.
+            assertTrue(with > buildings.size / many(deep = 5, everyday = 6), "${recipe.id}: $with of ${buildings.size}")
         }
     }
 
@@ -385,7 +387,7 @@ class BuildingGeneratorTest {
     @Test
     fun `the same seed gives the same building`() {
         for (type in content.buildings.keys) {
-            for (seed in 1L..500L) assertEquals(build(type, seed), build(type, seed))
+            for (seed in 1L..many(deep = 500, everyday = 100)) assertEquals(build(type, seed), build(type, seed))
             assertNotEquals(build(type, 1), build(type, 2))
         }
     }
@@ -394,7 +396,7 @@ class BuildingGeneratorTest {
     fun `loot rolls never change the floor plan`() {
         fun plan(building: Building) = building.passages to building.rooms.map { it.area to it.type }
         for (type in content.buildings.keys) {
-            for (seed in 1L..500L) {
+            for (seed in 1L..many(deep = 500, everyday = 100)) {
                 val otherLoot = RandomStreams(RandomStreams.fromSeed(seed).positions().copy(loot = seed))
                 assertEquals(plan(build(type, seed)), plan(build(type, seed, otherLoot)))
             }
@@ -417,7 +419,7 @@ class BuildingGeneratorTest {
     @Test
     fun `a building takes under 200 ms`() {
         for (type in content.buildings.keys) {
-            val slowest = (1L..1_000L).maxOf { seed -> measureTime { build(type, seed) } }
+            val slowest = (1L..many(deep = 1_000, everyday = 200)).maxOf { seed -> measureTime { build(type, seed) } }
             assertTrue(slowest < 200.milliseconds, "The slowest ${type.value} took $slowest")
         }
     }

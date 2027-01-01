@@ -6,6 +6,7 @@ import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.many
 import dev.whatsleft.worldgen.RaidGenerator
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.test.Test
@@ -25,7 +26,7 @@ class StoryTellerTest {
 
     @Test
     fun `every room has a line that fits it, and no two are the same`() {
-        content.buildings.keys.flatMap { type -> (1L..2_000L).map { type to it } }.parallelStream().forEach { (type, seed) ->
+        content.buildings.keys.flatMap { type -> (1L..many(deep = 2_000, everyday = 100)).map { type to it } }.parallelStream().forEach { (type, seed) ->
             val building = raid(seed, type).building
             val story = teller.tell(building, RandomStreams.fromSeed(seed).stories)
             val template = stories.buildings.single { it.opening == story.opening }
@@ -46,7 +47,7 @@ class StoryTellerTest {
     @Test
     fun `the same seed gives the same story, and every story turns up`() {
         for (type in content.buildings.keys) {
-            for (seed in 1L..200L) assertEquals(tell(seed, type), tell(seed, type))
+            for (seed in 1L..many(deep = 200, everyday = 50)) assertEquals(tell(seed, type), tell(seed, type))
             val told = (1L..500L).map { tell(it, type).opening }.toSet()
             assertEquals(stories.buildings.filter { it.building == type }.map { it.opening }.toSet(), told)
         }
@@ -67,7 +68,7 @@ class StoryTellerTest {
     @Test
     fun `everything noticed is true, through whole raids`() {
         val told = ConcurrentHashMap.newKeySet<String>()
-        content.buildings.keys.flatMap { type -> (1L..500L).map { type to it } }.parallelStream().forEach { (type, seed) ->
+        content.buildings.keys.flatMap { type -> (1L..many(deep = 500, everyday = 60)).map { type to it } }.parallelStream().forEach { (type, seed) ->
             val start = RaidGenerator(content).start(seed, type)
             val random = RandomStreams(start.random)
             val dice = RandomStream(seed)

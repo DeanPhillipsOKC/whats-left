@@ -15,6 +15,8 @@ import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.order.doneBy
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.isDeep
+import dev.whatsleft.testing.many
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -29,7 +31,7 @@ class RaidGameTest : RaidRuns() {
     fun `every price is on its button before it is paid, and what health pays is told apart`() {
         var bled = 0
         // Some are tired from the start, because health only pays for what energy can't.
-        for (seed in 1L..150L) playToTheEnd(seed, energy = if (seed % 3 == 0L) 0 else null) { before, now ->
+        for (seed in 1L..many(deep = 150, everyday = 12)) playToTheEnd(seed, energy = if (seed % 3 == 0L) 0 else null) { before, now ->
             for (deed in before.view.deeds().filter { it.choice != null }.take(4)) {
                 val after = before.after(deed.choice!!.action)
                 // The clock and what helps come on top, so only a moment without them can be compared. A long action can also be broken off.
@@ -47,7 +49,7 @@ class RaidGameTest : RaidRuns() {
                 }
             }
         }
-        assertTrue(bled > 3, "Only $bled")
+        assertTrue(bled >= many(deep = 4, everyday = 1), "Only $bled")
     }
 
     /** Done when, W-104: it never says what to do. */
@@ -55,7 +57,7 @@ class RaidGameTest : RaidRuns() {
     fun `the first of each special kind comes with one line about it, once in a run, and never with advice`() {
         val rules = content.rules.fight
         val given = mutableMapOf<EnemyKind, Int>()
-        for (seed in 1L..4_000L) {
+        for (seed in 1L..many(deep = 4_000, everyday = 50)) {
             // A crawler is rare, because it hides until somebody hears it or searches there.
             if (seed > 400 && EnemyKind.entries.none { rules.about(it) != null && it !in given }) break
             val here = mutableSetOf<EnemyKind>()
@@ -68,7 +70,8 @@ class RaidGameTest : RaidRuns() {
                 }
             }
         }
-        assertEquals(EnemyKind.entries.filter { rules.about(it) != null }.toSet(), given.keys, "$given")
+        // The rarest need thousands of them.
+        if (isDeep) assertEquals(EnemyKind.entries.filter { rules.about(it) != null }.toSet(), given.keys, "$given") else assertTrue(given.size >= 3, "$given")
         for (kind in EnemyKind.entries) assertTrue(Regex("^(Kill|Run|Get|Keep|Stay|Don|Use|Shoot|Strike)").find(rules.about(kind).orEmpty()) == null)
     }
 
@@ -98,7 +101,7 @@ class RaidGameTest : RaidRuns() {
     /** Done when, W-110: nobody has to look for a place on the floor. */
     @Test
     fun `one who only taps the dead, doors and shelves can finish a raid`() {
-        val ends = (1L..40L).map { seed ->
+        val ends = (1L..many(deep = 40, everyday = 10)).map { seed ->
             var game = RaidGame.start(content, seed).goIn()
             var searched = 0
             val tried = mutableSetOf<Pick>()
@@ -120,7 +123,7 @@ class RaidGameTest : RaidRuns() {
             }
             game.view.status
         }
-        assertTrue(ends.count { it == RaidStatus.LEFT } >= 20, "${ends.groupingBy { it }.eachCount()}")
+        assertTrue(ends.count { it == RaidStatus.LEFT } * 2 >= ends.size, "${ends.groupingBy { it }.eachCount()}")
     }
 
     /** Done when, W-117: whoever comes along does what they do by themselves, and you are always the same one. */
@@ -135,7 +138,7 @@ class RaidGameTest : RaidRuns() {
             if (now.motion?.others?.get(other).orEmpty().isNotEmpty()) walked++
             struck += now.motion?.attacks.orEmpty().count { it.who == other }
         }
-        assertTrue(walked > 50 && struck > 10, "$walked walks and $struck blows")
+        assertTrue(walked > many(deep = 50, everyday = 10) && struck >= many(deep = 11, everyday = 1), "$walked walks and $struck blows")
     }
 
     /** Done when, W-107: nobody is a riddle. You see who it is, how they are, what they say and what the two answers do. */
@@ -234,7 +237,7 @@ class RaidGameTest : RaidRuns() {
                 assertTrue(now.news.any { if (hits.size == 1) "bites $whom for ${hits.single().damage}." in it else it.startsWith("$loses ${hits.sumOf { hit -> hit.damage }} health") }, "$hits: ${now.news}")
             }
         }
-        assertTrue(bitten > 30, "Only $bitten")
+        assertTrue(bitten > many(deep = 30, everyday = 4), "Only $bitten")
     }
 
     /** Done when, W-116: only the noise is red when it passes a mark, and a room tells its story when there is time for it. */
@@ -249,7 +252,7 @@ class RaidGameTest : RaidRuns() {
             }
             if (now.view.fighting) assertTrue(now.news.none { it in now.stories }, "${now.news}")
         }
-        assertTrue(loud > 20, "Only $loud")
+        assertTrue(loud > many(deep = 20, everyday = 3), "Only $loud")
     }
 
     @Test
@@ -305,6 +308,6 @@ class RaidGameTest : RaidRuns() {
                 walks++
             }
         }
-        assertTrue(bites > 20 && walks > 20, "$bites bites and $walks walks")
+        assertTrue(bites > many(deep = 20, everyday = 2) && walks > many(deep = 20, everyday = 0), "$bites bites and $walks walks")
     }
 }

@@ -12,6 +12,7 @@ import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.many
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.math.hypot
 import kotlin.test.Test
@@ -270,7 +271,7 @@ class FightTest {
 
     @Test
     fun `in 1,000 fights, only what was shown bites, and nobody ends inside of anything`() {
-        val counts = (1L..1_000L).toList().parallelStream().map { seed ->
+        val counts = (1L..many(deep = 1_000, everyday = 150)).toList().parallelStream().map { seed ->
             var state = fightIn(seed)
             val random = RandomStream(seed)
             val streams = RandomStreams.fromSeed(seed)
@@ -309,7 +310,7 @@ class FightTest {
             }
             bites to walks
         }.toList()
-        assertTrue(counts.sumOf { it.first } > 1_000 && counts.sumOf { it.second } > 2_000, "${counts.sumOf { it.first }} bites, ${counts.sumOf { it.second }} walks")
+        assertTrue(counts.sumOf { it.first } > counts.size && counts.sumOf { it.second } > 2 * counts.size, "${counts.sumOf { it.first }} bites, ${counts.sumOf { it.second }} walks")
     }
 
     @Test

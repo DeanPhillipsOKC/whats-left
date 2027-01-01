@@ -331,6 +331,7 @@ These are targets to design against.
 - **Rules:** replaying a saved action list gives an identical state.
 - **Balance:** simulator bots play careful, greedy and reckless styles. The careful bot’s typical survivor should last 6 to 10 days.
 - **Screens:** screenshot tests of the map, a floor plan and an encounter.
+- **Twice:** the everyday check runs all of it with few random games, and the deep check with the numbers above. `CLAUDE.md` says which is for when.
 
 ## Delivery plan
 

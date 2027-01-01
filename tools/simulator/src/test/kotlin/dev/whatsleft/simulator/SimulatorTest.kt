@@ -8,6 +8,9 @@ import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.isDeep
+import dev.whatsleft.testing.many
+import dev.whatsleft.testing.onlyWhenDeep
 import dev.whatsleft.worldgen.RaidGenerator
 import java.util.concurrent.ConcurrentHashMap
 import java.util.stream.LongStream
@@ -19,10 +22,10 @@ import kotlin.test.assertTrue
 private val content = loadContent()
 private val simulator = Simulator(content)
 
-/** More than 1,000 games, played once for all tests. They are outside the class because each test gets its own copy of that. */
+/** More than 1,000 games in the deep check, played once for all tests. They are outside the class because each test gets its own copy of that. */
 private val runs: Map<Style, List<RunResult>> by lazy { Style.entries.associateWith { simulator.play(it, 1L..EACH, days = 15) } }
 
-private const val EACH = 170L
+private val EACH = many(deep = 170, everyday = 4)
 
 /** In turns. */
 private const val CLOSE = 20
@@ -31,7 +34,7 @@ private const val CLOSE = 20
 const val RARE = 3.0
 
 /** The same games by bots that take nobody along. */
-private val alone: Map<Style, List<RunResult>> by lazy { Style.entries.associateWith { simulator.play(it, 1L..40L, days = 15, takesAlong = false) } }
+private val alone: Map<Style, List<RunResult>> by lazy { Style.entries.associateWith { simulator.play(it, 1L..many(deep = 40, everyday = 1), days = 15, takesAlong = false) } }
 
 class SimulatorTest {
     @Test
@@ -50,6 +53,8 @@ class SimulatorTest {
             assertEquals(emptyList(), results.filter { it.isBroken }, style.name)
             assertEquals(0, results.sumOf { run -> run.raids.sumOf { it.tally.unseenBites } }, style.name)
         }
+        // A few games are too few for everything to come up in them.
+        if (!isDeep) return
         for ((style, results) in runs) assertTrue(results.any { it.ending == Ending.DIED }, style.name)
         val raids = runs.values.flatten().flatMap { it.raids }
         assertEquals(Out.entries.toSet(), raids.map { it.tally.out }.toSet())
@@ -65,7 +70,7 @@ class SimulatorTest {
         val tallies = runs.values.flatten().flatMap { it.raids }.map { it.tally }
         val used = tallies.flatMap { it.moves.keys }.toSet()
         assertEquals(emptySet(), setOf("Strike", "Shove", "Guard", "Special", "ThrowAt", "PullOver", "Shut", "Shoot", "Walk", "Wait", "LieLow", "BringAlong") - used)
-        assertTrue(tallies.sumOf { it.finished } > 100)
+        assertTrue(tallies.sumOf { it.finished } > many(deep = 100, everyday = 5))
         assertTrue(tallies.flatMap { it.stops.keys }.toSet().size >= 4)
         val text = report(runs.mapKeys { it.key.title }) { it.value }
         for (part in listOf("How raids end", "Health lost in a raid", "Broken off in a raid", "Finished later", "Done in a raid", "Every run ended")) assertContains(text, part)
@@ -74,6 +79,7 @@ class SimulatorTest {
     /** Nothing is balanced before P10. This only keeps any of them from being hopeless, and a school holds twice as many of the dead as a house. Where hardly anybody dies, twice as many is still hardly anybody. */
     @Test
     fun `no type of building is far deadlier than the others`() {
+        onlyWhenDeep()
         val raids = runs.filterKeys { it != Style.RECKLESS }.values.flatten().flatMap { it.raids }
         val deadly = raids.groupBy { it.building }.mapValues { (_, those) -> those.count { it.died } * 100.0 / those.size }
         val usual = raids.count { it.died } * 100.0 / raids.size
@@ -86,7 +92,7 @@ class SimulatorTest {
     fun `a player who does anything at all always has a legal action`() {
         val used = ConcurrentHashMap.newKeySet<String>()
         val made = ConcurrentHashMap.newKeySet<RecipeId>()
-        LongStream.rangeClosed(1, 4_000).parallel().forEach { seed ->
+        LongStream.rangeClosed(1, many(deep = 4_000, everyday = 50)).parallel().forEach { seed ->
             val dice = RandomStream(seed)
             val result = simulator.play(seed, { view ->
                 // Leaving at once would hide the later states, so some stay until nothing else is left. The others get home alive now and then.
@@ -100,6 +106,8 @@ class SimulatorTest {
             assertEquals(0, result.raids.sumOf { it.tally.unseenBites }, "Seed $seed")
             assertTrue(result.ending != Ending.STUCK, "Stuck on day ${result.days} from seed $seed")
         }
+        // A few games are too few for everything to come up in them.
+        if (!isDeep) return
         val all = setOf("Walk", "Strike", "Shove", "Shoot", "Special", "ThrowAt", "Guard", "Search", "Use", "Make", "OpenPrize", "UseFeature", "Hold", "Wear", "TakeOff", "Drop", "PickUp", "Unlock", "PickLock", "Force", "SmashWindow", "Shut", "Open", "BringAlong", "LeaveBehind", "Call", "HelpUp", "Shout",
             "BoardUp", "TakeDownBoards", "PullOver", "Wait", "Learn", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "GoOut", "PutAway", "TakeAlong", "Sleep", "MoveIn", "Settle", "WakeUp", "TakePack")
         // Making armor takes more scrap than somebody who does anything at all ever saves up.
@@ -112,6 +120,7 @@ class SimulatorTest {
     /** Done when, W-118: in ordinary buildings, on the first day and alone. Both want the same things there, and only fight in another way. What somebody was before gives them a better start (W-88), so here nobody was anything. */
     @Test
     fun `whoever only hits loses clearly more often than whoever uses everything`() {
+        onlyWhenDeep()
         fun died(fights: Fights) = simulator.play(Style.GREEDY, 1L..600L, days = 1, takesAlong = false, fights = fights, wasSomebody = false).flatMap { it.raids }.run { count { it.died } * 100.0 / size }
         val (hits, everything) = died(Fights.STRIKE) to died(Fights.WITH_EVERYTHING)
         println("Died in a building, alone on the first day: only hits %.1f%%, with everything %.1f%%".format(hits, everything))
@@ -121,6 +130,7 @@ class SimulatorTest {
     /** Done when, W-119: Dean's circle of noise that draws the dead, whose fight draws the next. */
     @Test
     fun `whoever is careful never has more than two groups come one after the other`() {
+        onlyWhenDeep()
         val raids = simulator.play(Style.CAREFUL, 1L..400L, days = 6).flatMap { it.raids }.take(1_000)
         assertEquals(1_000, raids.size)
         // One comes after the other when it is here before the fight with that one can be over and forgotten.
@@ -132,6 +142,7 @@ class SimulatorTest {
     /** Done when, W-81. */
     @Test
     fun `searching the first rooms and leaving is no better than being careful`() {
+        onlyWhenDeep()
         val (careful, hopper) = listOf(Style.CAREFUL, Style.QUICK).map { runs.getValue(it) }
         // With so many runs the average is good to about half a day for the two of them together.
         assertTrue(hopper.map { it.days }.average() <= careful.map { it.days }.average() + 1, "Days: ${hopper.map { it.days }.average()} and ${careful.map { it.days }.average()}")
@@ -145,13 +156,13 @@ class SimulatorTest {
 
     @Test
     fun `the same seeds give the same results`() {
-        for (style in Style.entries) assertEquals(simulator.play(style, 1L..10L, days = 15), simulator.play(style, 1L..10L, days = 15))
+        for (style in Style.entries) assertEquals(simulator.play(style, 1L..many(deep = 10, everyday = 1), days = 15), simulator.play(style, 1L..many(deep = 10, everyday = 1), days = 15))
     }
 
     @Test
     fun `a bot never uses what a player could not see`() {
         val engine = Engine(content, RaidGenerator(content))
-        for (style in Style.entries) LongStream.rangeClosed(1, 25).parallel().forEach { seed ->
+        for (style in Style.entries) LongStream.rangeClosed(1, many(deep = 25, everyday = 1)).parallel().forEach { seed ->
             val random = RandomStreams.fromSeed(seed)
             var state = RaidGenerator(content).startHome(seed)
             val bot = Bot(style, content)

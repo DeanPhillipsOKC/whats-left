@@ -11,39 +11,42 @@ import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RaidStatus
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.testing.many
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class MotionTest {
-    private val content = loadContent()
+private class Played(val before: RaidGame, val action: GameAction, val after: RaidGame) {
+    /** Whoever did it. Somebody else may be played afterwards. */
+    val who = before.view.plan.you.id
 
-    private class Played(val before: RaidGame, val action: GameAction, val after: RaidGame) {
-        /** Whoever did it. Somebody else may be played afterwards. */
-        val who = before.view.plan.you.id
+    /** What they have left, or null when they are out and gone. */
+    val health = after.snapshot.state.people[who]?.health
 
-        /** What they have left, or null when they are out and gone. */
-        val health = after.snapshot.state.people[who]?.health
+    fun PlanView.actor() = people.firstOrNull { it.id == who }
+}
 
-        fun PlanView.actor() = people.firstOrNull { it.id == who }
-    }
-
-    /** Every action of random runs that hardly ever leave. */
-    private val played: List<Played> by lazy {
-        (1L..60L).flatMap { seed ->
-            val dice = RandomStream(seed)
-            var game = RaidGame.start(content, seed).goIn()
-            buildList {
-                while (game.summary == null && size < 150) {
-                    if (game.isBetween) game = game.onward(content).goIn()
-                    val action = checkNotNull(game.tap(dice, leaves = seed % 3 == 0L))
-                    val next = game.after(action)
-                    add(Played(game, action, next))
-                    game = next
-                }
+/** Every action of random runs that hardly ever leave. Played once for all tests, because each test gets its own copy of the class. */
+private val played: List<Played> by lazy {
+    val content = loadContent()
+    (1L..many(deep = 60, everyday = 15)).flatMap { seed ->
+        val dice = RandomStream(seed)
+        var game = RaidGame.start(content, seed).goIn()
+        buildList {
+            while (game.summary == null && size < 150) {
+                if (game.isBetween) game = game.onward(content).goIn()
+                val action = checkNotNull(game.tap(dice, leaves = seed % 3 == 0L))
+                val next = game.after(action)
+                add(Played(game, action, next))
+                game = next
             }
         }
     }
+}
+
+class MotionTest {
+    private val content = loadContent()
+
     private val moving get() = played.mapNotNull { one -> one.after.motion?.let { one to it } }
 
     private fun stage(played: Played): Stage {
@@ -212,7 +215,7 @@ class MotionTest {
             }
             assertEquals(one.after.view.run { noise.value to noiseNew }, motion.noise(motion.busy, level, fresh), "${one.action}: ${motion.beats}")
         }
-        assertTrue(steps > 500, "Only $steps")
+        assertTrue(steps > many(deep = 500, everyday = 120), "Only $steps")
     }
 
     /** Done when, W-112: searching is something you see, and no turn of it takes longer than before. */
@@ -228,7 +231,7 @@ class MotionTest {
             for ((first, second) in motion.loot.zipWithNext()) assertTrue(second.at >= first.at + Ms.NEXT && (second.row != first.row || second.at >= first.at + Ms.FIND + Ms.STOW), "Two at once in $motion")
             walks += motion.survivor.size
         }
-        assertTrue(walks > 100, "Only $walks")
+        assertTrue(walks > many(deep = 100, everyday = 20), "Only $walks")
     }
 
     /** Done when, W-104: everything moves. */

@@ -1,0 +1,20 @@
+# Takes seconds and builds nothing.
+name: backlog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/backlog/**'
+      - '.claude/skills/backlog/**'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 .claude/skills/backlog/scripts/backlog.py check

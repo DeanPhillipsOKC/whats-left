@@ -55,8 +55,8 @@ Order decides what comes next. Effort and value only explain it. You may reorder
 
 ## Finish
 
-1. Run `./gradlew build`.
-2. Write the Outcome: what the next item needs to know, in a few lines, with a link to the ADR.
+1. Run `./gradlew everyday` once. While working, run only the tests of what you change. Before Dean plays, run the deep check: `gh workflow run deep.yml`. `CLAUDE.md` says more about both.
+2. Write the Outcome: what the next item needs to know, in a few lines, with a link to the ADR. End it with one line on time: how long the item took, how much of that was waiting for builds and tests, and how often they ran.
 3. Set the status to `Done`. Use `Needs Dean` only for playing the game, a test on his phone, or a matter of taste. Then add a "For Dean" section: a `**Time:**` line and numbered steps, exact enough to follow without asking. The board lists it at the top.
 4. Run `board`, then `check`. Commit it all together, then merge as `CLAUDE.md` says.
 5. If the item ended as `Needs Dean`, do not sit idle: go on with what `next` gives.

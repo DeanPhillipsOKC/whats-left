@@ -32,11 +32,11 @@ class WayOutTest : Drawn() {
     @Composable
     private fun Raid(game: RaidGame) = RaidScreen(game, {}, { chosen += it.action }, {}, {}, {})
 
-    private val calm by lazy { firstMoment { !it.view.fighting && it.view.status == RaidStatus.ACTIVE && it.view.orders.isEmpty() && it.view.startPick(null) == Pick.Here && it.row(Pick.Here)[3].opens.size == 4 && it.view.subjects.any { thing -> thing.pick is Pick.Way } } }
+    private val calm by lazy { firstMoment("calm") { !it.view.fighting && it.view.status == RaidStatus.ACTIVE && it.view.orders.isEmpty() && it.view.startPick(null) == Pick.Here && it.row(Pick.Here)[3].opens.size == 4 && it.view.subjects.any { thing -> thing.pick is Pick.Way } } }
 
     @Test
     fun `every way out of tactics works, and nothing is chosen on it`() {
-        val fight = firstMoment { it.view.fighting && it.row(it.view.startPick(null))[4].opens.size >= 3 && it.view.risk < it.view.health.value }
+        val fight = firstMoment("every-way-out-of-tactics-works-and-nothing-is-chosen-on-it") { it.view.fighting && it.row(it.view.startPick(null))[4].opens.size >= 3 && it.view.risk < it.view.health.value }
         for ((game, at) in listOf(fight to 4, calm to 3)) {
             show { Raid(game.still()) }
             val before = buttons()
@@ -104,7 +104,7 @@ class WayOutTest : Drawn() {
         check("the whole building", { tap("See the whole building") }, { isSeen("See the room up close") }, { tap("See the room up close") })
         for (item in listOf("brick", "glass_bottle")) {
             val name = content.items.getValue(ItemTypeId("item.$item")).name
-            val game = firstMoment { it.view.fighting && it.view.packItems.any { thing -> thing.item == ItemTypeId("item.$item") && thing.offer!!.deeds.any { deed -> deed.name == "Throw" && deed.choice != null } } }
+            val game = firstMoment("throwing-$item") { it.view.fighting && it.view.packItems.any { thing -> thing.item == ItemTypeId("item.$item") && thing.offer!!.deeds.any { deed -> deed.name == "Throw" && deed.choice != null } } }
             show { Raid(game.still()) }
             check("aiming with a $item", { openPack(); chip(name).performClick(); press("Throw") }, { isSeen("Not now") }, { press("Not now") })
         }

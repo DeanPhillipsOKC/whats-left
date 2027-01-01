@@ -4,6 +4,7 @@ import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.fight.FightEvent
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.onlyWhenDeep
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -44,6 +45,7 @@ class TogetherTest {
     /** Done when, W-120. */
     @Test
     fun `whoever has somebody along does better than alone, whatever they shout but for getting out`() {
+        onlyWhenDeep()
         for (style in listOf(Style.FIGHTER, Style.GREEDY)) {
             val table = (listOf(null) + Order.entries).associateWith { order -> (1L..RAIDS).toList().parallelStream().map { play(it, order, style) }.toList() }
             for ((order, ends) in table) println("%-8s %-8s died %4.1f%%  lost %.2f  found %.1f  fell %4.1f%%".format(style, order ?: "alone", ends.count { it.died } * 100.0 / RAIDS, ends.map { it.lost }.average(), ends.map { it.found }.average(), ends.count { it.friendFell } * 100.0 / RAIDS))

@@ -18,6 +18,7 @@ import dev.whatsleft.model.JobId
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Snapshot
 import dev.whatsleft.storage.JournalFiles
+import dev.whatsleft.testing.many
 import java.io.File
 import java.time.LocalDateTime
 import java.util.concurrent.Executor
@@ -98,7 +99,7 @@ class JournalTest {
     @Test
     fun `what is played in the app plays again exactly, also after midnight`() {
         var nights = 0
-        for (seed in 1L..25L) {
+        for (seed in 1L..many(deep = 25, everyday = 5)) {
             folder.resolve("days").deleteRecursively()
             now = LocalDateTime.of(2026, 1, 1, 23, 50)
             val end = play(journal(), seed, 300)
@@ -112,13 +113,13 @@ class JournalTest {
             assertEquals(File(folder, "days").listFiles()!!.size, again.size)
             if (again.size == 2) nights++
         }
-        assertTrue(nights > 5, "$nights")
+        assertTrue(nights > many(deep = 5, everyday = 1), "$nights")
     }
 
     @Test
     fun `everything that was possible is in it, with its odds`() {
         val unnamed = mutableSetOf<String>()
-        for (seed in 1L..25L) play(journal(), seed, 200) { scene, moment ->
+        for (seed in 1L..many(deep = 25, everyday = 4)) play(journal(), seed, 200) { scene, moment ->
             val legal = rerun.engine.legalActions(moment.state)
             // The stove takes the first meal there is, because each is as good.
             unnamed += (legal - scene.options.keys).filter { (it as? HomeAction.Work)?.job != JobId("job.cook") }.map { "$it" }
@@ -137,7 +138,7 @@ class JournalTest {
     /** Done when, W-104. */
     @Test
     fun `it says what stopped a move, what was left of it, and when health paid`() {
-        for (seed in 1L..50L) play(journal(), seed, 200)
+        for (seed in 1L..many(deep = 50, everyday = 5)) play(journal(), seed, 200)
         val moves = lines().mapNotNull(::entryOf).filterIsInstance<Move>()
         assertTrue(moves.any { it.action is FightAction.Walk && it.name == "Walk" })
         assertTrue(moves.any { move -> move.came.any { "turns left: " in it } })

@@ -16,6 +16,7 @@ import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.order.doneBy
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.many
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -34,7 +35,7 @@ abstract class RaidRuns {
     protected val engine = Engine(content, RaidGenerator(content))
 
     /** Random runs, which start in every building type. [check] sees each moment of them. */
-    protected fun forEveryMoment(runs: Long = 150, check: (state: GameState, view: RaidView) -> Unit) = play(runs) { _, now -> if (now.view.status == RaidStatus.ACTIVE) check(now.state, now.view) }
+    protected fun forEveryMoment(runs: Long = 150, everyday: Long = (runs + 9) / 10, check: (state: GameState, view: RaidView) -> Unit) = play(runs, everyday) { _, now -> if (now.view.status == RaidStatus.ACTIVE) check(now.state, now.view) }
 
     /** Plays a run by tapping anything. [check] sees each step. */
     protected fun playToTheEnd(seed: Long, energy: Int? = null, check: (before: RaidGame, now: RaidGame) -> Unit = { _, _ -> }): RaidGame {
@@ -52,9 +53,9 @@ abstract class RaidRuns {
         return game
     }
 
-    /** Plays random runs, and leaves only when nothing else is possible. */
-    protected fun play(runs: Long, check: (before: RaidGame?, now: RaidGame) -> Unit) {
-        for (seed in 1L..runs) {
+    /** Plays random runs, a tenth of them in the everyday check unless what is looked for is rare, and leaves only when nothing else is possible. */
+    protected fun play(runs: Long, everyday: Long = (runs + 9) / 10, check: (before: RaidGame?, now: RaidGame) -> Unit) {
+        for (seed in 1L..many(deep = runs, everyday = everyday)) {
             val dice = RandomStream(seed)
             var game = RaidGame.start(content, seed)
             // Every other one of them has nothing left to learn.

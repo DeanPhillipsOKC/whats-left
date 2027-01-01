@@ -128,7 +128,7 @@ class HomeScreensTest : Drawn() {
         assertTrue(isSeen("Your pack, in the"))
     }
 
-    private val hurt by lazy { firstMoment { it.fall?.lost.orEmpty().size >= 4 }.goesHome(content).was("cop") }
+    private val hurt by lazy { firstMoment("hurt") { it.fall?.lost.orEmpty().size >= 4 }.goesHome(content).was("cop") }
 
     @Test
     fun places() = picture("places", before = { press("Go outside") }) { Screen(offered) }
@@ -141,7 +141,7 @@ class HomeScreensTest : Drawn() {
 
     /** After a prize, and once in this life before it. */
     private val taught: HomeGame
-        get() = found ?: HomeGame.back(firstMoment(careful = true) { it.isOut && HomeGame.back(it, content).view.run { lessons.isNotEmpty() && pack.learned != null } }, content).was("nurse").also { found = it }
+        get() = found ?: HomeGame.back(firstMoment("taught", careful = true) { it.isOut && HomeGame.back(it, content).view.run { lessons.isNotEmpty() && pack.learned != null } }, content).was("nurse").also { found = it }
 
     @Test
     fun lesson() {

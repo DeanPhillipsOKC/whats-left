@@ -16,6 +16,11 @@ dependencies {
     testRuntimeOnly(libs.findLibrary("junit-launcher").get())
 }
 
+// The switch between the everyday check and the deep one, which each module reads the same way.
+// A module without tests would only get an empty run from it.
+if (fileTree("src/test").any()) sourceSets.test { kotlin.srcDir(rootDir.resolve("testing")) }
+
 tasks.test {
     useJUnitPlatform()
+    systemProperty("deep", providers.gradleProperty("deep").isPresent)
 }

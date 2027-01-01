@@ -13,6 +13,7 @@ import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.SearchState
 import dev.whatsleft.model.Side
+import dev.whatsleft.testing.many
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -21,16 +22,18 @@ import kotlin.test.assertTrue
 private val CANVAS = Rect(0f, 149f, 448f, 603f)
 internal const val SQUARE = 448 / Camera.ACROSS
 
+/** Different moments from runs that are played by tapping anything. Played once for all tests, because each test gets its own copy of the class. */
+private val games: List<RaidGame> by lazy {
+    val content = loadContent()
+    (1L..many(deep = 60, everyday = 12)).flatMap { seed ->
+        val dice = RandomStream(seed)
+        generateSequence(RaidGame.start(content, seed).goIn()) { game -> if (game.isBetween) game.onward(content).goIn() else game.tap(dice)?.let(game::after) }.filter { it.view.status == RaidStatus.ACTIVE }.take(150).toList()
+    }.distinctBy { it.view.plan }
+}
+
 class PlanLayoutTest {
     private val content = loadContent()
 
-    /** Different moments from runs that are played by tapping anything. */
-    private val games: List<RaidGame> by lazy {
-        (1L..60L).flatMap { seed ->
-            val dice = RandomStream(seed)
-            generateSequence(RaidGame.start(content, seed).goIn()) { game -> if (game.isBetween) game.onward(content).goIn() else game.tap(dice)?.let(game::after) }.filter { it.view.status == RaidStatus.ACTIVE }.take(150).toList()
-        }.distinctBy { it.view.plan }
-    }
     private val plans get() = games.map { it.view.plan }
 
     private fun layout(plan: PlanView) = PlanLayout(plan, SQUARE, 1f)
@@ -80,7 +83,7 @@ class PlanLayoutTest {
                 }
             }
         }
-        assertTrue(walks > 5_000, "Only $walks")
+        assertTrue(walks > many(deep = 5_000, everyday = 800), "Only $walks")
         // In the middle of a dense crowd one can be behind all the others.
         assertTrue(covered.size * 200 < all, "${covered.size} of $all: $covered")
     }

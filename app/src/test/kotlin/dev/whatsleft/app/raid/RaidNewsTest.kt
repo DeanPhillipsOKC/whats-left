@@ -15,6 +15,7 @@ import dev.whatsleft.engine.indoors.Interruption
 import dev.whatsleft.engine.order.doneBy
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.many
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -110,7 +111,7 @@ class RaidNewsTest : RaidRuns() {
     fun `an arrow shows where more of the dead come in, but not in a room nobody has seen`() {
         var arrows = 0
         var hidden = 0
-        forEveryMoment { state, view ->
+        forEveryMoment(everyday = 40) { state, view ->
             val rooms = view.plan.rooms.map { it.area }
             for (alarm in view.plan.alarms) {
                 assertTrue(rooms.any { alarm.at.x in it.x until it.x + it.width && alarm.at.y in it.y until it.y + it.height })
@@ -120,7 +121,7 @@ class RaidNewsTest : RaidRuns() {
             val exits = state.raid.arrivals.filter { it.turn - state.turn in 1..CLOSE }.map { arrival -> state.raid.building.passages.first { it.id == arrival.at }.spot }
             hidden += exits.count { spot -> view.plan.alarms.none { it.at == spot } }
         }
-        assertTrue(arrows > 4 && hidden > 0, "$arrows arrows and $hidden without one")
+        assertTrue(arrows >= many(deep = 5, everyday = 1) && hidden >= many(deep = 1, everyday = 0), "$arrows arrows and $hidden without one")
     }
 
     /** Done when, W-119. */
@@ -128,7 +129,7 @@ class RaidNewsTest : RaidRuns() {
     fun `lying low goes on until it is quiet, or until somebody finds you`() {
         var quiet = 0
         var found = 0
-        for (seed in 1L..300L) playToTheEnd(seed) { before, _ ->
+        for (seed in 1L..many(deep = 300, everyday = 30)) playToTheEnd(seed) { before, _ ->
             val deed = before.view.offerFor(Pick.Here)?.deeds?.firstOrNull { it.name == "Lie low" } ?: return@playToTheEnd
             if (deed.choice == null || deed.isLoud || before.view.noise.value == 0) return@playToTheEnd
             assertEquals("Until it is quiet", deed.line)
@@ -136,7 +137,7 @@ class RaidNewsTest : RaidRuns() {
             if (after.view.status != RaidStatus.ACTIVE) return@playToTheEnd
             if (after.view.noise.value == 0) quiet++ else if (after.isStopped) found++ else assertTrue(after.view.plan.alarms.isNotEmpty() || after.news.any { "screams" in it }, "Seed $seed: ${before.view.noise.value} to ${after.view.noise.value}, ${after.news}")
         }
-        assertTrue(quiet > 20 && found > 3, "$quiet and $found")
+        assertTrue(quiet > many(deep = 20, everyday = 3) && found >= many(deep = 4, everyday = 1), "$quiet and $found")
     }
 
     @Test
@@ -237,7 +238,7 @@ class RaidNewsTest : RaidRuns() {
             assertEquals(passed, deed.isLoud, "$deed")
             if (passed) assertTrue(listOf("akes sleepers", "raws a group").any { it in deed.words }, deed.words)
         }
-        assertTrue(warned > 2, "Only $warned")
+        assertTrue(warned >= many(deep = 3, everyday = 1), "Only $warned")
     }
 
     @Test
@@ -300,7 +301,7 @@ class RaidNewsTest : RaidRuns() {
 
     @Test
     fun `a whole run can be played from the buttons alone`() {
-        val ends = (1L..200L).map { seed ->
+        val ends = (1L..many(deep = 200, everyday = 20)).map { seed ->
             val game = playToTheEnd(seed)
             assertTrue(game.view.choices().isEmpty())
             game.summary!!.title.substringBefore(" in the ")
@@ -310,7 +311,7 @@ class RaidNewsTest : RaidRuns() {
 
     @Test
     fun `a run is logged once it ends, with what happened in all of it`() {
-        for (seed in 1L..200L) {
+        for (seed in 1L..many(deep = 200, everyday = 20)) {
             var damage = 0
             var peak = 0
             val end = playToTheEnd(seed) { before, now ->
@@ -368,7 +369,7 @@ class RaidNewsTest : RaidRuns() {
     @Test
     fun `the first time the clock takes health there is a line about it, and only then`() {
         val line = "You are running on nothing. Eat."
-        val told = (1L..300L).map { seed ->
+        val told = (1L..many(deep = 300, everyday = 30)).map { seed ->
             var lines = 0
             playToTheEnd(seed) { _, now -> if (now.news.any { line in it }) lines++ }
             lines
@@ -449,7 +450,7 @@ class RaidNewsTest : RaidRuns() {
 
     @Test
     fun `a raid opens with the story of its building, and going in changes nothing else`() {
-        for (seed in 1L..150L) {
+        for (seed in 1L..many(deep = 150, everyday = 30)) {
             val start = RaidGame.start(content, seed)
             val type = start.snapshot.state.raid.building.type
             assertContains(content.stories.buildings.filter { it.building == type }.map { it.opening }, start.opening)
@@ -487,7 +488,7 @@ class RaidNewsTest : RaidRuns() {
                 now.view.subjects.firstOrNull { it.pick is Pick.Way && it.label == letter }?.let { assertTrue(it.title in listOf("Unseen room", "Cellar"), it.title) }
             }
         }
-        assertTrue(clues > 200, "Only $clues clues")
+        assertTrue(clues > many(deep = 200, everyday = 30), "Only $clues clues")
     }
 
     @Test

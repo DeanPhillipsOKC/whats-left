@@ -4,6 +4,7 @@ import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.GameJson
 import dev.whatsleft.model.Life
 import dev.whatsleft.model.RandomStream
+import dev.whatsleft.testing.many
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -47,7 +48,7 @@ class SavedRunTest {
 
     @Test
     fun `every moment of a run opens again as it was, and goes on the same way`() {
-        for (seed in 1L..40L) {
+        for (seed in 1L..many(deep = 40, everyday = 8)) {
             val moments = play(seed)
             for ((index, moment) in moments.withIndex().filter { it.index % 5 == 0 || it.index == moments.lastIndex }) {
                 val (game, lines) = moment
@@ -91,7 +92,7 @@ class SavedRunTest {
 
     @Test
     fun `opening a long stay in one building is quick`() {
-        val longest = (1L..60L).flatMap { play(it) }.maxBy { it.second.size }
+        val longest = (1L..many(deep = 60, everyday = 12)).flatMap { play(it) }.maxBy { it.second.size }
         reopen(longest.second)
         val started = System.nanoTime()
         reopen(longest.second)

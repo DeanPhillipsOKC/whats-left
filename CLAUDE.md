@@ -38,7 +38,7 @@ Record these in an ADR or the item's outcome, and carry on:
 
 - Design gaps, tuning, item order within a phase, splitting items, and adding items the current phase needs.
 - Libraries. Test and build tools are always fine. One that ships in the app is fine if it is free, widely used, openly licensed and works offline. Add it to the stack table in `docs/architecture.md`.
-- Merging. When the item is finished and the full build passes, push the branch and merge it into `main` without asking. Dean always wants finished work merged. If he asks to hold a merge, hold it.
+- Merging. When the item is finished and the everyday check passes, push the branch and merge it into `main` without asking. Dean always wants finished work merged. If he asks to hold a merge, hold it.
 
 ## Stop only for
 
@@ -53,12 +53,21 @@ Record these in an ADR or the item's outcome, and carry on:
 - Don't sit idle. Move to the next unblocked item, as the `backlog` skill says.
 - Keep the "Waiting on Dean" list at the top of the board short, with exact steps and how long each takes.
 
+## Checks
+
+The deep check has all of the big numbers, such as 80,000 buildings and 4,000 random games. The everyday check has every rule and every screen, and the first few of the same games. A test that plays many of them takes its number from `many(deep, everyday)` in `testing/`. One that only compares averages begins with `onlyWhenDeep()`.
+
+- **Everyday:** once before merging. Not after each change. GitHub does it once more on `main`.
+- **Deep:** before a build that Dean plays, and each night on GitHub if `main` changed. Dean only gets an app from there, so its tests have always passed. Run it before merging too when you change how a random building, raid or fight goes.
+
 ## Commands
 
 | Task | Command |
 | --- | --- |
-| Full build and all tests | `./gradlew build` |
-| All tests, no lint or release build | `./gradlew test` |
+| While working: only the tests of what you change | `./gradlew :core:engine:test --tests "*FightTest"` |
+| Everyday check, once before merging | `./gradlew everyday` |
+| Deep check on GitHub, before Dean plays. It makes the app for him | `gh workflow run deep.yml` |
+| Deep check here | `./gradlew build -Pdeep` |
 | Core tests only | `./gradlew coreTest` |
 | Simulator | `./gradlew :tools:simulator:run` |
 | Simulator, other runs per bot and first seed | `./gradlew :tools:simulator:run --args="500 1"` |

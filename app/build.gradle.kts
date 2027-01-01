@@ -24,17 +24,22 @@ class MergedManifests(
 }
 val mergedManifests = objects.fileCollection()
 // The commit that this is built from, which is in every journal. Only the same build is sure to play it the same way.
-val commit = providers.exec { commandLine("git", "describe", "--always", "--dirty", "--abbrev=9", "--exclude=*") }.standardOutput.asText.map { it.trim() }
-androidComponents.onVariants { variant -> variant.outputs.forEach { out -> out.versionName = commit.map { "0.1-$it" } } }
+// -PwithCommit puts it in when an app is built to play. The tests are built without, or each commit would run all of them again.
+if (providers.gradleProperty("withCommit").isPresent) {
+    val commit = providers.exec { commandLine("git", "describe", "--always", "--dirty", "--abbrev=9", "--exclude=*") }.standardOutput.asText.map { it.trim() }
+    androidComponents.onVariants { variant -> variant.outputs.forEach { out -> out.versionName = commit.map { "0.1-$it" } } }
+}
 androidComponents.onVariants { mergedManifests.from(it.artifacts.get(SingleArtifact.MERGED_MANIFEST)) }
 
 android {
     namespace = "dev.whatsleft.app"
     defaultConfig.applicationId = "dev.whatsleft.app"
+    sourceSets.named("test") { kotlin.directories.add(rootDir.resolve("testing").path) }
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all { test ->
             test.useJUnitPlatform()
+            test.systemProperty("deep", providers.gradleProperty("deep").isPresent)
             test.maxHeapSize = "2g"
             // Drawing the screens takes the longest, so other tests run next to it.
             test.maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 3)

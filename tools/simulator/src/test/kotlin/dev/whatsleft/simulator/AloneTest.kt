@@ -8,6 +8,8 @@ import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.many
+import dev.whatsleft.testing.onlyWhenDeep
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -122,6 +124,7 @@ class AloneTest {
     /** Done when, W-106. The table it prints is the one in the outcome. */
     @Test
     fun `no single way to fight is as good as using everything`() {
+        onlyWhenDeep()
         val table = table()
         fun List<End>.died() = count { it.died } * 100.0 / size
         fun List<End>.lost() = map { it.lost }.average()
@@ -145,7 +148,7 @@ class AloneTest {
     }
 
     private companion object {
-        const val FIGHTS = 500L
+        val FIGHTS = many(deep = 500, everyday = 100)
 
         /** Nobody stands closer to somebody else, in points, squared. */
         const val CLOSEST = 9

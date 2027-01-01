@@ -109,9 +109,28 @@ abstract class Drawn {
         }
     }
 
-    /** Searching from seed 1 always ends at the same moment, and still finds one after the game's numbers change. */
-    protected fun firstMoment(drops: Boolean = true, careful: Boolean = false, from: RaidGame? = null, wanted: (RaidGame) -> Boolean): RaidGame =
-        (1L..5_000L).asSequence().flatMap { play(it, drops, careful, from) }.first(wanted)
+    /**
+     * The first moment of random runs that is as [wanted]. Searching from seed 1 always ends at the same one, and still finds one after the
+     * game's numbers change. It takes long, so where [name] was found is kept in `moments`, and looked at first.
+     */
+    protected fun firstMoment(name: String, drops: Boolean = true, careful: Boolean = false, from: RaidGame? = null, wanted: (RaidGame) -> Boolean): RaidGame =
+        found(name, { play(it, drops, careful, from) }, wanted)
+
+    /** The same for what comes right after each other. */
+    protected fun firstStep(name: String, wanted: (before: RaidGame, after: RaidGame) -> Boolean): Pair<RaidGame, RaidGame> =
+        found(name, { play(it).zipWithNext() }) { (before, after) -> wanted(before, after) }
+
+    private fun <T : Any> found(name: String, runs: (Long) -> Sequence<T>, wanted: (T) -> Boolean): T {
+        val file = File("src/test/resources/moments/${javaClass.simpleName}.txt")
+        val known = if (file.exists()) file.readLines().associate { line -> line.split(' ').let { (one, seed, step) -> one to (seed.toLong() to step.toInt()) } } else emptyMap()
+        known[name]?.let { (seed, step) -> runs(seed).drop(step).firstOrNull()?.takeIf(wanted) }?.let { return it }
+        val (seed, step, moment) = (1L..5_000L).asSequence().flatMap { seed -> runs(seed).mapIndexed { step, moment -> Triple(seed, step, moment) } }.first { wanted(it.third) }
+        if (System.getProperty("screens.draw").toBoolean()) {
+            file.parentFile!!.mkdirs()
+            file.writeText((known + (name to (seed to step))).toSortedMap().entries.joinToString("") { (one, at) -> "$one ${at.first} ${at.second}\n" })
+        } else println("Searched for $name, which is not where moments/${file.name} says. -PdrawScreens writes it down.")
+        return moment
+    }
 
     protected fun picture(moment: String, before: () -> Unit = {}, screen: @Composable () -> Unit) {
         show(screen)
@@ -162,7 +181,7 @@ abstract class Drawn {
         val before = saved.pixels()
         val now = drawn.pixels()
         val changed = before.indices.filter { at ->
-            listOf(0, 8, 16, 24).any { shift -> abs((before[at] shr shift and 0xFF) - (now[at] shr shift and 0xFF)) > ROUNDING }
+            before[at] != now[at] && listOf(0, 8, 16, 24).any { shift -> abs((before[at] shr shift and 0xFF) - (now[at] shr shift and 0xFF)) > ROUNDING }
         }
         if (changed.isEmpty()) return null
         return "differs in ${changed.size} pixels, between lines ${changed.first() / saved.width} and ${changed.last() / saved.width}"

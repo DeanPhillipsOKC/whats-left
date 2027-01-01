@@ -8,6 +8,7 @@ import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.many
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,7 +85,7 @@ class CarryingTest : RaidTest() {
     @Test
     fun `an item is never lost or in two places`() {
         var moved = 0
-        for (seed in 1L..400L) {
+        for (seed in 1L..many(deep = 400, everyday = 60)) {
             val dice = Random(seed)
             val random = RandomStreams.fromSeed(seed)
             var state = start(
@@ -104,6 +105,6 @@ class CarryingTest : RaidTest() {
                 state = step.state
             }
         }
-        assertTrue(moved > 300, "Only $moved were taken")
+        assertTrue(moved > many(deep = 300, everyday = 45), "Only $moved were taken")
     }
 }

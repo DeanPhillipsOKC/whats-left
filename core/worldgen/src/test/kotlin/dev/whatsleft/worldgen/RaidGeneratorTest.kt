@@ -9,6 +9,7 @@ import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.many
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -17,9 +18,9 @@ import kotlin.test.assertTrue
 private val content = loadContent()
 private val generator = RaidGenerator(content)
 
-/** Every type of building for each of 10,000 seeds. Made once for all tests, because that takes longer than checking. */
+/** Every type of building for each of 10,000 seeds in the deep check. Made once for all tests, because that takes longer than checking. */
 private val starts: List<Pair<GameState, String>> by lazy {
-    content.buildings.keys.flatMap { type -> (1L..10_000L).map { type to it } }.parallelStream()
+    content.buildings.keys.flatMap { type -> (1L..many(deep = 10_000, everyday = 500)).map { type to it } }.parallelStream()
         .map { (type, seed) -> generator.start(seed, type).state to "${type.value} from seed $seed" }.toList()
 }
 
@@ -117,7 +118,7 @@ class RaidGeneratorTest {
     @Test
     fun `the same seed gives the same raid`() {
         for (type in content.buildings.keys) {
-            for (seed in 1L..500L) assertEquals(generator.start(seed, type), generator.start(seed, type))
+            for (seed in 1L..many(deep = 500, everyday = 100)) assertEquals(generator.start(seed, type), generator.start(seed, type))
             assertNotEquals(generator.start(1, type), generator.start(2, type))
         }
     }
@@ -154,7 +155,9 @@ class RaidGeneratorTest {
         }
         for ((type, all) in rooms.groupBy { it.type }) {
             val percent = all.count { room -> room.loot.any { it.item == rules.item } } * 100.0 / all.size
-            assertTrue(percent in rules.percent - 3.0..rules.percent + 3.0, "$type: $percent")
+            // Fewer rooms are further off by chance.
+            val off = many(deep = 3, everyday = 8)
+            assertTrue(percent in (rules.percent - off).toDouble()..(rules.percent + off).toDouble(), "$type: $percent")
         }
     }
 
@@ -189,7 +192,7 @@ class RaidGeneratorTest {
 
     @Test
     fun `a place that is still waiting is the same on another day, and another one once it was searched`() {
-        for (seed in 1L..50L) {
+        for (seed in 1L..many(deep = 50, everyday = 15)) {
             val home = generator.startHome(seed).home
             fun Raid.plan() = building.copy(rooms = building.rooms.map { it.copy(loot = emptyList()) })
             val first = home.places.associate { it.building.id to it.plan() }
@@ -253,7 +256,7 @@ class RaidGeneratorTest {
 
     @Test
     fun `what happens in one place changes nothing in another`() {
-        for (seed in 1L..60L) {
+        for (seed in 1L..many(deep = 60, everyday = 15)) {
             val dice = RandomStream(seed)
             val random = RandomStreams.fromSeed(seed)
             var state = generator.startHome(seed)
@@ -275,7 +278,7 @@ class RaidGeneratorTest {
     @Test
     fun `placing the dead never changes the building or its loot`() {
         for (type in content.buildings.keys) {
-            for (seed in 1L..500L) {
+            for (seed in 1L..many(deep = 500, everyday = 100)) {
                 val random = RandomStreams.fromSeed(seed)
                 val alone = BuildingGenerator(content).generate(BuildingId(1), type, random)
                 val raid = generator.start(seed, type)

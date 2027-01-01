@@ -13,6 +13,7 @@ import dev.whatsleft.engine.walking.isFree
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.many
 import dev.whatsleft.worldgen.RaidGenerator
 import kotlin.math.hypot
 import kotlin.test.Test
@@ -253,7 +254,7 @@ class IndoorTest : TwoRooms() {
     @Test
     fun `in 1,000 raids with random moves, no bite lands that was not shown before the tap`() {
         val used = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-        val counts = (1L..1_000L).toList().parallelStream().map { seed ->
+        val counts = (1L..many(deep = 1_000, everyday = 200)).toList().parallelStream().map { seed ->
             var state = raid(seed)
             val random = RandomStream(seed)
             val streams = RandomStreams.fromSeed(seed)
@@ -299,7 +300,7 @@ class IndoorTest : TwoRooms() {
         // Everything has come up, but for what needs a key or clothes.
         val everything = "Walk Strike Shove Shoot Guard Search Use Make OpenPrize UseFeature Hold Drop PickUp PickLock Force SmashWindow Shut Open BoardUp TakeDownBoards Leave PullOver LieLow Wait"
         assertEquals(emptySet(), everything.split(" ").toSet() - used)
-        assertTrue(counts.sumOf { it.first } > 500 && counts.sumOf { it.second } > 1_000, "${counts.sumOf { it.first }} bites, ${counts.sumOf { it.second }} stops")
+        assertTrue(counts.sumOf { it.first } > counts.size / 2 && counts.sumOf { it.second } > counts.size, "${counts.sumOf { it.first }} bites, ${counts.sumOf { it.second }} stops")
     }
 
     /** Something for everything that can be done. */

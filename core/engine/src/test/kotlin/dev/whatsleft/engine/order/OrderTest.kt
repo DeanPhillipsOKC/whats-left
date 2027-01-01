@@ -15,6 +15,7 @@ import dev.whatsleft.engine.indoors.inView
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.many
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -164,7 +165,7 @@ class OrderTest : TwoRooms() {
     @Test
     fun `in 1,000 raids with random choices, no bite lands that was not shown before the choice`() {
         val used = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-        val bites = (1L..1_000L).toList().parallelStream().mapToInt { seed ->
+        val bites = (1L..many(deep = 1_000, everyday = 200)).toList().parallelStream().mapToInt { seed ->
             var state = raid(seed)
             val random = RandomStream(seed)
             val streams = RandomStreams.fromSeed(seed)
@@ -187,7 +188,7 @@ class OrderTest : TwoRooms() {
             count
         }.sum()
         assertEquals(emptySet(), "Strike Shove Special Force Shut SmashWindow Search Walk".split(" ").toSet() - used)
-        assertTrue(bites > 300, "$bites bites")
+        assertTrue(bites > many(deep = 300, everyday = 60), "$bites bites")
     }
 
     @Test

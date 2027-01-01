@@ -31,6 +31,7 @@ import dev.whatsleft.model.SkillId
 import dev.whatsleft.model.SurvivorId
 import dev.whatsleft.model.Task
 import dev.whatsleft.model.withPerson
+import dev.whatsleft.testing.many
 import dev.whatsleft.worldgen.RaidGenerator
 import java.io.File
 import java.util.stream.LongStream
@@ -83,7 +84,7 @@ class HomeGameTest {
     /** Done when, W-76, and W-80: ten days can be played in a row. */
     @Test
     fun `ten days can be played from the buttons, with the home saved and opened again at each of them`() {
-        val lives = LongStream.rangeClosed(1, 300).parallel().mapToObj { live(it, days = 10) }.toList()
+        val lives = LongStream.rangeClosed(1, many(deep = 300, everyday = 20)).parallel().mapToObj { live(it, days = 10) }.toList()
         assertTrue(lives.any { it.first.view.day == 11 })
         assertTrue(lives.any { it.second?.view?.status == RaidStatus.DIED })
         // Some homes go through several people, and some are lost.
@@ -93,7 +94,7 @@ class HomeGameTest {
 
     @Test
     fun `everything that is allowed at home has a button, and what is not says why`() {
-        LongStream.rangeClosed(1, 150).parallel().forEach { seed -> live(seed, days = 8) { home ->
+        LongStream.rangeClosed(1, many(deep = 150, everyday = 8)).parallel().forEach { seed -> live(seed, days = 8) { home ->
             if (home.summary != null) return@live
             val deeds = home.view.deeds
             // Dropping something at home would only lose it.
@@ -107,7 +108,7 @@ class HomeGameTest {
 
     @Test
     fun `saving a home and opening it again changes nothing`() {
-        LongStream.rangeClosed(1, 100).parallel().forEach { seed -> live(seed, days = 8) { home ->
+        LongStream.rangeClosed(1, many(deep = 100, everyday = 6)).parallel().forEach { seed -> live(seed, days = 8) { home ->
             val again = assertNotNull(openHome(home.saved(), content))
             assertEquals(home.state.home, again.state.home)
             assertEquals(home.state.survivor, again.state.survivor)
@@ -244,7 +245,7 @@ class HomeGameTest {
     /** Done when, W-92. */
     @Test
     fun `nothing at home speaks of a herd`() {
-        for (seed in 1L..60L) live(seed, days = 10) { home ->
+        for (seed in 1L..many(deep = 60, everyday = 5)) live(seed, days = 10) { home ->
             val said = home.view.toString() + home.news + home.summary
             assertTrue(!said.contains("herd", ignoreCase = true), said)
         }

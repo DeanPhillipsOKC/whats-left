@@ -9,6 +9,7 @@ import dev.whatsleft.journal.beginAt
 import dev.whatsleft.journal.markOf
 import dev.whatsleft.journal.toLine
 import dev.whatsleft.model.GameState
+import dev.whatsleft.testing.many
 import dev.whatsleft.worldgen.RaidGenerator
 import java.util.stream.LongStream
 import kotlin.test.Test
@@ -48,7 +49,7 @@ class JournalReaderTest {
     /** Done when, W-97. */
     @Test
     fun `200 journals play the whole game again, exactly`() {
-        LongStream.rangeClosed(1, 200).parallel().forEach { seed ->
+        LongStream.rangeClosed(1, many(deep = 200, everyday = 8)).parallel().forEach { seed ->
             val (lines, end) = play(seed, Style.entries[(seed % Style.entries.size).toInt()], days = 6)
             val again = JournalReader(content).read(lines)
             assertTrue(again.all { it.stopped == null }, "Seed $seed")
@@ -60,7 +61,7 @@ class JournalReaderTest {
 
     @Test
     fun `a move that would go another way now stops there, and the next stretch goes on`() {
-        val (lines, _) = play(3, Style.GREEDY)
+        val (lines, _) = play(3, Style.GREEDY, days = many(deep = 12, everyday = 2).toInt(), opened = many(deep = 90, everyday = 20).toInt())
         val begins = lines.indices.filter { "\"type\":\"begin\"" in lines[it] }
         val changed = lines.toMutableList().also { it[4] = it[4].replace(Regex("\"mark\":\"[^\"]*\""), "\"mark\":\"other\"") }
         val again = JournalReader(content).read(changed)
@@ -75,7 +76,7 @@ class JournalReaderTest {
     /** Done when, W-97: how a good bot would have done, how the luck was, and which moves were used. */
     @Test
     fun `each raid gets a report`() {
-        val reader = JournalReader(content, tries = 40)
+        val reader = JournalReader(content, tries = many(deep = 40, everyday = 1).toInt())
         // The first who dies of it.
         val lines = (1L..50L).firstNotNullOf { seed -> play(seed, Style.RECKLESS, days = 6).takeIf { (_, end) -> end.isOver }?.first }
         val raids = reader.read(lines).flatMap(reader::raids)

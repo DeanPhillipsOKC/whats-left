@@ -9,6 +9,8 @@ import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.indoors.IndoorEvent
 import dev.whatsleft.engine.raid.RaidEvent
 import dev.whatsleft.model.*
+import dev.whatsleft.testing.isDeep
+import dev.whatsleft.testing.many
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -284,7 +286,7 @@ class EngineTest : RaidTest() {
         val gear = listOf("kitchen_knife", "leather_jacket", "hammer", "boards", "nails", "screwdriver", "duct_tape", "glass_bottle").map { ItemStack(ItemTypeId("item.$it"), 1) }
         val kinds = mutableSetOf<Class<out GameAction>>()
         val shelf = content.furniture.values.first { it.topples }.id
-        for (seed in 1L..400L) {
+        for (seed in 1L..400L step many(deep = 1, everyday = 6)) {
             val dead = listOf(sleeper(1, 2), dead(2, 3), dead(3, 4))
             val opening = Snapshot(
                 start(room = (seed % 5).toInt(), pack = pistol + gear, worn = setOf(gear[1].item), loot = loot, dead = dead, places = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true))),
@@ -312,7 +314,8 @@ class EngineTest : RaidTest() {
             val replayed = play(savedOpening) { if (saved.hasNext()) saved.next() else null }
             assertEquals(played, replayed, "Seed $seed")
         }
-        assertEquals(emptySet<Any>(), everyAction - kinds)
+        // A few games are too few for everything to come up in them.
+        if (isDeep) assertEquals(emptySet<Any>(), everyAction - kinds)
     }
 
     /** There is a pack in the room where it starts, some are wounded already, and somebody stayed home now and then. */
