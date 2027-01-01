@@ -12,6 +12,8 @@ Dean, 2027-01-01: "Brilliant idea. I love the new city. I would expect downtown 
 - `places.json`: for each picture, where every building, neighborhood, chimney and the waterfall is, and the roads between them.
 - `model`: the city itself, built from code with Blender. Claude in the chat changes it and takes the pictures again. Nobody needs it to build the app.
 
+**A raid stays as it is in the game:** room by room, with walking, searching and fighting. The three boxes, the hour for each and "Upstairs" in the example only stand in for a raid, so that the city could be tried alone. Don't build that screen. Only the city map, the roads and the nights are meant to be built like this.
+
 ## How it looks
 
 1. **The city is one picture, and each neighborhood is another.** They are taken of the same 3D model. The game has no 3D in it.
