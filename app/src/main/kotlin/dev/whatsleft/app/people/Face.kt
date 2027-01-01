@@ -139,6 +139,7 @@ internal class Face(private val pen: Pen, features: Features, private val facing
             Beard.SHORT, Beard.FULL -> fullBeard()
         }
         onTheLips { if (dead) deadMouth() else mouth() }
+        if (dead) inside(whole) { bitten() }
         for (side in listOf(-1, 1)) onTheHead(180 + side * 26 * sqrt(stretch)) {
             if (dead) deadEye(side) else eye(side)
             brow(side)
@@ -233,6 +234,18 @@ internal class Face(private val pen: Pen, features: Features, private val facing
         if (eyes.hooded) line("M${inner + side * 2} ${y - 8}Q$x ${y - open * 2.3f} $outer ${y - 6}", skin.dark, 2f)
         if (p.age > 0) line("M${x - 10} ${y + open * 0.4f + 6}Q$x ${y + open * 0.4f + 10 + p.age} ${x + 10} ${y + open * 0.4f + 5}", skin.dark, 1.2f + p.age * 0.4f, 0.7f)
         if (p.age > 1) line("M${outer + side * 3} ${y - 2}l${side * 8} -4M${outer + side * 3} ${y + 3}l${side * 8} 2", skin.dark, 1.7f, 0.8f)
+    }
+
+    /** What they ate, and what they lie in. The eyes stay free, because they say where it looks. */
+    private fun Pen.bitten() {
+        onTheLips {
+            tint("M150 208Q164 198 180 206Q198 196 210 210Q216 232 200 240L197 258L190 241Q180 250 172 242L168 262L162 240Q146 232 150 208Z", BLOOD, 0.72f)
+        }
+        val side = if (p.hair % 2 == 0) 1 else -1
+        onTheHead(180f + side * 34) {
+            tint("M${180 + side * 34} 118q14 2 12 16q-2 10 -8 8l-2 20l-5 -19q-12 -4 -8 -18q3 -8 11 -7z", BLOOD, 0.8f)
+            tint("M${180 - side * 46} 180q12 -5 16 6q-2 12 -12 9q-10 -3 -4 -15z", rgb(0x2E2216), 0.45f)
+        }
     }
 
     private fun Pen.deadEye(side: Int) {

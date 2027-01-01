@@ -17,13 +17,14 @@ import dev.whatsleft.testing.many
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.AfterAll
 
 /** What the floor plan has on the phone, in dp, and one square from close by. */
 private val CANVAS = Rect(0f, 149f, 448f, 603f)
 internal const val SQUARE = 448 / Camera.ACROSS
 
 /** Different moments from runs that are played by tapping anything. Played once for all tests, because each test gets its own copy of the class. */
-private val games: List<RaidGame> by lazy {
+private val games = Kept {
     val content = loadContent()
     (1L..many(deep = 60, everyday = 12)).flatMap { seed ->
         val dice = RandomStream(seed)
@@ -32,9 +33,14 @@ private val games: List<RaidGame> by lazy {
 }
 
 class PlanLayoutTest {
+    companion object {
+        @AfterAll @JvmStatic
+        fun letGo() = games.letGo()
+    }
+
     private val content = loadContent()
 
-    private val plans get() = games.map { it.view.plan }
+    private val plans get() = games.all.map { it.view.plan }
 
     private fun layout(plan: PlanView) = PlanLayout(plan, SQUARE, 1f)
 
@@ -59,7 +65,7 @@ class PlanLayoutTest {
         var walks = 0
         var all = 0
         val covered = mutableListOf<String>()
-        for ((index, game) in games.withIndex()) {
+        for ((index, game) in games.all.withIndex()) {
             val plan = game.view.plan
             val layout = layout(plan)
             val reach = game.near
@@ -90,7 +96,7 @@ class PlanLayoutTest {
 
     @Test
     fun `all of the floor that can be reached can be tapped, but for what stands on it`() {
-        for (game in games.filter { it.view.plan.enemies.isEmpty() && it.view.plan.alive().isEmpty() }.distinctBy { game -> game.view.plan.run { rooms.map { it.area to it.here } to ways.map { it.look } } }) {
+        for (game in games.all.filter { it.view.plan.enemies.isEmpty() && it.view.plan.alive().isEmpty() }.distinctBy { game -> game.view.plan.run { rooms.map { it.area to it.here } to ways.map { it.look } } }) {
             val layout = layout(game.view.plan)
             val reach = game.near
             val rooms = game.view.plan.rooms.map { layout.screen(it.area) }

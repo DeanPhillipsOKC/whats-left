@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /** One drawing, without the empty edges. [corner] is where it goes in the whole of it. */
 internal class Print(val picture: ImageBitmap, val corner: Offset)
@@ -65,14 +67,18 @@ internal class Gallery {
     }
 }
 
+private val RIM = ColorFilter.tint(rgb(0xF4E9CC))
+private val AROUND = listOf(1f to 0f, 0.7f to 0.7f, 0f to 1f, -0.7f to 0.7f, -1f to 0f, -0.7f to -0.7f, 0f to -1f, 0.7f to -0.7f)
+
 /** Where the legs begin in the drawing. */
 private const val HIP = 104f
 
 /**
  * Somebody who stands at [feet], [high] pixels tall, and looks toward [angle]. [lies] goes from 0 to 1 while they fall over. Whoever [lies] is
- * on their back, with the feet where they stood. [low] goes from 0 to 1 while they crouch.
+ * on their back, with the feet where they stood. [low] goes from 0 to 1 while they crouch. A pale [rim], so many pixels wide, sets them off
+ * from whatever is behind them.
  */
-internal fun DrawScope.person(gallery: Gallery, figure: Figure, feet: Offset, high: Float, angle: Float, step: Int = 0, busy: Boolean = false, lies: Float = 0f, alpha: Float = 1f, low: Float = 0f) {
+internal fun DrawScope.person(gallery: Gallery, figure: Figure, feet: Offset, high: Float, angle: Float, step: Int = 0, busy: Boolean = false, lies: Float = 0f, alpha: Float = 1f, low: Float = 0f, rim: Float = 0f) {
     if (alpha <= 0f) return
     val (facing, left) = if (lies > 0f) Facing.TOWARD to false else facing(angle)
     val print = gallery.picture(figure, Stance(facing, step, busy), ceil(high).toInt())
@@ -90,6 +96,7 @@ internal fun DrawScope.person(gallery: Gallery, figure: Figure, feet: Offset, hi
         translate(print.corner.x - (50 + Gallery.LEFT) * unit, print.corner.y - (Gallery.TALL + Gallery.ABOVE) * unit)
     }) {
         val (wide, tall) = print.picture.run { width to height }
+        if (rim > 0 && low == 0f) for ((x, y) in AROUND) drawImage(print.picture, dstOffset = IntOffset((x * rim).roundToInt(), (y * rim).roundToInt()), dstSize = IntSize(wide, tall), alpha = alpha * 0.8f, colorFilter = RIM, filterQuality = FilterQuality.Low)
         if (low == 0f) return@withTransform drawImage(print.picture, dstOffset = IntOffset.Zero, dstSize = IntSize(wide, tall), alpha = alpha, filterQuality = if (lies > 0f) FilterQuality.Medium else FilterQuality.Low)
         // Down on their heels: the knees bend and go apart, and everything above them comes down and leans forward.
         val hip = (HIP * unit + Gallery.ABOVE * unit - print.corner.y).toInt().coerceIn(1, tall - 1)

@@ -26,9 +26,12 @@ private val TOOLS = mapOf(
 ).mapKeys { "item.${it.key}" }
 
 /** How somebody looks right now, with what they hold and wear. */
-internal fun Survivor.figure(mood: Mood, content: GameContent) = Figure(
-    looks(name, features, content), mood = mood, wears = worn.mapNotNull { WEARS[it.value] }.toSet(), holds = inHand?.let { TOOLS[it.value] }, pack = true,
+internal fun Survivor.figure(mood: Mood, content: GameContent, stained: Int = 0) = Figure(
+    looks(name, features, content), mood = mood, wears = worn.mapNotNull { WEARS[it.value] }.toSet(), holds = inHand?.let { TOOLS[it.value] }, pack = true, stained = stained,
 )
+
+/** In a building, blood stays on whoever bled. At home they wash it off. */
+internal val Survivor.blood get() = if (health <= LOW) 2 else if (health <= 2 * LOW) 1 else 0
 
 private fun looks(name: String, features: Features?, content: GameContent): Features =
     features?.takeIf { it.canBeDrawn } ?: Features.of(name, content.rules.run { home.names + meetings.names }.firstOrNull { it.name == name }?.looks)

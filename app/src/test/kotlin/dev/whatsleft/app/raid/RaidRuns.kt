@@ -29,6 +29,16 @@ import kotlin.test.assertTrue
 internal fun RaidGame.changing(content: GameContent, change: (Survivor) -> Survivor): RaidGame =
     checkNotNull(door).run { RaidGame.at(copy(snapshot = snapshot.copy(state = snapshot.state.let { it.copy(people = it.people.withPerson(change(it.survivor))) })), content) }
 
+/** What is played once for all the tests of a class. Afterwards it has to go, or the next class in the same process runs out of memory. */
+internal class Kept<T>(private val play: () -> List<T>) {
+    private var kept: List<T>? = null
+    val all get() = kept ?: play().also { kept = it }
+
+    fun letGo() {
+        kept = null
+    }
+}
+
 /** Runs that nobody planned, and fights that were set up. */
 abstract class RaidRuns {
     protected val content = loadContent()

@@ -9,6 +9,7 @@ private val SOLES = rgb(0x2E2925)
 private val LEATHER = rgb(0x8A6238)
 private val STRAPS = rgb(0x5E4025)
 private val NIGHT = rgb(0x0D1018)
+private val EARTH = rgb(0x2E2216)
 
 /** A small body with a head on it, from the side that [Stance.facing] says. It is 100 wide and 150 high, with the feet at 50, 142. */
 internal class Body(private val pen: Pen, private val figure: Figure, private val stance: Stance) {
@@ -96,6 +97,9 @@ internal class Body(private val pen: Pen, private val figure: Figure, private va
         val y = 140f - up.coerceAtLeast(0) * 7
         shape("M${x - 6} 104L${x - 6} ${y - 7}Q${x - 6} $y ${x + 1} ${y}L${x + 6} ${y}L${x + 6} 104Z", trousers)
         shape("M${x - 8} ${y - 6}h15q2 8 -1 8h-14q-3 -4 0 -8z", shoes)
+        tint("M${x - 6} ${y - 14}q6 -4 12 1v7h-12z", EARTH, if (dead) 0.7f else 0.4f)
+        // The knee is through.
+        if (dead && kind != Kind.RIOT && (number + x.toInt()) % 2 == 0) shape("M${x - 4} 116l7 -2l1 8l-5 2z", skin, line = 1.3f)
     }
 
     /** From the shoulder to a hand. */
@@ -150,13 +154,38 @@ internal class Body(private val pen: Pen, private val figure: Figure, private va
             if (!away) line("M50 78V116", coat.shaded(0.62f), 2f)
             if (woman && !away) line("M${35 - wide} 92Q50 97 ${65 + wide} 92", coat.shaded(0.55f), 4.5f)
             worn(50f)
+            years()
         }
         shape(cloth, Color.Transparent)
         if (dead && kind != Kind.RIOT) rags()
         if (kind == Kind.RIOT) for (side in listOf(-1, 1)) oval(50f + side * 26, 77f, 9f, 6.5f, rgb(0x56616F))
     }
 
+    /** Nobody has washed anything for a long time. It stays below the colors by which somebody is known. */
+    private fun Pen.years() {
+        if (kind == Kind.RIOT) tint("M26 100Q40 94 52 104T80 98V126H20V100Z", EARTH, 0.4f) else tint("M18 107Q34 101 46 108T82 103V126H18Z", EARTH, if (dead) 0.75f else 0.42f)
+        if (dead) {
+            // Each of them bled somewhere else.
+            val (x, y) = listOf(36f to 80f, 58f to 84f, 46f to 76f, 64f to 96f)[number % 4]
+            tint("M${x - 9} ${y}q6 -9 14 -4q9 2 6 11q-2 8 -8 7l-1 14l-3 -12q-9 0 -8 -16z", BLOOD, 0.88f)
+            tint("M${94 - x} 98q7 -4 9 2q0 7 -6 6q-6 -1 -3 -8z", BLOOD, 0.8f)
+            tint("M${30 + number % 3 * 9} 72q8 3 7 12q-7 2 -7 -12z", EARTH, 0.6f)
+            return
+        }
+        // A patch that somebody sewed on, and a seam.
+        if (Wear.LEATHER_JACKET !in figure.wears && figure.wears.size < 2) {
+            val x = if (p.coat % 2 == 0) 34f else 58f
+            shape("M$x 96l9 -1l1 9l-9 1z", coat.shaded(0.78f), line = 0.9f)
+            line("M${x + 2} 98v5M${x + 7} 97v5", coat.shaded(1.3f), 0.8f)
+        }
+        tint("M62 78q7 -2 8 5q-4 5 -8 1z", EARTH, 0.4f)
+        if (figure.stained > 0) tint("M36 82q7 -6 11 0q2 7 -4 8l-1 7l-2 -7q-6 -1 -4 -8z", BLOOD, 0.85f)
+        if (figure.stained > 1) tint("M54 88q8 -4 12 3q1 9 -6 9l-2 9l-2 -9q-7 -3 -2 -12z", BLOOD, 0.85f)
+    }
+
     private fun Pen.rags() {
+        // The hem hangs in shreds.
+        for ((index, x) in listOf(31f, 42f, 55f, 65f).withIndex()) if ((number + index) % 3 != 0) shape("M$x 109l8 -1l-2 ${10 + (number + index) % 3 * 3}l-3 -5l-2 4z", coat.shaded(0.8f), line = 1.4f)
         shape("M34 110l4 -7 5 6 6 -8 5 8 6 -6 4 6", trousers)
         tint("M38 86q8 -5 11 3q-3 9 -10 6z", BLOOD, 0.9f)
         line("M60 92l7 3M59 97l8 2", BLOOD, 2.5f)
@@ -307,6 +336,7 @@ internal class Body(private val pen: Pen, private val figure: Figure, private va
                     if (woman) line("M${30 - by} ${if (away) 95 else 91}Q52 101 ${72 + by} ${if (away) 91 else 95}", coat.shaded(0.55f), 4.5f)
                     if (dead && kind != Kind.RIOT) moved(1f) { rags() }
                     worn(middle)
+                    years()
                 }
                 shape(build, Color.Transparent)
                 if (kind == Kind.RIOT) for (x in listOf(29f, 70f)) oval(x, 77f, 8f, 6.5f, rgb(0x56616F))

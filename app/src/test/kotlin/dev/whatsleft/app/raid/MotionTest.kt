@@ -15,6 +15,7 @@ import dev.whatsleft.testing.many
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.AfterAll
 
 private class Played(val before: RaidGame, val action: GameAction, val after: RaidGame) {
     /** Whoever did it. Somebody else may be played afterwards. */
@@ -27,7 +28,7 @@ private class Played(val before: RaidGame, val action: GameAction, val after: Ra
 }
 
 /** Every action of random runs that hardly ever leave. Played once for all tests, because each test gets its own copy of the class. */
-private val played: List<Played> by lazy {
+private val played = Kept {
     val content = loadContent()
     (1L..many(deep = 60, everyday = 15)).flatMap { seed ->
         val dice = RandomStream(seed)
@@ -45,9 +46,14 @@ private val played: List<Played> by lazy {
 }
 
 class MotionTest {
+    companion object {
+        @AfterAll @JvmStatic
+        fun letGo() = played.letGo()
+    }
+
     private val content = loadContent()
 
-    private val moving get() = played.mapNotNull { one -> one.after.motion?.let { one to it } }
+    private val moving get() = played.all.mapNotNull { one -> one.after.motion?.let { one to it } }
 
     private fun stage(played: Played): Stage {
         val plan = played.after.view.plan
@@ -57,7 +63,7 @@ class MotionTest {
 
     @Test
     fun `every motion ends as the still picture`() {
-        for (one in played) {
+        for (one in played.all) {
             val moved = stage(one)
             val still = Stage(one.after.view.plan, one.after.view.plan, null, Scale(androidx.compose.ui.geometry.Offset.Zero, SQUARE, 1f))
             assertEquals(still.survivor(0), moved.survivor(AT_REST))
@@ -86,8 +92,8 @@ class MotionTest {
 
     @Test
     fun `nobody is left inside after an escape, and the lamp goes out with a death`() {
-        val left = played.filter { it.after.view.plan.fate == Fate.OUT && it.before.view.plan.fate == Fate.INSIDE }
-        val died = played.filter { it.after.view.plan.fate == Fate.DEAD }
+        val left = played.all.filter { it.after.view.plan.fate == Fate.OUT && it.before.view.plan.fate == Fate.INSIDE }
+        val died = played.all.filter { it.after.view.plan.fate == Fate.DEAD }
         assertTrue(left.isNotEmpty() && died.isNotEmpty())
         for (one in left) {
             val stage = stage(one)

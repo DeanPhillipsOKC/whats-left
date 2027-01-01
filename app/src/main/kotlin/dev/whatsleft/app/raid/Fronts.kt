@@ -1,20 +1,28 @@
 package dev.whatsleft.app.raid
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -31,28 +39,42 @@ import dev.whatsleft.model.BuildingTypeId
 internal fun FrontOf(type: BuildingTypeId, dead: Int, modifier: Modifier) {
     val text = rememberTextMeasurer()
     val letters = LocalDensity.current.fontScale
-    Canvas(modifier.clipToBounds()) {
+    val kept = rememberGraphicsLayer()
+    Painted(kept, modifier) {
         val hand = Hand(type.value.hashCode())
         sky(hand, moon = if (type.value.length % 2 == 0) 0.84f else 0.16f)
         // The front has to fit, also in a narrow picture.
         val u = minOf(size.height / 100, size.width / 146)
-        Front(this, text, letters, center.x, size.height * 0.8f, u).draw(type.value.removePrefix("building."))
+        street(Hand(type.value.hashCode() + 1), size.height * 0.8f, u)
+        Front(this, text, letters, center.x, size.height * 0.8f, u).drawRuined(type.value.removePrefix("building."))
         crowd(dead, hand, size.height * 0.8f, u)
     }
 }
+
+/** Painted once, and then shown as one picture for as long as it is there. */
+@Composable
+private fun Painted(kept: GraphicsLayer, modifier: Modifier, draw: DrawScope.() -> Unit) = Spacer(
+    modifier.clipToBounds().drawWithCache {
+        kept.compositingStrategy = CompositingStrategy.Offscreen
+        kept.record { draw() }
+        onDrawBehind { drawLayer(kept) }
+    },
+)
 
 /** The name of the game stands over this: one street, and somebody with a lamp on it. */
 @Composable
 internal fun NightScene(modifier: Modifier) {
     val text = rememberTextMeasurer()
     val letters = LocalDensity.current.fontScale
-    Canvas(modifier.clipToBounds()) {
+    val kept = rememberGraphicsLayer()
+    Painted(kept, modifier) {
         val base = size.height * 0.8f
         val u = size.width / 200
         sky(Hand(4), moon = 0.82f, height = 0.36f)
         for ((kind, at, scale) in listOf(Triple("clinic", 0.12f, 0.75f), Triple("church", 0.5f, 1.05f), Triple("house", 0.93f, 0.85f))) {
-            Front(this, text, letters, size.width * at, base, u * scale).draw(kind)
+            Front(this, text, letters, size.width * at, base, u * scale).drawRuined(kind)
         }
+        street(Hand(9), base, u)
         for ((x, scale) in listOf(18f to 0.8f, 40f to 0.7f, 171f to 0.85f, 186f to 0.72f)) walker(x * u, base + 6 * u, u * scale)
         // The dark comes down the walls, and the lamp holds it off for a few steps.
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA0D0F14)), base - 60 * u, base))
@@ -71,7 +93,7 @@ private val SHADE = rgb(0x0F1118)
 internal fun DrawScope.sky(hand: Hand, moon: Float, height: Float = 0.2f) {
     val (wide, high) = size
     val base = high * 0.8f
-    drawRect(Brush.verticalGradient(0f to rgb(0x2A3448), 0.72f to rgb(0x6E5450), 1f to rgb(0x1C1E25), startY = 0f, endY = high))
+    drawRect(Brush.verticalGradient(0f to rgb(0x33353A), 0.72f to rgb(0x7D684E), 1f to rgb(0x1E1C1A), startY = 0f, endY = high))
     drawCircle(rgb(0xF3E3BC), minOf(high * 0.075f, wide * 0.06f), Offset(wide * moon, high * height), 0.75f)
     val puff = wide * 0.2f
     repeat(9) {
@@ -84,6 +106,20 @@ internal fun DrawScope.sky(hand: Hand, moon: Float, height: Float = 0.2f) {
     }
     drawRect(rgb(0x23252C), Offset(0f, base), Size(wide, high - base))
     drawRect(rgb(0x34353B), Offset(0f, base), Size(wide, high * 0.012f))
+    // Smoke that never quite went away.
+    dirt(Rect(Offset.Zero, Size(wide, base)), rgb(0x241D14), 0.55f, wide * 0.9f)
+}
+
+/** Cracks in the road, with what grows in them, and what blew onto it. */
+private fun DrawScope.street(hand: Hand, base: Float, u: Float) {
+    val road = Rect(0f, base, size.width, size.height)
+    dirt(road, rgb(0x3A2F20), 0.7f, 60 * u)
+    repeat(3) {
+        val at = Offset(hand.share() * size.width, base + (5 + hand.share() * 8) * u)
+        crack(hand, at, hand.off(0.25f), 40 * u, rgb(0x0E0D0C), 0.7f * u)
+        repeat(3) { weed(hand, at + Offset(it * 9 * u, 0.5f * u), (3 + hand.share() * 3) * u) }
+    }
+    repeat(7) { paper(hand, hand.pointIn(road), (1.6f + hand.share()) * u) }
 }
 
 private fun DrawScope.crowd(dead: Int, hand: Hand, base: Float, u: Float) {
@@ -115,6 +151,9 @@ private fun DrawScope.survivor(x: Float, y: Float, z: Float) {
 private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: Float, val middle: Float, val base: Float, val u: Float) {
     private val hand = Hand(middle.toInt())
 
+    /** For what came later, so that the rest stays as it was. */
+    private val years = Hand(middle.toInt() + 77)
+
     private fun at(x: Float, y: Float) = Offset(middle + x * u, base - y * u)
 
     fun box(x: Float, y: Float, wide: Float, high: Float, fill: Color, edge: Boolean = true) = with(scope) {
@@ -138,11 +177,22 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
         drawCircle(LINE, radius * u, at(x, y), style = Stroke(0.7f * u))
     }
 
+    /** Every window there is, for what runs down from it. */
+    private val sills = mutableListOf<Triple<Float, Float, Float>>()
+
     fun window(x: Float, y: Float, wide: Float, high: Float, lit: Boolean = false, panes: Int = 2) {
+        sills += Triple(x, y, wide)
         if (lit) glow(x + wide / 2, y + high / 2, wide * 1.7f)
         box(x, y, wide, high, if (lit) LIT else GLASS)
         for (pane in 1 until panes) bar(x + wide * pane / panes, y, x + wide * pane / panes, y + high, 0.8f, LINE)
         bar(x, y + high / 2, x + wide, y + high / 2, 0.8f, LINE)
+        if (lit) return
+        // Broken, or nailed up, or only blind from the dust.
+        when ((years.share() * 5).toInt()) {
+            0, 1 -> shape(rgb(0x07080A), x + 1 to y + 1, x + wide * 0.2f to y + high * 0.75f, x + wide * 0.45f to y + high * 0.55f, x + wide * 0.62f to y + high * 0.94f, x + wide * 0.8f to y + high * 0.4f, x + wide * 0.55f to y + high * 0.12f)
+            2, 3 -> for (row in 0..2) plank(x + wide / 2, y + high * (0.2f + row * 0.3f), wide * 1.2f, years.off(7f), 2.3f)
+            else -> with(scope) { dirt(Rect(at(x, y + high), Size(wide * u, high * u)), rgb(0x8A8068), 0.5f, 20 * u) }
+        }
     }
 
     fun glow(x: Float, y: Float, radius: Float, color: Color = LIT) = with(scope) {
@@ -176,7 +226,7 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
     }
 
     /** A plank nailed over something. */
-    fun plank(x: Float, y: Float, wide: Float, tilt: Float) = scope.rotate(tilt, at(x, y)) { box(x - wide / 2, y - 1.8f, wide, 3.6f, rgb(0x9A7446)) }
+    fun plank(x: Float, y: Float, wide: Float, tilt: Float, high: Float = 3.6f) = scope.rotate(tilt, at(x, y)) { box(x - wide / 2, y - high / 2, wide, high, rgb(0x7D6140)) }
 
     fun cross(x: Float, y: Float, half: Float, thick: Float, color: Color) {
         box(x - thick / 2, y - half, thick, 2 * half, color, edge = false)
@@ -188,6 +238,87 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
         val drawn = text.measure(words, TextStyle(ink, (size * u / letters).toSp(), FontWeight.Bold, fontFamily = Newsreader))
         val corner = at(x, y + high / 2) - Offset(drawn.size.width / 2f, drawn.size.height / 2f)
         drawText(drawn, topLeft = corner)
+    }
+
+    /** Everything is put on the building itself and nothing beside it. */
+    fun drawRuined(kind: String) = with(scope) {
+        drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+        draw(kind)
+        ruin(kind)
+        drawContext.canvas.restore()
+        when (kind) {
+            "house" -> growing(-44f, 24f, 9f)
+            "church" -> growing(-58f, 52f, 9f)
+            "school" -> growing(70f, 30f, 8f)
+            else -> {}
+        }
+        for (x in listOf(-58f, -36f, 30f, 62f)) repeat(2) { weed(years, at(x + years.off(8f), -1f), (4 + years.share() * 4) * u) }
+    }
+
+    /** Ivy from the ground up to [high], with [wide] of it at the bottom. */
+    private fun growing(x: Float, high: Float, wide: Float) = scope.ivy(years, at(x, 0f), at(x + 3, high), wide * u, 1.9f * u, 110)
+
+    /** From left to right, and how high the wall is. */
+    private fun ruin(kind: String) = with(scope) {
+        val (left, right, top) = when (kind) {
+            "house" -> Triple(-38f, 50f, 34f)
+            "police_station" -> Triple(-62f, 62f, 40f)
+            "church" -> Triple(-56f, 60f, 32f)
+            "school" -> Triple(-74f, 74f, 44f)
+            "pharmacy" -> Triple(-52f, 52f, 62f)
+            "hardware_store" -> Triple(-60f, 60f, 36f)
+            "diner" -> Triple(-66f, 46f, 29f)
+            else -> Triple(-56f, 56f, 54f)
+        }
+        val wall = Rect(at(left, top), at(right, 0f))
+        val all = Rect(at(-100f, 92f), at(100f, 0f))
+        val (dirt, thick) = Ruin.of(kind).run { dirt to thick }
+        val on = BlendMode.SrcAtop
+        drawRect(dirt, all.topLeft, all.size, 0.1f, blendMode = on)
+        dirt(all, dirt, thick + 0.05f, 70 * u, on)
+        dirt(all, MUD, 0.3f, 22 * u, on)
+        fun streak(x: Float, y: Float, long: Float, wide: Float, color: Color, alpha: Float) =
+            drawRect(Brush.verticalGradient(listOf(color.copy(alpha = alpha), color.copy(alpha = 0f)), at(x, y).y, at(x, y - long).y), at(x, y), Size(wide * u, long * u), blendMode = on)
+        for ((x, y, wide) in sills) repeat(5) { streak(x + years.share() * wide, y - 0.6f, 3 + years.share() * 7, 0.5f + years.share() * 0.9f, MUD, 0.75f) }
+        repeat(((right - left) / 13).toInt()) { streak(left + years.share() * (right - left), top, 8 + years.share() * top * 0.6f, 0.9f + years.share() * 2f, if (kind == "church" || kind == "house") MUD else RUST, 0.62f) }
+        // Plaster came off, and the bricks show.
+        if (kind != "hardware_store" && kind != "diner" && kind != "house") repeat(9) {
+            val (x, y) = left + 4 + years.share() * (right - left - 16) to 3 + years.share() * (top - 14)
+            val edge = listOf(0f to 2f, 3f to 7f, 8f to 7.5f, 11f to 4f, 9f to 0f, 4f to 0.5f).map { (dx, dy) -> at(x + dx + years.off(1f), y + dy + years.off(0.8f)) }
+            val path = Path().apply { edge.forEachIndexed { index, to -> if (index == 0) moveTo(to.x, to.y) else lineTo(to.x, to.y) }; close() }
+            val inTheWay = kind == "pharmacy" && y < 42 || x + 11 > -23 && x < 23 && kind != "pharmacy"
+            if (inTheWay || sills.any { (from, low, wide) -> x + 11 > from && x < from + wide && y + 8 > low && y < low + 15 }) return@repeat
+            drawPath(path, rgb(0x5F3325), blendMode = on)
+            clipPath(path) {
+                for (row in 0..4) {
+                    drawLine(MUD, at(x - 2, y + row * 1.8f), at(x + 13, y + row * 1.8f), 0.35f * u, blendMode = on)
+                    for (column in 0..4) (x + (column + row % 2 * 0.5f) * 3f).let { drawLine(MUD, at(it, y + row * 1.8f), at(it, y + (row + 1) * 1.8f), 0.35f * u, blendMode = on) }
+                }
+            }
+            drawPath(path, MUD, 0.8f, Stroke(0.5f * u), blendMode = on)
+        }
+        repeat(3) { crack(years, at(left + years.share() * (right - left), top * (0.5f + years.share() * 0.5f)), 1.6f + years.off(0.5f), top * 0.5f * u, rgb(0x0E0D0C), 0.55f * u, blend = on) }
+        when (kind) {
+            "police_station" -> for (x in listOf(-48f, 44f)) pool(at(x, 30f), 15 * u, Color.Black, 0.75f)
+            "diner" -> repeat(6) { streak(left + years.share() * (right - left), 9f, 9f, 3f, rgb(0x1D130A), 0.7f) }
+            "pharmacy" -> repeat(5) { streak(left + years.share() * (right - left), 62f, 40f, 3f, rgb(0x33462F), 0.6f) }
+            "school" -> painted("NO ONE LEFT", -44f, 22.5f, 7.5f, -2f)
+            "clinic" -> painted("FULL", 38f, 25.5f, 10f, -5f)
+            else -> {}
+        }
+        // Darker where the rain splashes up.
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x9912100C)), at(0f, 14f).y, base), at(-100f, 14f), Size(200 * u, 14 * u), blendMode = on)
+    }
+
+    /** Somebody wrote it in a hurry, and it ran down. */
+    private fun painted(words: String, x: Float, y: Float, size: Float, tilt: Float) = with(scope) {
+        val red = rgb(0x8E2A1E)
+        val drawn = text.measure(words, TextStyle(red, (size * u / letters).toSp(), FontWeight.Bold, fontFamily = Newsreader))
+        val corner = at(x, y) - Offset(drawn.size.width / 2f, drawn.size.height / 2f)
+        rotate(tilt, at(x, y)) {
+            drawText(drawn, topLeft = corner, alpha = 0.9f)
+            repeat(words.length / 2 + 1) { (corner.x + years.share() * drawn.size.width).let { drop -> drawLine(red, Offset(drop, at(x, y).y + size * 0.2f * u), Offset(drop, at(x, y).y + size * (0.4f + years.share() * 0.4f) * u), 0.5f * u, alpha = 0.8f) } }
+        }
     }
 
     fun draw(kind: String) = when (kind) {

@@ -124,7 +124,7 @@ internal fun fallOf(state: GameState, content: GameContent, left: Int, helper: F
     val nights = content.rules.falls.nights
     return Fall(
         "You went down in the ${roomOf(state, content)}.",
-        state.survivor.figure(Mood.OUT, content), helper,
+        state.survivor.figure(Mood.OUT, content, stained = 2), helper,
         if (by != null) "$by carries you home." else if (state.survivor.pack.isEmpty()) "You crawl home." else "Your pack stays there.",
         "Wounded for $nights nights." + if (left <= 1) " Another fall kills." else "",
         if (by != null) emptyList() else state.survivor.pack.map { Carried(it.item, content.nameOf(it), it.count) },

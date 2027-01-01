@@ -89,7 +89,7 @@ private class Canvas(val layer: GraphicsLayer) {
 }
 
 /** Everything about the plan that stands still. While it is the same, so is the picture. */
-private fun PlanView.still(square: Float) = listOf(square, width, height, rooms.map { listOf(it.type, it.area, it.search, it.furniture) }, ways.map { it.spot to it.look }, below)
+private fun PlanView.still(square: Float) = listOf(square, width, height, rooms.map { listOf(it.type, it.area, it.search, it.furniture) }, ways.map { it.spot to it.look }, below, building)
 
 /** How the map is looked at, and what it answers to a finger. */
 internal class MapUse(
@@ -369,7 +369,7 @@ private class Cast(
             for ((figure, pose) in (bodies + dead.map { (enemy, pose) -> enemy.figure to pose } + living).sortedWith(compareBy({ (_, pose) -> pose.lies < 0.5f }, { (_, pose) -> pose.at.y }))) {
                 if (pose.lies < 0.5f) arrows.filter { layout.covers(it, pose.at) }.forEach { bite(it.first, it.second) }
                 arrows.removeAll { pose.lies < 0.5f && layout.covers(it, pose.at) }
-                person(gallery, figure, pose.at + Offset(0f, PlanLayout.FEET * layout.square), PlanLayout.TALL * layout.square, pose.angle, pose.step, pose.busy, pose.lies, pose.alpha, pose.low)
+                person(gallery, figure, pose.at + Offset(0f, PlanLayout.FEET * layout.square), PlanLayout.TALL * layout.square, pose.angle, pose.step, pose.busy, pose.lies, pose.alpha, pose.low, rim = if (figure.kind == null && pose.at == survivor.at) 1.3f * dp / zoom else 0f)
             }
             if (still) for ((person, pose) in people) if (person.guards) guard(pose)
             for ((enemy, pose) in dead) health(enemy, pose)

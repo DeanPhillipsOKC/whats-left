@@ -8,9 +8,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
@@ -25,7 +27,10 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
     private val dp = scope.density
     private val square = layout.square
 
+    private var ruin = Ruin.of("")
+
     fun paint(plan: PlanView) = with(scope) {
+        ruin = Ruin.of(plan.building)
         // Bare floor everywhere, which is all that light through a door shows of an unseen room.
         drawRect(UNSEEN_FLOOR, layout.whole.topLeft, layout.whole.size)
         drawRect(WALL, layout.whole.topLeft, layout.whole.size, style = Stroke(2 * dp))
@@ -37,9 +42,14 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
                 (floors[room.type.value] ?: WOODEN).let { floor(it, area, hand) }
                 rug(room.type.value, area)
                 wear(area, hand)
+                grime(room, area)
                 mess(room, area)
             }
-            for (thing in furnish(room)) thing.shapes.forEach(::piece)
+            for ((index, thing) in furnish(room).withIndex()) {
+                thing.shapes.forEach(::piece)
+                worn(thing, Hand(room.area.hashCode() + index))
+            }
+            inside(area) { overhead(room, area) }
         }
         for (wall in walls(plan)) wall(wall)
         for (way in plan.ways) if (way.hatch) hatch(way) else way(way)
@@ -121,6 +131,107 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
         withTransform({ rotate(turned, at) }) { drawOval(DIRT, at - Offset(size.width, size.height) / 2f, size, alpha) }
     }
 
+    /** Everything that came over the floor since. It is duller than what a search leaves, so that nobody takes it for that. */
+    private fun DrawScope.grime(room: PlanRoom, area: Rect) {
+        val hand = Hand(room.area.hashCode() + 5)
+        val squares = area.width * area.height / square / square
+        fun some(share: Float) = (squares * share + hand.share()).toInt()
+        fun size(least: Float, more: Float) = (least + hand.share() * more) * square
+        // All of the colors are a little duller.
+        drawRect(ruin.dirt, area.topLeft, area.size, alpha = 0.16f)
+        // Where tiles or boards are gone, there is the ground under them.
+        val floor = floors[room.type.value] ?: WOODEN
+        repeat(some(ruin.broken)) {
+            val side = floor.side * square
+            val column = (hand.share() * (area.width / side)).toInt()
+            val row = (hand.share() * (area.height / side)).toInt()
+            val at = area.topLeft + Offset(column * side, row * side)
+            when (floor.kind) {
+                Kind.TILE -> {
+                    drawRect(UNDER, at, Size(side, side))
+                    dirt(Rect(at, Size(side, side)), MUD, 0.8f, square)
+                    drawRect(MUD, at, Size(side, side), 0.6f, Stroke(1.2f * dp))
+                    crack(hand, at + Offset(side, side * hand.share()), hand.off(0.8f), side * 1.2f, MUD, 1.1f * dp)
+                }
+                Kind.BOARDS -> {
+                    // One board rotted through, with splinters at both ends and what carries it below.
+                    val long = size(0.35f, 0.4f)
+                    fun end(x: Float, out: Float) = listOf(0.06f to 0f, 0.3f to 0.1f, 0.42f to -0.03f, 0.66f to 0.09f, 0.94f to 0f).map { (y, by) -> at + Offset(x + by * out * square, y * side) }
+                    val gap = end(0f, 0.5f) + end(long, -0.5f).asReversed()
+                    shape(gap, HOLE, 0.9f)
+                    drawLine(BARK, at + Offset(long * 0.6f, side * 0.06f), at + Offset(long * 0.6f, side * 0.94f), 0.07f * square)
+                    drawLine(SUN, gap[4], gap[5], 1 * dp, alpha = 0.35f)
+                }
+                else -> crack(hand, hand.pointIn(area), hand.share() * 6.3f, size(0.8f, 1f), MUD, 1.3f * dp)
+            }
+        }
+        dirt(area, ruin.dirt, ruin.thick, 5.5f * square)
+        dirt(area, MUD, 0.34f, 1.7f * square)
+        repeat(some(ruin.spilled)) { spill(hand, hand.pointIn(area), size(0.18f, 0.5f), ruin.spills, 0.42f) }
+        if (ruin.burned) repeat(some(0.07f)) { pool(hand.pointIn(area), size(0.5f, 0.9f), Color.Black, 0.55f) }
+        edges(area, MUD, 0.62f, 0.55f * square)
+        repeat(some(ruin.grit)) {
+            val at = hand.pointIn(area)
+            val color = ruin.gritColors[(hand.share() * 0.999f * ruin.gritColors.size).toInt()]
+            repeat(5) { drawCircle(color, (0.012f + hand.share() * 0.02f) * square, at + Offset(hand.off(0.22f), hand.off(0.22f)) * square, 0.8f) }
+        }
+        repeat(some(ruin.papers)) { paper(hand, hand.byTheWall(area), size(0.15f, 0.08f)) }
+        repeat(some(ruin.leaves)) {
+            val at = hand.byTheWall(area)
+            repeat(4) {
+                val leaf = at + Offset(hand.off(0.25f), hand.off(0.2f)) * square
+                withTransform({ rotate(hand.share() * 180, leaf) }) { drawOval(DRY_LEAVES[(hand.share() * 2.99f).toInt()], leaf, Size(0.13f, 0.06f) * square) }
+            }
+        }
+    }
+
+    /** More of it lies along the walls, where nobody kicks it away. */
+    private fun Hand.byTheWall(area: Rect): Offset {
+        val at = pointIn(area)
+        val near = share() * 0.35f * square
+        return when ((share() * 5).toInt()) {
+            0 -> Offset(area.left + near, at.y)
+            1 -> Offset(area.right - near - 0.15f * square, at.y)
+            2 -> Offset(at.x, area.top + near)
+            3 -> Offset(at.x, area.bottom - near - 0.15f * square)
+            else -> at
+        }
+    }
+
+    /** What hangs or grows in the corners, over the furniture too. */
+    private fun DrawScope.overhead(room: PlanRoom, area: Rect) {
+        val hand = Hand(room.area.hashCode() + 9)
+        val corners = listOf(Triple(area.topLeft, 1, 1), Triple(area.topRight, -1, 1), Triple(area.bottomLeft, 1, -1), Triple(area.bottomRight, -1, -1))
+        for ((at, right, down) in corners) {
+            if (ruin.webs && hand.share() > 0.45f) web(at, right, down, (0.4f + hand.share() * 0.3f) * square)
+            if (ruin.green > 0 && hand.share() > 0.35f) {
+                val long = (0.8f + hand.share() * 1.4f) * square * ruin.green
+                ivy(hand, at, at + (if (hand.share() > 0.5f) Offset(right * long, down * 0.1f * square) else Offset(right * 0.1f * square, down * long)), 0.24f * square, 0.075f * square, 46)
+            }
+        }
+    }
+
+    /** Dust and stains on a thing, and scratches. Its edges stay, so it can still be told what it is. */
+    private fun DrawScope.worn(thing: Furnished, hand: Hand) {
+        val whole = Path().apply {
+            for (shape in thing.shapes) when (shape) {
+                is Shape.Block -> if (shape.raised) addRect(Rect(shape.area.topLeft.place(), shape.area.bottomRight.place()).deflate(1 * dp))
+                is Shape.Round -> if (shape.raised) addOval(Rect(shape.center.place(), shape.radius * square - 1 * dp))
+                is Shape.Line -> {}
+            }
+        }
+        val area = Rect(thing.area.topLeft.place(), thing.area.bottomRight.place())
+        dirt(whole, ruin.dirt, ruin.thick, 2.2f * square, area.center)
+        clipPath(whole) {
+            if (hand.share() < 0.6f) spill(hand, hand.pointIn(area), (0.1f + hand.share() * 0.16f) * square, ruin.spills, 0.45f)
+            repeat(3) {
+                val at = hand.pointIn(area)
+                drawLine(MUD, at, at + Offset(hand.off(0.2f), hand.off(0.2f)) * square, 1 * dp, alpha = 0.55f)
+            }
+            edges(area, MUD, 0.4f, 0.12f * square)
+        }
+    }
+
     /** What a search leaves on the floor. The more careful it was, the more was pulled out. */
     private fun DrawScope.mess(room: PlanRoom, area: Rect) {
         val count = when (room.search) {
@@ -170,11 +281,39 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
         fill.setShadowLayer(8 * dp, 0f, 4 * dp, SHADOW)
         drawIntoCanvas { it.nativeCanvas.drawRect(area.left, area.top, area.right, area.bottom, fill) }
         drawRect(LIT_EDGE, area.topLeft, area.size, style = Stroke(1.2f * dp))
+        val hand = Hand(wall.from.hashCode() * 31 + wall.to.hashCode())
+        dirt(area.deflate(1 * dp), ruin.dirt, 0.8f, 1.5f * square)
+        // Plaster came off here and there, and what it was on shows.
+        val long = maxOf(area.width, area.height)
+        repeat((long / square * 0.35f + hand.share()).toInt()) {
+            val at = (0.1f + hand.share() * 0.7f) * long
+            val piece = (0.16f + hand.share() * 0.3f) * square
+            val part = if (wall.level) Rect(area.left + at, area.top, area.left + at + piece, area.bottom) else Rect(area.left, area.top + at, area.right, area.top + at + piece)
+            inside(part.intersect(area).deflate(1 * dp)) {
+                drawRect(BRICK, part.topLeft, part.size)
+                for (row in 0..3) {
+                    val y = part.top + row * 0.075f * square
+                    drawLine(MUD, Offset(part.left, y), Offset(part.right, y), 1 * dp)
+                    for (column in 0..3) (part.left + (column + row % 2 * 0.5f) * 0.14f * square).let { x -> drawLine(MUD, Offset(x, y), Offset(x, y + 0.075f * square), 1 * dp) }
+                }
+                dirt(part, MUD, 0.7f, square)
+            }
+        }
     }
 
     private fun end(at: Float) = if (at == at.toInt().toFloat()) THICK * square else 0f
 
-    private fun way(way: PlanWay) = with(scope) {
+    private fun way(way: PlanWay) {
+        opening(way)
+        if (way.look == WayLook.OPEN_DOOR || way.look == WayLook.BROKEN_DOOR) return
+        // Fingers and boots. A window still shines, and a lock too.
+        val (from, to) = way.spot.opening().let { it.from.place() to it.to.place() }
+        val glass = way.look == WayLook.WINDOW || way.look == WayLook.BROKEN_WINDOW
+        val area = Rect(minOf(from.x, to.x), minOf(from.y, to.y), maxOf(from.x, to.x), maxOf(from.y, to.y)).inflate((if (glass) 0.07f else 0.06f) * square)
+        scope.dirt(area, MUD, if (glass) 0.4f else 0.55f, square)
+    }
+
+    private fun opening(way: PlanWay) = with(scope) {
         val opening = way.spot.opening()
         val (from, to) = opening.from.place() to opening.to.place()
         val along = (to - from).unit()
@@ -288,6 +427,9 @@ internal class RoomArt(private val scope: DrawScope, private val layout: PlanLay
 
         /** Along the window from and to, and how far each piece of glass lies in the room. */
         private val SHARDS = listOf(Triple(0.16f, 0.32f, 0.9f), Triple(0.4f, 0.5f, 1.7f), Triple(0.62f, 0.8f, 1.1f), Triple(0.3f, 0.38f, 2.4f))
+        private val UNDER = rgb(0x5A5142)
+        private val HOLE = rgb(0x17110B)
+        private val BRICK = rgb(0x6E3A28)
         private val scraps = listOf(0xF0EBDD, 0xD8CFBB, 0xB99A6B, 0x7E9A94, 0xC9B38A).map(::rgb)
 
         private val WOODEN = Floor(Kind.BOARDS, 0xA9825A, 0, 0.3f)

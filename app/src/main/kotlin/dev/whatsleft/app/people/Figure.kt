@@ -14,6 +14,8 @@ enum class Tool { KNIFE, MACHETE, BAT, HAMMER, CROWBAR, AXE, PISTOL, SHOTGUN }
 /** Everything about somebody that shows and stays the same while they move. The [number] of one of the dead says which arm it lost. */
 data class Figure(
     val features: Features, val kind: Kind? = null, val number: Int = 0, val mood: Mood = Mood.WARY, val wears: Set<Wear> = emptySet(), val holds: Tool? = null, val pack: Boolean = false,
+    /** From 0 to 2: how much blood and dirt is on them. Everybody has some dirt. */
+    val stained: Int = 0,
 ) {
     /** 1 when they lie with the head to the right, and −1 to the left. */
     val falls: Int get() = if (number % 2 == 1) 1 else -1

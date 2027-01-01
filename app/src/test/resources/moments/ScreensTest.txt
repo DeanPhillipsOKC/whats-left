@@ -30,6 +30,14 @@ friendDown 57 95
 hour 8 38
 hungry 4 194
 hurt 1 6
+insides-church 209 95
+insides-clinic 47 78
+insides-diner 18 82
+insides-hardware-store 52 69
+insides-house 36 19
+insides-pharmacy 101 45
+insides-police-station 8 38
+insides-school 128 79
 lieLow 8 35
 lockedDoor 1 14
 lying-low 2 29

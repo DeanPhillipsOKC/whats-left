@@ -40,7 +40,7 @@ android {
         all { test ->
             test.useJUnitPlatform()
             test.systemProperty("deep", providers.gradleProperty("deep").isPresent)
-            test.maxHeapSize = "2g"
+            test.maxHeapSize = "3g"
             // Drawing the screens takes the longest, so other tests run next to it.
             test.maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 3)
             test.dependsOn(fetchRobolectricAndroid)

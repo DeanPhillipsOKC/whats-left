@@ -205,6 +205,8 @@ data class PlanView(
     val waiting: PlanPerson? = null,
     /** Those who died in here before, and where. */
     val bodies: List<Pair<Figure, Place>> = emptyList(),
+    /** What kind of building it is, which says how it went to ruin. */
+    val building: String = "",
 ) {
     /** You come first. */
     val people get() = listOf(you) + others
@@ -517,7 +519,7 @@ private class RaidViewBuilder(
         ?: last?.let { if (it.id == state.you) it.copy(figure = figureOf(state.survivor), weak = state.survivor.health <= LOW, guards = false) else it }
         ?: PlanPerson(state.you, raid.building.passages.first { it.id == raid.building.frontDoor }.spot.doorstep(), angle = 0f, figureOf(state.survivor))
 
-    private fun figureOf(person: Survivor) = person.figure(if (fighting || person.health <= LOW) Feeling.AFRAID else Feeling.WARY, content)
+    private fun figureOf(person: Survivor) = person.figure(if (fighting || person.health <= LOW) Feeling.AFRAID else Feeling.WARY, content, person.blood)
 
     private fun person(id: SurvivorId): PlanPerson? = raid.crowd?.people?.get(id)?.let { stand ->
         val person = state.people.getValue(id)
@@ -563,6 +565,7 @@ private class RaidViewBuilder(
             things = things(),
             dusk = 1 - engine.lightLeft(state) / rules.day.light.toFloat(),
             below = below,
+            building = raid.building.type.value,
             dread = if (coming.isNotEmpty() || raid.noise >= rules.noise.draws.at * CLOSE_TO_LOUD / 100) Dread.GROUP else Dread.CALM,
         )
     }

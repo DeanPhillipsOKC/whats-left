@@ -675,6 +675,18 @@ class ScreensTest : Drawn() {
     @Test
     fun title() = picture("title") { TitleScreen(aRun, best = 4, {}, {}, {}, {}) }
 
+    /** Done when, W-127: each kind of building is dirty in its own way, and you can be found in it at a glance. */
+    @Test
+    fun insides() {
+        for (type in content.buildings.keys) {
+            val name = type.value.removePrefix("building.").replace('_', '-')
+            val game = firstMoment("insides-$name") { it.view.status == RaidStatus.ACTIVE && it.state.raid.building.type == type && !it.view.fighting && it.view.plan.enemies.isEmpty() && it.view.plan.rooms.size >= 4 && it.view.plan.rooms.first { room -> room.here }.run { area.width * area.height >= 12 && furniture.size >= 2 } }
+            picture("inside-$name") { Raid(game.still()) }
+            assertEquals(type.value, game.view.plan.building)
+        }
+        assertEquals(content.buildings.size, content.buildings.keys.map { Ruin.of(it.value) }.distinct().size)
+    }
+
     /** All eight, as large as in the choice of the next one. */
     @Test
     fun fronts() = picture("fronts") {

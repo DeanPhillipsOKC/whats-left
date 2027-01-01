@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -396,6 +397,7 @@ internal fun HomePicture(view: HomeView, walker: Walker, chosen: Spot?, modifier
             val frame = HomeFrame(size, top.toPx(), bottom.toPx(), density)
             if (painted[0] != size to look) {
                 painted[0] = size to look
+                art.compositingStrategy = CompositingStrategy.Offscreen
                 art.record(this, layoutDirection, IntSize(size.width.toInt(), size.height.toInt())) { HomeArt(this, frame).paint(look) }
             }
             // Dusk comes slowly, and the night only once the light is gone.

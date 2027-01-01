@@ -4,6 +4,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -16,6 +17,16 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import dev.whatsleft.app.raid.DRY_LEAVES
+import dev.whatsleft.app.raid.Hand
+import dev.whatsleft.app.raid.MUD
+import dev.whatsleft.app.raid.crack
+import dev.whatsleft.app.raid.dirt
+import dev.whatsleft.app.raid.edges
+import dev.whatsleft.app.raid.ivy
+import dev.whatsleft.app.raid.paper
+import dev.whatsleft.app.raid.spill
+import dev.whatsleft.app.raid.weed
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -61,12 +72,57 @@ internal class HomeArt(private val scope: DrawScope, private val frame: HomeFram
         tree(7.35f, 3.05f, 0.42f)
         tree(0.6f, 7.9f, 0.52f)
         tree(1.5f, 8.35f, 0.35f)
+        overgrown()
         house()
+        footworn()
         bedroom()
         kitchen()
         bench(look.bench)
+        used()
         walls()
         fence(look.fence)
+        weathered()
+    }
+
+    /** Apart from [hand], so that everything else stays where it was. */
+    private val years = Hand(31)
+
+    private fun area(x: Float, y: Float, wide: Float, high: Float) = Rect(at(x, y), at(x + wide, y + high))
+
+    /** Outside of the fence nobody looks after anything. Inside, somebody does, so there is less of it. */
+    private fun overgrown() = with(scope) {
+        drawRect(rgb(0x3A3323), alpha = 0.16f)
+        dirt(Rect(Offset.Zero, size), rgb(0x332A1B), 0.4f, 5 * unit)
+        val road = area(-3f, 9.35f, 14f, 4f)
+        dirt(road, MUD, 0.75f, 3 * unit)
+        repeat(4) {
+            val from = years.pointIn(area(-0.5f, 9.6f, 8f, 1.2f))
+            crack(years, from, years.off(0.4f), 1.6f * unit, rgb(0x141312), 1.6f * dp)
+            repeat(2) { weed(years, from + Offset(it * 0.4f, 0.03f) * unit, 0.24f * unit) }
+        }
+        repeat(6) { paper(years, years.pointIn(area(-0.3f, 9.5f, 8.6f, 1.4f)), 0.15f * unit) }
+        for ((x, y) in listOf(-0.3f to 2f, -0.25f to 5.5f, 8.3f to 1.4f, 8.25f to 6.8f, 2f to -0.15f, 5.6f to -0.12f, 1f to 9.25f, 6.9f to 9.25f)) repeat(3) { weed(years, at(x + years.off(0.3f), y + years.off(0.25f)), (0.2f + years.share() * 0.15f) * unit) }
+        for ((x, y) in listOf(0.5f to 6.4f, 7.3f to 5f, 5f to 8.3f)) repeat(5) { leaf(x + years.off(0.6f), y + years.off(0.5f)) }
+    }
+
+    private fun leaf(x: Float, y: Float) = scope.rotate(years.share() * 180, at(x, y)) { drawOval(DRY_LEAVES[(years.share() * 2.99f).toInt()], at(x, y), Size(0.12f, 0.06f) * unit) }
+
+    /** The floor has been walked on for months, and swept. */
+    private fun footworn() = with(scope) {
+        val floor = area(1f, 2.9f, 6f, 4f)
+        dirt(floor, rgb(0x3E2C1A), 0.38f, 3 * unit)
+        edges(floor, MUD, 0.5f, 0.35f * unit)
+        edges(area(4f, 2.9f, 3f, 4f), MUD, 0.3f, 0.25f * unit)
+        for ((x, y) in listOf(3f to 6.3f, 5.2f to 6.5f, 5.6f to 4.8f)) spill(years, at(x, y), (0.15f + years.share() * 0.15f) * unit, rgb(0x3A2716), 0.3f)
+    }
+
+    private fun used() = with(scope) { dirt(area(1f, 2.9f, 6f, 4f), rgb(0x2E2418), 0.26f, 1.3f * unit) }
+
+    /** Rain got into the boards of the fence and onto the walls. */
+    private fun weathered() = with(scope) {
+        for (side in listOf(area(-0.1f, -0.1f, 8.2f, 0.2f), area(-0.1f, 8.9f, 8.2f, 0.2f), area(-0.1f, 0f, 0.2f, 9f), area(7.9f, 0f, 0.2f, 9f))) dirt(side, rgb(0x2A2318), 0.3f, 1.1f * unit)
+        for ((from, to) in WALLS) dirt(Rect(Offset(minOf(from.x, to.x) - WALL, minOf(from.y, to.y) - WALL).let(frame::screen), Offset(maxOf(from.x, to.x) + WALL, maxOf(from.y, to.y) + WALL).let(frame::screen)), rgb(0x6B5B42), 0.5f, 0.9f * unit)
+        ivy(years, at(8f, 9f), at(8f, 7.4f), 0.13f * unit, 0.06f * unit, 40)
     }
 
     private fun at(x: Float, y: Float) = frame.screen(Offset(x, y))

@@ -182,7 +182,7 @@ class RaidGame private constructor(
             motionOf(state, view.plan, next.plan, traces, action, engine.cost(state, action).noise, shoots = { who -> state.people[who]?.inHand?.let { content.items.getValue(it).ammo } != null }, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
             brought = step.events.filterIsInstance<HomeEvent.ThingAdded>().map { it.item }, notes = notes(step), isStopped = step.events.any { it is IndoorEvent.Stopped },
             farewell = farewell(state, step, content), calls = calls(state, step),
-            helper = raid.broughtBy?.let { by -> state.people.values.firstOrNull { it.name == by && it.id != you }?.figure(Mood.WARY, content) },
+            helper = raid.broughtBy?.let { by -> state.people.values.firstOrNull { it.name == by && it.id != you }?.run { figure(Mood.WARY, content, blood) } },
             lesson = step.events.filterIsInstance<FightEvent.TechniqueLearned>().firstOrNull()?.let { learned -> content.moves.getValue(learned.move).let { Lesson(it.name, it.line, Art.of(FightAction.Special(you, it.id, EnemyId(0)), learned.by)) } },
         )
     }
