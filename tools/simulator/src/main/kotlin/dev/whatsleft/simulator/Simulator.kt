@@ -180,6 +180,7 @@ class Simulator(private val content: GameContent) {
                 for (event in step.events) when (event) {
                     is FightEvent.PersonBitten -> { damage += event.damage; blocked += event.blocked }
                     is FightEvent.PersonHurt -> { damage += event.damage; blocked += event.blocked }
+                    is IndoorEvent.PersonJumped -> damage += event.damage
                     else -> Unit
                 }
                 visitors += step.events.sumOf { (it as? HomeEvent.NightVisit)?.sides?.sumOf { side -> side.dead } ?: 0 }
@@ -194,6 +195,7 @@ class Simulator(private val content: GameContent) {
                             if (shown[event.by]?.who != event.who) unseen++
                         }
                         is FightEvent.PersonHurt -> hurt.merge("Burst or fire", event.damage, Int::plus)
+                        is IndoorEvent.PersonJumped -> hurt.merge("The jump", event.damage, Int::plus)
                         is SharedEvent.EnergySpent -> if (event.health > 0) hurt.merge(if (event.toll == Toll.CLOCK) "The hour" else "No energy", event.health, Int::plus)
                         is IndoorEvent.Stopped -> stops.merge(event.why, 1, Int::plus)
                         is IndoorEvent.PersonJoined -> two = true

@@ -204,6 +204,7 @@ data class Motion(
 internal fun GameEvent.wounds(): Int = when (this) {
     is FightEvent.PersonBitten -> damage
     is FightEvent.PersonHurt -> damage
+    is IndoorEvent.PersonJumped -> damage
     is SharedEvent.EnergySpent -> health
     else -> 0
 }
@@ -212,6 +213,7 @@ internal fun GameEvent.wounds(): Int = when (this) {
 internal fun GameEvent.victim(): SurvivorId? = when (this) {
     is FightEvent.PersonBitten -> who
     is FightEvent.PersonHurt -> who
+    is IndoorEvent.PersonJumped -> who
     is FightEvent.BiteStopped -> who
     is SharedEvent.EnergySpent -> who
     is SharedEvent.SurvivorRestored -> who

@@ -232,11 +232,17 @@ private fun SmallButton(deed: Deed, modifier: Modifier, ready: Boolean, show: Sh
                 Words(deed.name, size = 16, bold = true, lines = 1, least = 8, align = TextAlign.Center)
                 val price = deed.prices
                 Words(deed.brief, size = 13, color = if (deed.warning) Look.danger else Look.soft, bold = deed.warning, lines = if (price.isEmpty()) 2 else 1, least = 8, align = TextAlign.Center)
-                if (price.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { price.forEach { it() } }
+                // A deadly bite takes more room, so with something next to it both are a little smaller.
+                val size = if (deed.isDeadly && price.size > 1) TIGHT else 1f
+                if (price.isNotEmpty()) CompositionLocalProvider(LocalDensity provides LocalDensity.current.run { Density(density * size, fontScale) }) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) { price.forEach { it() } }
+                }
             }
         }
     }
 }
+
+private const val TIGHT = 0.85f
 
 /** It does something, or opens something. */
 internal val Deed.isEnabled get() = choice != null || opens.isNotEmpty()
@@ -275,7 +281,7 @@ private fun Parts(deed: Deed, small: Boolean, high: Dp = 20.dp) {
 
 /** Bites that can kill stand out from those that only hurt. */
 @Composable
-private fun Deadly(amount: String, small: Boolean) = Box(Modifier.background(Look.danger, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp)) { Amount(Icons.heart, amount, Look.paper, small) }
+private fun Deadly(amount: String, small: Boolean) = Box(Modifier.background(Look.danger, RoundedCornerShape(6.dp)).padding(horizontal = if (small) 3.dp else 4.dp)) { Amount(Icons.heart, amount, Look.paper, small) }
 
 @Composable
 private fun Amount(icon: Icon, amount: String, color: Color = Look.ink, small: Boolean = false) {

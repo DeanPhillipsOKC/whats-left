@@ -278,7 +278,8 @@ class FightTest {
             var bites = 0
             var walks = 0
             for (move in 1..40) {
-                if (state.isOver || state.hasFallen) break
+                // A jump from the hayloft ends it too, like leaving does.
+                if (state.raid.status != RaidStatus.ACTIVE) break
                 val action = state.anything(random)
                 val name = "Seed $seed, move $move: $action"
                 val shown = engine.bitesAfter(state, action)

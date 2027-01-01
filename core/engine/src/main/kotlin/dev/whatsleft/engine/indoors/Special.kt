@@ -126,7 +126,9 @@ internal fun Draft.useFeature(who: SurvivorId, content: GameContent, random: Ran
             for (dead in crowd.dead.filter { !it.isHidden && it.at.squaredTo(at) <= reach && ground.roomAt(it.at)?.id == raid.roomOf(feature.over) }) crush(dead, feature.damage, content)
         }
         is Loft -> {
-            changePerson(who) { it.copy(health = (it.health - feature.hurts).coerceAtLeast(1)) }
+            val damage = minOf(feature.hurts, state.people.getValue(who).health - 1)
+            changePerson(who) { it.copy(health = it.health - damage) }
+            record(IndoorEvent.PersonJumped(who, damage))
             goOut(who, raid.building.frontDoor, content)
         }
         is Alarm, is Gas, is SleepingWard, is Cellar, is Glass, is Vault, is ThickWalls, is Dominoes, null -> Unit

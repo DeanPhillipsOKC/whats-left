@@ -127,6 +127,7 @@ class DowntownTest : TwoRooms() {
             val step = state.copy(people = state.people.withPerson(state.survivor.copy(health = health))).does(use)
             assertEquals(RaidStatus.LEFT, step.state.raid.status)
             assertEquals((health - loft.hurts).coerceAtLeast(1), step.state.survivor.health)
+            assertEquals(listOf(health - step.state.survivor.health), step.events.filterIsInstance<IndoorEvent.PersonJumped>().map { it.damage })
             assertTrue(step.events.none { it is FightEvent.PersonFell })
         }
         assertFalse(rooms(Place(12, 12)).of<Loft>(1).can(use), "Not from downstairs")

@@ -24,16 +24,19 @@ class AloneTest {
     private val generator = RaidGenerator(content)
     private val engine = Engine(content, generator)
     private val weapons = content.items.values.filter { it.attack != null }
+
+    /** The eight kinds from before W-130, and those since. Each group has the same number of fights, so a new kind only adds some, and never reshuffles the old ones. */
+    private val groups = content.buildings.keys.toList().let { listOf(it.take(8), it.drop(8)) }
     private val kinds = listOf(EnemyKind.SHAMBLER, EnemyKind.SHAMBLER, EnemyKind.SHAMBLER, EnemyKind.SHAMBLER, EnemyKind.RUNNER, EnemyKind.RUNNER, EnemyKind.SLEEPER, EnemyKind.SLEEPER, EnemyKind.SCREAMER, EnemyKind.BLOATER, EnemyKind.CRAWLER, EnemyKind.RIOT_DEAD)
 
     /**
      * Two rooms with an open door between them. You are in one of them, and so many of the dead stand in the other. In every second fight they are after you already.
      * You have any one of the weapons, a brick and a bottle.
      */
-    private fun fight(seed: Long, count: Int, weapons: List<ItemType> = this.weapons): GameState {
+    private fun fight(seed: Long, count: Int, buildings: List<BuildingTypeId>, weapons: List<ItemType> = this.weapons): GameState {
         val random = RandomStream(seed * 10 + count)
         while (true) {
-            val state = generator.start(random.nextInt(1_000_000).toLong(), content.buildings.keys.toList()[random.nextInt(content.buildings.size)]).state
+            val state = generator.start(random.nextInt(1_000_000).toLong(), buildings[random.nextInt(buildings.size)]).state
             val raid = state.raid
             val ground = engine.ground(state)
             val doors = raid.building.passages.filter { it is Door && it.isOpen() && it.to != null && ground.doorsteps(it).none { step -> step.below } }
@@ -116,9 +119,13 @@ class AloneTest {
     private fun everything(state: GameState, now: View): GameAction = fighter.choose(now)
         ?: (if (now.isFight) null else if (state.raid.crowd!!.dead.any { it.mood == Mood.HUNTING }) hide(state, now) else search(state, now)) ?: IndoorAction.Wait
 
+    /** So many fights in each of the [groups]. */
+    private fun inEach(fights: Long, play: (List<BuildingTypeId>, Long) -> End): List<End> =
+        groups.flatMap { buildings -> (1L..fights).toList().parallelStream().map { seed -> play(buildings, seed) }.toList() }
+
     private fun table(): Map<String, Map<Int, List<End>>> {
         val bots = mapOf<String, (GameState, View) -> GameAction>("guard and strike" to ::guardAndStrike, "wait and strike" to ::waitAndStrike, "ambush" to ::ambush, "own move and strike" to ::ownMove, EVERYTHING to ::everything)
-        return bots.mapValues { (_, bot) -> (2..4).associateWith { count -> (1L..FIGHTS).toList().parallelStream().map { seed -> play(fight(seed, count), seed, bot) }.toList() } }
+        return bots.mapValues { (_, bot) -> (2..4).associateWith { count -> inEach(MANY) { buildings, seed -> play(fight(seed, count, buildings), seed, bot) } } }
     }
 
     /** Done when, W-106. The table it prints is the one in the outcome. */
@@ -142,13 +149,16 @@ class AloneTest {
     @Test
     fun `one against one, everybody wins`() {
         val bots = listOf<(GameState, View) -> GameAction>(::guardAndStrike, ::waitAndStrike, ::ownMove, ::everything)
-        val ends = bots.map { bot -> (1L..FIGHTS).toList().parallelStream().map { seed -> play(fight(seed, 1, weapons.filter { it.ammo == null }), seed, bot) }.toList() }
-        println("One against one: died ${ends.map { all -> all.count { it.died } }} of $FIGHTS, lost ${ends.map { all -> all.map { it.lost }.average() }}")
+        val ends = bots.map { bot -> inEach(FIGHTS) { buildings, seed -> play(fight(seed, 1, buildings, weapons.filter { it.ammo == null }), seed, bot) } }
+        println("One against one: died ${ends.map { all -> all.count { it.died } }} of ${ends.first().size}, lost ${ends.map { all -> all.map { it.lost }.average() }}")
         assertTrue(ends.all { all -> all.none { it.died } })
     }
 
     private companion object {
         val FIGHTS = many(deep = 500, everyday = 100)
+
+        /** To tell two good ways to fight apart: against two of them, hardly anybody falls. */
+        const val MANY = 1_000L
 
         /** Nobody stands closer to somebody else, in points, squared. */
         const val CLOSEST = 9

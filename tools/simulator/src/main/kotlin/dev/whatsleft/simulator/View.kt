@@ -12,6 +12,7 @@ import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.movement.isOpen
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.engine.walking.Ground
+import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
@@ -48,6 +49,9 @@ class View(private val state: GameState, private val engine: Engine) {
 
     /** In front of a building, on the way. */
     val isOutside: Boolean = state.isOutside
+
+    /** The building they stand in front of, which they have just come out of. */
+    val outOf: BuildingId? = state.at.takeIf { isOutside }
 
     /** Where to go today, and how dangerous each is. Empty inside a building and after dark. */
     val places: Map<TownAction.GoOut, Int> = legal.filterIsInstance<TownAction.GoOut>().associateWith { engine.dangerOf(it.to) }

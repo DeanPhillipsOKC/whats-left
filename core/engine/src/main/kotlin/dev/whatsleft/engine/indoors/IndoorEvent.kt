@@ -97,6 +97,11 @@ sealed interface IndoorEvent : GameEvent {
     @SerialName("person_left_behind")
     data class PersonLeftBehind(val name: String) : IndoorEvent
 
+    /** From the hayloft, which costs this much health and never the last of it. */
+    @Serializable
+    @SerialName("person_jumped")
+    data class PersonJumped(val who: SurvivorId, val damage: Int) : IndoorEvent
+
     /** Outside, whoever came along goes their own way. What they found in there is [given] to you. */
     @Serializable
     @SerialName("said_goodbye")

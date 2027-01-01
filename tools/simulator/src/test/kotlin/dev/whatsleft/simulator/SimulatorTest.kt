@@ -7,6 +7,7 @@ import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.*
 import dev.whatsleft.testing.isDeep
 import dev.whatsleft.testing.many
@@ -44,6 +45,22 @@ class SimulatorTest {
             assertEquals(emptyList(), results.filter { it.isBroken }, style.name)
             // In a few games they don't get everywhere, and KindsTest goes to every kind.
             if (isDeep) assertEquals(content.buildings.keys, results.flatMap { it.raids }.map { it.building }.toSet())
+        }
+    }
+
+    /** With a full bag and a pack left in a building, they went in and out of it forever (seeds 3 and 7). Going home is always there for a player. */
+    @Test
+    fun `no bot goes straight back into the building it came out of`() {
+        for (style in Style.entries) (1L..many(deep = 40, everyday = 7)).toList().parallelStream().forEach { seed ->
+            val bot = Bot(style, content)
+            val result = simulator.play(seed, { view ->
+                bot.choose(view).also { action ->
+                    if (!view.isOutside) return@also
+                    assertTrue(TownAction.GoHome in view.legal, "$style, seed $seed: no way home")
+                    assertTrue((action as? TownAction.GoOut)?.to.let { it == null || it != view.outOf }, "$style, seed $seed, day ${view.day}: $action")
+                }
+            }, days = 15)
+            assertEquals(false, result.isBroken, "$style, seed $seed")
         }
     }
 

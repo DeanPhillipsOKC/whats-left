@@ -226,10 +226,13 @@ class Bot(private val style: Style, private val content: GameContent, private va
         return places.filter { view.places[it] == danger }.let { same -> same[(view.homeNumber + view.day * ANOTHER).mod(same.size)] }
     }
 
-    /** On to the next building while there is time and health for it, if that is how it plays. */
+    /**
+     * On to the next building while there is time and health for it, if that is how it plays. Never back into the one it just came out of: with a
+     * pack left in there it stays open, and a bot with no room for that pack would go in and out forever.
+     */
     private fun outside(view: View): GameAction {
         val fit = view.survivor.health * 100 > style.takesRisksAbovePercent * view.limits.health
-        return if (fit && goesOut) choose(view, view.places.keys.filter { view.hoursLeftAfter(it) >= SPARE }) ?: TownAction.GoHome else TownAction.GoHome
+        return if (fit && goesOut) choose(view, view.places.keys.filter { it.to != view.outOf && view.hoursLeftAfter(it) >= SPARE }) ?: TownAction.GoHome else TownAction.GoHome
     }
 
     /** Whatever the light is still good for, always the quiet way. The fence comes first. */

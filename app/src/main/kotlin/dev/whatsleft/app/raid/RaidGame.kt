@@ -163,7 +163,13 @@ class RaidGame private constructor(
         val noticed = if (active && moved) StoryTeller(content).notice(raid, random) else null
         val hungry = if (active && step.starves(you) && !tally.hungry) "You are running on nothing. Eat." else null
         // Whoever falls lies where they went, and not where they came from.
-        val fellAt = step.events.filterIsInstance<FightEvent.PersonWalked>().lastOrNull { it.who == you }?.path?.last()
+        val fellAt = step.events.mapNotNull { event ->
+            when (event) {
+                is FightEvent.PersonWalked -> event.path.takeIf { event.who == you }?.lastOrNull()
+                is IndoorEvent.SearchedAt -> event.path.takeIf { event.who == you }?.lastOrNull()
+                else -> null
+            }
+        }.lastOrNull()
         val next = raidView(step.state, engine, content, last = view.plan.you.let { if (fellAt == null) it else it.copy(at = fellAt) }, fell = step.events.any { it is FightEvent.PersonFell && it.who == you })
         val inView = (view.plan.enemies + next.plan.enemies).map { it.id }.toSet()
         val news = describe(state, step, content, inView) + listOfNotNull(hungry, noticed)

@@ -203,6 +203,7 @@ class PartsTest : RaidTest() {
         IndoorEvent.DeadFreed(EnemyId(1), EnemyKind.SHAMBLER, Place(12, 7)),
         IndoorEvent.PulledOver(you, RoomId(1), index = 2),
         IndoorEvent.BoardsPutUp(PassageId(1), half = true),
+        IndoorEvent.PersonJumped(you, 2),
         IndoorEvent.PersonLeft(you, PassageId(1)),
         IndoorEvent.PersonFound("Nora", RoomId(1)),
         IndoorEvent.PersonJoined(SurvivorId(2)),

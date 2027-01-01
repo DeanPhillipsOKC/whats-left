@@ -49,6 +49,7 @@ import dev.whatsleft.model.Place
 import dev.whatsleft.model.Plight
 import dev.whatsleft.model.Raid
 import dev.whatsleft.model.RaidStatus
+import dev.whatsleft.model.Room
 import dev.whatsleft.model.RoomId
 import dev.whatsleft.model.RoomTypeId
 import dev.whatsleft.model.SearchState
@@ -709,13 +710,16 @@ private class RaidViewBuilder(
         return if (room in seen || feature is Loft) "in the ${nameOf(room).lowercase()}" else engine.roughSpot(raid.building).words
     }
 
+    /** Where a mark for something in this [room] can go, or null while it is in the dark. What is up in the loft is marked over the room below it. */
+    private fun areaOf(room: Room): Area? = room.area.takeIf { room.id in inSight || feature is Loft && !below && room.under in inSight }
+
     private fun marks(width: Int, height: Int): List<PlanMark> {
         val prize = raid.building.prize
         val packs = lost.filter { (_, it) -> it.pack.isNotEmpty() && it.at.below == below }.map { (index, it) -> PlanMark(Pick.Lost(index), it.title(state.survivor), R.drawable.icon_pack, rooms.getValue(it.room).area, it.at.squares(), "in the ${nameOf(it.room).lowercase()}", exact = true) }
         if (prize.opened) return packs + listOfNotNull(featureMark(), mealMark())
         val rough = engine.roughSpot(raid.building)
         val near = Offset((rough.column + 0.5f) * width / 3, (rough.row + 0.5f) * height / 3)
-        return packs + listOf(PlanMark(Pick.Prize, prizeType.name, R.drawable.icon_loot, rooms.getValue(prize.room).area.takeIf { prize.room in inSight }, near, prizeWhere())) + listOfNotNull(featureMark(), mealMark())
+        return packs + listOf(PlanMark(Pick.Prize, prizeType.name, R.drawable.icon_loot, areaOf(rooms.getValue(prize.room)), near, prizeWhere())) + listOfNotNull(featureMark(), mealMark())
     }
 
     /** Everybody knows where it is, until it has been found. */
@@ -724,7 +728,7 @@ private class RaidViewBuilder(
         val room = rooms.getValue(meal.room)
         if (room.loot.none { it.item == meal.item }) return null
         val name = content.items.getValue(meal.item).name
-        return PlanMark(null, name, Art.of(meal.item) ?: R.drawable.icon_loot, room.area.takeIf { room.id in inSight }, room.area.run { Offset(x + width / 2f, y + height / 2f) }, "in the ${nameOf(room.id).lowercase()}")
+        return PlanMark(null, name, Art.of(meal.item) ?: R.drawable.icon_loot, areaOf(room), room.area.run { Offset(x + width / 2f, y + height / 2f) }, "in the ${nameOf(room.id).lowercase()}")
     }
 
     private val ladder = if (feature is Loft) "Ladder" else "Hatch"
