@@ -134,7 +134,7 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
   - Each of the dead does up to 3 damage, times everybody in the room.
   - "Seems way harder than before and laying low isn't always an option" (Dean, 2026-12-29, W-98). The rules had not changed. Danger only halves after a death, so whoever moves in on day 12 starts with 2 more of the dead in each building than on day 1. Lying low was offered on 6 of his 38 turns.
   - The bat and the fire axe use so much energy that they do worst in long fights (W-106).
-  - **The fight is "way too easy"** (Dean, 2026-12-31, W-123): four buildings, and he was hit once, for 1. More of the dead come first, before any new rule. The notes "For P10" in W-117 to W-122 say where the test players still die: only in the school. He said it again after W-125: "the game is really really easy". He played for days and never fell.
+  - **The fight is "way too easy"** (Dean, 2026-12-31, W-123): four buildings, and he was hit once, for 1. More of the dead come first, before any new rule. The notes "For P10" in W-117 to W-122 say where the test players still die: only in the school. **One part doesn't wait:** the dead hardly ever noticed him, and that is a hole in the rules (W-135, 2027-01-01). He said it again after W-125: "the game is really really easy". He played for days and never fell.
   - The town (W-86) is part of the answer: near stays easy and runs out, and far is dangerous. Look at how hard it is after that, not before.
   - After a fall you can wake up wounded and without energy, because sleep takes 2 and only food gives it back (W-88).
   - Energy only comes back from food. At 0, Guard and the techniques take health. In the example it came back in quiet turns.
