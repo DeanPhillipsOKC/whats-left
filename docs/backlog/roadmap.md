@@ -16,7 +16,7 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 | 6 | P10 One round of balance | Numbers only, for everything at once |
 | 7 | P9 Finish and sell | Levels of difficulty, art, sound, a price |
 
-**Scope:** a new idea goes to [ideas.md](ideas.md). It gets into version 1 only if something of the same size leaves. Dean decides that.
+**Scope:** a new idea goes to [ideas.md](ideas.md), and then gets its place in the order. Nothing has to leave for it. Things are dropped if the game gets too ambitious or cluttered ([version 1](../version-1.md#keeping-it-in-hand)).
 
 **Until P10 nothing is balanced.** Four rules keep that safe: every new number is easy on purpose, no feature adds a new meter (food and wood for the winter are the exception), every number is in the content JSON, and each feature works alone. What Dean says about balance is written down for P10.
 
@@ -106,7 +106,7 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 ## P15 Somebody's out there
 
 - **Status:** Later
-- **Goal:** Three of the six people. You meet them by chance at home, on the way or in a building, and they become part of your days. What happens on the road is a picture and a choice for now. It is saved with its place, its people and its dead, so that a scene to play can take its place later (W-19). The examples are [a talk](../talk/README.md) and [a day with your people](../people/README.md).
+- **Goal:** Three of the six people. You meet them by chance at home, on the way or in a building, and they become part of your days. What happens on the road is a picture and a choice for now. It is saved with its place, its people and its dead, so that a scene to play can take its place later (W-19). The night away from home, in its short form, is part of this phase too ([ideas](ideas.md)). The examples are [a talk](../talk/README.md) and [a day with your people](../people/README.md).
 - **Exit question:** Did you do something for one of them that made no sense by the numbers?
 
 ## P16 The first winter

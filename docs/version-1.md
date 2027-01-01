@@ -24,8 +24,10 @@ Size is a rough guess: 1 is small, 3 is big. It is not a number of days.
 | Falling in love with one of them | 1 | P16 | |
 | The journal for support | 1 | P12 | [fight-places](fight-places/README.md#the-journal-for-support) |
 | Grime on everything and everybody | 1 | P14 | [grime](grime/README.md) |
+| Loot by container and danger, with no hints from outside | 1 | P14 | |
+| A night away from home, the short form | 1 | P15 | |
 
-20 in all, and there is room for 20. **It is full:** whatever comes in now takes the place of something. What is built stays: raids, eight kinds of buildings, the stash, the bench, the garden, the stove and the fence. The herd goes.
+There is no limit any more (Dean, 2027-01-01). The sizes only help to choose what comes first. What is built stays: raids, eight kinds of buildings, the stash, the bench, the garden, the stove and the fence. The herd goes.
 
 ## Later, one update at a time
 
@@ -99,6 +101,10 @@ The examples in `docs/` were made for Dean to try, and he liked them. They show 
 - The drawings of faces and bodies are the exception. Their shapes can be taken over as they are, since they are only paths.
 - Where an example and this page disagree, this page wins.
 
-## The rule against scope creep
+## Keeping it in hand
 
-A new idea goes to [ideas.md](backlog/ideas.md). It gets into version 1 only if something of the same size leaves, and Dean decides that.
+Dean, 2027-01-01: "We don't need to remove things to make room for skills and features. We just prioritize and if the game starts to become too ambitious or cluttered we start dropping things. Many skills are passive and don't really clutter the UI."
+
+- A new idea goes to [ideas.md](backlog/ideas.md) first. Claude in the chat puts it in its place in the order.
+- Something is dropped when the screen gets cluttered or the end gets out of sight, not because of a number.
+- What is hidden or passive is cheap. What adds a button, a bar or a screen has to earn it.

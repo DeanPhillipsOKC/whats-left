@@ -30,7 +30,7 @@ Use the `backlog` skill (`.claude/skills/backlog/SKILL.md`) to pick, work, add o
 
 ## Scope
 
-New ideas go to `docs/backlog/ideas.md`, also good ones, and also Dean's. Nothing gets into version 1 unless something of the same size leaves, and he decides that. The vision, the examples and the reviews come from another Claude chat of Dean's. Here, things get built.
+New ideas go to `docs/backlog/ideas.md`, also good ones, and also Dean's. They get their place in the order from there. Nothing has to leave for them (Dean, 2027-01-01). The vision, the examples and the reviews come from another Claude chat of Dean's. Here, things get built.
 
 ## Decide yourself
 
