@@ -4,7 +4,15 @@
 
 ## Waiting on Dean
 
-Nothing right now.
+- **[W-131](items/W-131.md) A city to explore** (About 30 minutes to play.)
+  1. In the old app, finish or leave the building you are in. Your home stays as it is, but a raid that is going on does not.
+  2. Install `whats-left.apk` from the newest [deep build](https://github.com/DeanPhillipsOKC/whats-left/actions/workflows/deep.yml) of `main` over the old app. Do not uninstall first.
+  3. Open the map, tap a neighborhood, and tap a place. Look whether anything stutters there, and on the way.
+  4. Play a few days, and go to at least three neighborhoods. Make **Copper Square** one of them.
+  5. Go into at least two of the new buildings: offices, bank, hotel, department store (all downtown), freight hall (Ironside), barn (Orchard Hollow).
+  6. Answer: did you go further than you had to, because there was something you wanted?
+  7. Answer: was downtown scary?
+  8. Answer: did the map or a new room ever stutter?
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -25,7 +33,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 7 | [W-127](items/W-127.md) Grime | build | Done | 2 | 4 |
 | 8 | [W-86](items/W-86.md) A town with near and far | build | Done | 5 | 5 |
 | 9 | [W-130](items/W-130.md) Downtown has its own buildings | build | Done | 4 | 4 |
-| 10 | [W-131](items/W-131.md) A city to explore | playtest | Todo | 1 | 5 |
+| 10 | [W-131](items/W-131.md) A city to explore | playtest | Needs Dean | 1 | 5 |
 | 11 | [W-133](items/W-133.md) What you hold and wear isn't in your bag | build | Todo, waits for W-131 | 2 | 4 |
 | 12 | [W-134](items/W-134.md) Small things from the city | build | Todo, waits for W-131 | 2 | 3 |
 | 13 | [W-129](items/W-129.md) Loot that you find, not loot that you are told | build | Todo, waits for W-131 | 4 | 5 |
