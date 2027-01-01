@@ -24,9 +24,12 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 6 | [W-126](items/W-126.md) Your own person when you fall | build | Done | 1 | 3 |
 | 7 | [W-127](items/W-127.md) Grime | build | Done | 2 | 4 |
 | 8 | [W-86](items/W-86.md) A town with near and far | build | Todo | 5 | 5 |
-| 9 | [W-129](items/W-129.md) Loot that you find, not loot that you are told | build | Todo, waits for W-86 | 4 | 5 |
-| 10 | [W-85](items/W-85.md) Skills that grow | build | Todo | 5 | 5 |
-| 11 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85, W-86 | 4 | 4 |
+| 9 | [W-130](items/W-130.md) Downtown has its own buildings | build | Todo, waits for W-86 | 4 | 4 |
+| 10 | [W-131](items/W-131.md) A city to explore | playtest | Todo, waits for W-86, W-130 | 1 | 5 |
+| 11 | [W-129](items/W-129.md) Loot that you find, not loot that you are told | build | Todo, waits for W-131 | 4 | 5 |
+| 12 | [W-132](items/W-132.md) A night away from home | build | Todo, waits for W-131 | 3 | 4 |
+| 13 | [W-85](items/W-85.md) Skills that grow | build | Todo | 5 | 5 |
+| 14 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85, W-86 | 4 | 4 |
 
 ## Later
 

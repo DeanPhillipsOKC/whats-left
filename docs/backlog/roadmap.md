@@ -101,12 +101,12 @@ The only plan. One phase is current at a time, and it closes only when Dean answ
 - **Status:** Current
 - **Goal:** You choose who you are, get better at things, and have a reason to go further than the easiest place.
 - **Exit question:** Did you go further than you had to, because there was something you wanted?
-- **How it is built:** in small steps, with Dean playing after each. First somebody to be: W-124, W-88 and W-84, then he plays (W-125). After that the town, from an example that he has tried first.
+- **How it is built:** in small steps, with Dean playing after each. First somebody to be: W-124, W-88 and W-84, then he plays (W-125). After that the city, [Harrow Falls](../town/README.md): the map and its buildings (W-86, W-130), and he plays (W-131). Then loot, a night away, skills and the bicycle.
 
 ## P15 Somebody's out there
 
 - **Status:** Later
-- **Goal:** Three of the six people. You meet them by chance at home, on the way or in a building, and they become part of your days. What happens on the road is a picture and a choice for now. It is saved with its place, its people and its dead, so that a scene to play can take its place later (W-19). The night away from home, in its short form, is part of this phase too ([ideas](ideas.md)). The examples are [a talk](../talk/README.md) and [a day with your people](../people/README.md).
+- **Goal:** Three of the six people. You meet them by chance at home, on the way or in a building, and they become part of your days. What happens on the road is a picture and a choice for now. It is saved with its place, its people and its dead, so that a scene to play can take its place later (W-19). The examples are [a talk](../talk/README.md) and [a day with your people](../people/README.md).
 - **Exit question:** Did you do something for one of them that made no sense by the numbers?
 
 ## P16 The first winter

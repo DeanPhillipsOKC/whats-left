@@ -36,6 +36,7 @@ A running list from the brainstorm with Dean that started on 2026-12-29. The bra
 - **Since 2026-12-30 you play only yourself, and the others have jobs** ([version 1](version-1.md#the-fight)). What he said before: you control the people who go out, on the map and in the raid, not only your own character. Everybody else has a job at home. (The game has one character in a raid today. This needs the "many people by id" step in [scaling.md](scaling.md).)
 - **More to do than gathering.** People learn, train, build and work on vehicles.
 - **You always see how long food and wood will last** against how long they have to.
+- **The city is called Harrow Falls.** One picture of the whole city, and a tap flies down into a neighborhood. "I love the new city." Downtown is the most dangerous part of it. [The example](town/README.md).
 - **Vehicles:** a bicycle, and motor vehicles that need gas and parts.
 - **No AI while people play.** Money: about $2 for the game as it is, about $10 when it is complete. Ads or not is open.
 

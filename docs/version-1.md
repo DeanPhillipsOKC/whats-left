@@ -14,7 +14,7 @@ Size is a rough guess: 1 is small, 3 is big. It is not a number of days.
 | --- | --- | --- | --- |
 | The fight, with up to two people who do what you shout | 3 | P13 | [orders](orders/README.md), [figures](figures/README.md) |
 | Your face and your background, 4 to choose from | 1 | P14 | [faces](faces/README.md) |
-| A town with near and far, and a bicycle | 2 | P14 | |
+| Harrow Falls, a city with five neighborhoods, and a bicycle | 3 | P14 | [town](town/README.md) |
 | Skills that give new moves and new work, from books and from doing | 2 | P14 | |
 | A fall isn't the end, and you can go on as somebody else | 1 | P14 | |
 | Six people whom you meet by chance, with jobs at home | 3 | P15, P16 | [people](people/README.md) |
@@ -25,7 +25,7 @@ Size is a rough guess: 1 is small, 3 is big. It is not a number of days.
 | The journal for support | 1 | P12 | [fight-places](fight-places/README.md#the-journal-for-support) |
 | Grime on everything and everybody | 1 | P14 | [grime](grime/README.md) |
 | Loot by container and danger, with no hints from outside | 1 | P14 | |
-| A night away from home, the short form | 1 | P15 | |
+| A night away from home, the short form | 1 | P14 | [town](town/README.md) |
 
 There is no limit any more (Dean, 2027-01-01). The sizes only help to choose what comes first. What is built stays: raids, eight kinds of buildings, the stash, the bench, the garden, the stove and the fence. The herd goes.
 
