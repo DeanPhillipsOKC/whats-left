@@ -27,10 +27,11 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 9 | [W-130](items/W-130.md) Downtown has its own buildings | build | Done | 4 | 4 |
 | 10 | [W-131](items/W-131.md) A city to explore | playtest | Todo | 1 | 5 |
 | 11 | [W-133](items/W-133.md) What you hold and wear isn't in your bag | build | Todo, waits for W-131 | 2 | 4 |
-| 12 | [W-129](items/W-129.md) Loot that you find, not loot that you are told | build | Todo, waits for W-131 | 4 | 5 |
-| 13 | [W-132](items/W-132.md) A night away from home | build | Todo, waits for W-131 | 3 | 4 |
-| 14 | [W-85](items/W-85.md) Skills that grow | build | Todo | 5 | 5 |
-| 15 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85 | 4 | 4 |
+| 12 | [W-134](items/W-134.md) Small things from the city | build | Todo, waits for W-131 | 2 | 3 |
+| 13 | [W-129](items/W-129.md) Loot that you find, not loot that you are told | build | Todo, waits for W-131 | 4 | 5 |
+| 14 | [W-132](items/W-132.md) A night away from home | build | Todo, waits for W-131 | 3 | 4 |
+| 15 | [W-85](items/W-85.md) Skills that grow | build | Todo | 5 | 5 |
+| 16 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85 | 4 | 4 |
 
 ## Later
 
