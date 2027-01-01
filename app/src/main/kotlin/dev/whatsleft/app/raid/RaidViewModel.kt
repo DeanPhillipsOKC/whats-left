@@ -57,7 +57,7 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Where it was left, unless it is over or never really began. */
     val unfinished: Unfinished? get() = when (val raid = raid) {
-        null -> if (begun && home.summary?.home == null) Unfinished(home.view.day, "at home") else null
+        null -> if (begun && home.summary?.home == null) Unfinished(home.view.day, home.view.town.at?.let { "in front of ${it.name}" } ?: "at home") else null
         else -> if (raid.summary?.home == null) Unfinished(raid.view.day, raid.view.building) else null
     }
 
@@ -115,7 +115,7 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
         journal.look()
     }
 
-    /** From a building. After a fall that is the next morning, and after a death somebody else goes on. */
+    /** Out of a building. After a fall that is the next morning, and after a death somebody else goes on. */
     fun goHome() {
         val inside = raid ?: return
         if (inside.summary != null || inside.fall != null) {
@@ -126,7 +126,7 @@ class RaidViewModel(private val app: Application) : AndroidViewModel(app) {
             return leave()
         }
         if (!inside.isOut) return
-        // The building is only forgotten once everything from it is at home.
+        // The building is only forgotten once everything from it is kept.
         keep(HomeGame.back(inside, content))
         leave()
         journal.look()

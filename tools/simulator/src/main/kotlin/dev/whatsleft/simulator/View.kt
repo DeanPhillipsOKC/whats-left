@@ -46,17 +46,25 @@ class View(private val state: GameState, private val engine: Engine) {
     val stash: List<ItemStack> get() = state.home.stash
     val lightLeft: Int = engine.lightLeft(state)
 
-    /** Where to go today, with whether each is the risky one. Empty inside a building and after dark. */
-    val places: Map<GameAction, Boolean> =
-        if (isHome) state.home.places.associate { TownAction.GoOut(it.building.id) to it.risky }.filterKeys { it in legal } else emptyMap()
+    /** In front of a building, on the way. */
+    val isOutside: Boolean = state.isOutside
+
+    /** Where to go today, and how dangerous each is. Empty inside a building and after dark. */
+    val places: Map<TownAction.GoOut, Int> = legal.filterIsInstance<TownAction.GoOut>().associateWith { engine.dangerOf(it.to) }
+
+    /** The hours that are left of the day after going there and straight home. */
+    fun hoursLeftAfter(action: TownAction.GoOut): Int = engine.hoursLeftAfter(state, action.to)
+
+    /** Another number each day. */
+    val day: Int get() = state.home.day
 
     /** Of those, where a pack lies. */
-    val left: List<GameAction> = state.home.left.map { TownAction.GoOut(it.place) }.filter { it in places }
+    val left: List<TownAction.GoOut> = state.home.left.map { TownAction.GoOut(it.place) }.filter { it in places }
 
     /** Where to go for a pack that lies in here. */
     val packs: List<Pair<Int, RoomId>> = state.raid.packs.withIndex().filter { it.value.pack.isNotEmpty() }.map { it.index to it.value.room }
 
-    private val stand: Stand? = state.raid.crowd?.people?.get(you).takeIf { !isHome }
+    private val stand: Stand? = state.raid.crowd?.people?.get(you).takeIf { state.isInside }
     val ground: Ground by lazy { engine.ground(state) }
     val at: Place get() = checkNotNull(stand).at
     val isFight: Boolean = stand != null && engine.isFight(state)

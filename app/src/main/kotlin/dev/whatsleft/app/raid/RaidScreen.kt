@@ -348,14 +348,14 @@ private fun ColumnScope.Quiet(game: RaidGame, ready: Boolean, onGoIn: () -> Unit
     if (game.summary != null) return AfterLife(game.summary, ready, onGoHome)
     val (name, line) = when {
         game.fall != null -> (if (game.fall.helper == null) "Left for dead" else "Carried home") to ""
-        game.isOut -> "On the road" to ""
+        game.isOut -> "Outside" to ""
         else -> view.building to (view.prize?.let { "${it.title}: ${it.detail}" } ?: "")
     }
     Head(name, line)
     if (game.opening != null) Box(Modifier.fillMaxWidth().padding(top = BREAK, bottom = BREAK + 4.dp).height(74.dp.grown()), Alignment.CenterStart) { Words(view.rule, size = 17, lines = 2, least = 11) } else Spacer(Modifier.height(BREAK))
     val deed = when {
         game.fall != null -> plainDeed("Wake up", "", R.drawable.icon_sleep)
-        game.isOut -> plainDeed("Go home", "", R.drawable.icon_walk)
+        game.isOut -> plainDeed("Go on", "Home, or somewhere else", R.drawable.icon_walk)
         else -> plainDeed("Go in", "Quietly", R.drawable.icon_walk)
     }
     One { modifier -> BigButton(deed, modifier, ready, null, {}) { if (game.opening != null) onGoIn() else onGoHome() } }

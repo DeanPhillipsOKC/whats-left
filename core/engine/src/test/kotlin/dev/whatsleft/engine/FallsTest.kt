@@ -31,13 +31,15 @@ class FallsTest : TwoRooms() {
     private val morning = generator.startHome(5).being { it.copy(pack = things, inHand = bat, honed = mapOf(bat to 1)) }
 
     /** Goes out, and has nothing left when the hour strikes. */
-    private fun GameState.falls(to: BuildingId = home.places.first().building.id): GameState {
+    private fun GameState.falls(to: BuildingId = BuildingId(1)): GameState {
         var state = act(TownAction.GoOut(to)).state.being { it.copy(health = 1, energy = 0) }
         while (!state.hasFallen && !state.isOver) state = state.act(IndoorAction.Wait).state
         return state
     }
 
     private fun GameState.sleep(nights: Int = 1): GameState = (1..nights).fold(this) { state, _ -> state.act(HomeAction.Sleep).state }
+
+    private fun GameState.places() = whole.legalActions(this).filterIsInstance<TownAction.GoOut>().map { it.to }
 
     private fun GameState.isDead() = isOver && raid.status == RaidStatus.DIED
 
@@ -63,8 +65,8 @@ class FallsTest : TwoRooms() {
     fun `a fall while wounded is a death, and one after that isn't`() {
         val home = morning.falls().act(HomeAction.WakeUp).state
         assertTrue(home.falls().isDead())
-        assertTrue(home.sleep(falls.nights - 1).falls().isDead())
-        val healed = home.sleep(falls.nights).falls()
+        assertTrue(home.sleep(falls.nights - 1).falls(BuildingId(2)).isDead())
+        val healed = home.sleep(falls.nights).falls(BuildingId(2))
         assertTrue(healed.hasFallen && !healed.isOver)
         assertEquals(2, healed.act(HomeAction.WakeUp).state.survivor.falls)
     }
@@ -80,10 +82,8 @@ class FallsTest : TwoRooms() {
         assertEquals(things to mapOf(bat to 1), lost.pack to lost.honed)
         assertEquals(listOf(down.raid.fellAt, down.raid.room, false), listOf(lost.at, lost.room, lost.died))
         for (day in 0..30) {
-            val places = home.sleep(day).home.places
-            // One more card than on any other day.
-            assertEquals(1, places.count { it.building.id == before.id }, "day $day")
-            assertTrue(places.size - 1 <= content.rules.day.places)
+            // Also while anything else that was searched on that day is empty.
+            assertTrue(before.id in home.sleep(day).places(), "day $day")
         }
         val back = home.sleep(12).act(TownAction.GoOut(before.id)).state
         assertEquals(before.rooms.map { it.area to it.type }, back.raid.building.rooms.map { it.area to it.type })
@@ -96,7 +96,7 @@ class FallsTest : TwoRooms() {
         val again = taken.state.out()
         assertEquals(emptyList(), again.home.left)
         // Without a pack it is a place like any other, which was searched today.
-        assertTrue(again.home.places.none { it.building.id == before.id })
+        assertTrue(before.id !in again.places())
     }
 
     /** With you right beside this pack. */
@@ -104,7 +104,7 @@ class FallsTest : TwoRooms() {
         copy(raid = raid.copy(packs = raid.packs.mapIndexed { i, it -> if (i == index) pack.copy(room = raid.room, at = crowd().people.getValue(you).at) else it }))
     }
 
-    private fun GameState.out(): GameState = act(IndoorAction.Leave(you, raid.building.frontDoor)).state.also { assertTrue(it.isAtHome) }
+    private fun GameState.out(): GameState = act(IndoorAction.Leave(you, raid.building.frontDoor)).state.also { assertTrue(it.isOutside) }
 
     @Test
     fun `what doesn't fit stays in there, and so does the mark`() {
@@ -116,13 +116,13 @@ class FallsTest : TwoRooms() {
         val after = back.act(IndoorAction.TakePack(back.you, 0)).state.out()
         val rest = after.home.left.single().packs.single().pack
         assertTrue(rest.isNotEmpty() && rest.sumOf { it.count } < things.sumOf { it.count })
-        assertEquals(1, after.home.places.count { it.building.id == back.raid.building.id })
+        assertTrue(back.raid.building.id in after.places())
     }
 
     @Test
     fun `whoever dies stays in there with their name, and never gets up`() {
         val home = morning.falls().act(HomeAction.WakeUp).state.being { it.copy(pack = things) }
-        val dead = home.falls(home.home.places.first { place -> home.home.left.none { it.place == place.building.id } }.building.id)
+        val dead = home.falls(BuildingId(2))
         assertTrue(dead.isDead())
         val next = dead.act(HomeAction.MoveIn).state
         assertEquals(listOf(false, true), next.home.left.flatMap { it.packs }.map { it.died })
@@ -151,12 +151,12 @@ class FallsTest : TwoRooms() {
     fun `how many falls is a choice at home, and isn't one of the things to do there`() {
         assertTrue(whole.legalActions(morning).none { it is HomeAction.AllowFalls })
         assertFalse(whole.isLegal(morning, HomeAction.AllowFalls(7)))
-        assertFalse(whole.isLegal(morning.act(TownAction.GoOut(morning.home.places.first().building.id)).state, HomeAction.AllowFalls(0)))
+        assertFalse(whole.isLegal(morning.act(TownAction.GoOut(BuildingId(1))).state, HomeAction.AllowFalls(0)))
         val never = morning.act(HomeAction.AllowFalls(0)).state
         assertEquals(morning.home.copy(falls = 0), never.home)
         assertTrue(never.falls().isDead())
         var always = morning.act(HomeAction.AllowFalls(1000)).state
-        repeat(4) { always = always.falls().also { down -> assertTrue(down.hasFallen) }.act(HomeAction.WakeUp).state }
+        for (place in 1..4) { always = always.falls(BuildingId(place)).also { down -> assertTrue(down.hasFallen) }.act(HomeAction.WakeUp).state }
         assertEquals(4, always.survivor.falls)
     }
 

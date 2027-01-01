@@ -280,7 +280,8 @@ class OldRulesTest : TwoRooms() {
         val met = mutableSetOf<EnemyKind>()
         val rules = mutableSetOf<String>()
         // On later days there are strangers among them.
-        for (seed in 1L..120L) for (place in generator.placesFor(built.home.copy(seed = seed, danger = 1 + (seed % 20).toInt()))) {
+        for (seed in 1L..120L) for (number in content.town.places.filter { it.building != null }.map { it.number }.filter { it.value % 4 == (seed % 4).toInt() }) {
+            val place = generator.open(built.home.copy(seed = seed, danger = 1 + (seed % 20).toInt()), number)
             val type = content.buildings.getValue(place.building.type)
             val start = built.copy(raid = place.copy(team = listOf(YOU)))
             val state = content.withPlaces(start, RandomStream(seed))

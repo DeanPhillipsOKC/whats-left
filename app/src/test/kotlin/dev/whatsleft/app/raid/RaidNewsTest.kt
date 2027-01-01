@@ -296,7 +296,7 @@ class RaidNewsTest : RaidRuns() {
     fun `a door can be walked through, shut and boarded up from its letter`() {
         val names = mutableMapOf<String, Int>()
         forEveryMoment { _, view -> for (way in view.subjects.filter { it.pick is Pick.Way }) for (deed in way.offer!!.deeds) if (deed.choice != null) names.merge(deed.name, 1, Int::plus) }
-        assertTrue(names.keys.containsAll(listOf("Go through", "Shut it", "Open it", "Go home", "Force it", "Break it")), "$names")
+        assertTrue(names.keys.containsAll(listOf("Go through", "Shut it", "Open it", "Get out", "Force it", "Break it")), "$names")
     }
 
     @Test
@@ -334,7 +334,7 @@ class RaidNewsTest : RaidRuns() {
         val over = state.copy(
             turn = 41,
             people = state.people.withPerson(state.survivor.copy(pack = listOf(bandages))),
-            raid = state.home.places.first().copy(status = RaidStatus.DIED),
+            raid = RaidGenerator(content).open(state.home, BuildingId(1)).copy(status = RaidStatus.DIED),
             home = state.home.copy(day = 3),
         )
         fun found(item: String, count: Int) =
@@ -342,7 +342,7 @@ class RaidNewsTest : RaidRuns() {
         val tally = Tally().after(state, found("bandage", 1)).after(state, found("jerky", 1)).after(state, found("bandage", 2)).copy(lastHitBy = "runner")
         val room = content.rooms.getValue(over.raid.building.rooms.first { it.id == over.raid.room }.type).name
         val summary = summaryOf(over, tally, content, isLost = false)
-        val building = content.buildings.getValue(over.raid.building.type).name
+        val building = "The Miller house"
         assertEquals("You died in the $room, on day 3.", summary.title)
         assertEquals(3 to "A runner got you.", summary.days to summary.killer)
         assertEquals(listOf("Bandage ×3" to 3), summary.carried.map { it.name to it.count })

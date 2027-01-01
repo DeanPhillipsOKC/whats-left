@@ -117,6 +117,11 @@ class WayOutTest : Drawn() {
         fun shown(game: HomeGame) = show { HomeScreen(game, { chosen += it }, { gone = true }, {}, {}, {}) }
         shown(home)
         check("where to go", { press("Go outside") }, { isSeen("Where to?") }, { press("Stay home") })
+        press("Go outside")
+        check("a neighborhood", { onMap("Ironside") }, { isSeen("Whole city") }, { tap("Whole city") })
+        onMap("Ironside")
+        check("a building", { onMap("The mill") }, { isSeen("Not now") }, { press("Not now") })
+        repeat(2) { back() }
         check("the page about you", { tap("About") }, { isSeen("Here for") }, { tap("Close") })
         check("the page about you, by its button", { tap("About") }, { isSeen("Here for") }, { press("Back") })
         check("the pack", ::openPack, { isSeen("Your pack") }, { tap("Close") })
@@ -157,7 +162,11 @@ class WayOutTest : Drawn() {
         assertTrue("${buttons()}", "Continue, Day 1, at home" in buttons())
         press("Continue")
         press("Go outside")
-        press("Go there")
+        onMap("Willow Bend")
+        onMap("The Miller house")
+        press("There at 9 am")
+        compose.mainClock.advanceTimeBy(8_000)
+        compose.waitForIdle()
         press("Go in")
         val inside = buttons()
         // Any building can come first, with or without a fight, and there is always a pack.

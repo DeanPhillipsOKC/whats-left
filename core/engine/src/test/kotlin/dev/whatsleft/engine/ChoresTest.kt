@@ -7,6 +7,7 @@ import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.HomeEvent
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.town.TownAction
+import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.BookId
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameState
@@ -101,19 +102,20 @@ class ChoresTest : RaidTest() {
         repeat(60) {
             // A short loud trip first, and then a late one on the same day.
             run {
-                val early = home.after(TownAction.GoOut(home.home.places.first().building.id)).state
-                home = early.copy(raid = early.raid.copy(loudest = 100)).after(IndoorAction.Leave(you, frontDoor)).state
+                val early = home.after(TownAction.GoOut(BuildingId(2))).state
+                home = early.copy(raid = early.raid.copy(loudest = 100)).after(IndoorAction.Leave(you, frontDoor)).state.home().state
             }
-            val out = home.after(TownAction.GoOut(home.home.places.first().building.id)).state
+            val out = home.after(TownAction.GoOut(BuildingId(3))).state
             val late = out.copy(raid = out.raid.copy(loudest = 100), home = out.home.copy(hour = rules.day.light))
-            home = late.after(IndoorAction.Leave(you, frontDoor)).state
+            home = late.after(IndoorAction.Leave(you, frontDoor)).state.home().state
             assertEquals(house.noise.afterLoudRaid + house.noise.afterDark, home.home.noise)
             home = home.copy(home = home.home.copy(hour = 0))
             for (action in legal(home).filter { engine.cost(home, it).noise == 0 && it !is TownAction.GoOut && it !is HomeAction.Sleep && it !is GearAction.PutAway }) if (action in legal(home)) home = home.after(action).state
             assertEquals(emptyList(), engine.visitors(home))
             val step = home.after(HomeAction.Sleep)
             assertEquals(emptyList(), step.all<HomeEvent.NightVisit>())
-            home = step.state
+            // As if nobody had been anywhere.
+            home = step.state.let { it.copy(home = it.home.copy(searched = emptyMap())) }
         }
     }
 
@@ -181,7 +183,7 @@ class ChoresTest : RaidTest() {
 
     @Test
     fun `what was carried home for the home gets its place`() {
-        val out = start(pack = listOf(ItemStack(grill, 1), ItemStack(beans, 1))).after(IndoorAction.Leave(you, frontDoor))
+        val out = start(pack = listOf(ItemStack(grill, 1), ItemStack(beans, 1))).after(IndoorAction.Leave(you, frontDoor)).state.home()
         assertEquals(listOf(grill), out.state.home.things)
         assertEquals(listOf(beans), out.state.survivor.pack.map { it.item })
         assertEquals(listOf(grill), out.all<HomeEvent.ThingAdded>().map { it.item })
@@ -275,7 +277,7 @@ class ChoresTest : RaidTest() {
 
     @Test
     fun `scrap that was carried home goes to the stash`() {
-        val out = start(pack = listOf(ItemStack(scrap, 4), ItemStack(beans, 1))).after(IndoorAction.Leave(you, frontDoor)).state
+        val out = start(pack = listOf(ItemStack(scrap, 4), ItemStack(beans, 1))).after(IndoorAction.Leave(you, frontDoor)).state.home().state
         assertEquals(listOf(beans), out.survivor.pack.map { it.item })
         assertEquals(4, out.home.stash.first { it.item == scrap }.count)
     }

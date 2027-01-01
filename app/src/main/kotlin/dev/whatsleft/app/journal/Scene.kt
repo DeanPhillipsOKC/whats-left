@@ -26,10 +26,10 @@ internal fun HomeGame.scene(): Scene {
     val options = with(view) {
         pasts.mapNotNull { past -> past.settle.choice?.let { it.action to Option("Was a ${past.past.name.lowercase()}", null) } } + lessons.mapNotNull { lesson -> lesson.learn.choice?.let { it.action to Option("Learn: ${lesson.name}", null) } } +
             stations.flatMap { it.offer.options() } + plans.flatMap { it.offer.options() } +
-            places.mapNotNull { place -> place.go.choice?.let { it.action to Option("Go out: ${place.building}${if (place.risky) ", risky" else ""}", null) } } +
+            town.places.mapNotNull { place -> place.go.choice?.let { it.action to Option("Go to ${place.name}, danger ${place.danger}", null) } } + listOfNotNull(town.goHome?.choice?.let { it.action to Option("Go home", null) }) +
             (pack.items + pack.others).flatMap { item -> item.offer?.options(item.title).orEmpty() }
     }
-    val saw = with(view) { "At home, ${light.value} of ${light.max} hours of light left. ${body(health, energy)}, noise ${noise.value}. ${tonight.replaceFirstChar { it.uppercase() }}." }
+    val saw = with(view) { "${town.at?.let { "In front of ${it.name}" } ?: "At home"}, ${light.value} of ${light.max} hours of light left. ${body(health, energy)}, noise ${noise.value}. ${tonight.replaceFirstChar { it.uppercase() }}." }
     return Scene(moment, saw, options.distinctBy { it.first }.toMap())
 }
 

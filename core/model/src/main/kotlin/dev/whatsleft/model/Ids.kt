@@ -69,3 +69,8 @@ value class BookId(val value: String)
 @Serializable
 @JvmInline
 value class BackgroundId(val value: String)
+
+/** A part of the town. */
+@Serializable
+@JvmInline
+value class NeighborhoodId(val value: String)

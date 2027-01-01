@@ -43,6 +43,7 @@ class SavingTest : RaidTest() {
                 left = listOf(LeftPlace(BuildingId(6), since = 5, setOf(RoomId(2)), prizeOpened = true, featureUsed = true, dead = 3, listOf(LeftPack("Mara", died = true, RoomId(1), Place(30, 9, below = true), listOf(ItemStack(beans, 2)), mapOf(beans to 1), Features(true, 1, 2, 3, 4, 1, 2, 3, 9, 5, 0, 2, 3, 6))))),
                 falls = 0,
             ),
+            at = BuildingId(4),
         )
     }
 
@@ -57,7 +58,7 @@ class SavingTest : RaidTest() {
         assertEquals(full, openGame(saveGame(full), beginning, content))
 
         // From the content, from the seed, or only about the building.
-        val notSaved = setOf("GameState.raid", "Home.seed", "Home.places", "Survivor.stats")
+        val notSaved = setOf("GameState.raid", "Home.seed", "Survivor.stats")
         val seen = mutableSetOf<String>()
         fun look(form: SerialDescriptor, value: JsonElement) {
             when (form.kind) {
@@ -99,8 +100,19 @@ class SavingTest : RaidTest() {
 
     @Test
     fun `a piece from a later game is not guessed at`() {
-        val later = JsonObject(saveGame(full).mapValues { (name, piece) -> if (name == "town") JsonObject(piece.jsonObject + ("version" to JsonPrimitive(2))) else piece })
+        val later = JsonObject(saveGame(full).mapValues { (name, piece) -> if (name == "town") JsonObject(piece.jsonObject + ("version" to JsonPrimitive(3))) else piece })
         assertFailsWith<IllegalArgumentException> { openGame(later, beginning, content) }
+    }
+
+    /** Done when, W-86. The numbers of places stood for other buildings, so nobody can go back for a pack. It is at home instead. */
+    @Test
+    fun `a home from before there was a town keeps its packs, and has been nowhere yet`() {
+        val saved = saveGame(full)
+        val old = JsonObject(saved + ("town" to JsonObject(saved.getValue("town").jsonObject - setOf("at", "brought") + ("version" to JsonPrimitive(1)))))
+        val opened = openGame(old, beginning, content)
+        assertEquals(Triple(emptyMap(), emptyList(), null), Triple(opened.home.searched, opened.home.left, opened.at))
+        assertEquals(listOf(ItemStack(beans, 6)) to full.survivor.honed + (beans to 1), opened.home.stash to opened.survivor.honed)
+        assertEquals(full.home.copy(searched = emptyMap(), left = emptyList(), stash = opened.home.stash), opened.home)
     }
 
     @Test

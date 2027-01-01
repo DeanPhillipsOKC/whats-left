@@ -1,11 +1,10 @@
 {
   "hour": { "turns": 10, "energy": 1 },
-  "day": { "light": 10, "road": 1, "places": 3, "ofEachType": 3, "searchedFor": 5 },
+  "day": { "light": 10, "searchedFor": 14 },
   "danger": {
     "moreDeadEvery": 2, "mostMoreDead": 6,
     "groups": { "percent": 80, "size": { "min": 2, "max": 4 }, "tags": ["food", "water", "medicine", "first_aid", "melee", "gun", "ammo", "clothing"], "firstPercent": 40, "mostInFirst": 2, "runnerPercent": 6 },
-    "strangers": { "fromDay": 3, "moreEvery": 4 },
-    "risky": { "moreDead": 2, "moreFinds": 1 }
+    "strangers": { "fromDay": 3, "moreEvery": 4 }
   },
   "home": {
     "stash": [
@@ -31,11 +30,6 @@
       "visits": [{ "from": 40, "dead": 2 }, { "from": 75, "dead": 4 }]
     },
     "openSide": { "growth": 1, "items": 1 },
-    "finds": [
-      { "item": "item.propane_grill", "percent": 25, "risky": false },
-      { "item": "item.hand_drill", "percent": 25, "risky": false },
-      { "item": "item.hot_plate", "percent": 25, "risky": true }
-    ],
     "names": [
       { "name": "Mara", "looks": "woman" }, { "name": "Jonas", "looks": "man" }, { "name": "Adaeze", "looks": "woman" }, { "name": "Teo", "looks": "man" },
       { "name": "Ruth", "looks": "woman" }, { "name": "Emeka", "looks": "man" }, { "name": "Lin", "looks": "woman" }, { "name": "Oskar", "looks": "man" },

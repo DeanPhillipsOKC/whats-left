@@ -17,6 +17,8 @@ data class GameState(
     /** The building somebody is in, or was in last. Before the first trip it is one that can be seen from home. */
     val raid: Raid,
     val home: Home,
+    /** The building that you stand in front of, after you came out of it. Null at home, and inside. */
+    val at: BuildingId? = null,
 ) {
     init {
         require(you in people) { "Nobody here has your id, ${you.value}" }
@@ -28,7 +30,13 @@ data class GameState(
     val survivor: Survivor get() = people.getValue(you)
 
     val isAtHome: Boolean
-        get() = raid.status == RaidStatus.LEFT || you !in raid.team
+        get() = at == null && (raid.status == RaidStatus.LEFT || you !in raid.team)
+
+    /** Out of a building, and not home yet. From here there is a way home, and to every other place. */
+    val isOutside: Boolean get() = at != null
+
+    /** In a building that isn't over yet, or was the end. */
+    val isInside: Boolean get() = !isAtHome && !isOutside
 
     /** You are dead, and nobody who was with you is still inside. Somebody else can still move in, as long as there is a home. */
     val isOver: Boolean get() = !hasFallen && (raid.status == RaidStatus.DIED && you in raid.team || survivor.health <= 0 && (isAtHome || raid.crowd?.people.isNullOrEmpty()))
@@ -60,8 +68,6 @@ data class Home(
     val stash: List<ItemStack>,
     /** Where a survivor has been, and the last day they were there. */
     val searched: Map<BuildingId, Int>,
-    /** Where the survivor can go today. Each is ready to start. */
-    val places: List<Raid>,
     /** What the dead have heard from here. It decides who comes at night. */
     val noise: Int = 0,
     /** How far the garden has grown. */
@@ -181,8 +187,8 @@ data class ItemStack(val item: ItemTypeId, val count: Int) {
 @Serializable
 data class Raid(
     val building: Building,
-    /** Holds more of the dead than usual, and more to find. */
-    val risky: Boolean,
+    /** From 1 to 3. It decides how many of the dead are in here. */
+    val danger: Int,
     /** The room the survivor is in, or was last in once the raid is over. */
     val room: RoomId,
     val noise: Int,
@@ -432,9 +438,10 @@ enum class EnemyKind {
     @SerialName("crawler") CRAWLER,
 }
 
-/** Knows what is around a home. The same home on the same day always has the same places. */
+/** Knows what is around a home. The same place around the same home is always the same, until somebody has searched it. */
 fun interface Neighborhood {
-    fun placesFor(home: Home): List<Raid>
+    /** This [place] as it is today, ready for somebody to go in. */
+    fun open(home: Home, place: BuildingId): Raid
 }
 
 /** A [job] at home, and what it is done [on] when there is a choice: a weapon, or something to eat. */

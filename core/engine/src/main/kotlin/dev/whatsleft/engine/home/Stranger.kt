@@ -8,7 +8,6 @@ import dev.whatsleft.engine.gear.drop
 import dev.whatsleft.engine.plusStack
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.Home
-import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Survivor
 import dev.whatsleft.model.SurvivorId
@@ -25,12 +24,12 @@ private fun Draft.damageHome() {
 }
 
 /** The next morning, with somebody new in the house. What the dead one had on them stays where they died. The stranger brings what goes with who they were. */
-internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
+internal fun Draft.moveIn(content: GameContent) {
     val rules = content.rules
     val dead = state.survivor
     val diedAtHome = state.isAtHome
     val left = dead.honed
-    bury(content, neighborhood)
+    bury(content)
     changeHome { it.withDead(dead.name, dead.movedIn) }
     val former = state.home.former
     if (diedAtHome) changeHome { home -> home.copy(stash = dead.pack.fold(home.stash) { stash, stack -> stash.plusStack(stack) }) }
@@ -39,7 +38,7 @@ internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
     // You could have chosen one of these for yourself.
     val used = former.map { it.name } + state.people.values.map { it.name }
     val name = names.firstOrNull { it.name !in used }?.name ?: "Stranger ${former.size + 1}"
-    endDay(content, neighborhood, isVisited = false)
+    endDay(content, isVisited = false)
     val stranger = Survivor(
         SurvivorId(maxOf(state.people.keys.maxOf { it.value }, former.size) + 1), name, rules.survivor.health, rules.survivor.energy, rules.survivor.stats, pack = emptyList(), inHand = null, worn = emptySet(),
         // The work that went into a weapon is still in it.
@@ -47,7 +46,7 @@ internal fun Draft.moveIn(content: GameContent, neighborhood: Neighborhood) {
     )
     replaceYou(stranger)
     setTurn(0)
-    endRaid(state.home.places.firstOrNull() ?: raid)
+    endRaid()
     record(HomeEvent.MovedIn(name))
     val background = content.backgroundOf(stranger.id.value, state.home.seed)
     become(background, content)

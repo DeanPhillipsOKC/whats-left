@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import dev.whatsleft.app.R
+import dev.whatsleft.app.home.hours
 import dev.whatsleft.model.GameState
 
 internal val LARGE = RoundedCornerShape(18.dp)
@@ -57,8 +58,7 @@ internal fun Modifier.choice(words: String, picked: Boolean, onPick: () -> Unit)
 @Composable
 internal fun GotOut(view: RaidView, state: GameState, farewell: String? = null) = Night {
     Words("You got out.", size = 28, bold = true, color = Look.paper)
-    val hours = view.hour.light
-    Words(if (hours == 0) "It is dark. You walk home by the back yards." else "You will be home with $hours ${if (hours == 1) "hour" else "hours"} of light left.", size = 19, color = DIM)
+    Words(if (view.hour.light == 0) "It is dark. They’re on the road." else "There are ${hours(view.hour.light)} of light left.".replace("are 1 ", "is 1 "), size = 19, color = DIM)
     farewell?.let { Words(it, size = 19, color = Look.paper) }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         Health(view.health, Modifier.weight(1f))

@@ -46,12 +46,13 @@ import dev.whatsleft.engine.movement.lightUp
 import dev.whatsleft.engine.order.Toward
 import dev.whatsleft.engine.raid.featureOf
 import dev.whatsleft.engine.raid.nextHour
-import dev.whatsleft.engine.town.comeHome
+import dev.whatsleft.engine.town.comeOut
 import dev.whatsleft.engine.town.lightLeft
 import dev.whatsleft.engine.walking.Ground
 import dev.whatsleft.engine.walking.Ways
 import dev.whatsleft.model.Area
 import dev.whatsleft.model.Building
+import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.EnemyKind
@@ -78,7 +79,7 @@ data class Step(val state: GameState, val events: List<GameEvent>)
 /** One ninth of a building seen from above: [column] from left to right and [row] from the back to the front, both from 0 to 2. */
 data class RoughSpot(val column: Int, val row: Int)
 
-/** The rules of the game, using the numbers in [content]. It holds no state of its own. The [neighborhood] has a few places for each day. */
+/** The rules of the game, using the numbers in [content]. It holds no state of its own. The [neighborhood] has what is inside each place. */
 class Engine internal constructor(private val content: GameContent, private val neighborhood: Neighborhood, private val parts: List<Part<*>>) {
     constructor(content: GameContent, neighborhood: Neighborhood) : this(content, neighborhood, PARTS)
 
@@ -90,6 +91,7 @@ class Engine internal constructor(private val content: GameContent, private val 
         state.isOver -> Moment.OVER
         state.hasFallen -> Moment.FALLEN
         state.isAtHome -> Moment.HOME
+        state.isOutside -> Moment.OUTSIDE
         isFight(state) -> Moment.FIGHT
         else -> Moment.RAID
     }
@@ -205,6 +207,13 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** The turn on which the hour strikes next. */
     fun nextHour(state: GameState): Int = state.nextHour(content.rules.hour)
 
+    /** How dangerous this [place] is, from 1 to 3. */
+    fun dangerOf(place: BuildingId): Int = content.town.dangerOf(content.town.place(place))
+
+    /** So many hours are left of the day after a trip to this [place] and straight home again. Below 0 it ends in the dark. */
+    fun hoursLeftAfter(state: GameState, place: BuildingId): Int =
+        content.rules.day.light - state.home.hour - content.town.hours(state.at, place) - content.town.hours(place, null) - LEAST_HOURS_INSIDE
+
     /** The hours of light that are left today. */
     fun lightLeft(state: GameState): Int = state.lightLeft(content.rules.day, content.rules.hour)
 
@@ -212,7 +221,7 @@ class Engine internal constructor(private val content: GameContent, private val 
     fun limits(state: GameState): Limits = content.limitsOf(state.survivor)
 
     /** How much the armor worn can still stop. */
-    fun armor(state: GameState): Int = armorLeft(state.survivor, state.raid.crowd?.takeIf { !state.isAtHome }, content)
+    fun armor(state: GameState): Int = armorLeft(state.survivor, state.raid.crowd?.takeIf { state.isInside }, content)
 
     /** What a strike is made with now, or null for bare hands. */
     fun strikesWith(state: GameState): ItemTypeId? = content.weaponFor(state.survivor)
@@ -228,7 +237,7 @@ class Engine internal constructor(private val content: GameContent, private val 
 
     /** The turns a legal [action] takes and the noise it makes, whether or not it works. At home there are [hours] in place of turns. */
     fun cost(state: GameState, action: GameAction): ActionCost = partOf(action).let {
-        if (state.isAtHome) ActionCost(turns = 0, noise = it.effort(action, state, content).noise) else it.cost(action, state, content)
+        if (!state.isInside) ActionCost(turns = 0, noise = it.effort(action, state, content).noise) else it.cost(action, state, content)
     }
 
     /** What [action] in a building does to the noise, which also falls while the turns pass. */
@@ -279,7 +288,7 @@ class Engine internal constructor(private val content: GameContent, private val 
             return Step(draft.state, draft.events)
         }
         part.toll(action)?.let { draft.pay(part.price(action, state, content), it) }
-        val effort = part.effort(action, state, content).takeIf { state.isAtHome }
+        val effort = part.effort(action, state, content).takeIf { !state.isInside }
         if (effort != null) draft.useUp(effort.uses, content)
         with(part) { draft.perform(action, turn) }
         if (effort != null) {
@@ -287,7 +296,10 @@ class Engine internal constructor(private val content: GameContent, private val 
             draft.changeHomeNoise(effort.noise, content)
         }
         draft.lightUp(content)
-        if (!state.isAtHome && draft.state.isAtHome) draft.comeHome(content, neighborhood)
+        if (state.isInside && draft.state.isAtHome) draft.comeOut(content)
         return Step(draft.state, draft.events)
     }
 }
+
+/** An hour that has begun counts, so nobody is in and out again in less. */
+private const val LEAST_HOURS_INSIDE = 1

@@ -11,17 +11,17 @@ import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.RandomStream
 
-/** At the door of the first building on the first day. */
+/** At the door of a building on the first day. Every seed begins somewhere else. */
 internal fun RaidGame.Companion.start(content: GameContent, seed: Long): RaidGame = HomeGame.start(content, seed).out(content)
 
-/** Learns what there is to learn, eats when it helps, and goes to one of the places, after a night if it has to be. */
-internal fun HomeGame.out(content: GameContent, place: Int = 0): RaidGame {
+/** Learns what there is to learn, eats when it helps, and goes somewhere in town, after a night if it has to be. */
+internal fun HomeGame.out(content: GameContent, place: Int? = null): RaidGame {
     var home = this
     while (true) {
         val legal = home.view.deeds.mapNotNull { it.choice?.action }
         val eat = legal.firstOrNull { it is GearAction.UseItem && ItemTag.FOOD in content.items.getValue(it.item).tags }.takeIf { home.view.energy.value <= 5 }
         val places = legal.filterIsInstance<TownAction.GoOut>()
-        val action = legal.firstOrNull { it is HomeAction.Learn } ?: eat ?: if (places.isEmpty()) HomeAction.Sleep else places[place % places.size]
+        val action = legal.firstOrNull { it is HomeAction.Learn } ?: eat ?: if (places.isEmpty()) HomeAction.Sleep else places[(place?.toLong() ?: (home.state.home.seed + home.view.day * 7 + home.state.home.hour)).mod(places.size)]
         if (action is TownAction.GoOut) return checkNotNull(home.goOut(action))
         home = home.after(action)
     }
@@ -31,10 +31,10 @@ internal fun HomeGame.out(content: GameContent, place: Int = 0): RaidGame {
 internal val RaidGame.isBetween: Boolean get() = isOut || fall != null
 
 /** Home from the building, or awake the next morning. */
-internal fun RaidGame.goesHome(content: GameContent): HomeGame = if (isOut) HomeGame.back(this, content) else HomeGame.nextMorning(this, checkNotNull(morning), content)
+internal fun RaidGame.goesHome(content: GameContent): HomeGame = if (isOut) HomeGame.back(this, content).after(TownAction.GoHome) else HomeGame.nextMorning(this, checkNotNull(morning), content)
 
 /** At the next door for whoever got out or lives, and the same game for everybody else. */
-internal fun RaidGame.onward(content: GameContent, place: Int = 0): RaidGame = if (isBetween) goesHome(content).out(content, place) else this
+internal fun RaidGame.onward(content: GameContent, place: Int? = null): RaidGame = if (isBetween) goesHome(content).out(content, place) else this
 
 /** Everything that a button does now, whatever is chosen. Buttons on two things can do the same. */
 internal fun RaidView.choices(): List<Choice> = deeds().mapNotNull { it.choice }.distinctBy { it.action }

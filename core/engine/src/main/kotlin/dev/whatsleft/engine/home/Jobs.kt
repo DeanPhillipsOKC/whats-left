@@ -19,7 +19,6 @@ import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
-import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.Survivor
 
 /** Everything there is to do at home now in so many [hours], with what there is to do it with. */
@@ -173,21 +172,16 @@ internal fun Draft.changeHomeNoise(by: Int, content: GameContent) {
     record(HomeEvent.HomeNoiseChanged(from, to))
 }
 
-/** What was carried here for the home gets its place, the scrap goes to the stash, and no other building has the same any more. */
-internal fun Draft.unpackForHome(content: GameContent, neighborhood: Neighborhood, more: List<ItemStack> = emptyList()) {
-    val before = state.home.things
-    for (stack in state.survivor.pack.filter { ItemTag.HOME in content.items.getValue(it.item).tags }) {
+/** What was carried here for the home gets its place, and the scrap goes to the stash. */
+internal fun Draft.unpackForHome(content: GameContent) {
+    for (stack in state.survivor.pack.filter { it.item == content.rules.home.scrap.item || ItemTag.HOME in content.items.getValue(it.item).tags }) {
         changeSurvivor { it.copy(pack = it.pack - stack) }
-        if (stack.item in state.home.things) continue
-        addThing(stack.item)
+        bringHome(stack, content)
     }
-    state.survivor.pack.firstOrNull { it.item == content.rules.home.scrap.item }?.let { scrap ->
-        changeSurvivor { it.copy(pack = it.pack - scrap) }
-        changeHome { it.copy(stash = it.stash.plusStack(scrap)) }
-    }
-    for (stack in more) {
-        if (ItemTag.HOME !in content.items.getValue(stack.item).tags) changeHome { it.copy(stash = it.stash.plusStack(stack)) }
-        else if (stack.item !in state.home.things) addThing(stack.item)
-    }
-    if (state.home.things != before) changeHome { it.copy(places = neighborhood.placesFor(it)) }
+}
+
+/** Into the stash, or to its place when it is something for the home. */
+internal fun Draft.bringHome(stack: ItemStack, content: GameContent) {
+    if (ItemTag.HOME !in content.items.getValue(stack.item).tags) changeHome { it.copy(stash = it.stash.plusStack(stack)) }
+    else if (stack.item !in state.home.things) addThing(stack.item)
 }

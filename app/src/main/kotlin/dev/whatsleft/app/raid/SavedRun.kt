@@ -45,14 +45,8 @@ internal fun RaidGame.lineAfter(action: GameAction?): String =
  */
 internal fun resume(lines: List<String>, content: GameContent): RaidGame? {
     val first = lines.firstOrNull() ?: return null
-    var isOld = false
-    val door = unlessChanged {
-        // What an older raid says about the dead that is no longer kept is left out.
-        val written = SaveJson.decodeFromJsonElement<Door>(withTechniques(withPeople(GameJson.parseToJsonElement(first).jsonObject), content)).also { it.requireKnown(content) }
-        isOld = written.snapshot.state.raid.crowd == null
-        RaidGame.at(if (isOld) written.withPlaces(content) else written, content)
-    } ?: return null
-    if (isOld) return door.saying(BACK_AT_THE_DOOR)
+    // One from before there was a town was in a building that isn't there any more, so it doesn't open.
+    val door = unlessChanged { RaidGame.at(SaveJson.decodeFromString<Door>(first).also { it.requireKnown(content) }, content) } ?: return null
     val now = unlessChanged {
         lines.drop(1).map { GameJson.decodeFromString<Done>(it) }.fold(door) { game, done ->
             val next = if (done.action == null) game.goIn() else game.after(done.action)
@@ -63,53 +57,16 @@ internal fun resume(lines: List<String>, content: GameContent): RaidGame? {
     return now?.still() ?: door.saying(BACK_AT_THE_DOOR)
 }
 
-/** From before everybody had a place in the building. They get one now, and the rest is as it was when the survivor came to this door. */
-private fun Door.withPlaces(content: GameContent): Door {
-    val random = RandomStreams(snapshot.random)
-    val state = Engine(content, RaidGenerator(content)).withPlaces(snapshot.state, random)
-    return copy(snapshot = Snapshot(state, random.positions()))
-}
-
-private fun JsonObject.changing(name: String, change: (JsonObject) -> JsonObject) = JsonObject(this + (name to change(getValue(name).jsonObject)))
-
-/** Before there was anything to learn, everybody knew the technique of what they had in hand. */
-private fun withTechniques(door: JsonObject, content: GameContent): JsonObject = door.changing("snapshot") { snapshot ->
-    snapshot.changing("state") { state ->
-        state.changing("people") { people ->
-            JsonObject(people.mapValues { (_, person) ->
-                val known = person.jsonObject["inHand"]?.jsonPrimitive?.contentOrNull?.let { content.items[ItemTypeId(it)]?.move }
-                if ("techniques" in person.jsonObject) person else JsonObject(person.jsonObject + ("techniques" to JsonArray(listOfNotNull(known?.let { JsonPrimitive(it.value) }))))
-            })
-        }
-    }
-}
-
-/** Before there were people, the state had one survivor, and a home could have a herd. */
-private fun withPeople(door: JsonObject): JsonObject {
-    return door.changing("snapshot") { snapshot ->
-        snapshot.changing("state") { state ->
-            val survivor = state["survivor"]?.jsonObject ?: return@changing state
-            val id = survivor.getValue("id")
-            val home = state.getValue("home").jsonObject
-            val you = JsonObject(survivor + listOfNotNull(home["movedIn"]?.let { "movedIn" to it }))
-            JsonObject(state - "survivor" + mapOf("people" to JsonObject(mapOf(id.jsonPrimitive.content to you)), "you" to id, "home" to JsonObject(home - BEFORE_PEOPLE)))
-                .changing("raid") { JsonObject(it + ("team" to JsonArray(listOf(id)))) }
-        }
-    }
-}
-
-private val BEFORE_PEOPLE = setOf("movedIn", "herdDay", "herds", "herd", "inYard", "isLost")
-
 /** Something that is gone from the content would otherwise only be missed once the survivor gets to it. */
 private fun Door.requireKnown(content: GameContent) {
     val state = snapshot.state
-    val raids = state.home.places + state.raid
-    val rooms = raids.flatMap { it.building.rooms }
-    val keys = raids.flatMap { it.building.passages }.filterIsInstance<BuildingDoor>().mapNotNull { it.key }
-    require(content.buildings.keys.containsAll(raids.map { it.building.type }))
+    val raid = state.raid
+    val rooms = raid.building.rooms
+    val keys = raid.building.passages.filterIsInstance<BuildingDoor>().mapNotNull { it.key }
+    require(raid.building.type in content.buildings)
     require(content.skills.keys.containsAll(state.survivor.skills))
     require(content.rooms.keys.containsAll(rooms.map { it.type }))
-    require(content.items.keys.containsAll((rooms.flatMap { it.loot + it.floor } + raids.flatMap { it.meeting?.person?.pack.orEmpty() } + raids.flatMap { it.building.prize.holds } + state.survivor.pack + state.home.stash).map { it.item } + keys + tally.found.keys))
+    require(content.items.keys.containsAll((rooms.flatMap { it.loot + it.floor } + raid.meeting?.person?.pack.orEmpty() + raid.building.prize.holds + state.survivor.pack + state.home.stash).map { it.item } + keys + tally.found.keys))
 }
 
 /** An older version may have saved anything at all: unknown fields, items that are gone, or impossible values. */

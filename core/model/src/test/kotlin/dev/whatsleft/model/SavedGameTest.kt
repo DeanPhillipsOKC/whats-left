@@ -43,7 +43,7 @@ class SavedGameTest {
             meal = Meal(RoomId(1), bandage),
             prize = Prize(RoomId(2), listOf(ItemStack(bandage, 2))),
         ),
-        risky = true,
+        danger = 3,
         room = RoomId(1),
         noise = 31,
         startedAt = 5,
@@ -65,7 +65,7 @@ class SavedGameTest {
         ), Survivor(SurvivorId(2), "Jonas", health = 3, energy = 9, Stats(3, 3, 3), pack = emptyList(), inHand = null, worn = emptySet(), movedIn = 2)).associateBy { it.id },
         you = SurvivorId(1),
         raid = raid,
-        home = Home(seed = 7, day = 3, hour = 2, danger = 3, stash = listOf(ItemStack(knife, 1)), searched = mapOf(BuildingId(4) to 3), places = listOf(raid.copy(noise = 0, team = emptyList())),
+        home = Home(seed = 7, day = 3, hour = 2, danger = 3, stash = listOf(ItemStack(knife, 1)), searched = mapOf(BuildingId(4) to 3), 
             noise = 45, garden = 2, things = listOf(knife), boards = mapOf(FenceSide.LEFT to 2, FenceSide.FRONT to 0)),
     )
 

@@ -233,7 +233,7 @@ class ScreensTest : Drawn() {
     /** A fight with a bat in hand, by somebody who has put this many of them down with it. */
     private fun batter(times: Int): RaidGame {
         val bat = ItemTypeId("item.baseball_bat")
-        val state = firstMoment("batter") { it.view.fighting && it.view.plan.enemies.size >= 3 && it.view.health.value > 6 && it.state.survivor.inHand == bat && it.view.dead.any { dead -> dead.foe!!.near } }.state
+        val state = firstMoment("batter") { it.view.fighting && it.view.plan.enemies.size >= 3 && it.view.health.value > 6 && it.state.survivor.inHand == bat && it.view.dead.count { dead -> dead.foe!!.near } >= 2 }.state
         return RaidGame.enter(state.copy(people = state.people.withPerson(state.survivor.copy(techniques = emptyList(), practice = mapOf(bat to times)))), RandomStreams.fromSeed(1), Tally(), content).goIn()
     }
 
@@ -554,12 +554,15 @@ class ScreensTest : Drawn() {
         }
     }
 
+    /** What kind of building it is, whatever it is called in the town. */
+    private val RaidGame.kind get() = content.buildings.getValue(state.raid.building.type).name
+
     /** What only one kind of building has, with its chip chosen. Runs with a loaded gun in hand next to the gas are too rare to look for. */
     @Test
     fun features() {
         for ((building, name) in listOf("Church" to "bell", "Police station" to "lever", "Pharmacy" to "alarm", "Hardware store" to "workbench", "Diner" to "gas")) {
             val game = firstMoment("features-$name") { game ->
-                game.view.building == building && game.view.plan.rooms.size >= 3 && game.view.subjects.any { it.pick == Pick.Feature && (it.offer!!.left!!.choice != null || name == "gas") }
+                game.kind == building && game.view.plan.rooms.size >= 3 && game.view.subjects.any { it.pick == Pick.Feature && (it.offer!!.left!!.choice != null || name == "gas") }
             }
             val feature = game.view.subjects.first { it.pick == Pick.Feature }
             picture(name, before = { choose(feature) }) { Raid(game) }
@@ -578,7 +581,7 @@ class ScreensTest : Drawn() {
 
     @Test
     fun ward() {
-        val game = firstMoment("ward") { game -> game.view.building == "Clinic" && game.view.plan.waiting == null && game.view.plan.enemies.count { it.mood == Mood.ASLEEP } >= 3 && !game.view.fighting }
+        val game = firstMoment("ward") { game -> game.kind == "Clinic" && game.view.plan.waiting == null && game.view.plan.enemies.count { it.mood == Mood.ASLEEP } >= 3 && !game.view.fighting }
         picture("ward") { Raid(game) }
     }
 
@@ -617,12 +620,13 @@ class ScreensTest : Drawn() {
     /** Back at the place where it lies, in the room that they came in through. */
     private fun backFor(died: Boolean): RaidGame {
         val home = fallen.goesHome(content)
-        val left = home.state.home.left.single()
-        val pack = left.packs.single().run { if (died) copy(name = "Jonas", died = true, features = null) else this }
-        val state = home.state.let { it.copy(home = it.home.copy(places = it.home.places.map { place -> if (place.building.id == left.place) place.copy(packs = listOf(pack), enemies = emptyList()) else place })) }
-        val game = checkNotNull(HomeGame(content, state, home.tally, emptyList()).goOut(TownAction.GoOut(left.place)))
-        val inside = game.state.raid
-        val at = engine.reach(game.state, game.state.you).let { reach -> engine.ways(game.state, game.state.you).run { places.filter { lengthTo(it)!! in 3..reach }.maxWith(compareBy({ lengthTo(it) }, { it.x }, { -it.y })) } }
+        val left = home.state.home.left.single { it.place == fallen.state.raid.building.id }
+        val pack = left.packs.maxBy { it.pack.size }.run { if (died) copy(name = "Jonas", died = true, features = null) else this }
+        val game = checkNotNull(home.goOut(TownAction.GoOut(left.place)))
+        // Nobody else is in the way.
+        val inside = game.state.raid.let { it.copy(crowd = it.crowd!!.copy(dead = emptyList())) }
+        val state = game.state.copy(raid = inside)
+        val at = engine.reach(state, state.you).let { reach -> engine.ways(state, state.you).run { places.filter { lengthTo(it)!! in 3..reach }.maxWith(compareBy({ lengthTo(it) }, { it.x }, { -it.y })) } }
         val here = inside.copy(packs = listOf(pack.copy(room = inside.room, at = at)))
         return RaidGame.at(checkNotNull(game.door).run { copy(snapshot = snapshot.copy(state = snapshot.state.copy(raid = here))) }, content).goIn()
     }

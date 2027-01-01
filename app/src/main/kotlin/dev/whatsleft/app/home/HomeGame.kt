@@ -14,7 +14,7 @@ import dev.whatsleft.model.GameState
 import dev.whatsleft.model.RandomStreams
 import dev.whatsleft.worldgen.RaidGenerator
 
-/** One moment at home, ready to show. Doing something gives the next one, and going out gives a [RaidGame]. */
+/** One moment at home, or on the way between buildings, ready to show. Doing something gives the next one, and going out gives a [RaidGame]. */
 class HomeGame internal constructor(
     private val content: GameContent,
     internal val state: GameState,
@@ -69,17 +69,12 @@ class HomeGame internal constructor(
             return HomeGame(content, step.state, raid.tally.after(action), homeNews(state, action, step, content))
         }
 
-        /** Back from a building, with everything that was found. */
+        /** In front of a building, with everything that was found in it. */
         fun back(raid: RaidGame, content: GameContent): HomeGame {
             check(raid.isOut) { "Still in the building" }
             val state = raid.snapshot.state
-            val noise = content.rules.home.noise
-            val left = content.rules.day.light - state.home.hour
-            val news = listOfNotNull(
-                if (left > 0) "Home, with ${hours(left)} of light left." else if (left == 0) "Home, with the last of the light." else "Home after dark. Something heard you come in.",
-                if (state.raid.loudest >= noise.loudFrom && state.home.loudRaids == 1) "The noise of the raid followed you." else null,
-            ) + listOfNotNull(raid.farewell) + raid.brought.map { "The ${content.items.getValue(it).name.lowercase()} has its place now." }
-            return HomeGame(content, state, raid.tally, news)
+            val followed = state.raid.loudest >= content.rules.home.noise.loudFrom && state.home.loudRaids == 1
+            return HomeGame(content, state, raid.tally, listOfNotNull(if (followed) "That was loud. It will be heard at home too." else null, raid.farewell))
         }
     }
 }

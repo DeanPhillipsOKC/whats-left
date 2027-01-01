@@ -3,6 +3,7 @@ package dev.whatsleft.worldgen
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.SleepingWard
+import dev.whatsleft.content.TownPlace
 import dev.whatsleft.model.Building
 import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.BuildingTypeId
@@ -40,16 +41,15 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
     /** The first morning of somebody with this [name] and these [features], or of whoever is first in the content. */
     fun startHome(seed: Long, name: String? = null, features: Features? = null, falls: Int? = null): GameState {
         val rules = content.rules
-        val home = Home(seed, day = 1, hour = 0, danger = 1, stash = rules.home.stash.map { ItemStack(it.item, it.count) }, searched = emptyMap(), places = emptyList(), garden = rules.home.garden.start, boards = FenceSide.entries.associateWith { rules.home.fence.boards }, falls = falls)
+        val home = Home(seed, day = 1, hour = 0, danger = 1, stash = rules.home.stash.map { ItemStack(it.item, it.count) }, searched = emptyMap(), garden = rules.home.garden.start, boards = FenceSide.entries.associateWith { rules.home.fence.boards }, falls = falls)
         return atHome(home, survivor().let { it.copy(name = name ?: it.name, features = features) }, turn = 0)
     }
 
-    /** At this [home], with the places that belong to its day. */
+    /** At this [home], with nobody but the [survivor]. */
     fun atHome(home: Home, survivor: Survivor, turn: Int): GameState {
-        val places = placesFor(home)
         // Any building will do, because it is behind the survivor.
-        val behind = places.firstOrNull() ?: raid(BuildingId(0), content.buildings.keys.first(), home.seed, day = 1, risky = false, RandomStreams.fromSeed(home.seed))
-        return GameState.alone(turn, survivor, behind.copy(status = RaidStatus.LEFT), home.copy(places = places))
+        val behind = raid(BuildingId(0), content.buildings.keys.first(), home.seed, day = 1, USUAL_DANGER, RandomStreams.fromSeed(home.seed))
+        return GameState.alone(turn, survivor, behind.copy(status = RaidStatus.LEFT), home)
     }
 
     /** The chances of one trip. They depend on the place and the day, and on nothing that happened before. */
@@ -62,38 +62,31 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
     /** Straight into a building of this type on the first day, with nothing in the pack. */
     fun start(seed: Long, type: BuildingTypeId): Snapshot {
         val random = RandomStreams.fromSeed(seed)
-        val home = Home(seed, day = 1, hour = content.rules.day.road, danger = 1, stash = emptyList(), searched = emptyMap(), places = emptyList())
-        val state = GameState.alone(turn = 0, survivor(), raid(BuildingId(1), type, seed, day = 1, risky = false, random), home)
+        val home = Home(seed, day = 1, hour = content.town.near, danger = 1, stash = emptyList(), searched = emptyMap())
+        val state = GameState.alone(turn = 0, survivor(), raid(BuildingId(1), type, seed, day = 1, USUAL_DANGER, random), home)
         return Snapshot(state, random.positions())
     }
 
     /**
-     * The places for one day, of different types as far as that goes. The last is the risky one, and one of each type is. What is inside comes from
-     * the place and when it was last searched, and not from the day, so one that is still waiting is the same tomorrow.
+     * What is inside comes from the place and when it was last searched, and not from the day, so one that is still waiting is the same tomorrow.
+     * It is only built for whoever goes in.
      */
-    override fun placesFor(home: Home): List<Raid> {
-        val rules = content.rules.day
-        val types = content.buildings.keys.toList()
-        fun typeOf(place: BuildingId) = types[place.value % types.size]
-        fun isRisky(place: BuildingId) = place.value < types.size
-        val free = List(types.size * rules.ofEachType, ::BuildingId).filter { place -> home.left.none { it.place == place } }.filter { place -> home.searched[place].let { it == null || it == home.day || home.day - it > rules.searchedFor } }
-        val (risky, usual) = mix(home.seed, home.day).shuffled(free).partition(::isRisky)
-        val first = (usual.distinctBy(::typeOf) + usual).distinct().take(rules.places - 1)
-        val last = risky.firstOrNull { place -> first.none { typeOf(it) == typeOf(place) } } ?: risky.firstOrNull()
-        // One that was searched today was still there in the morning, and nothing takes its place before tomorrow.
-        return (first + listOfNotNull(last)).filter { home.searched[it] != home.day }.map { place ->
-            place(home, place, home.searched[place] ?: 0)
-        } + home.left.map { asLeft(it, place(home, it.place, it.since)) }
+    override fun open(home: Home, place: BuildingId): Raid {
+        val left = home.left.firstOrNull { it.place == place } ?: return open(home, content.town.place(place), home.searched[place] ?: 0)
+        return asLeft(left, open(home, content.town.place(place), left.since))
     }
 
-    /** One place around this [home] that was last searched on the day [since]. */
-    private fun place(home: Home, place: BuildingId, since: Int): Raid {
-        val types = content.buildings.keys.toList()
-        val isRisky = place.value < types.size
-        val seed = mix(mix(home.seed, PLACES + place.value).nextLong(), since).nextLong()
-        val raid = raid(place, types[place.value % types.size], home.seed, home.danger, isRisky, RandomStreams.fromSeed(seed)).copy(since = since)
-        val thing = thingFor(home, isRisky, mix(seed, THINGS)) ?: return raid
-        return raid.copy(building = raid.building.let { it.copy(prize = it.prize.copy(holds = listOf(ItemStack(thing, 1)) + it.prize.holds.filter { stack -> ItemTag.FOOD in content.items.getValue(stack.item).tags })) })
+    /** One [place] around this [home] that was last searched on the day [since]. */
+    private fun open(home: Home, place: TownPlace, since: Int): Raid {
+        val seed = mix(mix(home.seed, PLACES + place.number.value).nextLong(), since).nextLong()
+        val type = checkNotNull(place.building) { "${place.name} isn't built yet" }
+        val raid = raid(place.number, type, home.seed, home.danger, content.town.dangerOf(place), RandomStreams.fromSeed(seed)).copy(since = since)
+        val find = findAt(home, place) ?: return raid
+        // Something for the home takes the place of everything but the food. Anything else comes on top.
+        val isForHome = ItemTag.HOME in content.items.getValue(find).tags
+        return raid.copy(building = raid.building.let { building ->
+            building.copy(prize = building.prize.copy(holds = listOf(ItemStack(find, 1)) + building.prize.holds.filter { stack -> !isForHome || ItemTag.FOOD in content.items.getValue(stack.item).tags }))
+        })
     }
 
     /** The same building once somebody was in it, with what they lost there. What they searched is searched, and nobody new has come in. */
@@ -108,28 +101,32 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         enemies = raid.enemies.take(left.dead), meeting = null, packs = left.packs,
     )
 
-    /** What this place has for the home, unless the home has it or something better. */
-    private fun thingFor(home: Home, risky: Boolean, random: RandomStream): ItemTypeId? {
-        val find = content.rules.home.finds.firstOrNull { random.nextInt(100) < it.percent && it.risky == risky } ?: return null
-        val cooks = content.items.getValue(find.item).cooks
+    /** What only this neighborhood has, when it is in this [place]. Around each home it is in another one. Null when the home has it or something better. */
+    private fun findAt(home: Home, place: TownPlace): ItemTypeId? {
+        val town = content.town
+        val part = town.neighborhood(place.neighborhood)
+        val places = town.places.filter { it.neighborhood == part.id && it.building != null }
+        if (mix(home.seed, FINDS + town.neighborhoods.indexOf(part)).pick(places) != place) return null
+        val cooks = content.items.getValue(part.find).cooks
         val isBeaten = cooks != null && home.things.any { thing -> content.items.getValue(thing).cooks.let { it != null && it <= cooks } }
-        return find.item.takeIf { it !in home.things && !isBeaten }
+        return part.find.takeIf { it !in home.things && !isBeaten }
     }
 
     private fun mix(seed: Long, number: Int) = RandomStream(seed xor RandomStream(number.toLong()).nextLong())
 
-    private fun raid(id: BuildingId, type: BuildingTypeId, seed: Long, day: Int, risky: Boolean, random: RandomStreams): Raid {
+    private fun raid(id: BuildingId, type: BuildingTypeId, seed: Long, day: Int, danger: Int, random: RandomStreams): Raid {
         val rules = content.rules.danger
+        val level = content.town.danger[danger - 1]
         // Its own chances, or everything else in the building would change with it.
         val chance = RandomStream(RandomStream(random.city.position xor MEETING).nextLong())
-        val building = buildings.generate(id, type, random, moreFinds = if (risky) rules.risky.moreFinds else 0)
+        val building = buildings.generate(id, type, random, level.moreFinds)
         val entry = building.passages.first { it.id == building.frontDoor }.from
         // Whoever is in here hides where none of the dead are.
         val meeting = if (chance.nextInt(100) < content.rules.meetings.percent) meeting(building, entry, chance) else null
-        val enemies = placeEnemies(building, entry, meeting?.room, rules.moreDead(day, risky), List(rules.strangers.count(day)) { stranger(seed, day) }, random.combat)
+        val enemies = placeEnemies(building, entry, meeting?.room, level.deadPercent, rules.moreDead(day), List(rules.strangers.count(day)) { stranger(seed, day) }, random.combat)
         return Raid(
             building = building.copy(rooms = building.rooms.map { if (it.id == entry) it.copy(seen = true) else it }),
-            risky = risky,
+            danger = danger,
             room = entry,
             noise = 0,
             startedAt = 0,
@@ -162,13 +159,13 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
     }
 
     /** They stand in groups, mostly where there is something to find, and never in the room that is [free]. The [strangers] take the place of the usual kinds. */
-    private fun placeEnemies(building: Building, entry: RoomId, free: RoomId?, more: Int, strangers: List<EnemyKind>, random: RandomStream): List<Enemy> {
+    private fun placeEnemies(building: Building, entry: RoomId, free: RoomId?, percent: Int, more: Int, strangers: List<EnemyKind>, random: RandomStream): List<Enemy> {
         val groups = content.rules.danger.groups
         val type = content.buildings.getValue(building.type)
         val rooms = building.rooms.filter { it.id != entry && it.id != free }
         val isGood = { room: Room -> room.id == building.prize.room || room.loot.any { stack -> content.items.getValue(stack.item).tags.any { it in groups.tags } } }
         val places = mutableListOf<RoomId>()
-        var left = random.pick(type.threats) + more
+        var left = (random.pick(type.threats) * percent + 50) / 100 + more
         fun put(room: RoomId, count: Int) = repeat(count.coerceAtMost(left)) {
             places += room
             left--
@@ -197,4 +194,7 @@ private const val MEETING = 0x3EE71L
 /** Keeps the numbers of places apart from those of days. */
 private const val PLACES = 1_000_000
 private const val TRIPS = 2_000_000
-private const val THINGS = 4_000_000
+private const val FINDS = 4_000_000
+
+/** With this one a building has as many of the dead as its kind says. */
+private const val USUAL_DANGER = 2

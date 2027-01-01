@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 class ContentTest {
-    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json", "jobs.json", "furniture.json", "moves.json", "backgrounds.json").associateWith { file ->
+    private val files = listOf("rules.json", "rooms.json", "items.json", "buildings.json", "recipes.json", "stories.json", "skills.json", "jobs.json", "furniture.json", "moves.json", "backgrounds.json", "town.json").associateWith { file ->
         checkNotNull(javaClass.getResourceAsStream("/content/$file")).use { it.readBytes().decodeToString() }
     }
 
@@ -61,14 +61,14 @@ class ContentTest {
     }
 
     @Test
-    fun `every item is random loot, a key, made, grown or for the home, and four wait for their time`() {
+    fun `every item is random loot, a key, made, grown or for the home, and two wait for their time`() {
         val content = loadContent()
-        // Antibiotics are for survivors who want them. The other three came with the herd, and homes from then still have them.
-        val waiting = listOf("antibiotics", "machete", "combat_vest", "trauma_kit").map { ItemTypeId("item.$it") }.toSet()
+        // Antibiotics are for survivors who want them. The vest came with the herd, and homes from then still have it.
+        val waiting = listOf("antibiotics", "combat_vest").map { ItemTypeId("item.$it") }.toSet()
         val loot = content.rooms.values.flatMap { room -> room.loot.map { it.item } }.toSet()
         val keys = content.items.values.filter { ItemTag.KEY in it.tags }.map { it.id }.toSet()
         val made = content.recipes.values.mapNotNull { (it.makes as? Product.Item)?.item }.toSet()
-        val home = (content.rules.home.run { finds.map { it.item } + scrap.item } + content.jobs.values.flatMap { job -> listOfNotNull(job.at, job.easier?.with, (job.result as? Outcome.Harvest)?.item, (job.result as? Outcome.Build)?.thing) }).toSet()
+        val home = (content.town.neighborhoods.map { it.find } + content.rules.home.scrap.item + content.jobs.values.flatMap { job -> listOfNotNull(job.at, job.easier?.with, (job.result as? Outcome.Harvest)?.item, (job.result as? Outcome.Build)?.thing) }).toSet()
         assertEquals(content.items.keys - waiting, loot + keys + made + home)
     }
 
@@ -148,6 +148,20 @@ class ContentTest {
             }
         }
         assertTrue(checked > 100, "Only found $checked numbers")
+    }
+
+    /** Done when, W-86. */
+    @Test
+    fun `Harrow Falls has five neighborhoods, a road between any two, and something different to find in each`() {
+        val town = loadContent().town
+        assertEquals(listOf("Willow Bend", "Copper Square", "Mercy Hill", "Ironside", "Orchard Hollow"), town.neighborhoods.map { it.name })
+        assertEquals(25, town.places.size)
+        // The hospital and the last house are worse than what is around them.
+        assertEquals(listOf("Mercy Hospital", "The last house"), town.places.filter { it.danger != null }.map { it.name })
+        assertOnly(problemsAfter("town.json", "item.machete", "item.hot_plate"), "town.json", "neighborhoods[4].find", "is in another neighborhood too")
+        assertOnly(problemsAfter("town.json", "\"from\": \"neighborhood.mercy_hill\", \"to\": \"neighborhood.ironside\"", "\"from\": \"neighborhood.ironside\", \"to\": \"neighborhood.ironside\""), "town.json", "roads", "has 0 roads between neighborhood.mercy_hill and neighborhood.ironside")
+        assertOnly(problemsAfter("town.json", "\"number\": 2,", "\"number\": 1,"), "town.json", "places[1].number", "duplicate number 1")
+        assertOnly(problemsAfter("town.json", "building.school", "building.college"), "town.json", "places[13].building", "no building has the id")
     }
 
     @Test
@@ -278,7 +292,6 @@ class ContentTest {
     fun `what is said about the home has to be true`() {
         assertOnly(problemsAfter("rules.json", "\"afterLoudRaid\": 15", "\"afterLoudRaid\": 25"), "rules.json", "home.noise.visits", "too low for somebody who is quiet")
         assertOnly(problemsAfter("rules.json", "\"sittings\": 2, \"sleep\": 2", "\"sittings\": 2"), "rules.json", "home.books[1].sleep", "teaches nothing")
-        assertOnly(problemsAfter("rules.json", "\"item\": \"item.hot_plate\"", "\"item\": \"item.hammer\""), "rules.json", "home.finds[2].item", "nothing for the home")
     }
 
     @Test

@@ -178,7 +178,7 @@ internal object Art {
     ).mapKeys { JobId("job.${it.key}") }
 
     private fun of(action: TownAction): Int? = when (action) {
-        is TownAction.GoOut -> R.drawable.icon_walk
+        is TownAction.GoOut, is TownAction.GoHome -> R.drawable.icon_walk
     }
 
     /** What only one kind of building has. Null for what is no thing in a room. */

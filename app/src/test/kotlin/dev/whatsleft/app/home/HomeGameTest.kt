@@ -61,7 +61,7 @@ class HomeGameTest {
                 continue
             }
             val deeds = home.view.deeds.filter { it.choice != null }
-            val action = deeds.filter { it.choice!!.action !is GearAction.PutAway || dice.nextInt(4) == 0 }.let { it[dice.nextInt(it.size)] }.choice!!.action
+            val action = (if (home.state.isOutside && dice.nextInt(2) == 0) deeds.filter { it.choice!!.action is TownAction.GoHome } else deeds).filter { it.choice!!.action !is GearAction.PutAway || dice.nextInt(4) == 0 }.let { it[dice.nextInt(it.size)] }.choice!!.action
             if (action !is TownAction.GoOut) {
                 home = home.after(action)
                 continue
@@ -102,7 +102,6 @@ class HomeGameTest {
             // Every meal is as good, so the stove takes the first.
             assertEquals(hasButton(engine.legalActions(home.state)), hasButton(deeds.mapNotNull { it.choice?.action }))
             assertTrue(deeds.all { it.choice != null || it.line.isNotBlank() })
-            assertTrue(home.view.places.all { it.dead.first in 1..it.dead.last })
         } }
     }
 
@@ -136,7 +135,8 @@ class HomeGameTest {
             assertEquals(5 to 4, home.view.day to home.view.light.value, file.name)
             assertEquals(7 to 6, home.view.health.value to home.view.energy.value)
             assertEquals(listOf("Kitchen knife", "Bandage", "Jerky"), home.view.pack.items.map { it.title.substringBefore(" (") }, file.name)
-            assertEquals(listOf("Canned beans ×3", "Boards"), home.view.pack.others.map { it.title }, file.name)
+            // In version 8 there was a pack in a building. It came home, because that building isn't in the town.
+            assertEquals(if (file.name == "version-8.json") listOf("Canned beans ×5", "Boards", "Baseball bat") else listOf("Canned beans ×3", "Boards"), home.view.pack.others.map { it.title.substringBefore(" (") }, file.name)
             assertEquals(1, home.state.survivor.skills.size)
             assertEquals(2, home.state.survivor.prizes)
         }
@@ -172,9 +172,9 @@ class HomeGameTest {
         // It is from before there were techniques, so whatever is in hand is known.
         assertEquals(listOf(listOf(MoveId("move.throw_knife")), listOf(MoveId("move.hook_leg"))), home.state.people.values.map { it.techniques })
         // When this fails, the format has changed: add a file for the new one, and leave this one as it is.
-        val newest = File("src/test/resources/homes/version-8.json").readText()
+        val newest = File("src/test/resources/homes/version-9.json").readText()
         assertEquals(newest.trim(), assertNotNull(openHome(newest, content)).saved())
-        assertNull(openHome(newest.replaceFirst("\"version\":8", "\"version\":9"), content))
+        assertNull(openHome(newest.replaceFirst("\"version\":9", "\"version\":10"), content))
     }
 
     /** Done when, W-88. */
@@ -207,7 +207,23 @@ class HomeGameTest {
         assertNull(old.view.wounded)
         val now = assertNotNull(openHome(File("src/test/resources/homes/version-8.json").readText(), content))
         assertNotNull(now.view.wounded)
-        assertEquals(listOf(BuildingId(7)), now.state.home.places.filter { it.packs.isNotEmpty() }.map { it.building.id })
+        // There was no town then, and the number of a place stood for something else. So the pack is at home.
+        assertEquals(emptyList(), now.state.home.left)
+        assertTrue(now.state.home.stash.map { it.item }.containsAll(listOf("baseball_bat", "canned_beans").map { ItemTypeId("item.$it") }), "${now.state.home.stash}")
+    }
+
+    /** Done when, W-86. */
+    @Test
+    fun `a home keeps what is known of the town, also for somebody who stands in front of a building`() {
+        val home = assertNotNull(openHome(File("src/test/resources/homes/version-9.json").readText(), content))
+        assertEquals("Your pack", home.view.town.place(BuildingId(5)).left)
+        assertEquals(listOf(0, 12), listOf(5, 3).map { home.view.town.place(BuildingId(it)).emptyFor })
+        val out = assertNotNull(HomeGame.start(content, 2).goOut(TownAction.GoOut(BuildingId(11)))).goIn()
+        val outside = HomeGame.back(out.after(out.view.choices().first { it.action is IndoorAction.Leave }.action), content)
+        val again = assertNotNull(openHome(outside.saved(), content))
+        assertEquals(BuildingId(11), again.view.town.at!!.number)
+        assertEquals(outside.view, again.view)
+        assertEquals("Home, with 6 hours of light left.", again.after(TownAction.GoHome).news.first())
     }
 
     /** Done when, W-88: a stranger is somebody. */
@@ -385,11 +401,11 @@ class HomeGameTest {
     @Test
     fun `an old button does nothing, and nobody goes out in the dark`() {
         val home = HomeGame.start(content, 1)
-        val out = home.view.places.first().go.choice!!.action as TownAction.GoOut
+        val out = home.view.town.places.first().go.choice!!.action as TownAction.GoOut
         assertSame(home, home.after(GearAction.PutAway(home.view.pack.others.first().item!!)))
         val late = HomeGame(content, home.state.copy(home = home.state.home.copy(hour = 10)), home.tally, emptyList())
         assertNull(late.goOut(out))
-        assertEquals(emptyList(), late.view.places)
+        assertTrue(late.view.town.places.all { it.go.choice == null })
         assertContains(late.view.stations.first { it.spot == Spot.GATE }.offer.line, "Too dark")
     }
 

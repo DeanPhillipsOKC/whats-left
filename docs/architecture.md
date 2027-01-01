@@ -103,15 +103,16 @@ The dead come only because of noise, never because time passes ([ADR 0077](adr/0
 
 ### Home and the day
 
-Until there is a city, there is one home with raids around it ([ADR 0051](adr/0051-a-home-and-days.md)). [The survival plan](survival/PLAN.md) has every rule, and what comes next.
+There is one home, in Harrow Falls ([ADR 0051](adr/0051-a-home-and-days.md), [ADR 0082](adr/0082-a-town-with-near-and-far.md)). [The survival plan](survival/PLAN.md) has every rule, and what comes next.
 
-- **The day** has 10 hours of light, for the raid and home together. The road takes 1 hour each way, and an hour in a building that has begun counts as a whole one. Nobody goes out in the dark.
-- **Places:** three to choose from each morning. One that was searched less than 5 days ago is never among them. One of the three may be risky, with more of the dead and more to find.
-- **Known from outside:** how many dead, what the prize is, and what there is to eat. The map marks the room with the meal, and roughly where the prize is.
+- **The day** has 10 hours of light, for the town and home together. An hour in a building that has begun counts as a whole one. Nobody goes out in the dark.
+- **The town:** five neighborhoods with 25 places, in `town.json`. A road takes 1 hour within your own neighborhood and up to 3 to another one. The next place in the same neighborhood costs nothing. A searched place is empty for 14 days.
+- **Danger** is 1 to 3, and makes the dead in a building 0.6, 1 or 1.5 times as many. Downtown is 3.
+- **Known from outside:** the name, the kind, the danger, the way there and back, and whether your pack is in it. Not what is inside. In the building, the map marks the room with the meal, and roughly where the prize is.
 - **At home:** the stash holds any number of items. Eating takes from it first. Sleep gives 5 health, costs 2 energy and lasts until the morning. Nobody is ever hurt at night.
 - **Quiet and loud:** the button on the left is slow and silent, and the one on the right is fast and heard. Work takes hours of light. There is a garden, two books, and a stove that gets quieter in three stages ([ADR 0052](adr/0052-quiet-and-loud-at-home.md)).
 - **Noise at home** goes from 0 to 100 and falls by 30 a night. The first raid of a day that gets as loud as 45 adds 15 ([ADR 0055](adr/0055-a-days-raids-are-heard-once.md)), and so does coming home in the dark. Under 40 nobody comes. From 40 two come at night, and from 75 four. They stand at the fence from the moment they are drawn. Each breaks a board and walks away. A side without boards costs one step of the garden for that night, or one thing from the biggest pile in the stash when nothing grows. The morning says it in one line ([ADR 0057](adr/0057-no-herd.md)).
-- **Things for the home** are the prize of some buildings: a propane grill, a hand drill, and a hot plate in risky ones.
+- **Things for the home** are the prize of some buildings: a propane grill, a hand drill, and a hot plate in the most dangerous ones.
 - **Scrap** is what everything at home is built from. It lies in three of four rooms behind the entry, 5 to a slot, and boards and nails break up into 2 each. What was carried home goes to the stash.
 - **The workbench** costs 3 scrap. It makes any blade or club hit 1 harder, twice at most, and board armor. **The fence** gets one more board on every side for 1 scrap, up to 6 ([ADR 0053](adr/0053-scrap-and-the-bench.md)).
 - **People:** the state has everybody by id, and says which one is you. A raid has the ids of its team, three at most. For now there is only you ([ADR 0058](adr/0058-people-by-id.md)).

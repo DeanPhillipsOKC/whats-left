@@ -15,6 +15,7 @@ import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.IndoorAction
 import dev.whatsleft.engine.movement.isOpen
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.engine.walking.waysFrom
 import dev.whatsleft.model.Dead
 import dev.whatsleft.model.Door
@@ -63,7 +64,7 @@ enum class Style(
     val forcesDoors: Boolean,
     val breaksWindowsToLeave: Boolean,
     val fights: Fights,
-    /** Picks the risky building of the three when its health is above this share of the maximum. */
+    /** Goes where it is worst, and on to the next building, when its health is above this share of the maximum. */
     val takesRisksAbovePercent: Int,
     /** Heads out once health is at or below this share of the maximum, or at one hit less than it came in with. */
     val leavesAtHealthPercent: Int,
@@ -165,12 +166,12 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
     private fun decide(view: View): GameAction {
         view.legal.firstOrNull { it is HomeAction.WakeUp || it is HomeAction.GoOnAs || it is HomeAction.MoveIn }?.let { return it }
-        if (view.isHome) {
+        if (view.isHome || view.isOutside) {
             leaving = false
             leftAlone.clear()
             givenUp.clear()
             cameInWith = 0
-            return atHome(view)
+            return if (view.isHome) atHome(view) else outside(view)
         }
         if (cameInWith == 0) cameInWith = view.survivor.health
         val sleeping = view.deadSeen.filter { it.mood == Mood.ASLEEP || it.mood == Mood.IDLE }
@@ -213,8 +214,20 @@ class Bot(private val style: Style, private val content: GameContent, private va
         if (view.places.isEmpty() || view.lightLeft < SHORTEST_TRIP || !fit || !goesOut) return chore(view) ?: HomeAction.Sleep
         // Whoever knows where a pack lies goes for that first.
         view.left.firstOrNull()?.let { return it }
+        return choose(view, view.places.keys.filter { view.hoursLeftAfter(it) >= 0 }) ?: chore(view) ?: HomeAction.Sleep
+    }
+
+    /** The worst of these places for the brave, and the easiest for everybody else. Of those that are as bad, another one each day. */
+    private fun choose(view: View, places: List<TownAction.GoOut>): TownAction.GoOut? {
         val brave = view.survivor.health * 100 > style.takesRisksAbovePercent * view.limits.health
-        return view.places.entries.firstOrNull { it.value == brave }?.key ?: view.places.keys.first()
+        val danger = places.map(view.places::getValue).let { if (brave) it.maxOrNull() else it.minOrNull() } ?: return null
+        return places.filter { view.places[it] == danger }.let { same -> same[(view.homeNumber + view.day * ANOTHER).mod(same.size)] }
+    }
+
+    /** On to the next building while there is time and health for it, if that is how it plays. */
+    private fun outside(view: View): GameAction {
+        val fit = view.survivor.health * 100 > style.takesRisksAbovePercent * view.limits.health
+        return if (fit && goesOut) choose(view, view.places.keys.filter { view.hoursLeftAfter(it) >= SPARE }) ?: TownAction.GoHome else TownAction.GoHome
     }
 
     /** Whatever the light is still good for, always the quiet way. The fence comes first. */
@@ -434,6 +447,12 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
         /** What [Goal.TWO_ROOMS] means, and what is enough to go home with a full pack. */
         const val ENOUGH_ROOMS = 2
+
+        /** So many hours have to be left after the next building, for what goes wrong in there. */
+        const val SPARE = 1
+
+        /** Any odd number that isn't a small one. */
+        const val ANOTHER = 7_919L
 
         /** The road both ways and an hour or two inside. */
         const val SHORTEST_TRIP = 4

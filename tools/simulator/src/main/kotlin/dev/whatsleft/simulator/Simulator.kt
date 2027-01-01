@@ -66,8 +66,8 @@ data class Tally(
 /** What happened in one building of a run. */
 data class RaidResult(
     val building: BuildingTypeId,
-    /** Whether it was the risky one of the three to choose from. */
-    val risky: Boolean,
+    /** From 1 to 3. */
+    val danger: Int,
     val died: Boolean,
     val turns: Int,
     val peakNoise: Int,
@@ -183,7 +183,7 @@ class Simulator(private val content: GameContent) {
                     else -> Unit
                 }
                 visitors += step.events.sumOf { (it as? HomeEvent.NightVisit)?.sides?.sumOf { side -> side.dead } ?: 0 }
-                val wasInside = !state.isAtHome && !state.isOver && !state.hasFallen
+                val wasInside = state.isInside && !state.isOver && !state.hasFallen
                 if (wasInside) {
                     moves.merge(action.title, 1, Int::plus)
                     if (action is IndoorAction.Search && state.raid.building.rooms.any { it.id == view.here && it.searching != null }) finished++
@@ -204,7 +204,7 @@ class Simulator(private val content: GameContent) {
                     }
                 }
                 state = step.state
-                val isInside = !state.isAtHome
+                val isInside = state.isInside
                 dry = dry || state.survivor.energy == 0 && isInside
                 woreArmor = woreArmor || engine.armor(state) > 0
                 actions++
@@ -223,7 +223,7 @@ class Simulator(private val content: GameContent) {
 
     private fun resultOf(state: GameState, peakNoise: Int, found: List<ItemStack>, spent: Int, restored: Int, dry: Boolean, tally: Tally) = RaidResult(
         state.raid.building.type,
-        risky = state.raid.risky,
+        danger = state.raid.danger,
         died = state.raid.status == RaidStatus.DIED || state.raid.status == RaidStatus.FELL,
         turns = state.turn - state.raid.startedAt,
         peakNoise,

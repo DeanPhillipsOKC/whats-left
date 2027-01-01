@@ -1,4 +1,4 @@
 calm 2 2
-every-way-out-of-tactics-works-and-nothing-is-chosen-on-it 1 4
-throwing-brick 78 68
-throwing-glass_bottle 20 45
+every-way-out-of-tactics-works-and-nothing-is-chosen-on-it 1 9
+throwing-brick 1 252
+throwing-glass_bottle 20 444

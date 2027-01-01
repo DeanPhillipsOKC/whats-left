@@ -89,7 +89,7 @@ class StoryTellerTest {
                         else -> error("Unknown text: ${sense.text}")
                     }
                 }
-                if (state.isOver || state.hasFallen || state.isAtHome || state.turn > 100) break
+                if (state.isOver || state.hasFallen || !state.isInside || state.turn > 100) break
                 val actions = engine.legalActions(state).let { all -> all.filter { it !is IndoorAction.Leave }.ifEmpty { all } }
                 // Half of the time somewhere else, or it would never see much of the building.
                 val places = if (dice.nextInt(2) == 0) emptyList() else engine.ways(state, state.you).places.toList()

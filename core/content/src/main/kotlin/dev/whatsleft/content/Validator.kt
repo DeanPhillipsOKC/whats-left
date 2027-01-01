@@ -65,6 +65,53 @@ private class Checker(private val file: String) {
     private fun join(field: String) = if (path.isEmpty() || field.startsWith("[")) path + field else "$path.$field"
 }
 
+/** Everybody has to be able to get everywhere, and to tell the places apart. */
+internal fun validateTown(town: Town, buildings: List<BuildingType>, items: List<ItemType>): List<ContentProblem> = Checker(TOWN_FILE).apply {
+    val parts = town.neighborhoods.map { it.id }
+    name(town.name)
+    range("near", town.near, 0..4)
+    if (town.home !in parts) problem("home", "no neighborhood has the id \"${town.home.value}\"")
+    if (town.places.none { it.id == town.light }) problem("light", "no place has the id \"${town.light}\"")
+    if (town.danger.size != MOST_DANGER) problem("danger", "has ${town.danger.size} levels, expected $MOST_DANGER")
+    at("danger") {
+        each(town.danger) {
+            range("deadPercent", it.deadPercent, 10..300)
+            range("moreFinds", it.moreFinds, 0..5)
+        }
+    }
+    val seen = mutableSetOf<String>()
+    val found = mutableSetOf<String>()
+    at("neighborhoods") {
+        each(town.neighborhoods) { part ->
+            id(part.id.value, "neighborhood", seen)
+            name(part.name)
+            range("danger", part.danger, 1..MOST_DANGER)
+            if (items.none { it.id == part.find }) problem("find", "no item has the id \"${part.find.value}\"")
+            if (!found.add(part.find.value)) problem("find", "\"${part.find.value}\" is in another neighborhood too")
+            if (town.places.none { it.neighborhood == part.id && it.building != null }) problem("", "has no place to go to")
+        }
+    }
+    at("roads") { each(town.roads) { range("hours", it.hours, 1..8) } }
+    for ((index, one) in parts.withIndex()) for (other in parts.drop(index + 1)) {
+        val roads = town.roads.count { setOf(it.from, it.to) == setOf(one, other) }
+        if (roads != 1) problem("roads", "has $roads roads between ${one.value} and ${other.value}, expected 1")
+    }
+    val numbers = mutableSetOf<Int>()
+    at("places") {
+        each(town.places) { place ->
+            id(place.id, "place", seen)
+            name(place.name)
+            range("number", place.number.value, 1..999)
+            if (!numbers.add(place.number.value)) problem("number", "duplicate number ${place.number.value}")
+            if (place.building != null && buildings.none { it.id == place.building }) problem("building", "no building has the id \"${place.building.value}\"")
+            if (place.neighborhood !in parts) problem("neighborhood", "no neighborhood has the id \"${place.neighborhood.value}\"")
+            place.danger?.let { range("danger", it, 1..MOST_DANGER) }
+        }
+    }
+}.problems
+
+private const val MOST_DANGER = 3
+
 internal fun validateItems(items: List<ItemType>): List<ContentProblem> = Checker(ITEMS_FILE).apply {
     val seen = mutableSetOf<String>()
     each(items) { item ->
@@ -713,9 +760,6 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
     at("day") {
         val day = rules.day
         range("light", day.light, 4..24)
-        range("road", day.road, 0..(day.light.coerceIn(4, 24) - 1) / 2)
-        range("places", day.places, 1..6)
-        range("ofEachType", day.ofEachType, 2..10)
         range("searchedFor", day.searchedFor, 0..30)
     }
     at("danger") {
@@ -732,10 +776,6 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         at("strangers") {
             range("fromDay", danger.strangers.fromDay, 1..100)
             range("moreEvery", danger.strangers.moreEvery, 1..100)
-        }
-        at("risky") {
-            range("moreDead", danger.risky.moreDead, 1..10)
-            range("moreFinds", danger.risky.moreFinds, 1..5)
         }
     }
     at("home") {
@@ -802,12 +842,6 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
         at("openSide") {
             range("growth", rules.home.openSide.growth, 0..rules.home.garden.ready)
             range("items", rules.home.openSide.items, 0..5)
-        }
-        at("finds") {
-            each(rules.home.finds) { find ->
-                homeThing("item", find.item)
-                range("percent", find.percent, 1..100)
-            }
         }
     }
     if (rules.home.names.isEmpty() || rules.home.names.distinctBy { it.name }.size != rules.home.names.size) problem("home.names", "needs names that are all different")

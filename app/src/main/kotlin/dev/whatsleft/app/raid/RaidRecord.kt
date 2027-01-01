@@ -147,7 +147,7 @@ internal fun summaryOf(state: GameState, tally: Tally, content: GameContent, isL
     val home = state.home
     val days = home.day - state.survivor.movedIn + 1
     val inside = raid.status == RaidStatus.DIED
-    val building = if (inside) content.buildings.getValue(raid.building.type).name else "Home"
+    val building = if (inside) content.nameOf(raid.building) else "Home"
     val room = if (inside) content.rooms.getValue(raid.building.rooms.first { it.id == (tally.fellIn ?: raid.room) }.type).name else "house"
     fun names(stacks: List<ItemStack>) = stacks.joinToString { content.nameOf(it) }.ifEmpty { "nothing" }
     val found = names(tally.found.map { (item, count) -> ItemStack(item, count) })

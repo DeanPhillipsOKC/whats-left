@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +74,6 @@ import dev.whatsleft.app.people.Kind
 import dev.whatsleft.app.people.of
 import dev.whatsleft.app.people.person
 import dev.whatsleft.app.raid.AfterLife
-import dev.whatsleft.app.raid.Art
 import dev.whatsleft.app.raid.Bar
 import dev.whatsleft.app.raid.BigButton
 import dev.whatsleft.app.raid.BuildSheet
@@ -103,6 +103,10 @@ import dev.whatsleft.app.raid.Words
 import dev.whatsleft.app.raid.grown
 import dev.whatsleft.app.raid.haloStroke
 import dev.whatsleft.app.raid.plainDeed
+import dev.whatsleft.app.town.FirstNight
+import dev.whatsleft.app.town.TownScreen
+import dev.whatsleft.app.town.Traveler
+import dev.whatsleft.app.town.rememberTown
 import dev.whatsleft.app.who.Pasts
 import dev.whatsleft.app.who.PersonSheet
 import dev.whatsleft.engine.home.HomeAction
@@ -127,7 +131,27 @@ internal const val AFTER_SCREEN = 700L
 @Composable
 fun HomeScreen(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownAction.GoOut) -> Unit, onGoOn: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
     val summary = game.summary
-    if (summary != null) Ended(summary, onGoOn, onOpenJournal, onOpenMore) else Day(game, onAct, onGoOut, onOpenJournal, onOpenMore)
+    // It is read while nobody looks at it yet.
+    val town = rememberTown()
+    // The first night is seen from above. By then it is morning for the game.
+    var isFirstNight by remember { mutableStateOf(false) }
+    var isOut by remember { mutableStateOf(false) }
+    // Whoever lives here from before it could be said is asked once. After that it waits on their page.
+    val asks = remember { mutableStateOf(true) }
+    // On this day something else comes first. A button on the picture brings it back, and so does the next morning.
+    val later = remember { mutableStateOf<Int?>(null) }
+    val traveler = Traveler(game.view.figure, game.view.day, game.view.health, game.view.energy, game.view.wounded, game.view.warning, if (game.state.isOutside) game.news.joinToString(" ") else "")
+    fun go(action: GameAction) {
+        isOut = false
+        if (action is TownAction.GoOut) onGoOut(action) else onAct(action)
+    }
+    if (summary != null) Ended(summary, onGoOn, onOpenJournal, onOpenMore)
+    else if (isFirstNight && town != null) FirstNight(town, game.view.town, game.view.figure) { isFirstNight = false }
+    else if (isOut || game.state.isOutside) TownScreen(town, game.view.town, traveler, ::go, { isOut = false }, onOpenJournal, onOpenMore)
+    else Day(game, asks, later, { action ->
+        isFirstNight = action is HomeAction.Sleep && game.view.day == 1
+        onAct(action)
+    }, { isOut = true }, onOpenJournal, onOpenMore)
 }
 
 /** One life in this home is over. */
@@ -147,17 +171,14 @@ private fun Ended(summary: RunSummary, onGoOn: () -> Unit, onOpenJournal: () -> 
 
 /** The home from above, with a thing to tap in it for everything that can be done, and the two buttons for the one that is chosen. */
 @Composable
-private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownAction.GoOut) -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
+private fun Day(game: HomeGame, asking: MutableState<Boolean>, notToday: MutableState<Int?>, onAct: (GameAction) -> Unit, onOpenTown: () -> Unit, onOpenJournal: () -> Unit, onOpenMore: () -> Unit) {
     val view = game.view
     var spot by remember { mutableStateOf(Spot.GATE) }
     // What the last tap was about, until something is done.
     var asked by remember(game) { mutableStateOf<Spot?>(null) }
-    var out by remember { mutableStateOf(false) }
-    // Whoever lives here from before it could be said is asked once. After that it waits on their page.
-    var asks by remember { mutableStateOf(true) }
+    var asks by asking
     var person by remember { mutableStateOf(false) }
-    // On this day something else comes first. A button on the picture brings it back, and so does the next morning.
-    var later by remember { mutableStateOf<Int?>(null) }
+    var later by notToday
     var pack by remember { mutableStateOf(false) }
     var build by remember { mutableStateOf(false) }
     var option by remember { mutableStateOf(0) }
@@ -168,7 +189,7 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
     val scope = rememberCoroutineScope()
     val now by rememberUpdatedState(game)
     // Everything that covers the picture is a screen of its own to a finger.
-    val page = if (asks && view.pasts.isNotEmpty()) PAST else if (person) PERSON else if (view.lessons.isNotEmpty() && later != view.day) 1 else if (out && view.places.isNotEmpty()) 2 else if (pack) 3 else if (build && view.plans.isNotEmpty()) 4 else 0
+    val page = if (asks && view.pasts.isNotEmpty()) PAST else if (person) PERSON else if (view.lessons.isNotEmpty() && later != view.day) 1 else if (pack) 3 else if (build && view.plans.isNotEmpty()) 4 else 0
     LaunchedEffect(page) {
         ready = false
         delay(AFTER_SCREEN / if (page == 0) 3 else 1)
@@ -180,7 +201,6 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
             PAST -> asks = false
             PERSON -> person = false
             1 -> later = view.day
-            2 -> out = false
             3 -> pack = false
             else -> build = false
         }
@@ -193,7 +213,6 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
 
     fun act(deed: Deed) {
         val action = deed.choice?.action ?: return
-        if (action is TownAction.GoOut) return onGoOut(action)
         if (page != 0) return onAct(action)
         scope.launch {
             val doing = Doing(spot.at, spot.stand, sleeps = action is HomeAction.Sleep, long = deed.hours > 0, loud = deed.noise > 0, cooks = spot == Spot.STOVE && action is HomeAction.Work)
@@ -215,7 +234,6 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
                 PAST -> Pasts("What did ${view.person.name} do before?", view.pasts.map { it.past }, option) { option = it }
                 PERSON -> PersonSheet(view.person) { person = false }
                 1 -> Lessons(view.lessons, option) { option = it }
-                2 -> Places(view.places, option, view.warning) { option = it }
                 3 -> PackSheet(view.pack, thing?.pick ?: Pick.Here, { pick = it }, { pack = false }) {
                     if (view.pack.items.isNotEmpty()) PlainButton("Put everything away", Modifier.fillMaxWidth()) { for (item in view.pack.items) item.offer?.right?.choice?.let { onAct(it.action) } }
                 }
@@ -243,13 +261,11 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
         Dock {
             val station = view.stations.first { it.spot == spot }
             val lesson = view.lessons.getOrNull(option)
-            val place = view.places.getOrNull(option)
             val past = view.pasts.getOrNull(option)
             val offer = when (page) {
                 PAST -> Offer(past?.past?.name ?: "", "", null, past?.settle)
                 PERSON -> Offer(view.person.name, view.person.who, null, null)
                 1 -> Offer(lesson?.name ?: "", "", null, lesson?.learn)
-                2 -> Offer(place?.building ?: "", place?.prize ?: "", null, place?.go)
                 4 -> view.plans.getOrNull(option)?.offer ?: Offer("Nothing here", "", null, null)
                 3 -> thing?.offer ?: Offer("Nothing here", "", null, null)
                 else -> station.offer
@@ -265,17 +281,12 @@ private fun Day(game: HomeGame, onAct: (GameAction) -> Unit, onGoOut: (TownActio
                         PAST -> BigButton(plainDeed("Not now", "It can wait", R.drawable.icon_back), place, canAct, null, {}) { asks = false }
                         PERSON -> BigButton(plainDeed("Back", "", R.drawable.icon_back), place, canAct, null, {}) { person = false }
                         1 -> BigButton(plainDeed("Not now", "It can wait", R.drawable.icon_back), place, canAct, null, {}) { later = view.day }
-                        2 -> BigButton(plainDeed("Stay home", "", Art.of(HomeAction.Sleep)), place, canAct, null, {}) { out = false }
                         else -> button(offer.left, place)
                     }
                 },
                 { place ->
                     if (page == 0 && spot == Spot.GATE) {
-                        val go = plainDeed("Go outside", if (view.places.isEmpty()) "Wait for the morning" else "See where to", R.drawable.icon_walk)
-                        BigButton(if (view.places.isEmpty()) go.copy(choice = null) else go, place, canAct, null, {}) {
-                            option = 0
-                            out = true
-                        }
+                        BigButton(plainDeed("Go outside", if (view.town.isDark) "It is too dark to go far" else "See where to", R.drawable.icon_walk), place, canAct, null, {}, onOpenTown)
                     } else if (page == PERSON && view.pasts.isNotEmpty()) {
                         BigButton(plainDeed("Before all this", "What did you do?", R.drawable.icon_journal), place, canAct, null, {}) {
                             option = 0

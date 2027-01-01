@@ -171,7 +171,7 @@ class OrderTest : TwoRooms() {
             val streams = RandomStreams.fromSeed(seed)
             var count = 0
             for (move in 1..40) {
-                if (state.isOver || state.hasFallen || state.isAtHome) break
+                if (state.isOver || state.hasFallen || !state.isInside) break
                 val action = choices(state, random).let { all -> (1..5).map { all[random.nextInt(all.size)] }.firstOrNull { engine.isLegal(state, it) } }
                     ?: engine.legalActions(state).let { it[random.nextInt(it.size)] }
                 used += action::class.simpleName!!

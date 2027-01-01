@@ -10,6 +10,7 @@ import dev.whatsleft.engine.indoors.passTurn
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.indoors.inView
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.*
 
 /**
@@ -21,13 +22,13 @@ import dev.whatsleft.model.*
 abstract class RaidTest {
     protected val content = loadContent()
     protected val rules = content.rules
-    /** The same two each day, only with new numbers. */
-    protected val neighborhood = Neighborhood { home -> listOf(building(2 * home.day, "pharmacy"), building(2 * home.day + 1, "clinic", risky = true)) }
+    /** The same rooms everywhere. */
+    protected val neighborhood = Neighborhood { _, place -> building(place.value, content.town.place(place).building!!.value.removePrefix("building.")) }
     protected val engine = Engine(content, neighborhood)
 
     /** Nobody has gone in yet. */
-    protected fun building(id: Int, type: String, risky: Boolean = false): Raid = start().raid.let {
-        it.copy(crowd = null, building = it.building.copy(BuildingId(id), BuildingTypeId("building.$type")), risky = risky)
+    protected fun building(id: Int, type: String): Raid = start().raid.let {
+        it.copy(crowd = null, building = it.building.copy(BuildingId(id), BuildingTypeId("building.$type")))
     }
 
     protected val officeKey = ItemTypeId("item.office_key")
@@ -72,9 +73,8 @@ abstract class RaidTest {
         dead: List<Dead> = emptyList(),
         arrivals: List<Arrival> = emptyList(),
         lures: List<Lure> = emptyList(),
-        places: List<Raid> = emptyList(),
         stash: List<ItemStack> = emptyList(),
-        hour: Int = rules.day.road,
+        hour: Int = content.town.near,
     ) = GameState.alone(
         turn = turn,
         survivor = Survivor(SurvivorId(1), "Mara", health, energy, rules.survivor.stats, pack, inHand, worn),
@@ -97,7 +97,7 @@ abstract class RaidTest {
                 meal = Meal(RoomId(1), ItemTypeId("item.jerky")),
                 prize = Prize(RoomId(3), listOf(ItemStack(ItemTypeId("item.shotgun"), 1), ItemStack(ItemTypeId("item.shotgun_shells"), 4))),
             ),
-            risky = false,
+            danger = 2,
             room = RoomId(room),
             noise = noise,
             startedAt = 0,
@@ -108,7 +108,7 @@ abstract class RaidTest {
             status = RaidStatus.ACTIVE,
             crowd = Crowd(mapOf(SurvivorId(1) to Stand(yourPlace(room), Facing(1, 0))), dead),
         ),
-        home = Home(seed = 1, day = 1, hour, danger = 1, stash, searched = emptyMap(), places),
+        home = Home(seed = 1, day = 1, hour, danger = 1, stash, searched = emptyMap()),
     ).let { state ->
         // Whoever is in view was seen before.
         val seen = checkNotNull(state.raid.crowd).inView(content.groundOf(state.raid)).map { it.id }.toSet()
@@ -143,13 +143,16 @@ abstract class RaidTest {
         raid = raid.copy(building = raid.building.copy(rooms = raid.building.rooms.map { if (it.id == RoomId(1)) it.copy(furniture = listOf(Furniture(type, Box(36, 1, 14, 4), Side.TOP))) else it })),
     )
 
-    /** On the first morning at home, with two places to go to. */
+    /** On the first morning at home. */
     protected fun home(health: Int = 10, energy: Int = 10, pack: List<ItemStack> = emptyList(), stash: List<ItemStack> = emptyList(), hour: Int = 0): GameState =
-        start(health = health, energy = energy, pack = pack, stash = stash, hour = hour, places = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true)))
+        start(health = health, energy = energy, pack = pack, stash = stash, hour = hour)
             .let { it.copy(raid = it.raid.copy(status = RaidStatus.LEFT, team = emptyList())) }
 
     protected fun GameState.after(action: GameAction, seed: Long = 1) =
         engine.reduce(this, action, RandomStreams.fromSeed(seed))
+
+    /** From in front of a building to your own. */
+    protected fun GameState.home(): Step = after(TownAction.GoHome)
 
     /** The job with this short name, as somebody would choose it. */
     protected fun work(id: String, on: ItemTypeId? = null) = HomeAction.Work(JobId("job.$id"), on)

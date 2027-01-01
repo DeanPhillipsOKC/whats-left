@@ -22,6 +22,7 @@ internal const val FURNITURE_FILE = "furniture.json"
 internal const val MOVES_FILE = "moves.json"
 internal const val BACKGROUNDS_FILE = "backgrounds.json"
 internal const val STORIES_FILE = "stories.json"
+internal const val TOWN_FILE = "town.json"
 
 /** Loads the content shipped with the game. Throws [ContentException] listing every mistake found. */
 fun loadContent(): GameContent = loadContent(::readShipped)
@@ -40,6 +41,7 @@ fun loadContent(read: (file: String) -> String): GameContent {
     val moves = parse<List<Move>>(MOVES_FILE, read, problems)
     val backgrounds = parse<List<Background>>(BACKGROUNDS_FILE, read, problems)
     val stories = parse<Stories>(STORIES_FILE, read, problems)
+    val town = parse<Town>(TOWN_FILE, read, problems)
 
     if (rules != null) problems += validateRules(rules, items, recipes)
     if (items != null) problems += validateItems(items)
@@ -52,12 +54,13 @@ fun loadContent(read: (file: String) -> String): GameContent {
     if (backgrounds != null && items != null && moves != null && rules != null) problems += validateBackgrounds(backgrounds, items, moves, rules)
     if (jobs != null && items != null && rules != null) problems += validateJobs(jobs, items, skills, rules)
     if (buildings != null && rooms != null && items != null) problems += validateBuildings(buildings, rooms, items)
+    if (town != null && buildings != null && items != null) problems += validateTown(town, buildings, items)
     // The texts are checked against everything else, so a mistake there would show up here again.
     if (stories != null && buildings != null && rooms != null && items != null && problems.isEmpty()) {
         problems += validateStories(stories, buildings, rooms, items)
     }
 
-    if (rules == null || rooms == null || items == null || buildings == null || recipes == null || stories == null || skills == null || jobs == null || furniture == null || moves == null || backgrounds == null) {
+    if (rules == null || rooms == null || items == null || buildings == null || recipes == null || stories == null || skills == null || jobs == null || furniture == null || moves == null || backgrounds == null || town == null) {
         throw ContentException(problems)
     }
     if (problems.isNotEmpty()) throw ContentException(problems)
@@ -73,6 +76,7 @@ fun loadContent(read: (file: String) -> String): GameContent {
         furniture.associateBy { it.id },
         moves.associateBy { it.id },
         backgrounds.associateBy { it.id },
+        town,
     )
 }
 

@@ -15,6 +15,7 @@ import dev.whatsleft.app.raid.goesHome
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.BackgroundId
+import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.Home
@@ -120,28 +121,14 @@ class HomeScreensTest : Drawn() {
         assertTrue(isSeen("a fall kills"))
     }
 
-    /** Where to go with a wound, and one more card for the pack. */
-    @Test
-    fun leftBehind() {
-        picture("places-left", before = { press("Go outside") }) { Screen(hurt) }
-        assertTrue(isSeen("You are wounded. If you fall today, you die."))
-        assertTrue(isSeen("Your pack, in the"))
-    }
-
     private val hurt by lazy { firstMoment("hurt") { it.fall?.lost.orEmpty().size >= 4 }.goesHome(content).was("cop") }
-
-    @Test
-    fun places() = picture("places", before = { press("Go outside") }) { Screen(offered) }
-
-    /** The first morning on which a building has something for the home. */
-    private val offered by lazy { generateSequence(1L) { it + 1 }.map { HomeGame.start(content, it).was("carpenter") }.first { home -> home.view.places.any { it.forHome != null } } }
 
     @Test
     fun stash() = picture("home-pack", before = ::openPack) { Screen(morning.with(pack = listOf("fire_axe", "jerky", "boards", "bandage", "leather_jacket"), energy = 4)) }
 
     /** After a prize, and once in this life before it. */
     private val taught: HomeGame
-        get() = found ?: HomeGame.back(firstMoment("taught", careful = true) { it.isOut && HomeGame.back(it, content).view.run { lessons.isNotEmpty() && pack.learned != null } }, content).was("nurse").also { found = it }
+        get() = found ?: (firstMoment("taught", careful = true) { it.isOut && it.goesHome(content).view.run { lessons.isNotEmpty() && pack.learned != null } }).goesHome(content).was("nurse").also { found = it }
 
     @Test
     fun lesson() {
@@ -171,9 +158,11 @@ class HomeScreensTest : Drawn() {
         openPack()
         station("Go out")
         press("Go outside")
-        chip(game.view.places[1].building).performClick()
-        press("Go there")
-        assertEquals(game.view.places[1].go.choice!!.action, gone)
+        onMap("Mercy Hill")
+        onMap("Lincoln School")
+        press("There at 10 am")
+        settle()
+        assertEquals(TownAction.GoOut(BuildingId(14)), gone)
     }
 
     private fun settle() {
@@ -198,6 +187,9 @@ class HomeScreensTest : Drawn() {
             for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning) }
             for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning.with(hour = 11, health = 4, energy = 3)) }
             check({ press("Go outside") }) { Screen(morning) }
+            check({ press("Go outside"); onMap("Willow Bend"); onMap("The Bell house") }) { Screen(morning) }
+            check({ press("Go outside"); onMap("Copper Square") }) { Screen(morning.with(hour = 7)) }
+            check({ press("Go outside"); onMap("Orchard Hollow"); onMap("The last house") }) { Screen(morning.with(hour = 7)) }
             check { Screen(wounded) }
             check({ press("Go outside") }) { Screen(wounded) }
             for (spot in Spot.entries) check({ station(spot.title) }) { Screen(morning.with(hour = 3, health = 4, energy = 3, change = loud)) }

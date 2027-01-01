@@ -27,10 +27,10 @@ class Rerun(private val content: GameContent) {
     private val generator = RaidGenerator(content)
     val engine = Engine(content, generator)
 
-    /** A home as it was saved. The places around it follow from its seed and the day. */
+    /** A home as it was saved. Everything around it follows from its seed. */
     fun home(seed: Long, saved: JsonObject): GameState {
         val state = openGame(saved, generator.startHome(seed), content)
-        return generator.atHome(state.home, state.survivor, state.turn).copy(people = state.people, you = state.you)
+        return generator.atHome(state.home, state.survivor, state.turn).copy(people = state.people, you = state.you, at = state.at)
     }
 
     fun start(begin: Begin): Snapshot = begin.inside ?: home(begin.seed, checkNotNull(begin.home)).let { atHome(it) }
@@ -40,7 +40,7 @@ class Rerun(private val content: GameContent) {
         val state = moment.state
         val random = when {
             action is TownAction.GoOut -> generator.randomFor(state.home, action.to)
-            state.isAtHome || state.isOver || state.hasFallen -> RandomStreams.fromSeed(state.home.seed)
+            !state.isInside || state.isOver || state.hasFallen -> RandomStreams.fromSeed(state.home.seed)
             else -> RandomStreams(moment.random)
         }
         val step = engine.reduce(state, action, random)
@@ -74,13 +74,13 @@ class Rerun(private val content: GameContent) {
     }
 }
 
-/** Short, and the same for the same moment only. The places around a home follow from the rest, and the texts have chances of their own. */
+/** Short, and the same for the same moment only. The texts have chances of their own. */
 fun markOf(moment: Snapshot): String {
     val state = moment.state
     val everything = with(GameJson) {
-        listOf(state.turn.toString(), state.you.toString(), encodeToString(state.people.values.toList()), encodeToString(state.home.copy(places = emptyList()))) +
-            // At home, the last building is only behind you.
-            if (state.isAtHome) emptyList() else listOf(encodeToString(state.raid), moment.random.run { "$city $loot $combat" })
+        listOf(state.turn.toString(), state.you.toString(), encodeToString(state.people.values.toList()), encodeToString(state.home), "${state.at?.value}") +
+            // At home and on the road, the last building is only behind you.
+            if (!state.isInside) emptyList() else listOf(encodeToString(state.raid), moment.random.run { "$city $loot $combat" })
     }
     return "%08x".format(everything.joinToString("\n").hashCode())
 }

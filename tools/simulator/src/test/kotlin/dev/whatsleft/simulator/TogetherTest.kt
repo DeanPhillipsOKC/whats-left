@@ -32,13 +32,13 @@ class TogetherTest {
         val random = RandomStreams.fromSeed(seed)
         var fell = false
         var moves = 0
-        while (state.raid.status == RaidStatus.ACTIVE && !state.isAtHome && moves++ < 600) {
+        while (state.raid.status == RaidStatus.ACTIVE && state.isInside && moves++ < 600) {
             val step = engine.reduce(state, bot.choose(View(state, engine)), random)
             fell = fell || step.events.any { it is FightEvent.PersonFell && it.who == FRIEND }
             state = step.state
         }
-        val out = state.isAtHome || state.raid.status == RaidStatus.LEFT
-        val found = if (out) state.survivor.pack.sumOf { it.count } + (if (state.isAtHome) state.home.stash.sumOf { it.count } else 0) - start.survivor.pack.sumOf { it.count } - start.home.stash.sumOf { it.count } else 0
+        val out = !state.isInside
+        val found = if (out) state.survivor.pack.sumOf { it.count } + (if (!state.isInside) state.home.stash.sumOf { it.count } else 0) - start.survivor.pack.sumOf { it.count } - start.home.stash.sumOf { it.count } else 0
         return End(!out, start.survivor.health - state.survivor.health, found, fell)
     }
 

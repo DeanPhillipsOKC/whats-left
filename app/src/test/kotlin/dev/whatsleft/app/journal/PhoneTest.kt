@@ -49,7 +49,7 @@ class PhoneTest {
         assertEquals(5, first.home.view.day)
         first.choose(HomeAction.Sleep)
         while (first.home.view.lessons.isNotEmpty()) first.choose(first.home.view.lessons.first().learn.choice!!.action)
-        first.goOut(first.home.view.places.first().go.choice!!.action as TownAction.GoOut)
+        first.goOut(first.home.view.town.places.first().go.choice!!.action as TownAction.GoOut)
         first.goIn()
         first.choose(assertNotNull(first.raid).view.choices().first().action)
         val room = first.raid!!.view
@@ -66,13 +66,14 @@ class PhoneTest {
     }
 
     @Test
-    fun `a raid and a home that can't be read are kept aside, and a raid from before P12 starts at its door`() {
+    fun `a raid and a home that can't be read are kept aside, and so is a raid from before there was a town`() {
         File(app.filesDir, "home.txt").writeText(File("src/test/resources/homes/version-4.json").readText())
         val run = File(app.filesDir, "run.txt")
         run.writeText(File("src/test/resources/raids/before-people.txt").readText())
-        assertEquals("Mara", assertNotNull(RaidViewModel(app).raid).snapshot.state.survivor.name)
-
-        // What it was before is kept, though nothing of it is missed.
+        val back = RaidViewModel(app)
+        assertNull(back.raid)
+        assertEquals("Mara", back.home.state.survivor.name)
+        assertContains(back.home.news.single(), "back home, as you were before you went out")
         assertEquals(File("src/test/resources/raids/before-people.txt").readText(), File(app.filesDir, "run.txt.unread-1").readText())
 
         run.writeText("{\"what\":1}\n")

@@ -86,18 +86,16 @@ data class PlightRules(val health: Int, val energy: Int, val pack: List<ItemCoun
 data class HourRules(val turns: Int, val energy: Int)
 
 /**
- * A day has this many hours of [light], and the [road] to a place takes some of them, each way. In the morning there are [places] to
- * choose from, out of [ofEachType] of every kind of building, of which one is risky. One that was searched doesn't come back for [searchedFor] days.
+ * A day has this many hours of [light]. A place that was searched stays empty for [searchedFor] days.
  */
 @Serializable
-data class DayRules(val light: Int, val road: Int, val places: Int, val ofEachType: Int, val searchedFor: Int)
+data class DayRules(val light: Int, val searchedFor: Int)
 
 /** What makes later days harder. One more of the dead is in every building after [moreDeadEvery] days, up to [mostMoreDead]. */
 @Serializable
-data class DangerRules(val moreDeadEvery: Int, val mostMoreDead: Int, val groups: GroupRules, val strangers: StrangerRules, val risky: RiskyRules) {
-    /** The dead inside on this [day], besides the usual ones for the type. */
-    fun moreDead(day: Int, isRisky: Boolean): Int =
-        ((day - 1) / moreDeadEvery).coerceAtMost(mostMoreDead) + if (isRisky) risky.moreDead else 0
+data class DangerRules(val moreDeadEvery: Int, val mostMoreDead: Int, val groups: GroupRules, val strangers: StrangerRules) {
+    /** The dead inside on this [day], besides the usual ones for the place. */
+    fun moreDead(day: Int): Int = ((day - 1) / moreDeadEvery).coerceAtMost(mostMoreDead)
 }
 
 /**
@@ -116,10 +114,6 @@ data class StrangerRules(val fromDay: Int, val moreEvery: Int) {
     fun count(day: Int): Int = if (day < fromDay) 0 else 1 + (day - fromDay) / moreEvery
 }
 
-/** One of the places to choose from has [moreDead] inside, and [moreFinds] in each room that holds anything. */
-@Serializable
-data class RiskyRules(val moreDead: Int, val moreFinds: Int)
-
 /** What is in the [stash] on the first day, and the numbers of the home. What can be done there is in [Job]. */
 @Serializable
 data class HomeRules(
@@ -133,8 +127,6 @@ data class HomeRules(
     val noise: HomeNoise,
     /** What the dead cost where no boards are left. */
     val openSide: OpenSide,
-    /** Something for the home can be the prize of a building. The first that comes true is, and nothing is found twice. */
-    val finds: List<Find>,
     /** Who lives here, one after the other. The first is always the same. */
     val names: List<Name>,
 )
@@ -170,10 +162,6 @@ data class Visit(val from: Int, val dead: Int)
 /** A side without boards costs so much [growth] of the garden each night that somebody comes there, or so many [items] from the stash when nothing grows. */
 @Serializable
 data class OpenSide(val growth: Int, val items: Int)
-
-/** In [percent] of the buildings, and either only in risky ones or only in the others. */
-@Serializable
-data class Find(val item: ItemTypeId, val percent: Int, val risky: Boolean)
 
 /** A night gives back [health] and takes [energy]. */
 @Serializable

@@ -33,12 +33,12 @@ class PeopleTest : RaidTest() {
             state = engine.reduce(state, goOut, random).state
             assertEquals(listOf(mara), state.raid.team)
             repeat(60) {
-                if (!state.isOver && !state.isAtHome) state = engine.reduce(state, engine.legalActions(state).random(dice), random).state
+                if (!state.isOver && state.isInside) state = engine.reduce(state, engine.legalActions(state).random(dice), random).state
                 assertEquals(other, state.people.getValue(jonas))
                 assertEquals(setOf(mara, jonas), state.people.keys)
                 assertEquals(if (state.raid.status == RaidStatus.LEFT) emptyList() else listOf(mara), state.raid.team)
                 // Jonas stays at home and alive, whatever happens to Mara.
-                assertTrue(state.copy(you = jonas).let { it.isAtHome && !it.isOver })
+                assertTrue(state.copy(you = jonas, at = null).let { it.isAtHome && !it.isOver })
             }
         }
     }

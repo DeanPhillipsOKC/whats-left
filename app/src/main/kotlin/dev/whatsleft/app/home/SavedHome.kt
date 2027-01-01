@@ -47,8 +47,8 @@ private data class SavedRecord(
     val killed: Int = 0,
 )
 
-/** Since 5 there are pieces, since 6 there are techniques, since 7 everybody was something before, and since 8 a fall is not the end. */
-private const val VERSION = 8
+/** Since 5 there are pieces, since 6 there are techniques, since 7 everybody was something before, since 8 a fall is not the end, and since 9 there is a town. */
+private const val VERSION = 9
 
 internal fun HomeGame.saved(): String = SaveJson.encodeToString(SavedGame(seed = state.home.seed, pieces = saveGame(state), record = tally.saved()))
 
@@ -71,8 +71,8 @@ private fun restore(saved: SavedGame, content: GameContent): HomeGame {
             lastHitBy = null, hungry, EnemyKind.entries.filter { it.name in met }.toSet(), buildings = buildings, killed = killed,
         )
     }
-    val home = generator.atHome(state.home, state.survivor, state.turn).copy(people = state.people, you = state.you)
-    return HomeGame(content, home, tally, listOf("Day ${home.home.day}. Home."))
+    val home = generator.atHome(state.home, state.survivor, state.turn).copy(people = state.people, you = state.you, at = state.at)
+    return HomeGame(content, home, tally, if (home.isOutside) emptyList() else listOf("Day ${home.home.day}. Home."))
 }
 
 /**

@@ -48,8 +48,6 @@ class RaidGame private constructor(
     val motion: Motion?,
     /** For saving. Only the first moment in a building has one. */
     val door: Door? = null,
-    /** What the survivor just got home with, for the home. */
-    internal val brought: List<ItemTypeId> = emptyList(),
     /** Only for the journal. */
     internal val notes: List<String> = emptyList(),
     /** Something broke off what was going on, and nobody should choose by accident what comes now. */
@@ -132,8 +130,8 @@ class RaidGame private constructor(
     /** What comes after a fall or a death, or null when nobody can go on. */
     internal val morning: GameAction? get() = if (summary != null || fall != null) engine.morning(state) else null
 
-    /** The survivor got out, and there is only the way home. */
-    val isOut: Boolean get() = snapshot.state.isAtHome
+    /** The survivor got out, and stands in front of it. */
+    val isOut: Boolean get() = snapshot.state.isOutside
 
     /** A line for the raid log, or null while they live. */
     val record: String? get() = summary?.let { "${it.record} · seed ${snapshot.state.home.seed}" }
@@ -180,7 +178,7 @@ class RaidGame private constructor(
             news.take(1) + advice + news.drop(1) + listOfNotNull(line), met,
             traces.after(state, step, inView, view.plan.you),
             motionOf(state, view.plan, next.plan, traces, action, engine.cost(state, action).noise, shoots = { who -> state.people[who]?.inHand?.let { content.items.getValue(it).ammo } != null }, step, content.buildings.getValue(raid.building.type).feature, content::nameOf),
-            brought = step.events.filterIsInstance<HomeEvent.ThingAdded>().map { it.item }, notes = notes(step), isStopped = step.events.any { it is IndoorEvent.Stopped },
+            notes = notes(step), isStopped = step.events.any { it is IndoorEvent.Stopped },
             farewell = farewell(state, step, content), calls = calls(state, step),
             helper = raid.broughtBy?.let { by -> state.people.values.firstOrNull { it.name == by && it.id != you }?.run { figure(Mood.WARY, content, blood) } },
             lesson = step.events.filterIsInstance<FightEvent.TechniqueLearned>().firstOrNull()?.let { learned -> content.moves.getValue(learned.move).let { Lesson(it.name, it.line, Art.of(FightAction.Special(you, it.id, EnemyId(0)), learned.by)) } },

@@ -12,4 +12,9 @@ sealed interface TownEvent : GameEvent {
     @Serializable
     @SerialName("building_entered")
     data class BuildingEntered(val building: BuildingId) : TownEvent
+
+    /** So many [hours] of the day are over. */
+    @Serializable
+    @SerialName("came_home")
+    data class CameHome(val hours: Int) : TownEvent
 }

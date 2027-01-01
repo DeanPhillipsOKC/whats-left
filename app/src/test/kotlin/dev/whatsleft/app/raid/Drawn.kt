@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import dev.whatsleft.app.MainActivity
+import dev.whatsleft.app.town.TownArt
 import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.indoors.IndoorAction
@@ -75,6 +76,15 @@ abstract class Drawn {
         val map = compose.onNodeWithContentDescription("Floor plan", substring = true)
         val words = listOfNotNull(subject.title.takeIf { subject.pick != Pick.Here } ?: "This room", subject.label, subject.detail).joinToString()
         compose.runOnUiThread { map.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == words }.action() }
+        compose.waitForIdle()
+    }
+
+    /** Chooses something on the map of the town, as a screen reader does it. */
+    protected fun onMap(name: String) {
+        TownArt.read(compose.activity.resources)
+        compose.waitForIdle()
+        val map = compose.onNodeWithContentDescription("from above.", substring = true)
+        compose.runOnUiThread { map.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label.startsWith(name) }.action() }
         compose.waitForIdle()
     }
 

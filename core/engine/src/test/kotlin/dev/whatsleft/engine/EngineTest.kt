@@ -289,7 +289,7 @@ class EngineTest : RaidTest() {
         for (seed in 1L..400L step many(deep = 1, everyday = 6)) {
             val dead = listOf(sleeper(1, 2), dead(2, 3), dead(3, 4))
             val opening = Snapshot(
-                start(room = (seed % 5).toInt(), pack = pistol + gear, worn = setOf(gear[1].item), loot = loot, dead = dead, places = listOf(building(2, "pharmacy"), building(3, "clinic", risky = true))),
+                start(room = (seed % 5).toInt(), pack = pistol + gear, worn = setOf(gear[1].item), loot = loot, dead = dead),
                 RandomStreams.fromSeed(seed).positions(),
             ).let { it.copy(state = it.state.withFeature("hardware_store", room = 1).withFurniture(shelf).let { state -> state.copy(people = state.people.withPerson(state.survivor.copy(prizes = 1, techniques = if (seed % 4 == 0L) emptyList() else content.moves.keys.toList())), home = state.home.copy(stash = state.home.stash + ItemStack(rules.home.scrap.item, 20))) }.let { state -> if (seed <= 200) state else state.withSomebody() }) }
                 .let { it.copy(state = it.state.withFalls(seed)) }
@@ -297,7 +297,7 @@ class EngineTest : RaidTest() {
             val actions = mutableListOf<GameAction>()
             val played = play(opening) { state ->
                 if (actions.size == 90) return@play null
-                val who = state.you.takeIf { !state.isOver && !state.hasFallen && !state.isAtHome }
+                val who = state.you.takeIf { !state.isOver && !state.hasFallen && state.isInside }
                 val walks = if (who == null) emptyList() else engine.ways(state, who).places
                 val action = if (walks.isNotEmpty() && bot.nextInt(3) == 0) walks.random(bot).let { to -> if (bot.nextInt(8) == 0) FightAction.ThrowTo(who!!, gear.last().item, to) else FightAction.Walk(who!!, to) }.takeIf { engine.isLegal(state, it) } else null
                 // At home there is so much else to do that nobody would ever eat or dress.

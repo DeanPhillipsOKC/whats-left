@@ -1,5 +1,6 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.content.emptyFor
 import dev.whatsleft.engine.fight.FightAction
 import dev.whatsleft.engine.gear.GearAction
 import dev.whatsleft.engine.gear.GearEvent
@@ -16,16 +17,19 @@ import kotlin.test.assertTrue
 
 class DayTest : RaidTest() {
     private val day = rules.day
+    private val town = content.town
     private val goOut = TownAction.GoOut(BuildingId(2))
     private val leave = IndoorAction.Leave(SurvivorId(1), frontDoor)
     private val knife = ItemStack(ItemTypeId("item.kitchen_knife"), 1)
 
+    private fun places(state: GameState) = engine.legalActions(state).filterIsInstance<TownAction.GoOut>().map { it.to }
+
     @Test
-    fun `at home there is somewhere to go and a bed, and nothing there takes a turn`() {
+    fun `at home every place in town can be chosen, and a bed, and nothing there takes a turn`() {
         val home = home()
-        assertEquals(true to false, home.isAtHome to home.isOver)
-        assertEquals(setOf(goOut, TownAction.GoOut(BuildingId(3))), engine.legalActions(home).filterIsInstance<TownAction.GoOut>().toSet())
-        assertTrue(HomeAction.Sleep in engine.legalActions(home))
+        assertEquals(listOf(true, false, false), listOf(home.isAtHome, home.isOutside, home.isOver))
+        assertEquals(town.places.filter { it.building != null }.map { it.number }, places(home))
+        assertTrue(HomeAction.Sleep in engine.legalActions(home) && TownAction.GoHome !in engine.legalActions(home))
         for (action in engine.legalActions(home)) {
             assertEquals(null, engine.chance(home, action))
             assertEquals(0, engine.cost(home, action).turns)
@@ -37,28 +41,85 @@ class DayTest : RaidTest() {
     fun `going out takes the survivor and the road, and starts the clock of the building`() {
         val home = home(health = 4, pack = bat).copy(turn = 40)
         val step = home.after(TownAction.GoOut(BuildingId(3)))
-        val place = home.home.places[1]
+        val place = neighborhood.open(home.home, BuildingId(3))
         assertEquals(place.copy(startedAt = 40, crowd = step.state.raid.crowd, enemies = emptyList()), step.state.raid)
         // Everybody has a place now, and you are at the front door.
         assertEquals(setOf(SurvivorId(1)), step.state.crowd().people.keys)
         assertEquals(place.building.passages.first { it.id == frontDoor }.spot.doorstep(), step.state.crowd().people.getValue(SurvivorId(1)).at)
         assertEquals(home.survivor, step.state.survivor)
-        assertEquals(day.road, step.state.home.hour)
-        assertEquals(listOf(2), step.state.home.places.map { it.building.id.value })
+        assertEquals(town.near, step.state.home.hour)
         assertEquals(mapOf(BuildingId(3) to 1), step.state.home.searched)
-        assertEquals(listOf(HomeEvent.HoursPassed(day.road), TownEvent.BuildingEntered(BuildingId(3))), step.events)
+        assertEquals(listOf(HomeEvent.HoursPassed(town.near), TownEvent.BuildingEntered(BuildingId(3))), step.events)
     }
 
     @Test
-    fun `an hour that has begun counts as a whole one, and so does the road back`() {
+    fun `an hour that has begun counts as a whole one, and then there is the road back`() {
         for ((turns, hours) in listOf(1 to 1, 9 to 1, 10 to 1, 11 to 2, 20 to 2, 21 to 3)) {
             var state = home().after(goOut).state
             state = state.copy(turn = state.turn + turns)
-            assertEquals(day.light - day.road - turns / rules.hour.turns, engine.lightLeft(state))
+            assertEquals(day.light - town.near - turns / rules.hour.turns, engine.lightLeft(state))
             val out = state.after(leave).state
-            assertEquals(2 * day.road + hours, out.home.hour, "after $turns turns")
+            assertEquals(listOf(false, true, false), listOf(out.isAtHome, out.isOutside, out.isInside))
+            assertEquals(town.near + hours to BuildingId(2), out.home.hour to out.at, "after $turns turns")
             assertEquals(day.light - out.home.hour, engine.lightLeft(out))
+            val home = out.home()
+            assertEquals(2 * town.near + hours, home.state.home.hour)
+            assertTrue(home.state.isAtHome && TownEvent.CameHome(2 * town.near + hours) in home.events)
         }
+    }
+
+    /** Done when, W-86. */
+    @Test
+    fun `the next building in the same neighborhood costs no time, and another neighborhood does`() {
+        val out = home().after(goOut).state.after(leave).state
+        val before = out.home.hour
+        fun hours(to: Int) = out.after(TownAction.GoOut(BuildingId(to))).state.home.hour - before
+        // Ruby's diner, the police station downtown, and the last house under the cliff.
+        assertEquals(listOf(0, 2, 3), listOf(3, 11, 25).map(::hours))
+        val downtown = home().after(TownAction.GoOut(BuildingId(11))).state
+        assertEquals(2, downtown.home.hour)
+        val next = downtown.forAnHour().after(leave).state.let { it to it.after(TownAction.GoOut(BuildingId(12))).state }
+        assertEquals(next.first.home.hour, next.second.home.hour)
+        // Two hours there, an hour in each of the two, and two hours back.
+        assertEquals(6, next.second.forAnHour().after(leave).state.home().state.home.hour)
+        for (one in town.places) for (other in town.places) assertEquals(town.hours(one.number, other.number), town.hours(other.number, one.number))
+    }
+
+    private fun GameState.forAnHour() = copy(turn = turn + 1)
+
+    @Test
+    fun `it is said before whether a trip can end in daylight`() {
+        val far = BuildingId(25)
+        for (hour in 0..9) {
+            val home = home(hour = hour)
+            val back = home.after(TownAction.GoOut(far)).state.forAnHour().after(leave).state.home().state
+            assertEquals(day.light - back.home.hour, engine.hoursLeftAfter(home, far))
+        }
+    }
+
+    /** Done when, W-86. */
+    @Test
+    fun `a searched place is empty for 14 days, and nothing else is`() {
+        var state = home().after(goOut).state.after(leave).state
+        assertTrue(goOut.to !in places(state) && BuildingId(3) in places(state))
+        state = state.home().state
+        val empty = mutableListOf<Int>()
+        repeat(20) {
+            if (goOut.to !in places(state)) empty += state.home.day
+            assertEquals(goOut.to in places(state), content.emptyFor(goOut.to, state.home) == 0)
+            state = state.after(HomeAction.Sleep).state
+        }
+        assertEquals(14, day.searchedFor)
+        assertEquals((1..14).toList(), empty)
+    }
+
+    @Test
+    fun `there is always a way home, also after dark, and it is heard`() {
+        val late = home(hour = day.light - 1).after(goOut).state.after(leave).state
+        assertEquals(listOf<GameAction>(TownAction.GoHome), engine.legalActions(late))
+        val home = late.home().state
+        assertEquals(rules.home.noise.afterDark, home.home.noise)
+        assertEquals(0, home().after(goOut).state.after(leave).state.home().state.home.noise)
     }
 
     @Test
@@ -68,12 +129,11 @@ class DayTest : RaidTest() {
     }
 
     @Test
-    fun `sleep lasts until the morning, heals, and brings other places`() {
+    fun `sleep lasts until the morning, and heals`() {
         val evening = home(health = 4, hour = 7)
         val step = evening.after(HomeAction.Sleep)
         assertEquals(4 + rules.home.sleep.health to 10 - rules.home.sleep.energy, step.state.survivor.let { it.health to it.energy })
         assertEquals(Triple(2, 0, 2), step.state.home.run { Triple(this.day, hour, danger) })
-        assertEquals(listOf(4, 5), step.state.home.places.map { it.building.id.value })
         assertEquals(HomeEvent.DayBegan(2), step.events.last())
         assertEquals(evening.turn, step.state.turn)
         assertEquals(10, home(health = 9).after(HomeAction.Sleep).state.survivor.health)
@@ -143,7 +203,7 @@ class DayTest : RaidTest() {
         assertEquals(0, step.state.survivor.prizes)
         val out = step.state.walking(yourPlace(0)).state.after(leave).state
         assertEquals(1, out.survivor.prizes)
-        assertEquals(rules.lessonsOffered, engine.legalActions(out).count { it is HomeAction.Learn })
+        assertEquals(rules.lessonsOffered, engine.legalActions(out.home().state).count { it is HomeAction.Learn })
         assertEquals(false, open in engine.legalActions(start(room = 1)))
     }
 

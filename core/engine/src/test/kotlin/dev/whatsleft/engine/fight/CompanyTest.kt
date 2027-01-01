@@ -146,7 +146,7 @@ class CompanyTest : TwoRooms() {
             .let { it.copy(people = it.people.withPerson(nora.copy(id = MARA, pack = nora.pack + ItemStack(scrap, 2) + ItemStack(PEACHES2, 1) + ItemStack(key, 1)))) }
         // They come out with you.
         val home = whole.reduce(both, IndoorAction.Leave(YOU, front.id), RandomStreams.fromSeed(1))
-        assertTrue(home.state.isAtHome)
+        assertTrue(home.state.isOutside)
         assertEquals(setOf(YOU), home.state.people.keys)
         assertEquals(listOf(ItemStack(scrap, 2), ItemStack(PEACHES2, 1)), home.events.filterIsInstance<IndoorEvent.SaidGoodbye>().single().given)
         fun GameState.has(item: ItemTypeId) = this.home.stash.filter { it.item == item }.sumOf { it.count }
@@ -158,7 +158,7 @@ class CompanyTest : TwoRooms() {
     fun `there is somebody in most buildings, in a room with none of the dead, and what they say fits`() {
         var met = 0
         val plights = mutableSetOf<Plight>()
-        val raids = (1L..100L).flatMap { generator.startHome(it).home.places }
+        val raids = (1L..100L).flatMap { seed -> generator.startHome(seed).home.let { home -> listOf(1, 5, 11).map { generator.open(home, BuildingId(it)) } } }
         for (raid in raids) {
             val meeting = raid.meeting ?: continue
             met++
@@ -171,7 +171,8 @@ class CompanyTest : TwoRooms() {
         assertTrue(met > raids.size / 2, "$met of ${raids.size}")
         // They have a place once you are inside.
         val home = generator.startHome(1)
-        for (place in home.home.places) {
+        for (number in 1..6) {
+            val place = generator.open(home.home, BuildingId(number))
             val inside = whole.reduce(home, TownAction.GoOut(place.building.id), RandomStreams.fromSeed(1)).state
             assertEquals(place.meeting != null, inside.crowd().waiting != null)
             inside.crowd().waiting?.let { assertEquals(place.meeting!!.room, whole.ground(inside).roomAt(it)?.id) }

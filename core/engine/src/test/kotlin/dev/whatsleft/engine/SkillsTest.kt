@@ -15,7 +15,7 @@ class SkillsTest : RaidTest() {
     /** Just out of a building, with [prizes] taken so far and [skills] learned. */
     private fun out(prizes: Int, skills: List<String> = emptyList(), seed: Long = 1): GameState {
         val state = start()
-        return state.copy(home = state.home.copy(seed = seed), people = state.people.withPerson(state.survivor.copy(skills = ids(skills), prizes = prizes))).after(leave).state
+        return state.copy(home = state.home.copy(seed = seed), people = state.people.withPerson(state.survivor.copy(skills = ids(skills), prizes = prizes))).after(leave).state.home().state
     }
 
     private fun ids(names: List<String>) = names.map { SkillId("skill.$it") }

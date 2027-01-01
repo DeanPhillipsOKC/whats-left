@@ -12,7 +12,6 @@ import dev.whatsleft.engine.skill
 import dev.whatsleft.model.FenceSide
 import dev.whatsleft.model.Home
 import dev.whatsleft.model.ItemStack
-import dev.whatsleft.model.Neighborhood
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.model.Survivor
 
@@ -31,7 +30,7 @@ internal fun GameContent.nightPrice(survivor: Survivor): Price = priceOf(rules.h
  * The end of a day, in which everybody at home and everything there has a turn: work, food, the garden, noise, health. Then
  * the next day begins. You have done your own work by then. Nobody is woken or hurt at night, whoever comes to the fence.
  */
-internal fun Draft.endDay(content: GameContent, neighborhood: Neighborhood, isVisited: Boolean = true) {
+internal fun Draft.endDay(content: GameContent, isVisited: Boolean = true) {
     val atHome = state.people.values.filter { it.id !in raid.team && it.health > 0 }.map { it.id }
     for (id in atHome) if (id != state.you) asSomebody(id) { doTask(content) }
     for (id in atHome) asSomebody(id) { pay(content.nightPrice(state.survivor), Toll.NIGHT) }
@@ -42,7 +41,6 @@ internal fun Draft.endDay(content: GameContent, neighborhood: Neighborhood, isVi
     for (id in atHome) asSomebody(id) { restore(content.sleepHealth(state.survivor), energy = 0, content) }
     for (id in atHome) changePerson(id) { if (it.healsIn > 1) it.copy(healsIn = it.healsIn - 1) else it.copy(healsIn = 0, wounds = 0) }
     changeHome { it.copy(day = it.day + 1, danger = it.danger + 1, hour = 0, loudRaids = 0) }
-    changeHome { it.copy(places = neighborhood.placesFor(it)) }
     record(HomeEvent.DayBegan(state.home.day))
 }
 

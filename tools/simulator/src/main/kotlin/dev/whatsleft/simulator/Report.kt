@@ -17,9 +17,7 @@ fun report(results: Map<String, List<RunResult>>, nameOf: (BuildingTypeId) -> St
     appendCounts("Health lost in a raid", results) { it.hurt }
     appendCounts("Broken off in a raid", results) { tally -> tally.stops.mapKeys { (why, _) -> why.name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercase) } + ("Finished later" to tally.finished) }
     appendCounts("Done in a raid", results) { it.moves }
-    for (risky in listOf(false, true)) {
-        appendRaids(if (risky) "Risky" else "Usual", results) { it.risky == risky }
-    }
+    for (danger in 1..3) appendRaids("Danger $danger", results) { it.danger == danger }
     for (type in results.values.flatten().flatMap { it.raids }.map { it.building }.distinct().sortedBy(nameOf)) {
         appendRaids(nameOf(type), results) { it.building == type }
     }

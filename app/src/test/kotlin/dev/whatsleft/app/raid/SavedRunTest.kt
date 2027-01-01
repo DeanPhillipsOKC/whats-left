@@ -1,13 +1,8 @@
 package dev.whatsleft.app.raid
 
 import dev.whatsleft.content.loadContent
-import dev.whatsleft.engine.GameJson
-import dev.whatsleft.model.Life
 import dev.whatsleft.model.RandomStream
 import dev.whatsleft.testing.many
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -83,11 +78,6 @@ class SavedRunTest {
             assertNull(resume(listOf(damaged), content))
         }
         assertNull(resume(emptyList(), content))
-
-        // Also when what is gone lies in one of the other places.
-        val places = game.snapshot.state.home.places
-        val item = places.flatMap { it.building.rooms }.flatMap { it.loot }.first().item.value
-        for (gone in listOf(item, places.last().building.type.value)) assertNull(resume(listOf(line.replace("\"$gone\"", "\"gone\"")), content))
     }
 
     @Test
@@ -100,30 +90,14 @@ class SavedRunTest {
         assertTrue(each < 20, "$each ms for each of ${longest.second.size}")
     }
 
-    /** Recorded with the last version that had one survivor and a herd, and with the last one in which rooms had no places. */
+    /** Done when, W-86. The building of such a raid isn't in the town. What was carried out of the home is still there, because a home is only written down when it changes. */
     @Test
-    fun `a raid that was left open under the old rules starts again at its door with all that was carried`() {
-        for ((file, pack) in listOf("before-people" to 0, "before-walking" to 2)) {
-            val lines = File("src/test/resources/raids/$file.txt").readLines()
-            val old = GameJson.parseToJsonElement(lines.first()).jsonObject.getValue("snapshot").jsonObject.getValue("state").jsonObject
-            val raid = reopen(lines)
-            assertContains(raid.news.first(), "back at the door")
-            assertTrue(lines.size > 3)
-            assertNotNull(raid.door)
-            val state = raid.snapshot.state
-            assertNotNull(state.raid.crowd)
-            assertEquals(listOf(state.you), state.raid.team)
-            assertEquals(old.getValue("turn").jsonPrimitive.int, state.turn)
-            assertTrue(state.survivor.pack.size >= pack, "$state")
-            val carried = Regex("\"pack\":(\\[[^\\]]*\\])").find(lines.first())!!.groupValues[1]
-            assertEquals(carried, GameJson.encodeToString(state.survivor.pack))
-            // Whatever they held, they know its technique (W-122).
-            assertEquals(listOfNotNull(state.survivor.inHand?.let { content.items.getValue(it).move }), state.survivor.techniques)
-            // It goes on from there as any other, also after the app was closed again.
-            val next = raid.goIn().after(raid.goIn().view.choices().first().action)
-            assertSame(next, reopen(listOf(raid.lineAfter(null), next.lineAfter(raid.goIn().view.choices().first().action))))
-        }
-        val state = reopen(File("src/test/resources/raids/before-people.txt").readLines()).snapshot.state
-        assertEquals(listOf("Mara", 3, listOf(Life("Jonas", 2)), 42L), listOf(state.survivor.name, state.survivor.movedIn, state.home.former, state.home.seed))
+    fun `a raid from before there was a town doesn't open`() {
+        // The last one before it said whether its building was a risky one.
+        val raid = RaidGame.start(content, 5).lineAfter(null)
+        val before = raid.substringBefore("\"raid\":") + "\"raid\":" + raid.substringAfter("\"raid\":").replaceFirst(Regex("\"danger\":\\d"), "\"risky\":false")
+        assertTrue(before != raid && resume(listOf(raid), content) != null)
+        assertNull(resume(listOf(before), content))
+        for (file in listOf("before-people", "before-walking")) assertNull(resume(File("src/test/resources/raids/$file.txt").readLines(), content), file)
     }
 }

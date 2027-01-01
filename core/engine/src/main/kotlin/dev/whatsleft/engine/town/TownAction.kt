@@ -8,8 +8,12 @@ import kotlinx.serialization.Serializable
 /** What can be done outside, between home and the buildings. */
 @Serializable
 sealed interface TownAction : GameAction {
-    /** Takes the road to one of today's places, and goes in. */
+    /** Takes the road to this place, and goes in. */
     @Serializable
     @SerialName("go_out")
     data class GoOut(val to: BuildingId) : TownAction
+
+    @Serializable
+    @SerialName("go_home")
+    data object GoHome : TownAction
 }

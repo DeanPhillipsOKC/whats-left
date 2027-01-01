@@ -1,5 +1,6 @@
 package dev.whatsleft.engine
 
+import dev.whatsleft.model.BuildingId
 import dev.whatsleft.model.GameEvent
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.Home
@@ -44,6 +45,11 @@ internal class Draft(state: GameState, /** Only to see what would come of someth
         state = state.copy(you = id)
         rules()
         state = state.copy(you = you)
+    }
+
+    /** In front of this [building], or at home. */
+    fun standAt(building: BuildingId?) {
+        state = state.copy(at = building)
     }
 
     /** Nobody is in the building any more. */

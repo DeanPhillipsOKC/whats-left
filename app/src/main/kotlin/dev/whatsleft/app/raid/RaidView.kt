@@ -395,7 +395,7 @@ private class RaidViewBuilder(
     private fun bite(dead: Dead): Int? = (moves[dead.id] as? DeadMove.Bite)?.takeIf { it.who == state.you }?.damage
 
     fun build() = RaidView(
-        building = content.buildings.getValue(raid.building.type).name,
+        building = content.nameOf(raid.building),
         day = state.home.day,
         turn = state.turn,
         hour = HourView(engine.nextHour(state) - state.turn, rules.hour.turns, rules.hour.energy, engine.lightLeft(state)),
@@ -730,6 +730,10 @@ private class RaidViewBuilder(
 
     private fun nameOf(room: RoomId) = content.rooms.getValue(rooms.getValue(room).type).name
 }
+
+/** What it is called in town. */
+internal fun GameContent.nameOf(building: Building): String =
+    building.id.takeIf { it in town }?.let(town::place)?.takeIf { it.building == building.type }?.name ?: buildings.getValue(building.type).name
 
 /** Something for the home is known by its own name, and anything else by what it is kept in. */
 internal fun GameContent.prizeName(building: Building): String = forHome(building)?.let { items.getValue(it).name } ?: buildings.getValue(building.type).prize.name

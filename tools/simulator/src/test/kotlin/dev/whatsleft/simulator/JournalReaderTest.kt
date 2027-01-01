@@ -86,7 +86,7 @@ class JournalReaderTest {
             assertTrue(raid.normalMisses <= raid.rolls.size)
             assertEquals(raid.moves, raid.turns.flatMap { it.moves })
             if (raid.end.isOver || raid.end.hasFallen) assertEquals(0, raid.turns.last().after.home)
-            if (raid.end.isAtHome) assertEquals(100, raid.turns.last().after.home)
+            if (!raid.end.isInside) assertEquals(100, raid.turns.last().after.home)
         }
         // From the first turn, somebody careful does better than somebody who died.
         assertTrue(raids.first { it.end.isOver }.turns.first().before.home > 0)

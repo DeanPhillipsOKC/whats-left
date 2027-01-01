@@ -97,7 +97,7 @@ class SimulatorTest {
             val result = simulator.play(seed, { view ->
                 // Leaving at once would hide the later states, so some stay until nothing else is left. The others get home alive now and then.
                 val out = view.legal.firstOrNull { it is IndoorAction.Leave }.takeIf { seed % 4 > 0 && dice.nextInt(4) == 0 }
-                val places = if (out != null || view.isHome || dice.nextInt(3) > 0) emptyList() else view.near
+                val places = if (out != null || view.isHome || view.isOutside || dice.nextInt(3) > 0) emptyList() else view.near
                 val staying = view.legal.filter { it !is IndoorAction.Leave && it !is IndoorAction.LieLow }.ifEmpty { view.legal }
                 // A locked door and a screwdriver seldom come together, and neither do a bench and a weapon that can still be improved. So those chances are always taken.
                 val rare = view.legal.filter { it is IndoorAction.PickLock || it is HomeAction.Work && content.jobs.getValue(it.job).result is Outcome.Improve }.let { if (it.isEmpty()) null else it[dice.nextInt(it.size)] }
@@ -109,7 +109,7 @@ class SimulatorTest {
         // A few games are too few for everything to come up in them.
         if (!isDeep) return
         val all = setOf("Walk", "Strike", "Shove", "Shoot", "Special", "ThrowAt", "Guard", "Search", "Use", "Make", "OpenPrize", "UseFeature", "Hold", "Wear", "TakeOff", "Drop", "PickUp", "Unlock", "PickLock", "Force", "SmashWindow", "Shut", "Open", "BringAlong", "LeaveBehind", "Call", "HelpUp", "Shout",
-            "BoardUp", "TakeDownBoards", "PullOver", "Wait", "Learn", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "GoOut", "PutAway", "TakeAlong", "Sleep", "MoveIn", "Settle", "WakeUp", "TakePack")
+            "BoardUp", "TakeDownBoards", "PullOver", "Wait", "Learn", "UseItem", "HoldItem", "WearItem", "TakeOffItem", "GoOut", "GoHome", "PutAway", "TakeAlong", "Sleep", "MoveIn", "Settle", "WakeUp", "TakePack")
         // Making armor takes more scrap than somebody who does anything at all ever saves up.
         val jobs = content.jobs.values.filter { it.result !is Outcome.Make }.map { it.id.value }
         assertEquals(all + jobs, used.filter { it != "Leave" && it != "LieLow" && (it in jobs || !it.startsWith("job.armor")) }.toSet())
@@ -169,7 +169,7 @@ class SimulatorTest {
             val blinkered = Bot(style, content)
             while (!state.isOver && state.home.day <= 12) {
                 val action = bot.choose(View(state, engine))
-                assertEquals(action, blinkered.choose(View(state.withoutTheUnseen(if (state.isAtHome) emptyList() else engine.deadInView(state)), engine)), "$style, seed $seed")
+                assertEquals(action, blinkered.choose(View(state.withoutTheUnseen(if (!state.isInside) emptyList() else engine.deadInView(state)), engine)), "$style, seed $seed")
                 state = engine.reduce(state, action, random).state
             }
         }
@@ -188,15 +188,13 @@ class SimulatorTest {
         )
         return copy(
             raid = raid.copy(building = building, enemies = raid.enemies.filter { it.room in seen }, crowd = raid.crowd?.let { it.copy(dead = it.dead.map { dead -> if (dead in inView || dead.isHidden) dead else dead.copy(kind = EnemyKind.SHAMBLER, health = 1, mood = Mood.IDLE, after = null) }, met = emptySet()) }),
-            // The survivor knows where to go next and how risky it is, but not what is inside.
-            home = home.copy(places = home.places.map { raid.copy(building = raid.building.copy(it.building.id), risky = it.risky) }),
         )
     }
 
     @Test
     fun `the report shows how far each bot gets, and each building on its own`() {
         fun raid(turns: Int, noise: Int, found: Int, died: Boolean = false, building: String = "house") =
-            RaidResult(BuildingTypeId("building.$building"), risky = false, died, turns, noise, found, foundForEnergy = 1, foundWithNoUse = 0, energySpent = 3, energyRestored = 2, ranDry = died)
+            RaidResult(BuildingTypeId("building.$building"), danger = 2, died, turns, noise, found, foundForEnergy = 1, foundWithNoUse = 0, energySpent = 3, energyRestored = 2, ranDry = died)
         val text = report(
             mapOf(
                 Style.CAREFUL.title to listOf(

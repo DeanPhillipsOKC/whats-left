@@ -184,7 +184,8 @@ class RaidGameTest : RaidRuns() {
     fun `with somebody along, every move in a fight is on the screen without a tap on yourself`() {
         val moves = mutableMapOf<String, Int>()
         var alone = 0
-        play(runs = 150) { _, now ->
+        // Somebody comes along in few of them.
+        play(runs = 150, everyday = 50) { _, now ->
             val (state, view) = now.state to now.view
             if (view.status != RaidStatus.ACTIVE) return@play
             assertEquals(view.fighting, view.guard != null)

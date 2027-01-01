@@ -398,7 +398,7 @@ internal class OfferMaker(
     private fun leave(way: Passage): Deed {
         val action = IndoorAction.Leave(you, way.id)
         val left = engine.leftBehind(state, way.id).map { state.people.getValue(it).name }
-        if (left.isEmpty()) return atDoor(action, "Go home", if (other != null) "${other.name} comes too" else if (raid.building.prize.opened) "With the prize" else "No prize yet")
+        if (left.isEmpty()) return atDoor(action, "Get out", if (other != null) "${other.name} comes too" else if (raid.building.prize.opened) "With the prize" else "No prize yet")
         return deed(action, "Hold to leave", "Without ${left.joinToString(" and ")}", blocked = if (can(action)) null else whyNot(action), warning = true, hold = true)
     }
 
@@ -448,7 +448,7 @@ internal class OfferMaker(
     }
 
     private fun streetLine(): String {
-        val hours = state.home.hour + (state.turn - raid.startedAt) / rules.hour.turns + 1 + rules.day.road
+        val hours = state.home.hour + (state.turn - raid.startedAt) / rules.hour.turns + 1 + content.town.hours(raid.building.id, null)
         return if (hours > rules.day.light) "The way out, home after dark" else "The way out, home with ${rules.day.light - hours} h of light"
     }
 

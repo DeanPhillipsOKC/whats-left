@@ -30,6 +30,7 @@ class GameContent internal constructor(
     val moves: Map<MoveId, Move>,
     /** What somebody can have been before all this, in the order of the file. */
     val backgrounds: Map<BackgroundId, Background>,
+    val town: Town,
 ) {
     /** False for what waits on a later rule. Nothing like that is ever found. */
     fun worksInARaid(item: ItemTypeId): Boolean =

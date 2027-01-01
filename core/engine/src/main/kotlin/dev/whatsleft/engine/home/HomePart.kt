@@ -23,7 +23,7 @@ internal object HomePart : Part<HomeAction>(HomeAction::class) {
         // Somebody from here goes on. If nobody is left a stranger moves in, or nobody when there is nothing left to live in.
         Moment.OVER -> heirs(state).map(HomeAction::GoOnAs).ifEmpty { if (state.home.isBare()) emptyList() else listOf(HomeAction.MoveIn) }
         Moment.FALLEN -> listOf(HomeAction.WakeUp)
-        Moment.RAID, Moment.FIGHT -> emptyList()
+        Moment.OUTSIDE, Moment.RAID, Moment.FIGHT -> emptyList()
     }
 
     /** How many falls somebody gets through is chosen in the options, so it isn't one of the things to do at home. */
@@ -41,10 +41,10 @@ internal object HomePart : Part<HomeAction>(HomeAction::class) {
     override fun toll(action: HomeAction): Toll? = if (action is HomeAction.Sleep) null else super.toll(action)
 
     override fun Draft.perform(action: HomeAction, turn: Turn) = when (action) {
-        is HomeAction.Sleep -> endDay(turn.content, turn.neighborhood)
-        is HomeAction.MoveIn -> moveIn(turn.content, turn.neighborhood)
-        is HomeAction.GoOnAs -> goOnAs(action, turn.content, turn.neighborhood)
-        is HomeAction.WakeUp -> wakeUp(turn.content, turn.neighborhood)
+        is HomeAction.Sleep -> endDay(turn.content)
+        is HomeAction.MoveIn -> moveIn(turn.content)
+        is HomeAction.GoOnAs -> goOnAs(action, turn.content)
+        is HomeAction.WakeUp -> wakeUp(turn.content)
         is HomeAction.AllowFalls -> changeHome { it.copy(falls = action.survives) }
         is HomeAction.Settle -> {
             become(action.background, turn.content)

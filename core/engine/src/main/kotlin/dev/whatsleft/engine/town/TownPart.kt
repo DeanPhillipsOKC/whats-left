@@ -13,9 +13,10 @@ internal object TownPart : Part<TownAction>(TownAction::class) {
     override val written = jsonFor<TownAction, TownEvent>()
     override val saved = listOf(TownPiece)
 
-    override fun offers(moment: Moment, state: GameState, content: GameContent): List<TownAction> = if (moment == Moment.HOME) outActions(state, content) else emptyList()
+    override fun offers(moment: Moment, state: GameState, content: GameContent): List<TownAction> = if (moment == Moment.HOME || moment == Moment.OUTSIDE) outActions(state, content) else emptyList()
 
     override fun Draft.perform(action: TownAction, turn: Turn) = when (action) {
-        is TownAction.GoOut -> goOut(action, turn.content, turn.random.combat)
+        is TownAction.GoOut -> goOut(action, turn.content, turn.neighborhood, turn.random.combat)
+        is TownAction.GoHome -> goHome(turn.content)
     }
 }

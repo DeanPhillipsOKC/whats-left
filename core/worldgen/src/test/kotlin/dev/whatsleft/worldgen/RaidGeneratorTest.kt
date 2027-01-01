@@ -8,6 +8,7 @@ import dev.whatsleft.content.loadContent
 import dev.whatsleft.engine.Engine
 import dev.whatsleft.engine.distancesFrom
 import dev.whatsleft.engine.indoors.IndoorAction
+import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.*
 import dev.whatsleft.testing.many
 import kotlin.test.Test
@@ -123,26 +124,38 @@ class RaidGeneratorTest {
         }
     }
 
+    /** Everywhere that somebody can go. */
+    private val places = content.town.places.filter { it.building != null }
+
+    private fun everywhere(home: Home) = places.map { generator.open(home, it.number) }
+
+    /** Done when, W-86: somewhere in each neighborhood is something that no other one has, and something for the home is never there twice. */
     @Test
-    fun `something for the home is the prize of some places, and never when there is something as good`() {
-        val finds = content.rules.home.finds
-        fun things(raid: Raid) = raid.building.prize.holds.map { it.item }.filter { ItemTag.HOME in content.items.getValue(it).tags }
-        val offered = mutableSetOf<Pair<ItemTypeId, Boolean>>()
-        for (seed in 1L..200L) {
+    fun `each neighborhood has one thing of its own in one of its places, unless there is something as good at home`() {
+        val parts = content.town.neighborhoods
+        val finds = parts.map { it.find }
+        val at = parts.associateWith { mutableSetOf<BuildingId>() }
+        for (seed in 1L..40L) {
             val home = generator.startHome(seed).home
-            for (day in 1..5) {
-                val places = generator.placesFor(home.copy(day = day))
-                places.forEach { raid ->
-                    offered += things(raid).map { it to raid.risky }
-                    // There is something to eat beside it, and nothing else in the building changes.
-                    if (things(raid).isNotEmpty()) assertTrue(raid.building.prize.holds.size > 1 || content.buildings.getValue(raid.building.type).prize.holds.none { ItemTag.FOOD in content.items.getValue(it.item).tags })
-                }
-                assertEquals(emptyList(), generator.placesFor(home.copy(day = day, things = finds.map { it.item })).flatMap(::things))
-                val plate = generator.placesFor(home.copy(day = day, things = listOf(ItemTypeId("item.hot_plate")))).flatMap(::things)
-                assertTrue(plate.none { content.items.getValue(it).cooks != null })
+            fun found(home: Home) = everywhere(home).flatMap { raid -> raid.building.prize.holds.filter { it.item in finds }.map { raid.building.id to it.item } }
+            val found = found(home)
+            assertEquals(finds, found.sortedBy { (_, item) -> finds.indexOf(item) }.map { it.second })
+            for ((place, item) in found) {
+                val part = parts.first { it.find == item }
+                assertEquals(part.id, content.town.place(place).neighborhood)
+                at.getValue(part) += place
+                // Something for the home takes the place of what else is in there, but for the food. Anything else comes on top.
+                val holds = generator.open(home, place).building.prize.holds
+                val usual = content.buildings.getValue(content.town.place(place).building!!).prize.holds
+                val stays = if (ItemTag.HOME in content.items.getValue(item).tags) usual.filter { ItemTag.FOOD in content.items.getValue(it.item).tags } else usual
+                assertEquals(listOf(item) + stays.map { it.item }, holds.map { it.item })
             }
+            val own = finds.filter { ItemTag.HOME in content.items.getValue(it).tags }
+            assertEquals(finds - own.toSet(), found(home.copy(things = own)).map { it.second }.sortedBy(finds::indexOf))
+            assertTrue(found(home.copy(things = listOf(ItemTypeId("item.hot_plate")))).none { content.items.getValue(it.second).cooks != null })
         }
-        assertEquals(finds.map { it.item to it.risky }.toSet(), offered)
+        // Around another home it is somewhere else.
+        for ((part, found) in at) assertEquals(places.filter { it.neighborhood == part.id }.map { it.number }.toSet(), found, part.name)
     }
 
     /** Done when, W-78. */
@@ -161,57 +174,48 @@ class RaidGeneratorTest {
         }
     }
 
+    /** Done when, W-86. */
     @Test
-    fun `each morning there are three places of different types, one of them risky, and none that was searched lately`() {
-        val rules = content.rules
-        val seen = List(rules.day.places) { mutableSetOf<BuildingTypeId>() }
-        for (seed in 1L..100L) {
-            var home = generator.startHome(seed).also { assertEquals(it, generator.startHome(seed)) }.home
-            assertEquals(Triple(1, 0, emptyMap<BuildingId, Int>()), Triple(home.day, home.hour, home.searched))
-            repeat(30) {
-                assertEquals(listOf(false, false, true), home.places.map { it.risky })
-                assertEquals(3, home.places.map { it.building.type }.toSet().size, "seed $seed, day ${home.day}")
-                for ((raid, types) in home.places.zip(seen)) {
-                    types += raid.building.type
-                    assertEquals(raid.entry(), raid.room)
-                    assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id })
-                    assertEquals(0 to RaidStatus.ACTIVE, raid.noise to raid.status)
-                    assertTrue(raid.enemies.count { it.room == raid.room } <= content.rules.danger.groups.mostInFirst)
-                    val usual = threatsOf(raid.building.type)
-                    val more = rules.danger.moreDead(home.danger, raid.risky)
-                    assertTrue(raid.enemies.size in usual.min + more..usual.max + more)
-                    assertTrue(home.searched[raid.building.id].let { it == null || home.day > it + rules.day.searchedFor })
-                }
-                // Two of them are searched, which is more than most days have room for.
-                val next = home.copy(searched = home.searched + home.places.take(2).associate { it.building.id to home.day }, day = home.day + 1, danger = home.danger + 1)
-                home = next.copy(places = generator.placesFor(next))
+    fun `danger decides how many of the dead are in a place, and downtown has the most`() {
+        val rules = content.rules.danger
+        assertEquals(listOf(60, 100, 150), content.town.danger.map { it.deadPercent })
+        for (seed in 1L..many(deep = 100, everyday = 20)) for (day in listOf(1, 9)) {
+            val home = generator.startHome(seed).home.copy(day = day, danger = day)
+            for (place in places) {
+                val raid = generator.open(home, place.number)
+                assertEquals(place.building to content.town.dangerOf(place), raid.building.type to raid.danger)
+                assertEquals(raid.entry(), raid.room)
+                assertEquals(listOf(raid.room), raid.building.rooms.filter { it.seen }.map { it.id })
+                assertEquals(0 to RaidStatus.ACTIVE, raid.noise to raid.status)
+                assertTrue(raid.enemies.count { it.room == raid.room } <= rules.groups.mostInFirst)
+                val type = content.buildings.getValue(raid.building.type)
+                val percent = content.town.danger[raid.danger - 1].deadPercent
+                fun dead(usual: Int) = (usual * percent + 50) / 100 + rules.moreDead(day) + ((type.feature as? SleepingWard)?.sleepers ?: 0)
+                assertTrue(raid.enemies.size in dead(type.threats.min)..dead(type.threats.max), "${place.name}: ${raid.enemies.size}")
             }
         }
-        for (types in seen) assertEquals(content.buildings.keys, types)
+        val downtown = NeighborhoodId("neighborhood.copper_square")
+        assertTrue(content.town.neighborhoods.all { it.id == downtown || it.danger < content.town.neighborhood(downtown).danger })
     }
 
     @Test
     fun `a place that is still waiting is the same on another day, and another one once it was searched`() {
-        for (seed in 1L..many(deep = 50, everyday = 15)) {
+        for (seed in 1L..many(deep = 50, everyday = 10)) {
             val home = generator.startHome(seed).home
             fun Raid.plan() = building.copy(rooms = building.rooms.map { it.copy(loot = emptyList()) })
-            val first = home.places.associate { it.building.id to it.plan() }
-            val later = (2..60).flatMap { generator.placesFor(home.copy(day = it)) }.filter { it.building.id in first }
-            assertTrue(later.isNotEmpty())
-            for (raid in later) assertEquals(first[raid.building.id], raid.plan())
-            val back = (7..99).flatMap { generator.placesFor(home.copy(day = it, searched = first.mapValues { 1 })) }.filter { it.building.id in first }
-            assertTrue(back.isNotEmpty() && back.all { first[it.building.id] != it.plan() })
+            val first = everywhere(home).map { it.plan() }
+            assertEquals(first, everywhere(home.copy(day = 30)).map { it.plan() })
+            val again = everywhere(home.copy(day = 30, searched = places.associate { it.number to 1 })).map { it.plan() }
+            assertTrue(first.zip(again).all { (one, other) -> one != other })
         }
     }
 
     @Test
-    fun `later days hold more of the dead, up to a limit, and risky places more still`() {
+    fun `later days hold more of the dead, up to a limit`() {
         val danger = content.rules.danger
-        val days = 1..(danger.moreDeadEvery * (danger.mostMoreDead + 3))
-        val more = days.map { danger.moreDead(it, isRisky = false) }
+        val more = (1..(danger.moreDeadEvery * (danger.mostMoreDead + 3))).map(danger::moreDead)
         assertEquals(0 to danger.mostMoreDead, more.first() to more.last())
         assertEquals(more.sorted(), more)
-        for (day in days) assertEquals(danger.risky.moreDead, danger.moreDead(day, isRisky = true) - danger.moreDead(day, isRisky = false))
     }
 
     @Test
@@ -240,7 +244,7 @@ class RaidGeneratorTest {
         val firsts = mutableSetOf<EnemyKind>()
         for (seed in 1L..200L) {
             val home = generator.startHome(seed).home
-            fun kinds(day: Int) = generator.placesFor(home.copy(day = day, danger = day)).map { raid -> raid.enemies.filter { it.kind in new } }
+            fun kinds(day: Int) = places.take(3).map { generator.open(home.copy(day = day, danger = day), it.number) }.map { raid -> raid.enemies.filter { it.kind in new } }
             assertEquals(emptyList(), (kinds(1) + kinds(2)).flatten())
             val met = (3..6).map { day ->
                 val places = kinds(day)
@@ -263,12 +267,12 @@ class RaidGeneratorTest {
             repeat(400) {
                 if (state.isOver) return@repeat
                 val actions = engine.legalActions(state)
-                val next = engine.reduce(state, actions[dice.nextInt(actions.size)], random).state
-                if (next.home.day != state.home.day) assertEquals(generator.placesFor(next.home), next.home.places)
-                if (state.isAtHome && !next.isAtHome) {
+                val action = actions[dice.nextInt(actions.size)]
+                val next = engine.reduce(state, action, random).state
+                if (action is TownAction.GoOut) {
                     // A flashlight in the pack shows more of it at once, and everybody has a place now. A pack that was lost there is moved out of the furniture.
                     fun Raid.dark() = copy(startedAt = 0, team = emptyList(), crowd = null, enemies = emptyList(), building = building.copy(rooms = building.rooms.map { it.copy(seen = false) }), packs = packs.map { it.copy(at = Place(0, 0)) })
-                    assertTrue(next.raid.dark() in state.home.places.map { it.dark() })
+                    assertEquals(RaidGenerator(content).open(state.home, action.to).dark(), next.raid.dark())
                 }
                 state = next
             }
