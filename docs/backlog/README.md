@@ -4,7 +4,16 @@
 
 ## Waiting on Dean
 
-Nothing right now.
+- **[W-131](items/W-131.md) A city to explore** (5 minutes for the pictures, and then about 30 minutes to play.)
+  1. Ask Claude in the chat to look at [`docs/playtests/w-131`](../../playtests/w-131) in the repo first. If it finds something that has to be fixed, bring that here, and wait with playing.
+  2. In the old app, finish or leave the building you are in. Your home stays as it is, but a raid that is going on does not.
+  3. Install `whats-left.apk` from the newest [deep build](https://github.com/DeanPhillipsOKC/whats-left/actions/workflows/deep.yml) of `main` over the old app. Do not uninstall first.
+  4. Open the map, tap a neighborhood, and tap a place. Look whether anything stutters there, and on the way.
+  5. Play a few days, and go to at least three neighborhoods. Make **Copper Square** one of them.
+  6. Go into at least two of the new buildings: offices, bank, hotel, department store (all downtown), freight hall (Ironside), barn (Orchard Hollow).
+  7. Answer: did you go further than you had to, because there was something you wanted?
+  8. Answer: was downtown scary?
+  9. Answer: did the map or a new room ever stutter?
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -25,7 +34,7 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 7 | [W-127](items/W-127.md) Grime | build | Done | 2 | 4 |
 | 8 | [W-86](items/W-86.md) A town with near and far | build | Done | 5 | 5 |
 | 9 | [W-130](items/W-130.md) Downtown has its own buildings | build | Done | 4 | 4 |
-| 10 | [W-131](items/W-131.md) A city to explore | playtest | Todo | 1 | 5 |
+| 10 | [W-131](items/W-131.md) A city to explore | playtest | Needs Dean | 1 | 5 |
 | 11 | [W-133](items/W-133.md) What you hold and wear isn't in your bag | build | Todo, waits for W-131 | 2 | 4 |
 | 12 | [W-129](items/W-129.md) Loot that you find, not loot that you are told | build | Todo, waits for W-131 | 4 | 5 |
 | 13 | [W-132](items/W-132.md) A night away from home | build | Todo, waits for W-131 | 3 | 4 |
