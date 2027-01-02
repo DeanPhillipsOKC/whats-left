@@ -186,7 +186,7 @@ private val DARKNESS = Color(0xFF0B1026)
 private val RING = Color(0xFFFFD36B)
 
 /** How far from a neighborhood its name is, so that it covers none of its buildings. */
-private val NAMES = mapOf(Sight.BEND to 53f, Sight.COPPER to -34f, Sight.MERCY to 47f, Sight.IRON to -22f, Sight.ORCHARD to -8f)
+private val NAMES = mapOf(Sight.BEND to 53f, Sight.COPPER to -34f, Sight.MERCY to 47f, Sight.IRON to -22f, Sight.ORCHARD to 34f)
 
 /** Everything on the map at one moment. */
 private class Map(
@@ -337,7 +337,7 @@ private class Map(
             val sight = Sight.of(part.id)
             pill(frame.on(layout.over(sight)) + Offset(0f, NAMES.getValue(sight) * frame.width / DRAWN_FOR), part.name, 16f, part.danger)
         }
-        view.light?.let { pill(frame.on(layout.door(it)) - Offset(6 * dp, 43 * dp), "The light", 14f, color = Look.lamp, ink = Look.ink) }
+        view.light?.let { pill(frame.on(layout.above(it)) - Offset(0f, 13 * dp * letters), "The light", 14f, color = Look.lamp, ink = Look.ink) }
         // Where a pack lies can be seen from up here too.
         for (place in view.places) if (place.left != null) pill(frame.on(layout.door(place.id)) + Offset(0f, 14 * dp), place.left, 13f, color = Look.lamp, ink = Look.ink)
     }

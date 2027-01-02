@@ -28,8 +28,8 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 10 | [W-131](items/W-131.md) A city to explore | playtest | Done | 1 | 5 |
 | 11 | [W-135](items/W-135.md) The dead notice you | build | Done | 4 | 5 |
 | 12 | [W-133](items/W-133.md) What you hold and wear isn't in your bag | build | Done | 2 | 4 |
-| 13 | [W-134](items/W-134.md) Small things from the city | build | Todo | 2 | 3 |
-| 14 | [W-136](items/W-136.md) Do they come for you now? | playtest | Todo, waits for W-134 | 1 | 5 |
+| 13 | [W-134](items/W-134.md) Small things from the city | build | Done | 2 | 3 |
+| 14 | [W-136](items/W-136.md) Do they come for you now? | playtest | Todo | 1 | 5 |
 | 15 | [W-129](items/W-129.md) Loot that you find, not loot that you are told | build | Todo, waits for W-136 | 4 | 5 |
 | 16 | [W-132](items/W-132.md) A night away from home | build | Todo | 3 | 4 |
 | 17 | [W-85](items/W-85.md) Skills that grow | build | Todo | 5 | 5 |
@@ -45,4 +45,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-114 done, 15 dropped.
+115 done, 15 dropped.

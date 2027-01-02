@@ -129,6 +129,20 @@ class ScreensTest : Drawn() {
         picture("stirring", before = { choose(game.view.dead.last { one -> one.foe!!.next.startsWith("Turns around") }) }) { Raid(game.still()) }
     }
 
+    /** The turn in which a body fell, and who sleeps next to it stirs. */
+    @Test
+    fun bodyFalls() {
+        val game = firstMoment("bodyFalls") { it.motion?.action is FightAction.Strike && it.news.any { line -> "goes down" in line } && it.view.plan.enemies.run { any { dead -> dead.stirs } && none { dead -> dead.hears || dead.mood == Mood.HUNTING } } }
+        picture("body-falls") { Raid(game.still()) }
+    }
+
+    /** One that only stood there has heard something and turns around. */
+    @Test
+    fun turningAround() {
+        val game = firstMoment("turningAround") { it.view.plan.enemies.run { size >= 2 && count { dead -> dead.hears } == 1 && none { dead -> dead.stirs || dead.mood == Mood.HUNTING } } && it.view.plan.rooms.size >= 2 }
+        picture("turning-around", before = { choose(game.view.dead.last { one -> one.foe!!.next.startsWith("Turns around") }) }) { Raid(game.still()) }
+    }
+
     @Test
     fun crowdOfSix() {
         val game = firstMoment("crowdOfSix") { it.view.fighting && it.view.plan.enemies.count { dead -> dead.mood == Mood.HUNTING } >= 6 }
@@ -716,11 +730,14 @@ class ScreensTest : Drawn() {
         assertEquals(content.buildings.size, content.buildings.keys.map { Ruin.of(it.value) }.distinct().size)
     }
 
-    /** All of them. */
+    /** All of them, at every hour. */
     @Test
-    fun fronts() = picture("fronts") {
+    fun fronts() = Daylight.entries.forEach { light -> picture("fronts-${light.name.lowercase()}") { Fronts(light) } }
+
+    @Composable
+    private fun Fronts(light: Daylight) {
         FlowRow(Modifier.fillMaxSize().background(Look.night), maxItemsInEachRow = 3) {
-            content.buildings.values.forEach { FrontOf(it.id, it.threats.max, Modifier.weight(1f).height(165.dp).padding(3.dp)) }
+            content.buildings.values.forEach { FrontOf(it.id, it.threats.max, light, Modifier.weight(1f).height(165.dp).padding(3.dp)) }
         }
     }
 

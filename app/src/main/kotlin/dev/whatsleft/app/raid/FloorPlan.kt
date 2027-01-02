@@ -356,7 +356,8 @@ private class Cast(
             scope.building { for (enemy in plan.enemies) if (enemy.walks.isNotEmpty()) walk(enemy) }
             layout.lures.forEach(::lure)
             for (thing in plan.tall + plan.things.filter { it.pick == chosen && plan.tall.none { tall -> tall.pick == it.pick } }) tall(thing)
-            for (letter in layout.letters) (chosen == Pick.Way(letter.way)).let { badge(letter.label, letter.at.shown(), layout.letterRadius * signs * if (it) 1.15f else 1f, if (it) Look.lamp else Look.paper, Look.ink) }
+            val spots = layout.letters.map { it.at.shown() }.apart(2 * layout.letterRadius * signs + 2 * dp)
+            for ((letter, at) in layout.letters.zip(spots)) (chosen == Pick.Way(letter.way)).let { badge(letter.label, at, layout.letterRadius * signs * if (it) 1.15f else 1f, if (it) Look.lamp else Look.paper, Look.ink) }
         }
         val people = stage.people(now)
         val waiting = stage.waiting(now)
@@ -603,14 +604,15 @@ private class Cast(
         drawCircle(Look.lamp, radius * 1.05f, at, style = Stroke((if (spot.mark.pick != null && chosen == spot.mark.pick) 3.5f else 2f) * dp, pathEffect = if (spot.sure) null else PathEffect.dashPathEffect(floatArrayOf(4 * dp, 4 * dp))))
     }
 
-    /** Low in its room, on two lines if that lets it be larger. */
+    /** In its room, on two lines if that lets it be larger. It is low in there, or wherever it is whole and nobody stands over it. Otherwise it is not there. */
     private fun name(room: PlanRoom, area: Rect) = with(scope) {
         val style = nameStyle(16).copy(shadow = Shadow(Color.Black, Offset(0f, 1f) * dp, 7 * dp))
         val wide = area.width * zoom - 0.5f * layout.square * zoom
         val (drawn, size) = listOf(room.name, room.name.replaceFirst(' ', '\n')).map { text.measure(it, style) }.map { it to minOf(1f, wide / it.size.width) }.let { (one, two) -> if (two.second > one.second * 1.15f) two else one }
-        val at = Offset(area.center.x, area.bottom - 0.16f * layout.square).shown() - Offset(drawn.size.width / 2f, drawn.size.height.toFloat()) * size
-        // The news are there.
-        if (at.y + drawn.size.height * size > map.bottom - NEWS.toPx()) return@with
+        // The news are at the bottom.
+        val seen = Rect(map.left + 6 * dp, map.top + 4 * dp, map.right - 6 * dp, map.bottom - NEWS.toPx())
+        val inside = Rect(area.topLeft.shown(), area.bottomRight.shown()).deflate(0.16f * layout.square * zoom)
+        val at = placeName(inside, Size(drawn.size.width * size, drawn.size.height * size), seen, layout.bodies.map { Rect(it.topLeft.shown(), it.bottomRight.shown()) }) ?: return@with
         withTransform({
             translate(at.x, at.y)
             scale(size, size, Offset.Zero)

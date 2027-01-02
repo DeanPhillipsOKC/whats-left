@@ -31,25 +31,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import dev.whatsleft.model.BuildingTypeId
 
+/** What the sky over a front looks like, in the same steps as the map gets dark. */
+enum class Daylight(val top: Color, val low: Color, val cloud: Color, val houses: Color, val road: Color, val curb: Color, val smoke: Color) {
+    DAY(rgb(0x8C989C), rgb(0xCFC3A2), Color(0x66E6E0D0), rgb(0x77766E), rgb(0x66635B), rgb(0x8A867B), rgb(0x6E6552)),
+    EVENING(rgb(0x4B4A58), rgb(0xD08A4E), Color(0x664A3B40), rgb(0x3A343A), rgb(0x38353A), rgb(0x55504E), rgb(0x3E2C1C)),
+    NIGHT(rgb(0x33353A), rgb(0x7D684E), Color(0x5E141822), rgb(0x1A1D26), rgb(0x23252C), rgb(0x34353B), rgb(0x241D14)),
+    ;
+
+    companion object {
+        /** With so many hours of light [left]. The map starts to get dark at the same time. */
+        fun of(left: Int) = if (left <= 0) NIGHT else if (left <= LATE) EVENING else DAY
+
+        private const val LATE = 2
+    }
+}
+
 /**
- * What a building looks like from the street at night. A painted picture can take the place of one of these: show it here
+ * What a building looks like from the street at this hour. A painted picture can take the place of one of these: show it here
  * for its type, and nothing else has to change.
  */
 @Composable
-internal fun FrontOf(type: BuildingTypeId, dead: Int, modifier: Modifier) {
+internal fun FrontOf(type: BuildingTypeId, dead: Int, light: Daylight, modifier: Modifier) {
     val text = rememberTextMeasurer()
     val letters = LocalDensity.current.fontScale
     val kept = rememberGraphicsLayer()
     Painted(kept, modifier) {
         val hand = Hand(type.value.hashCode())
-        sky(hand, moon = if (type.value.length % 2 == 0) 0.84f else 0.16f)
-        // The front has to fit, also in a narrow picture.
-        val u = minOf(size.height / 100, size.width / 146)
-        street(Hand(type.value.hashCode() + 1), size.height * 0.8f, u)
-        Front(this, text, letters, center.x, size.height * 0.8f, u).drawRuined(type.value.removePrefix("building."))
+        sky(hand, moon = if (type.value.length % 2 == 0) 0.84f else 0.16f, light = light)
+        // The front has to fit, also in a narrow picture, and a tall one in a low picture.
+        val kind = type.value.removePrefix("building.")
+        val u = minOf(size.height / 100, size.width / 146, size.height * 0.8f / (TALL[kind] ?: 0f).coerceAtLeast(80f))
+        street(Hand(type.value.hashCode() + 1), size.height * 0.8f, u, light)
+        Front(this, text, letters, center.x, size.height * 0.8f, u, light).drawRuined(kind)
         crowd(dead, hand, size.height * 0.8f, u)
     }
 }
+
+/** How high the picture has to be over the street for those that are taller than a picture is wide. */
+private val TALL = mapOf("offices" to 102f, "bank" to 136f, "hotel" to 122f)
 
 /** Painted once, and then shown as one picture for as long as it is there. */
 @Composable
@@ -90,30 +109,32 @@ private val GLASS = rgb(0x1D212A)
 private val LIT = rgb(0xF0B451)
 private val SHADE = rgb(0x0F1118)
 
-internal fun DrawScope.sky(hand: Hand, moon: Float, height: Float = 0.2f) {
+internal fun DrawScope.sky(hand: Hand, moon: Float, height: Float = 0.2f, light: Daylight = Daylight.NIGHT) {
     val (wide, high) = size
     val base = high * 0.8f
-    drawRect(Brush.verticalGradient(0f to rgb(0x33353A), 0.72f to rgb(0x7D684E), 1f to rgb(0x1E1C1A), startY = 0f, endY = high))
-    drawCircle(rgb(0xF3E3BC), minOf(high * 0.075f, wide * 0.06f), Offset(wide * moon, high * height), 0.75f)
+    drawRect(Brush.verticalGradient(0f to light.top, 0.72f to light.low, 1f to rgb(0x1E1C1A), startY = 0f, endY = high))
+    if (light == Daylight.NIGHT) drawCircle(rgb(0xF3E3BC), minOf(high * 0.075f, wide * 0.06f), Offset(wide * moon, high * height), 0.75f)
+    // The sun is low behind the houses, and by day it is behind the clouds.
+    if (light == Daylight.EVENING) Offset(wide * moon, base - high * 0.2f).let { sun -> drawCircle(Brush.radialGradient(listOf(Color(0xCCFFC078), Color(0x00FFA050)), sun, wide * 0.5f), wide * 0.5f, sun) }
     val puff = wide * 0.2f
     repeat(9) {
         val at = Offset(hand.share() * wide, hand.share() * high * 0.5f)
-        drawCircle(Brush.radialGradient(listOf(Color(0x5E141822), Color(0x00141822)), at, puff), puff, at)
+        drawCircle(Brush.radialGradient(listOf(light.cloud, light.cloud.copy(alpha = 0f)), at, puff), puff, at)
     }
     for (index in 0 until 14) {
         val tall = (12 + hand.share() * 22) * minOf(high, wide) / 100
-        drawRect(rgb(0x1A1D26), Offset(index / 13f * wide - wide * 0.04f, base - tall), Size(wide * (0.08f + hand.share() * 0.05f), tall))
+        drawRect(light.houses, Offset(index / 13f * wide - wide * 0.04f, base - tall), Size(wide * (0.08f + hand.share() * 0.05f), tall))
     }
-    drawRect(rgb(0x23252C), Offset(0f, base), Size(wide, high - base))
-    drawRect(rgb(0x34353B), Offset(0f, base), Size(wide, high * 0.012f))
+    drawRect(light.road, Offset(0f, base), Size(wide, high - base))
+    drawRect(light.curb, Offset(0f, base), Size(wide, high * 0.012f))
     // Smoke that never quite went away.
-    dirt(Rect(Offset.Zero, Size(wide, base)), rgb(0x241D14), 0.55f, wide * 0.9f)
+    dirt(Rect(Offset.Zero, Size(wide, base)), light.smoke, if (light == Daylight.DAY) 0.3f else 0.55f, wide * 0.9f)
 }
 
 /** Cracks in the road, with what grows in them, and what blew onto it. */
-private fun DrawScope.street(hand: Hand, base: Float, u: Float) {
+private fun DrawScope.street(hand: Hand, base: Float, u: Float, light: Daylight = Daylight.NIGHT) {
     val road = Rect(0f, base, size.width, size.height)
-    dirt(road, rgb(0x3A2F20), 0.7f, 60 * u)
+    dirt(road, if (light == Daylight.DAY) rgb(0x54492F) else rgb(0x3A2F20), 0.7f, 60 * u)
     repeat(3) {
         val at = Offset(hand.share() * size.width, base + (5 + hand.share() * 8) * u)
         crack(hand, at, hand.off(0.25f), 40 * u, rgb(0x0E0D0C), 0.7f * u)
@@ -148,7 +169,7 @@ private fun DrawScope.survivor(x: Float, y: Float, z: Float) {
 }
 
 /** Measures go from the middle of the front to the right, and up from the street. The picture is 100 high. */
-private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: Float, val middle: Float, val base: Float, val u: Float) {
+private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: Float, val middle: Float, val base: Float, val u: Float, val light: Daylight = Daylight.NIGHT) {
     private val hand = Hand(middle.toInt())
 
     /** For what came later, so that the rest stays as it was. */
@@ -196,7 +217,7 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
     }
 
     fun glow(x: Float, y: Float, radius: Float, color: Color = LIT) = with(scope) {
-        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.4f), color.copy(alpha = 0f)), at(x, y), radius * u), radius * u, at(x, y))
+        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = if (light == Daylight.DAY) 0.12f else 0.4f), color.copy(alpha = 0f)), at(x, y), radius * u), radius * u, at(x, y))
     }
 
     /** An arch on top of a door or a window. */
@@ -269,15 +290,15 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
             "hardware_store" -> Triple(-60f, 60f, 36f)
             "diner" -> Triple(-66f, 46f, 29f)
             "offices" -> Triple(-44f, 44f, 88f)
-            "bank" -> Triple(-56f, 56f, 44f)
-            "hotel" -> Triple(-52f, 52f, 78f)
+            "bank" -> Triple(-46f, 46f, 124f)
+            "hotel" -> Triple(-52f, 52f, 111f)
             "department_store" -> Triple(-72f, 72f, 56f)
             "freight_hall" -> Triple(-72f, 72f, 38f)
             "barn" -> Triple(-40f, 40f, 34f)
             else -> Triple(-56f, 56f, 54f)
         }
         val wall = Rect(at(left, top), at(right, 0f))
-        val all = Rect(at(-100f, 92f), at(100f, 0f))
+        val all = Rect(at(-100f, maxOf(92f, top + 12)), at(100f, 0f))
         val (dirt, thick) = Ruin.of(kind).run { dirt to thick }
         val on = BlendMode.SrcAtop
         drawRect(dirt, all.topLeft, all.size, 0.1f, blendMode = on)
@@ -484,10 +505,10 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
         }
         box(-7f, 0f, 15f, 28f, rgb(0x5E6468))
         box(-4f, 4f, 9f, 20f, GLASS)
-        for (x in listOf(66f, 71f)) bar(x, 0f, x, 52f, 1.6f, rgb(0x55585E))
-        glow(68f, 62f, 34f, rgb(0xFF7A5C))
-        sign("DINER", 68f, 52f, 40f, 15f, rgb(0x5B2230), rgb(0xFFB59C))
-        shape(rgb(0xF0B451), 48f to 67f, 78f to 75f, 75f to 70f, 88f to 67f)
+        for (x in listOf(50f, 55f)) bar(x, 0f, x, 52f, 1.6f, rgb(0x55585E))
+        glow(48f, 62f, 34f, rgb(0xFF7A5C))
+        sign("DINER", 48f, 52f, 40f, 15f, rgb(0x5B2230), rgb(0xFFB59C))
+        shape(rgb(0xF0B451), 28f to 67f, 58f to 75f, 55f to 70f, 68f to 67f)
     }
 
     private fun clinic() {
@@ -529,6 +550,11 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
     }
 
     private fun bank() {
+        // Nine floors, as on the map, and the door of a temple in front of them.
+        box(-46f, 0f, 92f, 124f, rgb(0x7C8588))
+        box(-49f, 122f, 98f, 4.5f, rgb(0x6A7073))
+        box(-30f, 126.5f, 18f, 5f, rgb(0x5A5F62))
+        for (row in 0..7) for (column in 0..5) window(-41.5f + column * 14.8f, 49f + row * 9.1f, 8.5f, 6.4f, lit = row == 5 && column == 4)
         box(-56f, 0f, 112f, 44f, rgb(0x918A7C))
         box(-60f, 0f, 120f, 5f, rgb(0x6E685E))
         box(-36f, 5f, 72f, 32f, rgb(0x4A463F))
@@ -550,13 +576,13 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
     }
 
     private fun hotel() {
-        box(-52f, 0f, 104f, 80f, rgb(0x74453A))
-        bricks(-52f, 20f, 104f, 60f)
-        box(-56f, 78f, 112f, 5f, rgb(0xA79E8C))
-        for (row in 0..3) for (column in 0..5) {
+        box(-52f, 0f, 104f, 113f, rgb(0x74453A))
+        bricks(-52f, 20f, 104f, 92f)
+        box(-56f, 111f, 112f, 5f, rgb(0xA79E8C))
+        for (row in 0..6) for (column in 0..5) {
             val x = -47f + column * 16.5f + if (column > 2) 3f else 0f
-            window(x, 25f + row * 13.5f, 9f, 9f, lit = row == 2 && column == 1)
-            box(x - 1, 23.6f + row * 13.5f, 11f, 1.4f, rgb(0xA79E8C), edge = false)
+            window(x, 25f + row * 12.2f, 9f, 8.4f, lit = row == 4 && column == 1)
+            box(x - 1, 23.6f + row * 12.2f, 11f, 1.4f, rgb(0xA79E8C), edge = false)
         }
         box(-52f, 0f, 104f, 20f, rgb(0x8C8272))
         for (x in listOf(-45f, 26f)) window(x, 4f, 19f, 12f, panes = 3)
@@ -619,7 +645,7 @@ private class Front(val scope: DrawScope, val text: TextMeasurer, val letters: F
         val red = rgb(0x7A2F26)
         shape(red, -40f to 0f, -40f to 34f, -28f to 54f, 0f to 66f, 28f to 54f, 40f to 34f, 40f to 0f)
         for (x in -36..36 step 4) bar(x.toFloat(), 0f, x.toFloat(), 34f, 0.5f, Color(0x50140F0F))
-        for ((from, to) in listOf((-44f to 32f) to (-29f to 56f), (-29f to 56f) to (0f to 69f), (0f to 69f) to (29f to 56f), (29f to 56f) to (44f to 32f))) bar(from.first, from.second, to.first, to.second, 3f, rgb(0x39353A))
+        for ((from, to) in listOf((-43f to 32f) to (-28.5f to 54.8f), (-28.5f to 54.8f) to (0f to 67f), (0f to 67f) to (28.5f to 54.8f), (28.5f to 54.8f) to (43f to 32f))) bar(from.first, from.second, to.first, to.second, 3f, rgb(0x39353A))
         val white = rgb(0xC9C2AE)
         for (x in listOf(-19f, 0f)) {
             box(x, 0f, 19f, 28f, rgb(0x66261F))

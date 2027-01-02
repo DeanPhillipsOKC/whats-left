@@ -64,7 +64,7 @@ internal fun GotOut(view: RaidView, state: GameState, farewell: String? = null) 
         Health(view.health, Modifier.weight(1f))
         Energy(view.energy, Modifier.weight(1f))
     }
-    FrontOf(state.raid.building.type, 5, Modifier.fillMaxWidth().weight(1f).clip(LARGE))
+    FrontOf(state.raid.building.type, 5, Daylight.of(view.hour.light), Modifier.fillMaxWidth().weight(1f).clip(LARGE))
     Carrying(view.packItems.mapNotNull { item -> item.item?.let { Carried(it, item.title, item.count) } })
 }
 
@@ -82,7 +82,7 @@ internal fun RunOver(summary: RunSummary) = Night {
         Painted(R.drawable.icon_dead, Modifier.size(52.dp))
         Words(summary.killer, size = 19, color = Look.paper)
     }
-    FrontOf(summary.building, 5, Modifier.fillMaxWidth().weight(1f).clip(LARGE))
+    FrontOf(summary.building, 5, summary.light, Modifier.fillMaxWidth().weight(1f).clip(LARGE))
     Carrying(summary.carried)
 }
 

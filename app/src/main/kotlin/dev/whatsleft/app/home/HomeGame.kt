@@ -3,6 +3,7 @@ package dev.whatsleft.app.home
 import dev.whatsleft.app.raid.RaidGame
 import dev.whatsleft.app.raid.RunSummary
 import dev.whatsleft.app.raid.Tally
+import dev.whatsleft.app.raid.lightInside
 import dev.whatsleft.app.raid.summaryOf
 import dev.whatsleft.app.who.Newcomer
 import dev.whatsleft.content.GameContent
@@ -29,7 +30,7 @@ class HomeGame internal constructor(
     val view = homeView(state, tally, engine, content)
 
     /** How a life ended here, or null while the survivor is alive and has a home. */
-    val summary: RunSummary? = if (state.isOver) summaryOf(state, tally, content, engine.isLost(state)) else null
+    val summary: RunSummary? = if (state.isOver) summaryOf(state, tally, content, engine.isLost(state), engine.lightInside(state)) else null
 
     /** A second tap can land before the buttons change. An action that is no longer possible does nothing. */
     fun after(action: GameAction): HomeGame {

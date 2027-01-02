@@ -355,7 +355,7 @@ class RaidNewsTest : RaidRuns() {
             Step(state, listOf(RaidEvent.ItemFound(RoomId(0), ItemStack(ItemTypeId("item.$item"), count))))
         val tally = Tally().after(state, found("bandage", 1)).after(state, found("jerky", 1)).after(state, found("bandage", 2)).copy(lastHitBy = "runner")
         val room = content.rooms.getValue(over.raid.building.rooms.first { it.id == over.raid.room }.type).name
-        val summary = summaryOf(over, tally, content, isLost = false)
+        val summary = summaryOf(over, tally, content, isLost = false, light = 5)
         val building = "The Miller house"
         assertEquals("You died in the $room, on day 3.", summary.title)
         assertEquals(3 to "A runner got you.", summary.days to summary.killer)

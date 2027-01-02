@@ -42,7 +42,10 @@ internal fun GameContent.withPlaces(state: GameState, random: RandomStream): Gam
         // As far from the walls as it gets, so that they are easy to see and in nobody's way.
         val room = raid.room(meeting.room)
         val middle = ground.middleOf(room)
-        ground.placesIn(room).filter { place -> ground.isFree(place, people.map { it.second.at } + dead.map { it.at }) }.minByOrNull { it.squaredTo(middle) }
+        // Nobody waits in a doorway or on a ladder.
+        val doors = raid.building.passages.flatMap { ground.doorsteps(it) }.toSet()
+        val all = ground.placesIn(room)
+        all.filter { place -> doors.none { it.below == place.below && it.squaredTo(place) < STEP_ASIDE } }.ifEmpty { all }.filter { place -> ground.isFree(place, people.map { it.second.at } + dead.map { it.at }) }.minByOrNull { it.squaredTo(middle) }
     }
     // A later game may build this place in another way. Then it lies as near to there as it can.
     val packs = raid.packs.map { lost ->
@@ -57,3 +60,6 @@ internal fun GameContent.withPlaces(state: GameState, random: RandomStream): Gam
 /** Two and a half steps, and five of them. Both are squares, in points. */
 private const val TOGETHER = 100
 private const val AWAY = 400
+
+/** A step and a half from a door or a ladder, squared too. */
+private const val STEP_ASIDE = 36

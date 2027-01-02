@@ -249,6 +249,35 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
     }
 }
 
+/** The same points, but none of them closer to another than [far]. From far away, letters that fit next to each other would touch. */
+internal fun List<Offset>.apart(far: Float): List<Offset> {
+    val spots = toMutableList()
+    repeat(40) {
+        var isDone = true
+        for (one in spots.indices) for (other in one + 1..<spots.size) {
+            val between = spots[other] - spots[one]
+            val less = far - between.getDistance()
+            if (less <= 0.01f) continue
+            isDone = false
+            val aside = (if (between == Offset.Zero) Offset(1f, 0f) else between.unit()) * (less / 2 + 0.01f)
+            spots[one] -= aside
+            spots[other] += aside
+        }
+        if (isDone) return spots
+    }
+    return spots
+}
+
+/** Where the name of a room goes that is so [large]: [inside] the room, all of it in what is [seen], and not behind one of the [bodies]. Null when there is no such place. */
+internal fun placeName(inside: Rect, large: Size, seen: Rect, bodies: List<Rect>): Offset? {
+    val free = inside.intersect(seen)
+    val (wide, high) = free.width - large.width to free.height - large.height
+    if (wide < 0 || high < 0) return null
+    // Low and in the middle comes first, then to a side, and then higher up.
+    return listOf(1f, 0.75f, 0.5f, 0.25f, 0f).asSequence().flatMap { down -> listOf(0.5f, 0.25f, 0.75f, 0f, 1f).asSequence().map { free.topLeft + Offset(wide * it, high * down) } }
+        .firstOrNull { at -> bodies.none { it.overlaps(Rect(at, large)) } }
+}
+
 /** Both, and all between them. */
 internal infix fun Rect.and(other: Rect) = Rect(minOf(left, other.left), minOf(top, other.top), maxOf(right, other.right), maxOf(bottom, other.bottom))
 

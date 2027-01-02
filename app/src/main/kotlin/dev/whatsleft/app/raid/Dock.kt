@@ -116,16 +116,9 @@ private const val SHORT = 8
 private const val LONG = 24
 private val CARD = RoundedCornerShape(16.dp)
 
+/** The place stays free, so that nothing else moves into it. */
 @Composable
-internal fun NoButton(modifier: Modifier) = Spacer(
-    modifier.fillMaxHeight().padding(bottom = EDGE).drawBehind {
-        val wide = 2.dp.toPx()
-        drawRoundRect(
-            Look.line, Offset(wide, wide) / 2f, Size(size.width - wide, size.height - wide), CornerRadius(16.dp.toPx()),
-            style = Stroke(wide, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))),
-        )
-    },
-)
+internal fun NoButton(modifier: Modifier) = Spacer(modifier)
 
 /**
  * A picture, a name, one line and the price. [ready] is false for a moment after something moved, so that a tap meant

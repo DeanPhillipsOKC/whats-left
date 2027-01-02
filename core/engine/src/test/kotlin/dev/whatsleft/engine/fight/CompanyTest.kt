@@ -12,6 +12,7 @@ import dev.whatsleft.engine.indoors.MARA
 import dev.whatsleft.engine.indoors.TwoRooms
 import dev.whatsleft.engine.indoors.YOU
 import dev.whatsleft.engine.raid.RaidEvent
+import dev.whatsleft.engine.walking.squaredTo
 import dev.whatsleft.engine.town.TownAction
 import dev.whatsleft.model.*
 import kotlin.math.hypot
@@ -176,6 +177,8 @@ class CompanyTest : TwoRooms() {
             val inside = whole.reduce(home, TownAction.GoOut(place.building.id), RandomStreams.fromSeed(1)).state
             assertEquals(place.meeting != null, inside.crowd().waiting != null)
             inside.crowd().waiting?.let { assertEquals(place.meeting!!.room, whole.ground(inside).roomAt(it)?.id) }
+            // And not in a doorway or on a ladder.
+            inside.crowd().waiting?.let { at -> whole.ground(inside).run { inside.raid.building.passages.flatMap { doorsteps(it) } }.forEach { assertTrue(it.below != at.below || it.squaredTo(at) >= 36, "$at, a door at $it") } }
         }
     }
 

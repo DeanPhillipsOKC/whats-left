@@ -65,7 +65,7 @@ class RaidGame private constructor(
     private val you: SurvivorId = state.you
 
     /** How it ended, or null while they live. */
-    val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, content, engine.isLost(snapshot.state)) else null
+    val summary: RunSummary? = if (snapshot.state.isOver) summaryOf(snapshot.state, tally, content, engine.isLost(snapshot.state), engine.lightInside(snapshot.state)) else null
 
     /** They went down and live, or null. */
     val fall: Fall? = if (snapshot.state.hasFallen) fallOf(snapshot.state, content, engine.fallsLeft(snapshot.state), helper) else null

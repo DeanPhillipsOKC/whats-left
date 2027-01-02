@@ -2,6 +2,7 @@ package dev.whatsleft.app.raid
 
 import dev.whatsleft.app.people.Figure
 import dev.whatsleft.app.people.Mood
+import dev.whatsleft.engine.Engine
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.engine.SharedEvent
 import dev.whatsleft.engine.Step
@@ -89,6 +90,8 @@ data class RunSummary(
     val title: String,
     /** Where it ended. */
     val building: BuildingTypeId,
+    /** How light it was then. */
+    val light: Daylight,
     /** How many days they lived in this home. */
     val days: Int,
     /** Set when nobody can live in the home any more. */
@@ -141,8 +144,11 @@ private fun roomOf(state: GameState, content: GameContent): String {
 
 data class Carried(val item: ItemTypeId, val name: String, val count: Int)
 
-/** The end of one life. [isLost] says that nobody can move in after it. */
-internal fun summaryOf(state: GameState, tally: Tally, content: GameContent, isLost: Boolean): RunSummary {
+/** How many hours of light there are in the building, also after the survivor died in there. */
+internal fun Engine.lightInside(state: GameState) = lightLeft(state.copy(raid = state.raid.copy(status = RaidStatus.ACTIVE)))
+
+/** The end of one life, with so many hours of [light] left. [isLost] says that nobody can move in after it. */
+internal fun summaryOf(state: GameState, tally: Tally, content: GameContent, isLost: Boolean, light: Int): RunSummary {
     val raid = state.raid
     val home = state.home
     val days = home.day - state.survivor.movedIn + 1
@@ -156,6 +162,7 @@ internal fun summaryOf(state: GameState, tally: Tally, content: GameContent, isL
     return RunSummary(
         title = if (inside) "You died in the $room, on day ${home.day}." else "You died at home, on day ${home.day}.",
         building = if (inside) raid.building.type else HOUSE,
+        light = if (inside) Daylight.of(light) else Daylight.NIGHT,
         days = days,
         home = end,
         killer = if (!inside) "You held out as long as you could." else if (tally.lastHitBy == FIRE) "The gas got you." else if (tally.lastHitBy == HUNGER) "You had nothing left to go on." else "A ${tally.lastHitBy} got you.",
