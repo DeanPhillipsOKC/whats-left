@@ -191,7 +191,7 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
                 (0..<plan.height).flatMap { y -> (0..<plan.width).map { x -> Offset(x + 0.5f, y + 0.5f) } }.filter { at -> plan.rooms.none { it.area.holds(at) } }.map(::at)
             }.let { all -> if (mark.exact) all + at(mark.near + BESIDE).let { it.within(screen(mark.room!!).deflate(letterRadius + RoomArt.THICK * square)) } else all }
             val taken = letters.map { it.at } + placed.map { it.at }
-            val free = spots.filter { at -> taken.none { (it - at).getDistance() < 2 * letterRadius + dp } }.ifEmpty { spots }.let { far -> if (mark.exact) far else far.filter(::isClear).ifEmpty { far } }
+            val free = spots.filter { at -> taken.none { (it - at).getDistance() < 2 * letterRadius + dp } }.ifEmpty { spots }.let { far -> far.filter(::isClear).ifEmpty { far } }
             val at = if (mark.exact) {
                 free.minBy { (it - at(mark.near + BESIDE)).getDistanceSquared() }
             } else if (mark.room == null) {

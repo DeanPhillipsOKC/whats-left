@@ -84,7 +84,8 @@ abstract class Drawn {
     /** Chooses something on the map of the town, as a screen reader does it. */
     protected fun onMap(name: String) {
         TownArt.read(compose.activity.resources)
-        compose.waitForIdle()
+        // The screen gets its pictures from another thread, and nothing but the map itself says that they are there.
+        compose.waitUntil(10_000) { isSeen("from above.") }
         val map = compose.onNodeWithContentDescription("from above.", substring = true)
         compose.runOnUiThread { map.fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label.startsWith(name) }.action() }
         compose.waitForIdle()
