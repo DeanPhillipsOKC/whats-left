@@ -86,6 +86,10 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
     /** What else there is lies in the place of the five buttons. */
     var tactics by mutableStateOf(false)
 
+    /** One of the dead was tapped, so what it is up to stands in the place of the news. */
+    var asks by mutableStateOf(false)
+        private set
+
     fun next(game: RaidGame): Seat {
         val view = game.view
         // Sorting out the pack takes several taps, so it stays open for them. When a fight starts, the dead come first.
@@ -122,6 +126,7 @@ private class Seat(val game: RaidGame, pick: Pick, panel: Panel?) {
 
     fun choose(pick: Pick) {
         this.pick = pick
+        asks = pick is Pick.Dead
         tactics = false
         if (panel == null) before = pick
     }
@@ -227,7 +232,8 @@ fun RaidScreen(
                 if (playing && !show.busy && panel == null && offer != null) {
                     Caption(offer, Modifier.align(Alignment.BottomCenter)) { seat.choose(Pick.Here) }
                 } else if (!covered) {
-                    News(if (shown.opening != null) shown.opening else if (!show.busy && playing) (if (view.fighting) game.news.brief() else game.news.joinToString(" ")) else "", view.fighting, Modifier.align(Alignment.BottomCenter))
+                    val asked = view.subjects.firstOrNull { seat.asks && it.pick == seat.pick }?.let { "${it.title}: ${it.foe?.next?.replaceFirstChar(Char::lowercase)}." }
+                    News(if (shown.opening != null) shown.opening else if (!show.busy && playing) asked ?: (if (view.fighting) game.news.brief() else game.news.joinToString(" ")) else "", view.fighting, Modifier.align(Alignment.BottomCenter))
                 }
                 when {
                     panel == Panel.PACK -> PackSheet(view.pack, seat.pick, seat::choose, seat::close)

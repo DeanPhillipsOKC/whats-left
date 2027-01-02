@@ -206,6 +206,10 @@ internal fun FloorPlan(
 private val REACHED = Color(0x66F4F1EA)
 private val EDGE = Color(0xF2FFFFFF)
 
+/** How large the sign over somebody is, and that of one who is about to change. */
+private const val SIGN = 9.5f
+private const val SOON = 12f
+
 /** The longest side of a picture that is kept. */
 private const val MOST_PIXELS = 2_800f
 
@@ -382,7 +386,7 @@ private class Cast(
         if (motion != null && motion.strokes.size > 1 && now < motion.strokes.last().end) turns(survivor, motion.strokes.size, motion.drawn(now))
         for ((enemy, pose) in dead) {
             tag(enemy, pose)
-            if (still && chosen == Pick.Dead(enemy.id)) arrow(pose)
+            if (still && chosen == Pick.Dead(enemy.id)) arrow(pose, above = if (enemy.mood == Mood.HUNTING) 0f else if (enemy.stirs || enemy.hears) 2 * SOON * signs else 2 * SIGN * signs)
         }
         stage.rising(now).forEach(::rise)
         bubbles(people, now)
@@ -468,15 +472,16 @@ private class Cast(
         for (index in 0 until enemy.most) drawRect(if (index < enemy.health) Color(0xFFE4553C) else Color(0xFF4A4A50), start + Offset(index * wide, 0f), Size(wide - dp, high), pose.alpha)
     }
 
-    /** It hasn't noticed anybody, or it sleeps. */
+    /** It hasn't noticed anybody, or it sleeps. In the color of the lamp it is about to change that. */
     private fun tag(enemy: PlanEnemy, pose: Pose) {
         val sign = if (enemy.mood == Mood.IDLE) "?" else if (enemy.mood == Mood.ASLEEP) "z" else return
-        badge(sign, (pose.at + (if (pose.lies > 0.5f) Offset(0.28f * enemy.figure.falls, -0.16f) else Offset(0f, PlanLayout.FEET - PlanLayout.TALL - 0.25f)) * layout.square).shown(), 9.5f * dp * signs, Look.paper, Look.ink, pose.alpha)
+        val isSoon = enemy.stirs || enemy.hears
+        badge(if (isSoon) "$sign!" else sign, (pose.at + (if (pose.lies > 0.5f) Offset(0.28f * enemy.figure.falls, -0.16f) else Offset(0f, PlanLayout.FEET - PlanLayout.TALL - 0.25f)) * layout.square).shown(), (if (isSoon) SOON else SIGN) * dp * signs, if (isSoon) Look.lamp else Look.paper, Look.ink, pose.alpha)
     }
 
-    /** Over the head of the one that is chosen. */
-    private fun arrow(pose: Pose) = with(scope) {
-        val tip = (pose.at + Offset(0f, (if (pose.lies > 0.5f) -0.24f else PlanLayout.FEET - PlanLayout.TALL - 0.16f) * layout.square)).shown() - Offset(0f, 2 * dp)
+    /** Over the head of the one that is chosen, and [above] the sign that is there. */
+    private fun arrow(pose: Pose, above: Float) = with(scope) {
+        val tip = (pose.at + Offset(0f, (if (pose.lies > 0.5f) -0.24f else PlanLayout.FEET - PlanLayout.TALL - 0.16f) * layout.square)).shown() - Offset(0f, (2 + above) * dp)
         val wide = 11 * dp
         fun head(more: Float) = Path().apply { moveTo(tip.x, tip.y + more * 1.4f); lineTo(tip.x - wide - more, tip.y - 1.35f * wide - more * 0.7f); lineTo(tip.x + wide + more, tip.y - 1.35f * wide - more * 0.7f); close() }
         drawPath(head(2.5f * dp), Look.night)

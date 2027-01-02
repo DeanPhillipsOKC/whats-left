@@ -167,7 +167,7 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
                     reach += 5 * it
                     angle = Offset.Zero.angleTo(away * -1f)
                 }
-                is IndoorEvent.DeadHeard -> if (now in beat.at until beat.at + Ms.CROSS) by += Offset(sin(share(now, beat.at, Ms.CROSS) * 30) * 2.5f * dp, 0f)
+                is IndoorEvent.DeadHeard, is IndoorEvent.DeadStirred -> if (now in beat.at until beat.at + Ms.CROSS) by += Offset(sin(share(now, beat.at, Ms.CROSS) * 30) * 2.5f * dp, 0f)
                 else -> Unit
             }
         }
@@ -332,7 +332,7 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
             return if (alpha <= 0f) null else DeadPose(looks(now), track.at(now).copy(alpha = alpha, lies = lies(now)))
         }
 
-        private val PlanEnemy.lies get() = if (isDown || mood == Mood.ASLEEP) 1f else 0f
+        private val PlanEnemy.lies get() = if (isDown) 1f else if (mood == Mood.ASLEEP) (if (stirs) STIRS else 1f) else 0f
 
         /** Falling over takes a moment, and so does getting up. */
         private fun lies(now: Int): Float {
@@ -357,9 +357,11 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
             is FightEvent.DeadHurt -> copy(health = (health - event.damage).coerceAtLeast(0), isDown = isDown || event.dies, mood = if (mood == Mood.ASLEEP) Mood.IDLE else mood)
             is FightEvent.DeadFell -> copy(isDown = true)
             is FightEvent.DeadGotUp -> copy(isDown = false)
-            is FightEvent.DeadNoticed -> copy(mood = Mood.HUNTING)
+            is FightEvent.DeadNoticed -> copy(mood = Mood.HUNTING, stirs = false, hears = false)
+            is IndoorEvent.DeadStirred -> copy(stirs = true)
             // It only goes to look.
-            is IndoorEvent.DeadHeard, is FightEvent.DeadLost -> copy(mood = Mood.IDLE)
+            is IndoorEvent.DeadHeard -> copy(mood = Mood.IDLE, stirs = false, hears = true)
+            is FightEvent.DeadLost -> copy(mood = Mood.IDLE)
             else -> this
         }
     }
@@ -450,6 +452,9 @@ internal class Stage(private val before: PlanView, private val after: PlanView, 
         }
     }
 }
+
+/** How far over somebody lies who is not quite asleep any more. */
+private const val STIRS = 0.75f
 
 /** Without a motion it is over already. */
 private fun Float.since(motion: Motion?) = if (motion == null) 1f else this

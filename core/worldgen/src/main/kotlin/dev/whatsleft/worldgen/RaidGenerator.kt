@@ -1,5 +1,6 @@
 package dev.whatsleft.worldgen
 
+import dev.whatsleft.content.DangerLevel
 import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.Glass
 import dev.whatsleft.content.ItemTag
@@ -126,7 +127,7 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         val meeting = if (chance.nextInt(100) < content.rules.meetings.percent) meeting(building, entry, chance) else null
         // Through glass all of it can be seen from the door. Whoever waits in there is only met up close.
         val glass = (content.buildings.getValue(type).feature as? Glass)?.rooms.orEmpty()
-        val enemies = placeEnemies(building, entry, meeting?.room, level.deadPercent, rules.moreDead(day), List(rules.strangers.count(day)) { stranger(seed, day) }, random.combat)
+        val enemies = placeEnemies(building, entry, meeting?.room, level, rules.moreDead(day), List(rules.strangers.count(day)) { stranger(seed, day) }, random.combat)
         return Raid(
             building = building.copy(rooms = building.rooms.map { if (it.id == entry || it.type in glass && it.id != meeting?.room) it.copy(seen = true) else it }),
             danger = danger,
@@ -162,13 +163,13 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
     }
 
     /** They stand in groups, mostly where there is something to find, and never in the room that is [free]. The [strangers] take the place of the usual kinds. */
-    private fun placeEnemies(building: Building, entry: RoomId, free: RoomId?, percent: Int, more: Int, strangers: List<EnemyKind>, random: RandomStream): List<Enemy> {
+    private fun placeEnemies(building: Building, entry: RoomId, free: RoomId?, level: DangerLevel, more: Int, strangers: List<EnemyKind>, random: RandomStream): List<Enemy> {
         val groups = content.rules.danger.groups
         val type = content.buildings.getValue(building.type)
         val rooms = building.rooms.filter { it.id != entry && it.id != free }
         val isGood = { room: Room -> room.id == building.prize.room || room.loot.any { stack -> content.items.getValue(stack.item).tags.any { it in groups.tags } } }
         val places = mutableListOf<RoomId>()
-        var left = (random.pick(type.threats) * percent + 50) / 100 + more
+        var left = (random.pick(type.threats) * level.deadPercent + 50) / 100 + more
         fun put(room: RoomId, count: Int) = repeat(count.coerceAtMost(left)) {
             places += room
             left--
@@ -181,8 +182,9 @@ class RaidGenerator(private val content: GameContent) : Neighborhood {
         while (left > 0) put(random.pickWeighted(rooms.filter(::hasSpace).ifEmpty { rooms }) { room -> content.rooms.getValue(room.type).threatWeights.run { shambler + sleeper } }.id, 1 + random.nextInt(2))
         val usual = places.mapIndexed { index, room ->
             strangers.getOrNull(index)?.let { return@mapIndexed Enemy(EnemyId(index), it, room, awake = it != EnemyKind.CRAWLER) }
+            // How dangerous the place is decides it, but some rooms only ever have one of the two.
             val weights = content.rooms.getValue(building.rooms.first { it.id == room }.type).threatWeights
-            val isUp = random.nextInt(weights.shambler + weights.sleeper) < weights.shambler
+            val isUp = random.nextInt(100) < if (weights.shambler == 0) 0 else if (weights.sleeper == 0) 100 else level.awakePercent
             Enemy(EnemyId(index), if (!isUp) EnemyKind.SLEEPER else if (random.nextInt(100) < groups.runnerPercent) EnemyKind.RUNNER else EnemyKind.SHAMBLER, room, isUp)
         }
         val ward = type.feature as? SleepingWard ?: return usual

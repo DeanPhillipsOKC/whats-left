@@ -44,9 +44,9 @@ data class Town(
     }
 }
 
-/** So many percent of the usual dead for the kind of building, and [moreFinds] in each room that holds anything. */
+/** So many percent of the usual dead for the kind of building, [awakePercent] of them on their feet, and [moreFinds] in each room that holds anything. */
 @Serializable
-data class DangerLevel(val deadPercent: Int, val moreFinds: Int)
+data class DangerLevel(val deadPercent: Int, val awakePercent: Int, val moreFinds: Int)
 
 /** A part of the town. One of its places has the [find] that no other part has. */
 @Serializable

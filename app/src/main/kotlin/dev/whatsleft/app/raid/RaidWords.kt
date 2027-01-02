@@ -160,7 +160,11 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
     val told = stopped?.by.takeIf { stop != null }
     val gotIn = step.events.filterIsInstance<IndoorEvent.DeadCameIn>().map { it.target }.filter { it in inView && it != told }
     val asleep = before.raid.crowd?.dead.orEmpty().filter { it.mood == Mood.ASLEEP }.map { it.id }
-    val woke = step.events.filterIsInstance<IndoorEvent.DeadHeard>().map { it.target }.filter { it in asleep && it in inView && it != told }.distinct()
+    val up = step.events.mapNotNull { (it as? IndoorEvent.DeadHeard)?.target ?: (it as? FightEvent.DeadNoticed)?.target }.filter { it in inView && it != told }.distinct()
+    val woke = up.filter { it in asleep }
+    // Those who knew of somebody already have nothing to turn around for.
+    val turned = step.events.filterIsInstance<IndoorEvent.DeadHeard>().map { it.target }.filter { it in up && it !in asleep }.distinct()
+    val stirred = step.events.filterIsInstance<IndoorEvent.DeadStirred>().map { it.target }.filter { it in inView && it !in woke }.distinct()
     fun source(by: Noise): Pair<String, String> {
         val whose = by.who?.let { who -> victim(who)?.let { "$it’s" } ?: "Your" } ?: "The"
         return when (by.what) {
@@ -271,7 +275,12 @@ fun describe(before: GameState, step: Step, content: GameContent, inView: Set<En
             // A second time says nothing new.
             is RaidEvent.AlarmRang -> if (event == step.events.first { it is RaidEvent.AlarmRang }) (if (step.events.any { it is RaidEvent.PrizeOpened }) "An alarm goes off." else "The alarm is ringing.") else null
             // The first of a group speaks for all of it.
-            is IndoorEvent.DeadHeard -> if (event.target == woke.firstOrNull()) counted(woke, { if (it == EnemyKind.CRAWLER.title.lowercase()) "It crawls out." else "The $it wakes." }, { "$it wake." }) else null
+            is IndoorEvent.DeadHeard, is FightEvent.DeadNoticed -> when (event.dead()) {
+                woke.firstOrNull() -> counted(woke, { if (it == EnemyKind.CRAWLER.title.lowercase()) "It crawls out." else "The $it wakes." }, { "$it wake." })
+                turned.firstOrNull() -> if (event is IndoorEvent.DeadHeard) counted(turned, { "The $it turns around." }, { "$it turn around." }) else null
+                else -> null
+            }
+            is IndoorEvent.DeadStirred -> if (event.target == stirred.firstOrNull()) counted(stirred, { "The $it stirs." }, { "$it stir." }) else null
             is FightEvent.DeadLost -> if (event.target in inView && event.target == step.events.firstNotNullOf { (it as? FightEvent.DeadLost)?.target?.takeIf { one -> one in inView } }) "The ${name(event.target)} has lost ${victim(before.you) ?: "you"}." else null
             is IndoorEvent.DeadCameIn -> if (event.target == gotIn.firstOrNull()) counted(gotIn, { "A $it gets in from the street." }, { "$it get in from the street." }) else null
             is RaidEvent.NoiseThresholdCrossed ->

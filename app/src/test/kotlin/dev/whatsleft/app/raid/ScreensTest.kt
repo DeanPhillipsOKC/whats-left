@@ -122,6 +122,13 @@ class ScreensTest : Drawn() {
         picture("empty-room") { Raid(game) }
     }
 
+    /** Done when, W-135: a body fell, and one that slept stirs while another turns around to it. */
+    @Test
+    fun stirring() {
+        val game = firstMoment("stirring") { it.view.plan.enemies.run { size >= 3 && any { dead -> dead.stirs } && any { dead -> dead.hears } && all { dead -> (dead.at.squares() - it.view.plan.you.at.squares()).getDistance() in 0.7f..2.4f } } && it.view.plan.rooms.size >= 2 }
+        picture("stirring", before = { choose(game.view.dead.last { one -> one.foe!!.next.startsWith("Turns around") }) }) { Raid(game.still()) }
+    }
+
     @Test
     fun crowdOfSix() {
         val game = firstMoment("crowdOfSix") { it.view.fighting && it.view.plan.enemies.count { dead -> dead.mood == Mood.HUNTING } >= 6 }

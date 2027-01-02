@@ -9,6 +9,7 @@ import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.changeDead
 import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.fall
+import dev.whatsleft.engine.fight.thudAt
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.livingBut
 import dev.whatsleft.engine.fight.of
@@ -77,6 +78,7 @@ internal fun Draft.pullOver(action: IndoorAction.PullOver, content: GameContent)
     val landing = falling.map { raid.room(action.room).furniture[it].landing(content) }
     val under: List<Dead> = crowd.dead.filter { !it.isHidden && landing.any { box -> box.has(it.at) } && ground.roomAt(it.at)?.id == action.room }
     changeRoom(action.room) { room -> room.copy(furniture = room.furniture.mapIndexed { index, it -> if (index in falling) it.copy(solid = emptyList(), fallen = true) else it }) }
+    thudAt(crowd.people.getValue(action.who).at)
     for (index in falling) record(IndoorEvent.PulledOver(action.who, action.room, index))
     for (dead in under) crush(dead, content.rules.fight.topple.damage, content)
 }
@@ -87,6 +89,7 @@ internal fun Draft.crush(dead: Dead, force: Int, content: GameContent) {
     record(FightEvent.DeadHurt(dead.id, damage, dies = damage == dead.health))
     if (damage == dead.health) {
         changeCrowd { crowd -> crowd.copy(dead = crowd.dead.filter { it.id != dead.id }) }
+        thudAt(dead.at)
     } else {
         changeDead(dead.id) { it.copy(health = it.health - damage) }
         fall(dead.id, content.rules.fight.downTurns)

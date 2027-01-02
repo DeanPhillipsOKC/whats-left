@@ -20,6 +20,7 @@ import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.groundOf
 import dev.whatsleft.engine.fight.notices
 import dev.whatsleft.engine.fight.walk
+import dev.whatsleft.engine.fight.thudAt
 import dev.whatsleft.engine.gear.GearEvent
 import dev.whatsleft.engine.gear.canMake
 import dev.whatsleft.engine.gear.drop
@@ -261,6 +262,7 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
         val prize = raid.building.prize
         val ground = content.groundOf(raid)
         hear(content) { it.mood == Mood.ASLEEP && ground.roomAt(it.at)?.id == prize.room }
+        thudAt(crowd.people.getValue(who).at)
         if (!isLast) return changeRaid { it.copy(building = it.building.copy(prize = prize.copy(forced = prize.forced + 1))) }
         changeRaid { it.copy(building = it.building.copy(prize = prize.copy(holds = emptyList(), opened = true))) }
         record(RaidEvent.PrizeOpened(prize.room))

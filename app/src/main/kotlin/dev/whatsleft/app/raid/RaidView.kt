@@ -289,6 +289,10 @@ data class PlanEnemy(
     /** Whom it bites. */
     val bites: SurvivorId? = null,
     val walks: List<Place> = emptyList(),
+    /** It sleeps, but the next body that falls in there has it up. */
+    val stirs: Boolean = false,
+    /** It heard something, and turns around to it. */
+    val hears: Boolean = false,
 )
 
 /** One of the dead, a way out of the room, or the room itself, with what can be done about it. */
@@ -562,6 +566,7 @@ private class RaidViewBuilder(
                 PlanEnemy(
                     dead.id, dead.kind, state.figure(dead.id, dead.kind), dead.at, dead.facing.angle, dead.health, maxOf(dead.health, engine.healthOf(dead.kind)), dead.mood, dead.isDown,
                     bites = (move as? DeadMove.Bite)?.who, walks = (move as? DeadMove.Walk)?.path.orEmpty(),
+                    stirs = dead.stirs, hears = dead.hears,
                 )
             },
             you = you(),
@@ -646,9 +651,11 @@ private class RaidViewBuilder(
             dead.isSurprised -> "Caught off guard"
             move is DeadMove.StrikeDoor -> "At the door"
             dead.isDown -> "On the floor"
+            dead.stirs -> "Stirs, and wakes next time"
             dead.mood == Mood.ASLEEP -> "Asleep"
             dead.drawn > 0 -> "Drawn away for ${turns(dead.drawn)}"
-            dead.mood == Mood.IDLE -> if (dead.goes != null) "Comes to look" else "Hasn’t noticed you"
+            dead.hears -> "Turns around, and comes to look"
+            dead.mood == Mood.IDLE -> if (dead.goes != null) "Wanders, hasn’t noticed you" else "Hasn’t noticed you"
             dead.lost > 0 -> "Looks for you"
             dead.after != null && dead.after != state.you && dead.after in raid.crowd!!.people -> "After ${state.people.getValue(dead.after!!).name}"
             else -> "After you"
@@ -749,6 +756,12 @@ private class RaidViewBuilder(
 
     private fun nameOf(room: RoomId) = content.rooms.getValue(rooms.getValue(room).type).name
 }
+
+/** It heard a body fall, and sleeps on. */
+private val Dead.stirs get() = mood == Mood.ASLEEP && stirred > 0
+
+/** Something has its attention, and nobody has yet. */
+private val Dead.hears get() = mood == Mood.IDLE && goes != null && !roams
 
 /** What it is called in town. */
 internal fun GameContent.nameOf(building: Building): String =

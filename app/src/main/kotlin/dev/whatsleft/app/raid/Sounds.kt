@@ -93,7 +93,7 @@ private fun momentsOf(beat: Beat, motion: Motion): List<Moment> = when (val even
     is RaidEvent.BoardsStruck, is RaidEvent.DoorShut -> listOf(Moment.BREAK)
     is RaidEvent.WindowBroken -> listOf(Moment.GLASS)
     is IndoorEvent.DeadCameIn -> listOf(voiceOf(event.kind))
-    is IndoorEvent.DeadHeard, is FightEvent.DeadNoticed -> listOf(voiceOf(motion.kinds[event.dead()]))
+    is IndoorEvent.DeadHeard, is IndoorEvent.DeadStirred, is FightEvent.DeadNoticed -> listOf(voiceOf(motion.kinds[event.dead()]))
     is IndoorEvent.PulledOver -> listOf(Moment.BREAK)
     is IndoorEvent.BoardsPutUp, is RaidEvent.BoardsTakenDown -> listOf(Moment.SHOVE)
     is RaidEvent.FeatureUsed -> when (motion.building) {

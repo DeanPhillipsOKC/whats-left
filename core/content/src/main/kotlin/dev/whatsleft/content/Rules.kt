@@ -257,6 +257,7 @@ data class FightRules(
     val guardEnergy: Int,
     val hearsPoints: Int,
     val senses: SenseRules,
+    val restless: RestlessRules,
     /** How far anything can be thrown. */
     val throwSteps: Int,
     /** How loud it is to call the dead over. */
@@ -278,6 +279,13 @@ data class FightRules(
  */
 @Serializable
 data class SenseRules(val sees: Int, val feels: Int, val hidden: Int, val hunts: Int, val forgets: Int, val alerts: Int)
+
+/**
+ * Whoever sleeps is up when it hears a body fall in its room for the time that [wakesAfter] says. In a turn in which nothing happens, so many percent of those
+ * who stand around look another way ([looksPercent]), and so many go to another room ([roamsPercent]).
+ */
+@Serializable
+data class RestlessRules(val wakesAfter: Int, val looksPercent: Int, val roamsPercent: Int)
 
 /** In its turn it walks so many [points], or its [bite] lands for that much. Nobody shoves a [isHeavy] one. [blocks] comes off every hit it gets. */
 @Serializable

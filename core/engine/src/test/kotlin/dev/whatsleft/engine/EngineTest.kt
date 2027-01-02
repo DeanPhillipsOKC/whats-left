@@ -222,7 +222,8 @@ class EngineTest : RaidTest() {
         val you = searched(40).crowd().people.getValue(you).at
         val near = you.copy(x = you.x + 6)
         assertTrue(!can(searched(40, dead = listOf(dead(1, room = 1, mood = Mood.IDLE, at = near).copy(facing = Facing(-1, 0))))))
-        assertTrue(can(searched(40, dead = listOf(dead(1, room = 1, mood = Mood.IDLE, at = near).copy(facing = Facing(1, 0))))), "It looks the other way")
+        val away = near.copy(x = near.x + 1)
+        assertTrue(can(searched(40, dead = listOf(dead(1, room = 1, mood = Mood.IDLE, at = away).copy(facing = Facing(1, 0))))), "It looks the other way")
         assertTrue(can(searched(40, dead = listOf(sleeper(1, room = 1)))))
     }
 

@@ -279,8 +279,8 @@ class IndoorTest : TwoRooms() {
                 for (bite in step.bites()) {
                     val before = shown[bite.by]
                     assertTrue(before != null && before.who == bite.who && bite.damage <= before.damage, name)
-                    // Only the last health is less than was shown.
-                    if (bite.damage < before.damage) assertEquals(0, step.state.people.getValue(bite.who).health, name)
+                    // What is shown is the worst of a hit and a miss. What armor stopped comes off it, and nothing else but the last health.
+                    if (bite.damage + bite.blocked < before.damage) assertEquals(0, step.state.people.getValue(bite.who).health, name)
                     assertTrue(fights && bite.by in seen, name)
                 }
                 bites += step.bites().size

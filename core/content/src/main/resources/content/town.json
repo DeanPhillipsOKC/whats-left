@@ -3,7 +3,7 @@
   "home": "neighborhood.willow_bend",
   "light": "place.last_house",
   "near": 1,
-  "danger": [{ "deadPercent": 60, "moreFinds": 0 }, { "deadPercent": 100, "moreFinds": 0 }, { "deadPercent": 175, "moreFinds": 1 }],
+  "danger": [{ "deadPercent": 60, "awakePercent": 30, "moreFinds": 0 }, { "deadPercent": 100, "awakePercent": 60, "moreFinds": 0 }, { "deadPercent": 175, "awakePercent": 90, "moreFinds": 1 }],
   "neighborhoods": [
     { "id": "neighborhood.willow_bend", "name": "Willow Bend", "danger": 1, "line": "The river goes around it on three sides. You know every yard.",
       "find": "item.propane_grill" },

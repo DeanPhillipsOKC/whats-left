@@ -68,7 +68,7 @@ internal class PlanLayout(private val plan: PlanView, val square: Float, private
 
     /** Everybody who matters: you, those of the dead who are after somebody, whoever waits here, and whoever is with you if they are near. */
     private val important: List<Place> = listOf(plan.you.at) + plan.others.map { it.at }.filter { (it.squares() - plan.you.at.squares()).getDistance() < NEAR } +
-        plan.enemies.filter { it.mood == Mood.HUNTING }.map { it.at } + listOfNotNull(plan.waiting?.at)
+        plan.enemies.filter { it.mood == Mood.HUNTING || it.stirs || it.hears }.map { it.at } + listOfNotNull(plan.waiting?.at)
 
     /** What the camera shows: the rooms of everybody who matters, all of each. Somebody can also stand where nobody has been, and then it is only them. */
     val frame: Rect = important.flatMap { place -> plan.rooms.filter { it.area.holds(place.squares()) } }.plus(plan.rooms.first { it.here }).distinct()

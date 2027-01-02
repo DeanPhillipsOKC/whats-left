@@ -101,8 +101,9 @@ class SimulatorTest {
         val raids = runs.filterKeys { it != Style.RECKLESS }.values.flatten().flatMap { it.raids }
         val deadly = raids.groupBy { it.building }.mapValues { (_, those) -> those.count { it.died } * 100.0 / those.size }
         val usual = raids.count { it.died } * 100.0 / raids.size
-        val dead = content.buildings.mapValues { (_, type) -> (type.threats.min + type.threats.max) / 2.0 }
-        assertTrue(deadly.all { (type, died) -> died < 2.5 * maxOf(usual, RARE) * maxOf(1.0, dead.getValue(type) / dead.values.average()) }, "$deadly, and $usual for all")
+        // As many as there really are: a dangerous place has more of them than the same building elsewhere.
+        val dead = raids.groupBy { it.building }.mapValues { (type, those) -> content.buildings.getValue(type).threats.let { (it.min + it.max) / 2.0 } * those.map { content.town.danger[it.danger - 1].deadPercent }.average() / 100 }
+        assertTrue(deadly.all { (type, died) -> died < 2.5 * maxOf(usual, RARE) * maxOf(1.0, dead.getValue(type) / dead.values.average()) }, "$deadly, and $usual for all, with $dead of the dead")
     }
 
     /** The bots only go where a sensible player would. This one ends up everywhere else. */
@@ -211,12 +212,12 @@ class SimulatorTest {
 
     @Test
     fun `the report shows how far each bot gets, and each building on its own`() {
-        fun raid(turns: Int, noise: Int, found: Int, died: Boolean = false, building: String = "house") =
-            RaidResult(BuildingTypeId("building.$building"), danger = 2, died, turns, noise, found, foundForEnergy = 1, foundWithNoUse = 0, energySpent = 3, energyRestored = 2, ranDry = died)
+        fun raid(turns: Int, noise: Int, found: Int, died: Boolean = false, building: String = "house", tally: Tally = Tally()) =
+            RaidResult(BuildingTypeId("building.$building"), danger = 2, died, turns, noise, found, foundForEnergy = 1, foundWithNoUse = 0, energySpent = 3, energyRestored = 2, ranDry = died, tally = tally)
         val text = report(
             mapOf(
                 Style.CAREFUL.title to listOf(
-                    RunResult(5, Ending.DIED, listOf(raid(20, 10, 4), raid(10, 30, 2, building = "shop")), days = 9, starved = true, bled = 2, setOf("Board up"), damageTaken = 4, damageBlocked = 1, woreArmor = true),
+                    RunResult(5, Ending.DIED, listOf(raid(20, 10, 4, tally = Tally(met = 4, came = 1, unknowing = 2, lost = 3)), raid(10, 30, 2, building = "shop")), days = 9, starved = true, bled = 2, setOf("Board up"), damageTaken = 4, damageBlocked = 1, woreArmor = true),
                     RunResult(6, Ending.ALIVE, listOf(raid(30, 40, 2, died = true)), days = 1, starved = false, bled = 0, emptySet(), damageTaken = 4, damageBlocked = 1, woreArmor = true),
                 ),
                 Style.GREEDY.title to listOf(
@@ -229,9 +230,9 @@ class SimulatorTest {
         val rows = text.lines().map { it.trim().split(Regex(" {2,}")) }
         assertContains(rows, listOf("Whole runs", "Entered 2", "Entered", "Days", "Most days", "Alive", "Starved", "Health paid", "Turns", "Loot found", "Damage taken", "Wore armor", "Armor stopped", "Could board up"))
         assertContains(rows, listOf("Careful", "50.0%", "1.5 (1-1)", "5.0 (1-1)", "9", "50.0%", "50.0%", "1.00", "30.0 (30-30)", "4.0 (2-2)", "4.00", "100.0%", "1.00", "50.0%"))
-        assertContains(rows, listOf("shop", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For energy", "No use yet", "Energy spent", "Restored", "Ran dry"))
-        assertContains(rows, listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00", "3.00", "2.00", "50.0%"))
-        assertContains(rows, listOf("Greedy", "1", "0.0%", "3.0 (3-3)", "3.0 (3-3)", "3.0 (3-3)", "1.00", "0.00", "3.00", "2.00", "0.0%"))
+        assertContains(rows, listOf("shop", "Raids", "Died", "Turns", "Peak noise", "Loot found", "For energy", "No use yet", "Energy spent", "Restored", "Ran dry", "Dead met", "Came after it", "Killed unknowing", "Health lost"))
+        assertContains(rows, listOf("Careful", "2", "50.0%", "25.0 (20-20)", "25.0 (10-10)", "3.0 (2-2)", "1.00", "0.00", "3.00", "2.00", "50.0%", "2.00", "25.0%", "50.0%", "1.50"))
+        assertContains(rows, listOf("Greedy", "1", "0.0%", "3.0 (3-3)", "3.0 (3-3)", "3.0 (3-3)", "1.00", "0.00", "3.00", "2.00", "0.0%", "0.00", "0.0%", "0.0%", "0.00"))
         assertContains(text, "PROBLEM: runs that went wrong: 1")
         assertContains(text, "STUCK on day 2 after 12 turns: greedy, seed 7")
     }

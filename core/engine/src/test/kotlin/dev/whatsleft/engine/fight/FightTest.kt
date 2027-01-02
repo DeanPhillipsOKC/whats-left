@@ -207,10 +207,10 @@ class FightTest {
         assertIs<DeadMove.Bite>(engine.deadMoves(coming.state)[EnemyId(1)])
         val idle = room(Place(8, 16), dead(1, 12, 16, mood = Mood.IDLE))
         assertEquals(mapOf(EnemyId(1) to DeadMove.Notice(YOU)), engine.deadMoves(idle))
-        // Behind its back it notices nobody, and nobody hears them walk.
+        // Behind its back it notices only who is right there, and nobody hears them walk.
         val behind = room(Place(8, 16), dead(1, 18, 16, mood = Mood.IDLE, facing = Facing(1, 0)))
         assertEquals(emptyMap(), engine.deadMoves(behind))
-        assertEquals(Mood.IDLE, behind.does(FightAction.Walk(YOU, Place(14, 16))).state.dead(1).mood)
+        assertEquals(Mood.IDLE, behind.does(FightAction.Walk(YOU, Place(11, 16))).state.dead(1).mood)
         assertEquals(emptyMap(), engine.deadMoves(room(Place(8, 16), dead(1, 14, 16, EnemyKind.SLEEPER, Mood.ASLEEP))))
     }
 

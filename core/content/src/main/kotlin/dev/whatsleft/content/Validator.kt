@@ -76,6 +76,7 @@ internal fun validateTown(town: Town, buildings: List<BuildingType>, items: List
     at("danger") {
         each(town.danger) {
             range("deadPercent", it.deadPercent, 10..300)
+            range("awakePercent", it.awakePercent, 0..100)
             range("moreFinds", it.moreFinds, 0..5)
         }
     }
@@ -756,6 +757,11 @@ internal fun validateRules(rules: Rules, items: List<ItemType>?, recipes: List<R
             range("hunts", fight.senses.hunts, 1..200)
             range("forgets", fight.senses.forgets, 1..50)
             range("alerts", fight.senses.alerts, 1..200)
+        }
+        at("restless") {
+            range("wakesAfter", fight.restless.wakesAfter, 1..10)
+            range("looksPercent", fight.restless.looksPercent, percent)
+            range("roamsPercent", fight.restless.roamsPercent, percent)
         }
         range("throwSteps", fight.throwSteps, 1..100)
         range("callNoise", fight.callNoise, 0..noiseMax)

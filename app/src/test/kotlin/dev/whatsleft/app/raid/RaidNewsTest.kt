@@ -81,10 +81,24 @@ class RaidNewsTest : RaidRuns() {
         assertEquals("After you", next(dead(right = 12)))
         assertEquals("Looks for you", next(dead(right = 12).copy(lost = 1)))
         assertEquals("Hasn’t noticed you", next(dead(right = 12, mood = Mood.IDLE)))
-        assertEquals("Comes to look", next(dead(right = 12, mood = Mood.IDLE).let { it.copy(goes = it.at) }))
+        assertEquals("Turns around, and comes to look", next(dead(right = 12, mood = Mood.IDLE).let { it.copy(goes = it.at) }))
+        assertEquals("Wanders, hasn’t noticed you", next(dead(right = 12, mood = Mood.IDLE).let { it.copy(goes = it.at, roams = true) }))
+        assertEquals("Stirs, and wakes next time", next(dead(EnemyKind.SLEEPER, right = 12, mood = Mood.ASLEEP).copy(stirred = 1)))
         assertEquals("Drawn away for 3 turns", next(dead(right = 12, mood = Mood.IDLE).let { it.copy(goes = it.at, drawn = 3) }))
         assertEquals("On the floor", next(dead(isDown = true)))
         assertEquals("Asleep", next(dead(EnemyKind.SLEEPER, right = 12, mood = Mood.ASLEEP)))
+    }
+
+    /** Done when, W-135. */
+    @Test
+    fun `who stirs, who turns around and who wakes is said once`() {
+        val idle = raidWith(dead(right = 12, mood = Mood.IDLE))
+        val asleep = raidWith(dead(EnemyKind.SLEEPER, right = 12, mood = Mood.ASLEEP))
+        val id = idle.raid.crowd!!.dead.single().id
+        assertEquals(listOf("The shambler turns around."), news(idle, IndoorEvent.DeadHeard(id)))
+        assertEquals(listOf("The sleeper stirs."), news(asleep, IndoorEvent.DeadStirred(id)))
+        assertEquals(listOf("The sleeper wakes."), news(asleep, FightEvent.DeadNoticed(id, asleep.you)))
+        assertEquals(emptyList(), news(idle, FightEvent.DeadNoticed(id, idle.you)))
     }
 
     /** Done when, W-104: the buttons "Finish searching", with the turns that are left, and "Wait". */

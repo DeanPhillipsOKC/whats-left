@@ -3,7 +3,7 @@ package dev.whatsleft.simulator
 import dev.whatsleft.model.BuildingTypeId
 import java.util.Locale
 
-private val RAID_HEADINGS = listOf("Raids", "Died", "Turns", "Peak noise", "Loot found", "For energy", "No use yet", "Energy spent", "Restored", "Ran dry")
+private val RAID_HEADINGS = listOf("Raids", "Died", "Turns", "Peak noise", "Loot found", "For energy", "No use yet", "Energy spent", "Restored", "Ran dry", "Dead met", "Came after it", "Killed unknowing", "Health lost")
 
 /** So many buildings are counted one by one. */
 private const val PLACES = 8
@@ -103,6 +103,10 @@ private fun StringBuilder.appendRaids(
         average(raids.map { it.energySpent }),
         average(raids.map { it.energyRestored }),
         percent(raids.count { it.ranDry }, raids.size),
+        average(raids.map { it.tally.met }),
+        percent(raids.sumOf { it.tally.came }, raids.sumOf { it.tally.met }.coerceAtLeast(1)),
+        percent(raids.sumOf { it.tally.unknowing }, raids.sumOf { it.tally.met }.coerceAtLeast(1)),
+        average(raids.map { it.tally.lost }),
     )
 }
 
@@ -135,3 +139,16 @@ private fun spread(values: List<Int>): String {
 private fun average(values: List<Int>): String = "%.2f".format(Locale.ROOT, values.average())
 
 private fun number(value: Int) = "%,d".format(Locale.ROOT, value)
+
+/** So many single raids by each bot at each danger: whether the dead come, and what it costs. */
+fun dangers(simulator: Simulator, raids: Long): String = buildString {
+    for (danger in 1..3) {
+        val results = Style.entries.associate { style -> style.title to (1L..raids).toList().parallelStream().map { simulator.raid(style, danger, it) }.toList() }
+        val moves = listOf("Strike", "Shove", "Guard", "Special", "ThrowAt")
+        appendTable(listOf("Danger $danger", "Dead met", "Came after it", "Killed unknowing", "Health lost", "Went down", "Prize or loot", "Turns") + moves, results) { all ->
+            val met = all.sumOf { it.tally.met }.coerceAtLeast(1)
+            listOf(average(all.map { it.tally.met }), percent(all.sumOf { it.tally.came }, met), percent(all.sumOf { it.tally.unknowing }, met), average(all.map { it.tally.lost }), percent(all.count { it.died }, all.size), average(all.map { it.found }), average(all.map { it.turns })) +
+                moves.map { move -> average(all.map { it.tally.moves[move] ?: 0 }) }
+        }
+    }
+}

@@ -13,10 +13,13 @@ import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.deadTurn
 import dev.whatsleft.engine.fight.everybody
 import dev.whatsleft.engine.fight.facingTo
+import dev.whatsleft.engine.fight.fidget
 import dev.whatsleft.engine.fight.goDown
 import dev.whatsleft.engine.fight.groundOf
+import dev.whatsleft.engine.fight.hearThuds
 import dev.whatsleft.engine.fight.nearest
 import dev.whatsleft.engine.fight.others
+import dev.whatsleft.engine.fight.thudAt
 import dev.whatsleft.engine.fight.unhurt
 import dev.whatsleft.engine.movement.breakOpen
 import dev.whatsleft.engine.movement.isOpen
@@ -97,6 +100,8 @@ internal fun Draft.passTurn(content: GameContent, streams: RandomStreams, before
     changeNoise(if (made > 0) raid.noise + made else (raid.noise - if (hidden) rules.fallsLyingLow else rules.falls).coerceAtLeast(0), by, where, content)
     listen(heard, content)
     for (arrival in raid.arrivals.filter { it.turn == turn }) arrive(arrival, content, random)
+    fidget(content, random)
+    hearThuds(content)
     lookAround(content)
     if (before.coming.isEmpty()) surprise(before, quiet, hunted, content.groundOf(raid))
     val after = Look(state, content.groundOf(raid))
@@ -198,8 +203,8 @@ internal fun Draft.hear(content: GameContent, there: Place? = null, who: (Dead) 
         val to = there ?: who?.let { crowd.people.getValue(it).at } ?: continue
         // It crawls out from under something, right next to whoever stands there.
         val at = if (dead.isHidden) open.waysFrom(dead.at).nearest { open.isFree(it, crowd.others(dead)) } ?: dead.at else dead.at
-        changeDead(dead.id) { it.copy(at = at, mood = if (dead.isHidden) Mood.HUNTING else Mood.IDLE, after = who.takeIf { _ -> dead.isHidden }, goes = to, facing = at.facingTo(to, it.facing)) }
-        if (dead.mood == Mood.ASLEEP || dead.goes == null) record(IndoorEvent.DeadHeard(dead.id))
+        changeDead(dead.id) { it.copy(at = at, mood = if (dead.isHidden) Mood.HUNTING else Mood.IDLE, after = who.takeIf { _ -> dead.isHidden }, goes = to, roams = false, facing = at.facingTo(to, it.facing)) }
+        if (dead.mood == Mood.ASLEEP || dead.goes == null || dead.roams) record(IndoorEvent.DeadHeard(dead.id))
     }
 }
 
@@ -220,7 +225,10 @@ private fun Draft.arrive(arrival: Arrival, content: GameContent, random: RandomS
 /** Through a shut door or window if it has to. It goes to where the noise was. When they stand packed right up to the door, it stays outside. */
 private fun Draft.comeIn(arrival: Arrival, content: GameContent, random: RandomStream) {
     val exit = arrival.at
-    if (!raid.passage(exit).isOpen()) breakOpen(exit)
+    if (!raid.passage(exit).isOpen()) {
+        breakOpen(exit)
+        thudAt(exit, content)
+    }
     val kind = if (random.nextInt(100) < content.rules.danger.groups.runnerPercent) EnemyKind.RUNNER else EnemyKind.SHAMBLER
     val ground: Ground = content.groundOf(raid)
     val taken = crowd.everybody()

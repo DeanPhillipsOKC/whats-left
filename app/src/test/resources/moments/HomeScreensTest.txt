@@ -1,2 +1,2 @@
-hurt 6 70
-taught 3 154
+hurt 15 97
+taught 38 162

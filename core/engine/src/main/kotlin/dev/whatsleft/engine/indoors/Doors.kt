@@ -11,6 +11,7 @@ import dev.whatsleft.engine.fight.Scene
 import dev.whatsleft.engine.fight.changeCrowd
 import dev.whatsleft.engine.fight.crowd
 import dev.whatsleft.engine.fight.livingBut
+import dev.whatsleft.engine.fight.thudAt
 import dev.whatsleft.engine.gear.canMake
 import dev.whatsleft.engine.gear.quietened
 import dev.whatsleft.engine.gear.takeOneFromPack
@@ -92,7 +93,10 @@ internal fun Draft.workAtDoor(action: IndoorAction.AtDoor, isLast: Boolean, cont
         }
         is IndoorAction.Unlock -> changeDoor(id, DoorState.UNLOCKED)
         is IndoorAction.PickLock -> if (isLast) changeDoor(id, DoorState.UNLOCKED) else changePassage(id) { (it as Door).copy(picked = it.picked + 1) }
-        is IndoorAction.Force, is IndoorAction.SmashWindow -> breakOpen(id)
+        is IndoorAction.Force, is IndoorAction.SmashWindow -> {
+            breakOpen(id)
+            thudAt(id, content)
+        }
         is IndoorAction.BoardUp -> boardHalf(action.who, id, content)
         is IndoorAction.TakeDownBoards -> {
             val door = raid.passage(id) as Door

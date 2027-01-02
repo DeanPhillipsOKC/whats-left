@@ -708,6 +708,7 @@ internal fun GameEvent.dead(): EnemyId? = when (this) {
     is FightEvent.BiteStopped -> by
     is FightEvent.PersonBitten -> by
     is IndoorEvent.DeadHeard -> target
+    is IndoorEvent.DeadStirred -> target
     is IndoorEvent.DeadScreamed -> target
     is IndoorEvent.DeadFreed -> target
     is IndoorEvent.DeadCameIn -> target

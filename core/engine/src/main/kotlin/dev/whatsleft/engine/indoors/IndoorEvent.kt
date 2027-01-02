@@ -30,6 +30,11 @@ sealed interface IndoorEvent : GameEvent {
     @SerialName("dead_heard")
     data class DeadHeard(val target: EnemyId) : IndoorEvent
 
+    /** It heard a body fall, and sleeps on, but not for long. */
+    @Serializable
+    @SerialName("dead_stirred")
+    data class DeadStirred(val target: EnemyId) : IndoorEvent
+
     /** On every turn that it sees somebody. */
     @Serializable
     @SerialName("dead_screamed")

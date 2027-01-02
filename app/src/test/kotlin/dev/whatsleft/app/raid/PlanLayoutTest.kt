@@ -26,7 +26,7 @@ internal const val SQUARE = 448 / Camera.ACROSS
 /** Different moments from runs that are played by tapping anything. Played once for all tests, because each test gets its own copy of the class. */
 private val games = Kept {
     val content = loadContent()
-    (1L..many(deep = 60, everyday = 12)).flatMap { seed ->
+    (1L..many(deep = 60, everyday = 15)).flatMap { seed ->
         val dice = RandomStream(seed)
         generateSequence(RaidGame.start(content, seed).goIn()) { game -> if (game.isBetween) game.onward(content).goIn() else game.tap(dice)?.let(game::after) }.filter { it.view.status == RaidStatus.ACTIVE }.take(150).toList()
     }.distinctBy { it.view.plan }
@@ -137,11 +137,12 @@ class PlanLayoutTest {
             val layout = layout(plan)
             val camera = Camera(CANVAS, layout.frame)
             fun shown(area: Rect) = Rect(camera.corner + area.topLeft * camera.zoom, area.size * camera.zoom)
-            val rooms = plan.rooms.filter { room -> room.here || plan.enemies.any { it.mood == Mood.HUNTING && room.area.holds(it.at.squares()) } }
+            val matter = plan.enemies.filter { it.mood == Mood.HUNTING || it.stirs || it.hears }
+            val rooms = plan.rooms.filter { room -> room.here || matter.any { room.area.holds(it.at.squares()) } }
             if (rooms.size > 1) many++
             for (room in rooms) assertTrue(CANVAS.inflate(0.1f).run { shown(layout.screen(room.area)).let { contains(it.topLeft) && contains(it.bottomRight) } }, "${room.name}: $plan")
             // Heads and feet too.
-            for (body in listOf(plan.you.at) + plan.enemies.filter { it.mood == Mood.HUNTING }.map { it.at }) shown(layout.around(layout.at(body.squares()))).let { assertTrue(CANVAS.inflate(0.25f * SQUARE).run { contains(it.topLeft) && contains(it.bottomRight) }, "$body: $plan") }
+            for (body in listOf(plan.you.at) + matter.map { it.at }) shown(layout.around(layout.at(body.squares()))).let { assertTrue(CANVAS.inflate(0.25f * SQUARE).run { contains(it.topLeft) && contains(it.bottomRight) }, "$body: $plan") }
             assertTrue(camera.zoom <= 1f)
             val all = Camera(CANVAS, layout.everything)
             assertTrue(CANVAS.inflate(0.1f).run { contains(all.corner) && contains(all.corner + Offset(layout.size.width, layout.size.height) * all.zoom) })

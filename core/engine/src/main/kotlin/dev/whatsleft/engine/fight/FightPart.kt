@@ -227,7 +227,7 @@ private fun Draft.practice(content: GameContent) {
 }
 
 private fun Draft.wake(dead: Dead, from: Place) =
-    changeDead(dead.id) { it.copy(mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood, drawn = 0, goes = it.goes.takeIf { _ -> dead.mood == Mood.HUNTING }, facing = if (it.mood == Mood.HUNTING) it.facing else it.at.facingTo(from, it.facing)) }
+    changeDead(dead.id) { it.copy(mood = if (it.mood == Mood.ASLEEP) Mood.IDLE else it.mood, drawn = 0, roams = false, goes = it.goes.takeIf { _ -> dead.mood == Mood.HUNTING }, facing = if (it.mood == Mood.HUNTING) it.facing else it.at.facingTo(from, it.facing)) }
 
 private fun Draft.push(dead: Dead, to: Place) {
     if (to == dead.at) return
@@ -239,6 +239,7 @@ private fun Draft.push(dead: Dead, to: Place) {
 private fun Draft.wound(dead: Dead, damage: Int, healthLeft: Int, bursts: Int, content: GameContent, ground: Ground) {
     record(FightEvent.DeadHurt(dead.id, damage, dies = healthLeft == 0))
     if (healthLeft > 0) return changeDead(dead.id) { it.copy(health = healthLeft) }
+    thudAt(dead.at)
     changeCrowd { crowd -> crowd.copy(dead = crowd.dead.filter { it.id != dead.id }) }
     if (bursts == 0) return
     record(FightEvent.DeadBurst(dead.id))
@@ -268,7 +269,7 @@ private fun Draft.throwTo(action: FightAction.ThrowTo, content: GameContent) {
     val holding = crowd.holding(ground).keys
     val far = (throws.drawsSteps * POINTS_PER_STEP).let { it * it }
     for (dead in crowd.dead) if (dead.mood != Mood.ASLEEP && !dead.isDown && dead.id !in holding && dead.at.below == action.to.below && dead.at.squaredTo(action.to) <= far) {
-        changeDead(dead.id) { it.copy(mood = Mood.IDLE, after = null, lost = 0, goes = action.to, drawn = throws.drawsTurns, facing = it.at.facingTo(action.to, it.facing)) }
+        changeDead(dead.id) { it.copy(mood = Mood.IDLE, after = null, lost = 0, goes = action.to, roams = false, drawn = throws.drawsTurns, facing = it.at.facingTo(action.to, it.facing)) }
     }
     tellNoise(action.who, throws.noise, Sound.THROW)
     record(FightEvent.Thrown(action.who, action.item, action.to))

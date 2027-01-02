@@ -16,6 +16,8 @@ data class Crowd(
     val lastNoise: Noise? = null,
     /** Those with you who are down. The dead leave them alone, and somebody can help them up. */
     val fallen: Map<SurvivorId, Fallen> = emptyMap(),
+    /** Where a body fell in this turn, or something broke. Everybody in those rooms hears it when the turn is over. */
+    val thuds: List<Place> = emptyList(),
 )
 
 /** Somebody who can't get up alone. */
@@ -116,6 +118,10 @@ data class Dead(
     val isSurprised: Boolean = false,
     /** Somebody has called it, so it doesn't go for the nearest in its next turn. */
     val isCalled: Boolean = false,
+    /** So many times it heard a body fall, and slept on. The next time may be the last. */
+    val stirred: Int = 0,
+    /** Nothing drew it to where it [goes]. It only walks around. */
+    val roams: Boolean = false,
 ) {
     val isDown: Boolean get() = down > 0
 
