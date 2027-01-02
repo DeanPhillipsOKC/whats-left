@@ -4,16 +4,7 @@
 
 ## Waiting on Dean
 
-- **[W-136](items/W-136.md) Do they come for you now?** (About 30 minutes to play.)
-  1. In the old app, finish or leave the building you are in. Your home stays as it is, but a raid that is going on does not.
-  2. Install `whats-left.apk` from the newest [deep build](https://github.com/DeanPhillipsOKC/whats-left/actions/workflows/deep.yml) of `main` over the old app. Do not uninstall first.
-  3. Play at least three raids. Make one of them in **Copper Square**.
-  4. Kill one in a room with several of them, and look at the others. "z!" means one stirs, and wakes the next time. "?!" means one turns around and comes to look.
-  5. Open your pack once. What you hold and wear is at the top.
-  6. Answer: did they come for you?
-  7. Answer: was there a moment where you were in trouble?
-  8. Answer: was it still fun?
-  9. Answer: did the map or a room ever stutter?
+Nothing right now.
 
 Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in [ideas.md](ideas.md).
 
@@ -38,11 +29,13 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 | 11 | [W-135](items/W-135.md) The dead notice you | build | Done | 4 | 5 |
 | 12 | [W-133](items/W-133.md) What you hold and wear isn't in your bag | build | Done | 2 | 4 |
 | 13 | [W-134](items/W-134.md) Small things from the city | build | Done | 2 | 3 |
-| 14 | [W-136](items/W-136.md) Do they come for you now? | playtest | Needs Dean | 1 | 5 |
-| 15 | [W-129](items/W-129.md) Loot that you find, not loot that you are told | build | Todo, waits for W-136 | 4 | 5 |
-| 16 | [W-132](items/W-132.md) A night away from home | build | Todo | 3 | 4 |
-| 17 | [W-85](items/W-85.md) Skills that grow | build | Todo | 5 | 5 |
-| 18 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85 | 4 | 4 |
+| 14 | [W-136](items/W-136.md) Do they come for you now? | playtest | Done | 1 | 5 |
+| 15 | [W-137](items/W-137.md) An alarm that you can stop | build | Todo | 2 | 4 |
+| 16 | [W-129](items/W-129.md) Loot that you find, not loot that you are told | build | Todo | 4 | 5 |
+| 17 | [W-132](items/W-132.md) A night away from home | build | Todo, waits for W-129 | 3 | 4 |
+| 18 | [W-138](items/W-138.md) Something worth finding, and a night away | playtest | Todo, waits for W-129, W-132, W-137 | 1 | 5 |
+| 19 | [W-85](items/W-85.md) Skills that grow | build | Todo | 5 | 5 |
+| 20 | [W-87](items/W-87.md) The bicycle and the rain barrel | build | Todo, waits for W-85 | 4 | 4 |
 
 ## Later
 
@@ -54,4 +47,4 @@ Phases are in [roadmap.md](roadmap.md), and ideas nobody has committed to are in
 
 ## Finished
 
-115 done, 15 dropped.
+116 done, 15 dropped.
