@@ -19,9 +19,9 @@ internal object GearPart : Part<GearAction>(GearAction::class) {
         val content = turn.content
         when (action) {
             is GearAction.UseItem -> useItem(action, content)
-            is GearAction.HoldItem -> hold(action.item)
-            is GearAction.WearItem -> wear(action.item, content)
-            is GearAction.TakeOffItem -> takeOff(action.item)
+            is GearAction.HoldItem -> change(action.item, content)
+            is GearAction.WearItem -> change(action.item, content)
+            is GearAction.TakeOffItem -> undress(action.item, content)
             is GearAction.PutAway -> putAway(action)
             is GearAction.TakeAlong -> takeAlong(action, content)
         }

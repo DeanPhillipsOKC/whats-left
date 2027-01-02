@@ -5,6 +5,7 @@ import dev.whatsleft.content.GameContent
 import dev.whatsleft.content.ItemTag
 import dev.whatsleft.content.ItemUse
 import dev.whatsleft.engine.gear.roomFor
+import dev.whatsleft.engine.gear.useAtOnce
 import dev.whatsleft.model.BackgroundId
 import dev.whatsleft.model.GameState
 import dev.whatsleft.model.ItemStack
@@ -45,7 +46,10 @@ internal fun Draft.become(id: BackgroundId, content: GameContent) {
     changeSurvivor { it.copy(background = id, techniques = (it.techniques + listOfNotNull(background.knows)).distinct()) }
     for (part in background.starts) {
         val stack = ItemStack(part.item, part.count)
-        if (content.roomFor(state.survivor, part.item) >= part.count) changeSurvivor { it.copy(pack = it.pack.plusStack(stack)) } else changeHome { it.copy(stash = it.stash.plusStack(stack)) }
+        if (content.roomFor(state.survivor, part.item) >= part.count) {
+            changeSurvivor { it.copy(pack = it.pack.plusStack(stack)) }
+            useAtOnce(part.item, content)
+        } else changeHome { it.copy(stash = it.stash.plusStack(stack)) }
     }
     changeSurvivor { it.copy(inHand = it.inHand ?: background.inHand?.takeIf { item -> it.pack.any { stack -> stack.item == item } }, practice = it.practice.filterKeys { weapon -> content.items.getValue(weapon).move !in it.techniques }) }
 }

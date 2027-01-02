@@ -99,7 +99,12 @@ internal fun PackSheet(view: PackView, chosen: Pick, onPick: (Pick) -> Unit, onC
         Health(view.health, Modifier.weight(1f), onPaper = true)
         Energy(view.energy, Modifier.weight(1f), onPaper = true)
     }
-    Grid(view.items, view.slots.max, chosen, onPick)
+    if (view.used.isNotEmpty()) {
+        Words("In use, takes no room", size = 19, bold = true)
+        Grid(view.used, 0, chosen, onPick)
+        Words("In the pack", size = 19, bold = true)
+    }
+    Grid(view.stowed, view.slots.max, chosen, onPick)
     // Its line is there whatever is chosen, so nothing moves.
     if (view.items.any { it.note != null }) Words((view.items + view.others).firstOrNull { it.pick == chosen }?.note ?: " ", Modifier.fillMaxWidth().height(24.dp.grown()), size = 17, lines = 1, least = 9, align = TextAlign.Center)
     sorting()

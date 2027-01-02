@@ -23,15 +23,16 @@ import dev.whatsleft.engine.fight.walk
 import dev.whatsleft.engine.fight.thudAt
 import dev.whatsleft.engine.gear.GearEvent
 import dev.whatsleft.engine.gear.canMake
+import dev.whatsleft.engine.gear.change
 import dev.whatsleft.engine.gear.drop
 import dev.whatsleft.engine.gear.fillEmptyHands
-import dev.whatsleft.engine.gear.hold
+import dev.whatsleft.engine.gear.leave
 import dev.whatsleft.engine.gear.quietened
 import dev.whatsleft.engine.gear.roomFor
 import dev.whatsleft.engine.gear.take
-import dev.whatsleft.engine.gear.takeOff
 import dev.whatsleft.engine.gear.takeOneFromPack
-import dev.whatsleft.engine.gear.wear
+import dev.whatsleft.engine.gear.undress
+import dev.whatsleft.engine.gear.useAtOnce
 import dev.whatsleft.engine.helpTurns
 import dev.whatsleft.engine.jsonFor
 import dev.whatsleft.engine.jsonForEvents
@@ -240,13 +241,13 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
                 content.useBy(state.survivor, action.item).let { restore(it.health, it.energy, content) }
             }
             is IndoorAction.Make -> if (isLast) make(action, content)
-            is IndoorAction.Wear -> if (isLast) asSomebody(action.who) { wear(action.item, content) }
-            is IndoorAction.TakeOff -> if (isLast) asSomebody(action.who) { takeOff(action.item) }
+            is IndoorAction.Wear -> if (isLast) inTheirRoom(action.who, content) { change(action.item, content) }
+            is IndoorAction.TakeOff -> if (isLast) inTheirRoom(action.who, content) { undress(action.item, content) }
             is IndoorAction.OpenPrize -> openPrize(action.who, isLast, content)
             is IndoorAction.UseFeature -> if (content.featureOf(raid) is Gas) shootIntoTheGas(action.who, content) else if (isLast) useFeature(action.who, content, random)
                 else changeRaid { it.copy(building = it.building.copy(feature = it.building.feature?.run { copy(worked = worked + 1) })) }
             is IndoorAction.AtDoor -> workAtDoor(action, isLast, content)
-            is IndoorAction.Hold -> asSomebody(action.who) { hold(action.item) }
+            is IndoorAction.Hold -> inTheirRoom(action.who, content) { change(action.item, content) }
             is IndoorAction.PickUp -> inTheirRoom(action.who, content) { take(action.item, content) }
             is IndoorAction.TakePack -> takePack(action, content)
             is IndoorAction.HelpUp -> helpUp(action.whom, action.who, content)
@@ -278,7 +279,10 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
         val taken = lost.pack.mapNotNull { stack ->
             val count = content.roomFor(state.people.getValue(action.who), stack.item).coerceAtMost(stack.count)
             if (count <= 0) return@mapNotNull null
-            stack.copy(count = count).also { part -> changePerson(action.who) { it.copy(pack = it.pack.plusStack(part)) } }
+            stack.copy(count = count).also { part ->
+                changePerson(action.who) { it.copy(pack = it.pack.plusStack(part)) }
+                asSomebody(action.who) { useAtOnce(part.item, content) }
+            }
         }
         val left = taken.fold(lost.pack) { pack, stack -> pack.minusStack(stack) }
         val honed = lost.honed.filterKeys { weapon -> taken.any { it.item == weapon } }
@@ -300,7 +304,11 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
                 val from = state.turn + 1 + made.goesOffAfterTurns
                 changeRaid { it.copy(lures = it.lures + Lure(room, made.noise, from, from + made.lastsTurns, at)) }
             }
-            is Product.Item -> changePerson(action.who) { it.copy(pack = it.pack.plusStack(ItemStack(made.item, 1))) }
+            is Product.Item -> inTheirRoom(action.who, content) {
+                val fits = content.roomFor(state.survivor, made.item) > 0
+                changeSurvivor { it.copy(pack = it.pack.plusStack(ItemStack(made.item, 1))) }
+                if (fits) useAtOnce(made.item, content) else leave(made.item)
+            }
             is Product.Barricade -> error("Boards go up at a door")
         }
     }
@@ -308,7 +316,8 @@ internal object IndoorPart : Part<IndoorAction>(IndoorAction::class) {
     /** The rules for what lies on the floor ask where you are. Here it is where [who] is. */
     private fun Draft.inTheirRoom(who: SurvivorId, content: GameContent, rules: Draft.() -> Unit) {
         val yours = raid.room
-        val theirs = checkNotNull(content.groundOf(raid).roomAt(crowd.people.getValue(who).at)).id
+        // In a doorway they are in neither.
+        val theirs = content.groundOf(raid).roomAt(crowd.people.getValue(who).at)?.id ?: yours
         changeRaid { it.copy(room = theirs) }
         asSomebody(who, rules)
         changeRaid { it.copy(room = yours) }

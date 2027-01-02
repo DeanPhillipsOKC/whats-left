@@ -9,6 +9,7 @@ import dev.whatsleft.content.SearchCost
 import dev.whatsleft.content.Vault
 import dev.whatsleft.engine.Draft
 import dev.whatsleft.engine.gear.roomFor
+import dev.whatsleft.engine.gear.useAtOnce
 import dev.whatsleft.engine.plusStack
 import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.Raid
@@ -22,13 +23,14 @@ fun Raid.outOfSight(): RoomId? = building.rooms.firstOrNull { it.under != null }
 /** The rooms that can be seen now, which are all those that have been seen, but for one. */
 fun Raid.inSight(): Set<RoomId> = building.rooms.filter { it.seen }.map { it.id }.toSet() - setOfNotNull(outOfSight())
 
-/** Puts it in the pack, and on the floor of this room as far as there is no space. */
+/** Puts it in the pack, straight into the hand or on when there is only room there, and on the floor of this room as far as there is no space. */
 internal fun Draft.find(stack: ItemStack, content: GameContent, here: RoomId = raid.room) {
     val taken = stack.count.coerceAtMost(content.roomFor(state.survivor, stack.item))
     if (taken > 0) {
         val takenStack = stack.copy(count = taken)
         changeSurvivor { it.copy(pack = it.pack.plusStack(takenStack)) }
         record(RaidEvent.ItemFound(here, takenStack, state.you))
+        useAtOnce(stack.item, content)
     }
     if (stack.count > taken) {
         val leftStack = stack.copy(count = stack.count - taken)

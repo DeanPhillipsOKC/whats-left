@@ -19,6 +19,7 @@ import dev.whatsleft.engine.fight.reachOf
 import dev.whatsleft.engine.fight.walk
 import dev.whatsleft.engine.fight.waysOf
 import dev.whatsleft.engine.gear.roomFor
+import dev.whatsleft.engine.gear.useAtOnce
 import dev.whatsleft.engine.guardEnergy
 import dev.whatsleft.engine.helpTurns
 import dev.whatsleft.engine.minusStack
@@ -263,6 +264,7 @@ private class Helper(private val draft: Draft, private val who: SurvivorId, priv
             given += stack.copy(count = count)
             draft.changePerson(who) { it.copy(pack = it.pack.minusStack(stack.copy(count = count))) }
             draft.changeSurvivor { it.copy(pack = it.pack.plusStack(stack.copy(count = count))) }
+            draft.useAtOnce(stack.item, content)
         }
         // For the rest there was no space, and they keep it for you.
         job = job.copy(found = emptyList())

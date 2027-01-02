@@ -39,6 +39,13 @@ internal fun Draft.hold(item: ItemTypeId) {
     record(GearEvent.ItemHeld(item))
 }
 
+/** What was in hand goes in the pack, or stays here when there is no room for it. */
+internal fun Draft.change(item: ItemTypeId, content: GameContent) {
+    val left = content.leftFor(state.survivor, item)
+    if (content.items.getValue(item).attack != null) hold(item) else wear(item, content)
+    left?.let(::leave)
+}
+
 /** Armor takes the place of the armor worn before. */
 internal fun Draft.wear(item: ItemTypeId, content: GameContent) {
     fun isArmor(id: ItemTypeId) = content.items.getValue(id).armor != null
@@ -50,6 +57,13 @@ internal fun Draft.wear(item: ItemTypeId, content: GameContent) {
 internal fun Draft.takeOff(item: ItemTypeId) {
     changeSurvivor { it.copy(worn = it.worn - item) }
     record(GearEvent.ItemTakenOff(item))
+}
+
+/** It goes in the pack, or stays here when there is no room for it. */
+internal fun Draft.undress(item: ItemTypeId, content: GameContent) {
+    val left = content.leftWithout(state.survivor, item)
+    takeOff(item)
+    left?.let(::leave)
 }
 
 internal fun GameContent.armorOf(survivor: Survivor): Armor? = survivor.worn.firstNotNullOfOrNull { items.getValue(it).armor }

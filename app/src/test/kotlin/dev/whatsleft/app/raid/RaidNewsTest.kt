@@ -402,6 +402,9 @@ class RaidNewsTest : RaidRuns() {
     @Test
     fun `the pack lists everything carried and says what it is for`() = forEveryMoment { state, view ->
         assertEquals(state.survivor.pack.size, view.packItems.size)
+        // What is in use is shown apart, and the rest covers as many places as the pack says.
+        assertEquals(view.packSlots.value, view.pack.stowed.sumOf { it.slots })
+        assertEquals(state.survivor.worn.size + listOfNotNull(state.survivor.inHand).size, view.pack.used.size)
         assertTrue(view.packItems.all { it.detail.isNotBlank() })
     }
 
@@ -425,9 +428,10 @@ class RaidNewsTest : RaidRuns() {
         assertEquals(listOf("Take", "Take"), view.floorItems.map { item -> item.offer!!.deeds.single { it.choice != null }.name })
         assertContains(view.subjects.first { it.pick == Pick.Here }.detail, "3 on the floor")
 
-        // 11 of 12 slots are taken, and an axe needs two.
-        val full = here.copy(people = here.people.withPerson(here.survivor.copy(pack = listOf(ItemStack(ItemTypeId("item.bandage"), 11)))))
-        val blocked = raidView(full, engine, content).floorItems
+        // 11 of 12 slots are taken, and an axe needs two. It fits into a free hand, and not when there is something in it.
+        fun full(hand: ItemTypeId?) = here.copy(people = here.people.withPerson(here.survivor.copy(pack = listOf(ItemStack(ItemTypeId("item.bandage"), 11)) + listOfNotNull(hand?.let { ItemStack(it, 1) }), inHand = hand)))
+        assertEquals(listOf(null, null), raidView(full(null), engine, content).floorItems.map { it.blocked })
+        val blocked = raidView(full(ItemTypeId("item.hammer")), engine, content).floorItems
         assertEquals(listOf("No room in the pack", null), blocked.map { it.blocked })
         assertEquals(listOf(0, 1), blocked.map { item -> item.offer!!.deeds.count { it.choice != null } })
     }

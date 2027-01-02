@@ -37,6 +37,9 @@ class View(private val state: GameState, private val engine: Engine) {
     val legal: List<GameAction> = engine.legalActions(state)
     val survivor: Survivor get() = state.survivor
 
+    /** What takes up the slots. */
+    val stowed: List<ItemStack> get() = engine.stowed(state.survivor)
+
     /** Another number for each home. It says nothing of what is in it. */
     val homeNumber: Long = state.home.seed
     /** A group is on its way. */

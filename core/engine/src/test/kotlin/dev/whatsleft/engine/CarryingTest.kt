@@ -78,6 +78,64 @@ class CarryingTest : RaidTest() {
         assertEquals(listOf(ItemStack(jug, 6)), careful.state.floor())
     }
 
+    private val axe = ItemTypeId("item.fire_axe")
+    private val knife = ItemTypeId("item.kitchen_knife")
+    private val vest = ItemTypeId("item.police_vest")
+    private val jacket = ItemTypeId("item.leather_jacket")
+
+    /** Done when, W-133. */
+    @Test
+    fun `what you hold and wear takes no slots, and of two of the same only the one in use is free`() {
+        fun slots(vararg pack: ItemStack, inHand: ItemTypeId? = null, worn: Set<ItemTypeId> = emptySet()) = engine.slotsUsed(start(pack = pack.toList(), inHand = inHand, worn = worn))
+        assertEquals(3, slots(ItemStack(axe, 1), ItemStack(gloves, 1)))
+        assertEquals(0, slots(ItemStack(axe, 1), ItemStack(gloves, 1), ItemStack(vest, 1), inHand = axe, worn = setOf(gloves, vest)))
+        assertEquals(2, slots(ItemStack(axe, 2), inHand = axe))
+        assertEquals(1, slots(ItemStack(gloves, 2), worn = setOf(gloves)))
+    }
+
+    @Test
+    fun `changing is one tap with a full bag, and what has no room stays on the floor, as it says before`() {
+        val fits = start(pack = listOf(ItemStack(beans, 11), ItemStack(batId, 1), ItemStack(knife, 1)), inHand = batId)
+        assertEquals(null, engine.leaves(fits, knife))
+        val changed = fits.after(IndoorAction.Hold(you, knife)).state
+        assertEquals(knife to emptyList(), changed.survivor.inHand to changed.floor())
+        assertEquals(12, engine.slotsUsed(changed))
+
+        val heavy = start(pack = listOf(ItemStack(beans, 11), ItemStack(axe, 1), ItemStack(knife, 1)), inHand = axe)
+        assertEquals(axe, engine.leaves(heavy, knife))
+        val step = heavy.after(IndoorAction.Hold(you, knife))
+        assertEquals(knife to listOf(ItemStack(axe, 1)), step.state.survivor.inHand to step.state.floor())
+        assertTrue(GearEvent.ItemDropped(here, axe) in step.events)
+
+        val armor = start(pack = listOf(ItemStack(beans, 11), ItemStack(vest, 1), ItemStack(jacket, 1)), worn = setOf(vest))
+        assertEquals(vest, engine.leaves(armor, jacket))
+        val worn = armor.after(IndoorAction.Wear(you, jacket)).state
+        assertEquals(setOf(jacket) to listOf(ItemStack(vest, 1)), worn.survivor.worn to worn.floor())
+    }
+
+    @Test
+    fun `taking something off needs room, or it stays on the floor`() {
+        fun off(tins: Int) = start(pack = listOf(ItemStack(beans, tins), ItemStack(jacket, 1)), worn = setOf(jacket)).let { it to it.after(IndoorAction.TakeOff(you, jacket)).state }
+        off(11).let { (before, after) -> assertEquals(Triple(null, emptySet<ItemTypeId>(), emptyList<ItemStack>()), Triple(engine.leaves(before, jacket), after.survivor.worn, after.floor())) }
+        off(12).let { (before, after) -> assertEquals(Triple(jacket, emptySet<ItemTypeId>(), listOf(ItemStack(jacket, 1))), Triple(engine.leaves(before, jacket), after.survivor.worn, after.floor())) }
+    }
+
+    @Test
+    fun `with a full bag, a free hand and a free place on the body still take something`() {
+        val floor = listOf(ItemStack(axe, 1), ItemStack(vest, 1), ItemStack(gloves, 1), ItemStack(officeKey, 1))
+        val full = start(pack = listOf(ItemStack(beans, 12)), floor = floor)
+        fun takes(state: GameState) = carrying(state).filterIsInstance<IndoorAction.PickUp>().map { it.item }.toSet()
+        assertEquals(setOf(axe, vest, gloves), takes(full))
+        val all = listOf(axe, vest, gloves).fold(full) { state, item -> state.after(IndoorAction.PickUp(you, item)).state }
+        assertEquals(axe to setOf(vest, gloves), all.survivor.run { inHand to worn })
+        assertEquals(12, engine.slotsUsed(all))
+        // The same things again have no place left, and neither has a second suit of armor.
+        assertEquals(emptySet(), takes(start(pack = all.survivor.pack, inHand = axe, worn = all.survivor.worn, floor = floor + ItemStack(jacket, 1) + ItemStack(knife, 1))))
+        // Found in a search, it is the same.
+        val found = start(pack = listOf(ItemStack(beans, 12)), loot = listOf(ItemStack(vest, 1))).after(IndoorAction.Search(you, SearchCare.CAREFUL)).state
+        assertEquals(setOf(vest) to emptyList(), found.survivor.worn to found.floor())
+    }
+
     /** Everything carried, hidden and lying about, in every room. */
     private fun GameState.everything(): Map<ItemTypeId, Int> =
         (survivor.pack + raid.building.rooms.flatMap { it.loot + it.floor } + raid.building.prize.holds + home.stash + (if (!isInside) home.left.flatMap { it.packs } else raid.packs).flatMap { it.pack }).groupBy { it.item }.mapValues { (_, all) -> all.sumOf { it.count } }

@@ -32,6 +32,7 @@ import dev.whatsleft.model.DoorState
 import dev.whatsleft.model.EnemyId
 import dev.whatsleft.model.GameAction
 import dev.whatsleft.model.GameState
+import dev.whatsleft.model.ItemStack
 import dev.whatsleft.model.ItemTypeId
 import dev.whatsleft.model.Meeting
 import dev.whatsleft.model.Order
@@ -638,9 +639,9 @@ internal class OfferMaker(
         fun quick(action: GameAction, name: String, line: String, not: String) = deed(action, name, line, blocked = if (action in legal) null else if (fighting) "Not in a fight" else not)
         val use = when {
             type.use != null -> quick(IndoorAction.Use(you, item), "Use", engine.use(state, item).let { givesBack(it.health, it.energy) }, "Not needed now")
-            type.attack != null -> deed(IndoorAction.Hold(you, item), "Hold", "Takes it in hand", blocked = if (item == state.survivor.inHand) "In hand already" else null)
-            type.armor != null && item in state.survivor.worn -> quick(IndoorAction.TakeOff(you, item), "Take off", "Back in the pack", "Not now")
-            ItemTag.CLOTHING in type.tags -> quick(IndoorAction.Wear(you, item), "Wear", "Helps while worn", if (item in state.survivor.worn) "Worn already" else "Not now")
+            type.attack != null -> deed(IndoorAction.Hold(you, item), "Hold", leaves(item) ?: "Takes it in hand", blocked = if (item == state.survivor.inHand) "In hand already" else null)
+            type.armor != null && item in state.survivor.worn -> quick(IndoorAction.TakeOff(you, item), "Take off", leaves(item) ?: "Back in the pack", "Not now")
+            ItemTag.CLOTHING in type.tags -> quick(IndoorAction.Wear(you, item), "Wear", leaves(item) ?: "Helps while worn", if (item in state.survivor.worn) "Worn already" else "Not now")
             else -> null
         }
         val drop = quick(IndoorAction.Drop(you, item), "Drop", "Free and silent", "Not from a doorway")
@@ -649,8 +650,17 @@ internal class OfferMaker(
         return Offer(head, purpose, use, drop, if (type.throws != null) listOf(aim(item)) else emptyList())
     }
 
+    /** A free hand takes a weapon. Something to wear goes on right away when there is no room for it in the pack. */
+    private fun intoWhat(item: ItemTypeId): String {
+        val hasRoom = engine.slotsUsed(state) + engine.slotsUsed(ItemStack(item, 1)) <= engine.limits(state).packSlots
+        return if (content.items.getValue(item).attack != null && state.survivor.inHand == null) "Into your hand" else if (!hasRoom && ItemTag.CLOTHING in content.items.getValue(item).tags) "Puts it on" else "Into the pack"
+    }
+
+    /** What has no room in the pack after that, said before it is done. */
+    private fun leaves(item: ItemTypeId): String? = engine.leaves(state, item)?.let { "${shortName(it).replaceFirstChar(Char::uppercase)} stays on the floor" }
+
     fun lying(item: ItemTypeId, head: String, purpose: String): Offer =
-        Offer(head, purpose, deed(IndoorAction.PickUp(you, item), "Take", "Into the pack", blocked = if (IndoorAction.PickUp(you, item) in legal) null else if (fighting) "Not in a fight" else "No room for it"), null)
+        Offer(head, purpose, deed(IndoorAction.PickUp(you, item), "Take", intoWhat(item), blocked = if (IndoorAction.PickUp(you, item) in legal) null else if (fighting) "Not in a fight" else "No room for it"), null)
 
     /** Everything the survivor knows how to build, whether or not it can be done now, and every door with boards on it. */
     fun plans(letters: Map<PassageId, String>): List<BuildPlan> {

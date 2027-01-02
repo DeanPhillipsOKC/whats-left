@@ -132,6 +132,7 @@ data class PersonView(val id: SurvivorId, val name: String, val figure: Figure, 
 data class PackView(
     val health: Meter,
     val energy: Meter,
+    /** What is in hand and worn, and what is not. */
     val items: List<Subject>,
     val slots: Meter,
     /** What else can be reached, and where it is. */
@@ -139,7 +140,13 @@ data class PackView(
     val where: String,
     val stats: List<StatView>,
     val learned: String?,
-)
+) {
+    /** In hand or worn, which takes no slots. */
+    val used: List<Subject> = items.filter { it.tag != null }.map { it.copy(count = 1, slots = 1) }
+
+    /** In the slots. Of two of the same, one can be in use and the other in here. */
+    val stowed: List<Subject> = items.mapNotNull { if (it.tag == null) it else if (it.count > 1) it.copy(count = it.count - 1, slots = it.slots / it.count * (it.count - 1), tag = null) else null }
+}
 
 /** The same in fewer words. */
 internal val RoughSpot.brief: String get() = when (row) {
@@ -440,7 +447,7 @@ private class RaidViewBuilder(
                 detail = engine.purposeOf(state, stack.item, content),
                 blocked = if (fighting && offer?.offer?.deeds.orEmpty().none { it.choice != null }) NOT_IN_A_FIGHT else null,
                 item = stack.item,
-                heavy = content.items.getValue(stack.item).heavy, count = stack.count,
+                heavy = content.items.getValue(stack.item).heavy, count = stack.count, slots = engine.slotsUsed(stack),
                 tag = if (stack.item == state.survivor.inHand) "In hand" else if (stack.item in state.survivor.worn) "Worn" else null,
                 pick = Pick.Thing(stack.item, onFloor = false),
                 asked = offer,

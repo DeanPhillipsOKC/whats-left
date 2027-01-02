@@ -24,5 +24,6 @@ internal fun Draft.takeAlong(action: GearAction.TakeAlong, content: GameContent)
     changeHome { it.copy(stash = it.stash.minusOne(action.item)) }
     changeSurvivor { it.copy(pack = it.pack.plusStack(ItemStack(action.item, 1))) }
     record(GearEvent.ItemTakenAlong(action.item))
+    useAtOnce(action.item, content)
     fillEmptyHands(content)
 }

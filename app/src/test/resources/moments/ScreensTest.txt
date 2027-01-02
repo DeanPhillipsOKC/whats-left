@@ -58,7 +58,7 @@ one-noise 52 192
 out 13 127
 ownMove 9 28
 pack 13 144
-packFull 5 120
+packFull 5 188
 prize 4 32
 runOver 4 80
 searching 4 4

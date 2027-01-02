@@ -285,6 +285,8 @@ private class HomeViewMaker(private val state: GameState, private val tally: Tal
         )
     }
 
+    private fun leaves(id: ItemTypeId): String? = engine.leaves(state, id)?.let { "${content.items.getValue(it).name}: stays at home" }
+
     private fun use(id: ItemTypeId, stashed: Boolean): Deed? {
         val item = content.items.getValue(id)
         val use = if (item.use == null) null else engine.use(state, id)
@@ -292,9 +294,9 @@ private class HomeViewMaker(private val state: GameState, private val tally: Tal
             use != null -> deed(GearAction.UseItem(id), if (ItemTag.FOOD in item.tags) "Eat" else "Use", givesBack(use.health, use.energy), "Not needed now")
             item.scrap != null -> work(jobs<Outcome.BreakUp>().first(), "+${item.scrap} scrap", on = id)
             stashed -> null
-            item.attack != null -> deed(GearAction.HoldItem(id), "Hold", "Takes it in hand", "In your hand")
-            item.armor != null && id in survivor.worn -> deed(GearAction.TakeOffItem(id), "Take off", "Quieter without it")
-            ItemTag.CLOTHING in item.tags -> deed(GearAction.WearItem(id), "Wear", "Helps while worn", "You wear it")
+            item.attack != null -> deed(GearAction.HoldItem(id), "Hold", leaves(id) ?: "Takes it in hand", "In your hand")
+            item.armor != null && id in survivor.worn -> deed(GearAction.TakeOffItem(id), "Take off", leaves(id) ?: "Quieter without it")
+            ItemTag.CLOTHING in item.tags -> deed(GearAction.WearItem(id), "Wear", leaves(id) ?: "Helps while worn", "You wear it")
             else -> null
         }
     }

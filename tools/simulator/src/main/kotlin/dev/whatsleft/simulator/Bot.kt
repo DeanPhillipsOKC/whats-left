@@ -285,7 +285,7 @@ class Bot(private val style: Style, private val content: GameContent, private va
 
     private fun hasEnough(view: View) = view.hasPrize || view.roomsSearched >= ENOUGH_ROOMS
 
-    private fun isFull(view: View): Boolean = view.survivor.pack.sumOf {
+    private fun isFull(view: View): Boolean = view.stowed.sumOf {
         it.count * if (content.items.getValue(it.item).heavy) content.rules.pack.heavyItemSlots else 1
     } >= view.limits.packSlots
 

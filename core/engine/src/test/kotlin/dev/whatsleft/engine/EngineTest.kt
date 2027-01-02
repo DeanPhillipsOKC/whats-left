@@ -301,8 +301,8 @@ class EngineTest : RaidTest() {
                 val who = state.you.takeIf { !state.isOver && !state.hasFallen && state.isInside }
                 val walks = if (who == null) emptyList() else engine.ways(state, who).places
                 val action = if (walks.isNotEmpty() && bot.nextInt(3) == 0) walks.random(bot).let { to -> if (bot.nextInt(8) == 0) FightAction.ThrowTo(who!!, gear.last().item, to) else FightAction.Walk(who!!, to) }.takeIf { engine.isLegal(state, it) } else null
-                // At home there is so much else to do that nobody would ever eat or dress.
-                val gears = if (state.isAtHome && bot.nextInt(3) == 0) engine.legalActions(state).filterIsInstance<GearAction>().randomOrNull(bot) else null
+                // At home there is so much else to do that nobody would ever eat or dress. Each kind is as likely, however many things there are to put away.
+                val gears = if (state.isAtHome && bot.nextInt(3) == 0) engine.legalActions(state).filterIsInstance<GearAction>().groupBy { it.javaClass }.values.randomOrNull(bot)?.random(bot) else null
                 // Whoever is with them is weak, and gets up again when there is time for it.
                 val help = if (bot.nextInt(2) == 0) engine.legalActions(state).firstOrNull { it is IndoorAction.HelpUp || it is IndoorAction.BringAlong } else null
                 val falls = if (state.isAtHome && !state.isOver && bot.nextInt(20) == 0) HomeAction.AllowFalls(rules.falls.choices.random(bot).survives) else null

@@ -21,8 +21,11 @@ import dev.whatsleft.engine.fight.others
 import dev.whatsleft.engine.fight.reachOf
 import dev.whatsleft.engine.fight.waysOf
 import dev.whatsleft.engine.gear.attackWith
+import dev.whatsleft.engine.gear.leftFor
+import dev.whatsleft.engine.gear.leftWithout
 import dev.whatsleft.engine.gear.slotsUsed
 import dev.whatsleft.engine.gear.statsOf
+import dev.whatsleft.engine.gear.stowed
 import dev.whatsleft.engine.gear.weaponFor
 import dev.whatsleft.engine.home.HomeAction
 import dev.whatsleft.engine.home.boardsAdded
@@ -230,8 +233,15 @@ class Engine internal constructor(private val content: GameContent, private val 
     /** The survivor's stats with everything worn and learned. */
     fun stats(state: GameState): Stats = content.statsOf(state.survivor)
 
-    /** The pack slots everything carried takes up. */
-    fun slotsUsed(state: GameState): Int = content.slotsUsed(state.survivor.pack)
+    /** The pack slots everything in the pack takes up. What is in hand or worn takes none. */
+    fun slotsUsed(state: GameState): Int = content.slotsUsed(state.survivor)
+
+    /** Everything in the pack but what is in use. */
+    fun stowed(person: Survivor): List<ItemStack> = person.stowed()
+
+    /** What stays on the floor here, or at home, when you take this [item] in hand, put it on, or take it off, because the pack is full. Null when nothing does. */
+    fun leaves(state: GameState, item: ItemTypeId): ItemTypeId? =
+        if (item in state.survivor.worn) content.leftWithout(state.survivor, item) else content.leftFor(state.survivor, item)
 
     /** What attacking with [weapon] would be like for this survivor, whether or not it is in hand. */
     fun attackWith(state: GameState, weapon: ItemTypeId): AttackRules = content.attackWith(weapon, state.survivor)
